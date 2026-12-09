@@ -46,6 +46,7 @@ class ConfigTypeSpec(TypedDict, total=False):
     option_labels: Mapping[str, str]
     options_provider: Callable[[], Mapping[str, str]]
     repeat_key: str
+    cycle_time_key: str
     collapsible: bool
     min: int | float
     max: int | float

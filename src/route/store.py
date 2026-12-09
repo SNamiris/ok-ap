@@ -19,6 +19,7 @@ from src.workshop import store as workshop
 
 POINT_RADIUS = 14.0
 ROUTE_VERSION = 3
+MAX_CYCLE_TIME_MS = 2_147_483_647
 DEFAULT_META = Path(__file__).with_name("default_meta.py")
 
 
@@ -184,20 +185,23 @@ def _validate_plan(plan):
     queue = plan.get("queue")
     if not isinstance(queue, list) or not queue or not all(_valid_route_key(key) for key in queue):
         raise ValueError("Invalid route queue")
+    min_cycle_ms = plan.get("min_cycle_ms", 0)
+    if type(min_cycle_ms) is not int or not 0 <= min_cycle_ms <= MAX_CYCLE_TIME_MS:
+        raise ValueError("Invalid minimum route cycle time")
 
 
 def load_route_plan(name):
     plan = _read_plans()[name]
     _validate_plan(plan)
-    return plan["queue"], plan["repeat"]
+    return plan["queue"], plan["repeat"], plan.get("min_cycle_ms", 0)
 
 
-def save_route_plan(name, queue, repeat, *, overwrite=False):
+def save_route_plan(name, queue, repeat, *, min_cycle_ms=0, overwrite=False):
     """Return False when replacing an existing plan needs confirmation."""
     name = name.strip()
     if not name:
         raise ValueError("Missing route plan name")
-    plan = {"queue": queue, "repeat": repeat}
+    plan = {"queue": queue, "repeat": repeat, "min_cycle_ms": min_cycle_ms}
     _validate_plan(plan)
     ROUTE_PLANS_FILE.parent.mkdir(parents=True, exist_ok=True)
     lock = QLockFile(str(ROUTE_PLANS_FILE) + ".lock")

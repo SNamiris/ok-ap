@@ -559,6 +559,15 @@ msgstr "Repetir la cola"
 msgid "全部路线完成后，从第一条重新开始。"
 msgstr "Al terminar la última ruta, vuelve a empezar por la primera."
 
+msgid "最短循环时间 (ms)"
+msgstr "Tiempo mínimo por ciclo (ms)"
+
+msgid "从本轮开始计时。跑完整个队列后，等满设定时间再开始下一轮。0 表示不等待。"
+msgstr "El tiempo se cuenta desde el inicio de cada ciclo. Al terminar la cola, el siguiente ciclo empieza cuando se cumple el tiempo configurado. Usa 0 para omitir la espera."
+
+msgid "等待下一轮"
+msgstr "Esperando el siguiente ciclo"
+
 msgid "新增"
 msgstr "Añadir"
 

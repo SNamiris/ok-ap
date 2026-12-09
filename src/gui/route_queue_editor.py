@@ -79,10 +79,11 @@ class _QueueRow(QWidget):
 
 
 class RouteQueueEditor(ConfigEditor):
-    def __init__(self, description, config, key, provider, repeat_key):
+    def __init__(self, description, config, key, provider, repeat_key, cycle_time_key):
         super().__init__(description, config, key)
         self.provider = provider
         self.repeat_key = repeat_key
+        self.cycle_time_key = cycle_time_key
         # Use the full width below the title so long route names can be elided.
         root_layout = self.layout()
         first_item = root_layout.itemAt(0) if root_layout is not None else None
@@ -162,7 +163,8 @@ class RouteQueueEditor(ConfigEditor):
     def _save_plan(self, name):
         queue = self._values()
         repeat = self.config.get(self.repeat_key, False)
-        if not store.save_route_plan(name, queue, repeat):
+        min_cycle_ms = self.config.get(self.cycle_time_key, 0)
+        if not store.save_route_plan(name, queue, repeat, min_cycle_ms=min_cycle_ms):
             dialog = Dialog(self, _tr("保存方案"), _tr("覆盖已有方案「{name}」？").format(name=name),
                             ok_text=_tr("覆盖"), cancel_text=_tr("取消"), danger=True)
             dialog.message_label.setTextFormat(Qt.TextFormat.PlainText)
@@ -171,22 +173,23 @@ class RouteQueueEditor(ConfigEditor):
                     return
             finally:
                 dialog.deleteLater()
-            store.save_route_plan(name, queue, repeat, overwrite=True)
+            store.save_route_plan(name, queue, repeat, min_cycle_ms=min_cycle_ms, overwrite=True)
         self._show_message(_tr("已保存方案「{name}」。").format(name=name))
 
     def _load_plan(self, name):
-        queue, repeat = store.load_route_plan(name)
-        # Persist both fields together before notifying the form's editors.
-        self.config.update({self.key: queue, self.repeat_key: repeat})
+        queue, repeat, min_cycle_ms = store.load_route_plan(name)
+        values = {self.key: queue, self.repeat_key: repeat, self.cycle_time_key: min_cycle_ms}
+        # Persist the complete plan before notifying the form's editors.
+        self.config.update(values)
         if isinstance(self.config, Config):
             self.config.save_file()
         self.update_value()
         parent = self.parentWidget()
         if parent is not None:
             for editor in parent.findChildren(ConfigEditor):
-                if editor.config is self.config and editor.key == self.repeat_key:
+                if editor is not self and editor.config is self.config and editor.key in values:
                     editor.update_value()
-                    editor.value_changed.emit(repeat)
+                    editor.value_changed.emit(values[editor.key])
         self.value_changed.emit(queue)
         self._show_message(_tr("已读取方案「{name}」。").format(name=name))
 

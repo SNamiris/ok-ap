@@ -443,6 +443,73 @@ META = {"name": "观察", "scheduler": lambda task, route: Observer(task, route)
                 self.assertEqual(task.info["路线"], "3/3 · 南线")
                 self.assertIsNone(task.scheduler)
                 self.assertIsNone(task.running_route_key)
+                task.executor.sleep.assert_not_called()
+
+    def test_minimum_cycle_time_waits_for_the_whole_queue_and_skips_overdue_cycles(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        task = RunRouteTask(Mock(), SimpleNamespace(tr=str))
+        task.config = {
+            task.route_config_key: [route.directory.name] * 2,
+            task.repeat_config_key: True,
+            task.cycle_time_config_key: 20_000,
+        }
+        clock = SimpleNamespace(now=100.0)
+        starts = []
+        durations = deque([3.0, 5.0, 12.0, 9.0])
+        waits = []
+
+        def check_enabled():
+            # A pause before the first route starts does not consume cycle time.
+            if clock.now == 100.0:
+                clock.now += 6.0
+
+        def visit(_):
+            starts.append(clock.now)
+            if not durations:
+                raise RoutePause("发现闪光", None)
+            clock.now += durations.popleft()
+
+        def wait(seconds):
+            self.assertEqual(task.info["路线"], "等待下一轮")
+            # The executor may wake early after a pause. Keep the original deadline.
+            elapsed = seconds if waits else seconds / 2
+            clock.now += elapsed
+            waits.append(elapsed)
+
+        task.run_route = Mock(side_effect=visit)
+        task.executor.check_enabled.side_effect = check_enabled
+        task.executor.sleep.side_effect = wait
+        with (
+            patch("src.tasks.onetime.run_route_task.route_store", self.store),
+            patch("src.tasks.onetime.run_route_task.monotonic", side_effect=lambda: clock.now),
+        ):
+            task.run()
+
+        self.assertEqual(starts, [106.0, 109.0, 126.0, 138.0, 147.0])
+        self.assertEqual(sum(waits), 12.0)
+        sleep_seconds = [args.args[0] for args in task.executor.sleep.call_args_list]
+        self.assertGreater(sum(sleep_seconds), 12.0)
+        self.assertLessEqual(max(sleep_seconds), 1.0)
+
+    def test_stopping_during_cycle_wait_prevents_next_cycle(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        task = RunRouteTask(Mock(), SimpleNamespace(tr=str))
+        task.config = {
+            task.route_config_key: [route.directory.name],
+            task.repeat_config_key: True,
+            task.cycle_time_config_key: 20_000,
+        }
+        task.run_route = Mock()
+        task.executor.sleep.side_effect = TaskDisabledException()
+        with (
+            patch("src.tasks.onetime.run_route_task.route_store", self.store),
+            patch("src.tasks.onetime.run_route_task.monotonic", return_value=100.0),
+            self.assertRaises(TaskDisabledException),
+        ):
+            task.run()
+
+        task.run_route.assert_called_once_with(route)
+        task.executor.sleep.assert_called_once_with(1.0)
 
     def test_queue_rejects_empty_rows_and_stops_on_missing_route(self):
         task = RunRouteTask(Mock(), SimpleNamespace(tr=str))
@@ -612,7 +679,9 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         app, task, form = self.queue_form()
         editor = form.config_widget_by_key["路线队列"]
         repeat = form.config_widget_by_key["循环运行"].switch_button
+        cycle_time = form.config_widget_by_key[task.cycle_time_config_key]
         self.assertFalse(repeat.isChecked())
+        self.assertFalse(cycle_time.isVisible())
         first = editor.rows.itemAt(0).widget()
         combo = first.combo
         self.assertIsInstance(combo, ComboBox)
@@ -660,6 +729,9 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         self.assertEqual(task.config["路线队列"], [b])
         repeat.setChecked(True)
         self.assertTrue(task.config["循环运行"])
+        self.assertTrue(cycle_time.isVisible())
+        cycle_time.spin_box.setValue(1_200_123)
+        self.assertEqual(task.config[task.cycle_time_config_key], 1_200_123)
 
         form.hide()
         task.config["路线队列"] = [a, "missing"]
@@ -674,9 +746,11 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         self.assertEqual(combo.currentIndex(), -1)
         self.assertEqual(task.config["路线队列"], [])
         self.assertFalse(repeat.isChecked())
+        self.assertFalse(cycle_time.isVisible())
+        self.assertEqual(task.config[task.cycle_time_config_key], 0)
         self.assertEqual(changes, [])
 
-    def test_named_plans_restore_queue_and_repeat_after_reopening_task(self):
+    def test_named_plans_restore_queue_repeat_and_cycle_time_after_reopening_task(self):
         self.store.save_segment(self.route, 0, self.segment)
         other = self.store.create(self.route.name, self.area, self.waypoint, self.start, type_id="shiny")
         self.store.save_segment(other, 0, self.segment)
@@ -700,10 +774,12 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
 
         task.config["路线队列"] = [a, b, a]
         task.config["循环运行"] = True
+        task.config[task.cycle_time_config_key] = 1_200_000
         form.update_config()
         choose(form, editor.save_button, "  循环  ")
         task.config["路线队列"] = [a]
         task.config["循环运行"] = False
+        task.config[task.cycle_time_config_key] = 0
         form.update_config()
         choose(form, editor.save_button, "单次")
         self.assertCountEqual(route_storage.route_plan_names(), ["循环", "单次"])
@@ -717,15 +793,18 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         choose(form, editor.load_button, "循环")
         self.assertTrue(repeat.isChecked())
         self.assertEqual(task.config["路线队列"], [a, b, a])
+        self.assertEqual(form.config_widget_by_key[task.cycle_time_config_key].spin_box.value(), 1_200_000)
         self.assertEqual(editor.rows.count(), 3)
         self.assertEqual(editor.rows.itemAt(1).widget().combo.currentText(), f"不可用 · {b}")
         reopened = RunRouteTask(Mock(), og.app)
         reopened.load_config()
         self.assertEqual(reopened.config["路线队列"], [a, b, a])
         self.assertTrue(reopened.config["循环运行"])
+        self.assertEqual(reopened.config[task.cycle_time_config_key], 1_200_000)
         choose(form, editor.load_button, "单次")
         self.assertFalse(repeat.isChecked())
         self.assertEqual(task.config["路线队列"], [a])
+        self.assertEqual(task.config[task.cycle_time_config_key], 0)
         self.assertEqual(editor.rows.count(), 1)
 
     def test_plan_overwrite_requires_confirmation_and_failed_write_preserves_plans(self):
@@ -736,15 +815,16 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         editor.save_button.click()
         self.assertIn("第 1 项", editor.message.text())
         self.assertFalse(route_storage.ROUTE_PLANS_FILE.exists())
-        route_storage.save_route_plan("常用", ["old"], True)
+        path = route_storage.ROUTE_PLANS_FILE
+        path.parent.mkdir()
+        path.write_text(json.dumps({"常用": {"queue": ["old"], "repeat": True}}), encoding="utf-8")
         task.config["路线队列"] = [self.route.directory.name]
         with patch.object(editor, "_plan_name", return_value="常用"), patch.object(Dialog, "exec", return_value=False):
             editor.save_button.click()
-        self.assertEqual(route_storage.load_route_plan("常用"), (["old"], True))
+        self.assertEqual(route_storage.load_route_plan("常用"), (["old"], True, 0))
         with patch.object(editor, "_plan_name", return_value="常用"), patch.object(Dialog, "exec", return_value=True):
             editor.save_button.click()
-        self.assertEqual(route_storage.load_route_plan("常用"), ([self.route.directory.name], False))
-        path = route_storage.ROUTE_PLANS_FILE
+        self.assertEqual(route_storage.load_route_plan("常用"), ([self.route.directory.name], False, 0))
         original = path.read_bytes()
         with patch("src.route.store.os.replace", side_effect=OSError), self.assertRaises(OSError):
             route_storage.save_route_plan("其他", ["other"], False)
@@ -762,7 +842,8 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         path.parent.mkdir()
         with patch.object(editor, "_plan_name", return_value="bad"):
             for data in ('{"bad":{"queue":["../outside"],"repeat":false}}',
-                         '{"bad":{"queue":["valid"],"repeat":"false"}}', '{'):
+                         '{"bad":{"queue":["valid"],"repeat":"false"}}',
+                         '{"bad":{"queue":["valid"],"repeat":true,"min_cycle_ms":-1}}', '{'):
                 path.write_text(data, encoding="utf-8")
                 editor.load_button.click()
                 self.assertIn("格式有误", editor.message.text())
@@ -957,15 +1038,17 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         task = tab.route_task
         route = self.store.save_segment(self.route, 0, self.segment)
         tab._refresh(route.directory.name)
-        task.config = {"路线队列": ["saved"], "循环运行": True}
+        saved_config = {"路线队列": ["saved"], "循环运行": True, task.cycle_time_config_key: 20_000}
+        task.config = saved_config.copy()
         task.loop = lambda **_: range(2)
         task.run_route = Mock()
         with (patch("src.gui.route_tab.start_task", side_effect=lambda *_: task.run()),
               patch("src.tasks.onetime.run_route_task.route_store", self.store)):
             tab.run_button.click()
         task.run_route.assert_called_once_with(route)
+        task.executor.sleep.assert_not_called()
         self.assertIsNone(task.single_route_key)
-        self.assertEqual(task.config, {"路线队列": ["saved"], "循环运行": True})
+        self.assertEqual(task.config, saved_config)
 
     def test_stop_tracks_running_route_when_next_task_selection_changes(self):
         _app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])

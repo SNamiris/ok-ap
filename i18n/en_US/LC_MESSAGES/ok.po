@@ -556,6 +556,15 @@ msgstr "Repeat queue"
 msgid "全部路线完成后，从第一条重新开始。"
 msgstr "After the last route finishes, start again from the first."
 
+msgid "最短循环时间 (ms)"
+msgstr "Minimum cycle time (ms)"
+
+msgid "从本轮开始计时。跑完整个队列后，等满设定时间再开始下一轮。0 表示不等待。"
+msgstr "Timing starts at the beginning of each cycle. After the queue finishes, wait until the minimum time has passed before starting the next cycle. Enter 0 to skip the wait."
+
+msgid "等待下一轮"
+msgstr "Waiting for the next cycle"
+
 msgid "新增"
 msgstr "Add"
 
