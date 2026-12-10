@@ -540,11 +540,21 @@ class CloudTests(unittest.TestCase):
         events = [event.kwargs for event in session.call.call_args_list]
         self.assertEqual(
             [(event["type"], event["code"], event["modifiers"]) for event in events],
-            [("keyDown", "KeyW", 0), ("keyDown", "ShiftLeft", 8), ("keyUp", "ShiftLeft", 0)],
+            [("keyDown", "KeyW", 0), ("keyDown", "KeyW", 0), ("keyDown", "ShiftLeft", 8), ("keyUp", "ShiftLeft", 0)],
         )
-        self.assertEqual(events[0]["key_deadline"], events[1]["key_deadline"])
+        self.assertTrue(events[1]["keepHeld"])
+        self.assertEqual(events[1]["key_deadline"], events[2]["key_deadline"])
         self.assertEqual(interaction.keys, {"KeyW": "w"})
         keys.set()
+
+    def test_route_tap_skips_shift_if_cloud_refuses_to_renew_forward(self):
+        session = Mock()
+        session.call.side_effect = [True, None]
+        interaction = CloudInteraction(SimpleNamespace(session=session, connected=lambda: True), None)
+        keys = RouteKeys(interaction, lambda: True)
+        keys.set("w")
+        self.assertFalse(keys.tap("lshift", while_held="w"))
+        self.assertEqual([event.kwargs["code"] for event in session.call.call_args_list], ["KeyW", "KeyW"])
 
     def test_refused_mouse_up_is_reconciled_before_another_press(self):
         session = Mock()

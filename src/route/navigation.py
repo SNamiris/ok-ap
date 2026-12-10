@@ -142,6 +142,8 @@ class RouteKeys:
         with self.lock:
             if key in self.held or while_held not in self.held or not self.can_move():
                 return False
+            if not self._hold(while_held) or time.monotonic() + down_time > self.until:
+                return False
             if not self._hold(key):
                 return False
             try:
