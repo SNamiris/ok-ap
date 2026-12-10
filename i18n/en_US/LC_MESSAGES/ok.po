@@ -119,6 +119,27 @@ msgstr "Home Daily"
 msgid "完成家园每日任务"
 msgstr "Complete home daily tasks"
 
+msgid "自动孵化桩"
+msgstr "Auto hatch stations"
+
+msgid "孵蛋"
+msgstr "Hatch eggs"
+
+msgid "进入孵化桩并领取已孵化的奇波。"
+msgstr "Open hatch stations and collect hatched Kibo."
+
+msgid "领取后孵化符合条件的奇波蛋。"
+msgstr "After collecting, incubate eligible Kibo eggs."
+
+msgid "前往家园种子商店"
+msgstr "Visit Home Seed Shop"
+
+msgid "按 H 前往家园，购买全部可购种子，确认售罄后留存截图。"
+msgstr "Press H to go home, buy every available seed, and save screenshots once all seeds are sold out."
+
+msgid "种子已全部售罄"
+msgstr "All seeds are sold out"
+
 msgid "执行家园每日：收菜、做饭、喂饭"
 msgstr "Run home daily: harvest crops, cook, and feed"
 

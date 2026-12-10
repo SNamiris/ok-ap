@@ -82,6 +82,8 @@ def _named_box(boxes, names, other_names=()):
 
 
 class MapMixin(TaskMixinBase):
+    _HOME_HUD_HINT = (0.89, 0.71, 0.99, 0.78)
+
     def _map_names(self, kind, entry):
         return [entry.name, *self.lang.map_names.matchers_for_all_locales(f"{kind}_{entry.id}")]
 
@@ -204,45 +206,63 @@ class MapMixin(TaskMixinBase):
             self._return_map_hud()
             return position
 
-    def _wait_arrival_hud(self):
+    def _wait_arrival_hud(self, *, in_home: bool | None = None):
         since = None
         for frame in self.loop(time_out=65, raise_if_time_out=False):
-            if frame is not None and self._map_hud(frame) and not self.is_loading_screen(frame):
+            if (
+                frame is not None
+                and self._map_hud(frame)
+                and not self.is_loading_screen(frame)
+                and (in_home is None or bool(self._map_text(frame, "leave_home", self._HOME_HUD_HINT)) == in_home)
+            ):
+                now = self.active_time()
                 if since is None:
-                    since = self.active_time()
-                if self.active_time() - since >= 1.0:
+                    since = now
+                if now - since >= 1.0:
                     return
             else:
                 since = None
             self.sleep(0.12)
         raise MapUnavailableError("The game HUD did not appear after travel")
 
-    def _enter_map_home(self, home):
+    def _enter_home_scene(self, *, reset_spawn: bool = False):
+        """Enter home, optionally leaving first to return to the arrival point."""
         self._return_map_hud()
-        self.send_key("h", down_time=0.09)
-        for frame in self.loop(time_out=6, raise_if_time_out=False):
-            if frame is None:
-                continue
-            if self._map_text(frame, "leave_home", (0.31, 0.44, 0.69, 0.55)):
-                self._open_player_map()
-                return self._await_view(home)
-            if self._map_text(frame, "locked", (0.20, 0.2, 0.80, 0.66)):
-                raise MapLockedError(f"Home {home.id} is locked")
-            if self._map_text(frame, "enter_home", (0.31, 0.44, 0.69, 0.55)):
-                confirm = self.ocr(
-                    0.56,
-                    0.58,
-                    0.73,
-                    0.65,
-                    frame=frame,
-                    match=self.lang.example.matchers_for_all_locales("confirm_button"),
-                )
-                if confirm:
-                    self.click(confirm[0], after_sleep=0.5)
-                    break
-        else:
-            raise MapUnavailableError("The enter-home confirmation was unavailable")
-        self._wait_arrival_hud()
+        for attempt in range(2 if reset_spawn else 1):
+            self.send_key("h", down_time=0.09)
+            for frame in self.loop(time_out=6, raise_if_time_out=False):
+                if frame is None:
+                    continue
+                leaving = bool(self._map_text(frame, "leave_home", (0.31, 0.44, 0.69, 0.55)))
+                if leaving and not reset_spawn:
+                    self.send_key("esc", down_time=0.08, after_sleep=0.45)
+                    self._wait_arrival_hud()
+                    return
+                if leaving and attempt:
+                    self.send_key("esc", down_time=0.08, after_sleep=0.45)
+                    raise MapUnavailableError("Home is still active after trying to leave")
+                if self._map_text(frame, "locked", (0.20, 0.2, 0.80, 0.66)):
+                    raise MapLockedError("Home is locked")
+                if leaving or self._map_text(frame, "enter_home", (0.31, 0.44, 0.69, 0.55)):
+                    confirm = self.ocr(
+                        0.56,
+                        0.58,
+                        0.73,
+                        0.65,
+                        frame=frame,
+                        match=self.lang.example.matchers_for_all_locales("confirm_button"),
+                    )
+                    if confirm:
+                        self.click(confirm[0], after_sleep=0.5)
+                        break
+            else:
+                raise MapUnavailableError("The home travel confirmation was unavailable")
+            self._wait_arrival_hud(in_home=not leaving if reset_spawn else None)
+            if not leaving:
+                return
+
+    def _enter_map_home(self, home):
+        self._enter_home_scene()
         self._open_player_map()
         return self._await_view(home)
 

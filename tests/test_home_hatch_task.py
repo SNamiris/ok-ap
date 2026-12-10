@@ -1,14 +1,17 @@
 import unittest
-from unittest.mock import MagicMock, call
+from unittest.mock import MagicMock, call, patch
+
+from ok.feature.Box import Box
 
 from src.tasks.onetime.home_building_task import HomeBuildingTask
-from src.tasks.onetime.home_hatch_task import HomeHatchTask
+from src.tasks.onetime.home_hatch_task import HomeHatchTask, _EggSlot
 
 
 class HomeHatchTaskTest(unittest.TestCase):
     def test_claim_is_bounded_and_closes_result_before_next_claim(self):
         task = MagicMock()
         task.MAX_CLAIMS = 4
+        task._start_eggs = False
         task.wait_click_feature.side_effect = [True, True, False]
         HomeHatchTask.process_building(task)
         self.assertEqual(task.wait_click_feature.call_count, 3)
@@ -24,10 +27,9 @@ class HomeHatchTaskTest(unittest.TestCase):
         for entry in close_waits:
             entry.kwargs["pre_action"]()
         self.assertEqual(task.click.call_args_list, [call(0.5, 0.93, after_sleep=1)] * 2)
+        task._start_initial_eggs.assert_not_called()
 
     def test_scan_collects_matches_across_frames_once_per_column(self):
-        from ok.feature.Box import Box
-
         task = MagicMock()
         task.box_of_screen.return_value = Box(80, 14, 720, 29)
         first = Box(100, 20, 10, 10)
@@ -77,10 +79,181 @@ class HomeHatchTaskTest(unittest.TestCase):
     def test_claim_stops_after_four(self):
         task = MagicMock()
         task.MAX_CLAIMS = 4
+        task._start_eggs = True
         task.wait_click_feature.return_value = True
         HomeHatchTask.process_building(task)
         self.assertEqual(task.wait_click_feature.call_count, 4)
         self.assertEqual(task.wait_feature.call_count, 8)
+        self.assertEqual(task.mock_calls[-1], call._start_initial_eggs())
+
+    def test_read_current_slot_name_and_stop_egg(self):
+        task = MagicMock()
+        slot = _EggSlot(0, 0)
+        first = Box(705, 400, 150, 24, name="普通的恩赞...")
+        stop = Box(705, 400, 150, 24, name="曦光之蛋")
+        task._egg_read.side_effect = [[first], [stop], [first, stop]]
+        self.assertEqual(HomeHatchTask._egg_slot_name(task, "frame", slot), "普通的恩赞")
+        self.assertEqual(HomeHatchTask._egg_slot_name(task, "frame", slot), "曦光之蛋")
+        self.assertEqual(HomeHatchTask._egg_slot_name(task, "frame", slot), "")
+
+    def test_scan_rechecks_same_cell_after_start_and_stops_at_dawn_egg(self):
+        task = MagicMock()
+        task.loop.return_value = ["initial"]
+        task._has_idle_hatch_slot.return_value = True
+        task._egg_slot_name.side_effect = ["普通的恩赞", "稀有的丰壤", "普通的丰壤", "健康的恩赞", "曦光之蛋"]
+        task._try_start_egg.side_effect = [True, None, True, None]
+
+        HomeHatchTask._start_initial_eggs(task)
+
+        self.assertEqual(
+            task._try_start_egg.call_args_list,
+            [
+                call(_EggSlot(0, 0), "普通的恩赞"),
+                call(_EggSlot(0, 0), "稀有的丰壤"),
+                call(_EggSlot(0, 1), "普通的丰壤"),
+                call(_EggSlot(0, 1), "健康的恩赞"),
+            ],
+        )
+        task.scroll.assert_not_called()
+
+    def test_scan_stops_when_sidebar_has_no_idle_slot(self):
+        task = MagicMock()
+        task.loop.return_value = ["initial"]
+        task._has_idle_hatch_slot.return_value = False
+        HomeHatchTask._start_initial_eggs(task)
+        task._egg_slot_name.assert_not_called()
+        task._try_start_egg.assert_not_called()
+
+    def test_scan_stops_when_no_idle_slot_remains_after_start(self):
+        task = MagicMock()
+        task.loop.return_value = ["initial"]
+        task._has_idle_hatch_slot.return_value = True
+        task._egg_slot_name.return_value = "普通的恩赞"
+        task._try_start_egg.return_value = False
+        HomeHatchTask._start_initial_eggs(task)
+        task._try_start_egg.assert_called_once_with(_EggSlot(0, 0), "普通的恩赞")
+        task.next_frame.assert_not_called()
+
+    def test_select_egg_and_skip_when_pillar_does_not_recover(self):
+        task = MagicMock()
+        slot = _EggSlot(0, 0)
+        action = Box(1950, 1190, 105, 35, name="开始孵化")
+        task.loop.return_value = ["ready1", "ready2"]
+        task._egg_box.side_effect = lambda region: region
+        task._safe_egg_start.return_value = action
+        task._has_idle_hatch_slot.return_value = True
+        task._confirm_started_egg.return_value = None
+        task._egg_read.return_value = []
+        task.active_time.side_effect = [1.0, 1.3]
+        self.assertIsNone(HomeHatchTask._try_start_egg(task, slot, "普通的恩赞"))
+        self.assertEqual(
+            task.click.call_args_list,
+            [call(slot.box(-8, -8, 8, 8), after_sleep=0.25), call(action, after_sleep=0.45)],
+        )
+        task._confirm_started_egg.assert_called_once_with()
+        task.logger.warning.assert_called_once()
+
+    def test_requires_selected_matching_egg_with_start_action(self):
+        task = MagicMock()
+        slot = _EggSlot(0, 0)
+        title = Box(1680, 285, 240, 30, name="普通的恩赞奇波蛋")
+        action = Box(1950, 1190, 105, 35, name="开始孵化")
+        readings = {"egg_hatch_name": [title], "egg_hatch_start": [action]}
+        task._egg_read.side_effect = lambda frame, region, *keys: [box for key in keys for box in readings.get(key, [])]
+        self.assertIs(HomeHatchTask._safe_egg_start(task, "frame", slot, "普通的恩赞"), action)
+        readings["egg_hatch_cancel"] = [True]
+        self.assertIsNone(HomeHatchTask._safe_egg_start(task, "frame", slot, "普通的恩赞"))
+        readings["egg_hatch_cancel"] = []
+        self.assertIsNone(HomeHatchTask._safe_egg_start(task, "frame", slot, "普通的丰壤"))
+        readings["egg_hatch_name"] = []
+        readings["egg_hatch_stop"] = [Box(1680, 285, 150, 30, name="曦光之蛋")]
+        self.assertEqual(HomeHatchTask._safe_egg_start(task, "frame", slot, "普通的恩赞"), "曦光之蛋")
+        task._egg_slot_selected.return_value = False
+        self.assertIsNone(HomeHatchTask._safe_egg_start(task, "frame", slot, "普通的恩赞"))
+
+    @patch("src.tasks.onetime.home_hatch_task.egg_trait_rows", return_value=[(33, 62)])
+    def test_healthy_egg_requires_only_the_aptitude_badge(self, trait_rows):
+        task = MagicMock()
+        frame = MagicMock(shape=(1440, 2560, 3))
+        aptitude = Box(1687, 588, 52, 30, name="资质")
+        explanation = Box(1795, 587, 235, 28, name="孵化出资质更强的个体。")
+        description = Box(1680, 652, 300, 30, name="栗栗花找到的蛋，能够孵化出拥有更")
+        readings = {
+            "egg_hatch_plain_desc": [description],
+            "egg_hatch_aptitude": [aptitude],
+            "egg_hatch_aptitude_desc": [explanation],
+        }
+        task._egg_read.side_effect = lambda frame, region, key: readings.get(key, [])
+        task._egg_box.return_value = MagicMock(y=554)
+        task.ocr.return_value = [aptitude, explanation]
+        self.assertTrue(HomeHatchTask._egg_traits_safe(task, frame, True))
+        for trait in ("闪光", "星彩"):
+            with self.subTest(trait=trait):
+                readings["egg_hatch_special"] = [Box(1687, 630, 52, 30, name=trait)]
+                self.assertFalse(HomeHatchTask._egg_traits_safe(task, frame, True))
+        readings["egg_hatch_special"] = []
+        trait_rows.return_value = [(33, 62), (72, 94)]
+        self.assertFalse(HomeHatchTask._egg_traits_safe(task, frame, True))
+        trait_rows.return_value = None
+        self.assertFalse(HomeHatchTask._egg_traits_safe(task, frame, True))
+
+    def test_idle_slot_uses_presence_of_any_idle_label(self):
+        labels = [Box(610, 1562, 146, 54, name="空闲中"), Box(616, 1759, 150, 57, name="空闲中")]
+        task = MagicMock()
+        task.ocr.side_effect = [[], labels[:1], labels]
+        self.assertIs(HomeHatchTask._has_idle_hatch_slot(task, "full"), False)
+        self.assertIs(HomeHatchTask._has_idle_hatch_slot(task, "one idle"), True)
+        self.assertIs(HomeHatchTask._has_idle_hatch_slot(task, "two idle"), True)
+        task.lang.home_order.matchers_for_all_locales.assert_called_with("queue_idle")
+
+    def test_confirm_hatching_dialog_once_and_check_only_stable_sidebar(self):
+        for has_idle in (True, False):
+            with self.subTest(has_idle=has_idle):
+                task = MagicMock()
+                button = Box(1635, 848, 60, 30, name="确认")
+                task.loop.return_value = [
+                    "other dialog",
+                    "hatch prompt",
+                    "hatch prompt",
+                    "early",
+                    "other dialog",
+                    "recovered",
+                    "too soon",
+                    "stable",
+                ]
+                task.ocr.return_value = [button]
+                readings = {
+                    ("hatch prompt", "egg_hatch_confirm"): [True],
+                    ("early", "egg_hatch_pillar"): [True],
+                    ("recovered", "egg_hatch_pillar"): [True],
+                    ("too soon", "egg_hatch_pillar"): [True],
+                    ("stable", "egg_hatch_pillar"): [True],
+                }
+                task._egg_read.side_effect = lambda frame, region, key: readings.get((frame, key), [])
+                task._has_idle_hatch_slot.return_value = has_idle
+                task.active_time.side_effect = [1.0, 1.3, 1.4, 1.6]
+                self.assertIs(HomeHatchTask._confirm_started_egg(task), has_idle)
+                task._has_idle_hatch_slot.assert_called_once_with("stable")
+                task.click.assert_called_once_with(button)
+                task.send_key.assert_not_called()
+
+    def test_confirm_returns_unknown_when_pillar_does_not_recover(self):
+        task = MagicMock()
+        task._egg_read.side_effect = lambda frame, region, key: (
+            [True] if frame == "hatch prompt" and key == "egg_hatch_confirm" else []
+        )
+        task.loop.return_value = ["other dialog"]
+        self.assertIsNone(HomeHatchTask._confirm_started_egg(task))
+        task.click.assert_not_called()
+        task.send_key.assert_not_called()
+        task._has_idle_hatch_slot.assert_not_called()
+
+        task.loop.return_value = ["hatch prompt", "hatch prompt"]
+        task.ocr.return_value = []
+        self.assertIsNone(HomeHatchTask._confirm_started_egg(task))
+        task.click.assert_not_called()
+        task.send_key.assert_called_once_with("esc", after_sleep=0.4)
+        task._has_idle_hatch_slot.assert_not_called()
 
 
 if __name__ == "__main__":

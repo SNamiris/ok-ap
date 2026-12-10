@@ -119,6 +119,27 @@ msgstr "Diario del hogar"
 msgid "完成家园每日任务"
 msgstr "Completa las tareas diarias del hogar"
 
+msgid "自动孵化桩"
+msgstr "Gestión automática de incubadoras"
+
+msgid "孵蛋"
+msgstr "Incubar huevos"
+
+msgid "进入孵化桩并领取已孵化的奇波。"
+msgstr "Abre las incubadoras y recoge los Kibo que hayan eclosionado."
+
+msgid "领取后孵化符合条件的奇波蛋。"
+msgstr "Después de recogerlos, incuba los huevos de Kibo que cumplan los requisitos."
+
+msgid "前往家园种子商店"
+msgstr "Ir a la tienda de semillas del hogar"
+
+msgid "按 H 前往家园，购买全部可购种子，确认售罄后留存截图。"
+msgstr "Pulsa H para ir al hogar, compra todas las semillas disponibles y guarda capturas cuando se agoten."
+
+msgid "种子已全部售罄"
+msgstr "Todas las semillas están agotadas"
+
 msgid "执行家园每日：收菜、做饭、喂饭"
 msgstr "Ejecutar el diario del hogar: cosechar, cocinar y alimentar"
 

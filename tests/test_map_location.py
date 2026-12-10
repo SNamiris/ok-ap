@@ -2,7 +2,7 @@ import math
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch, sentinel
 
 import cv2
 import numpy as np
@@ -96,6 +96,95 @@ class TestMapLocation(unittest.TestCase):
 
 
 class TestMapDecisions(unittest.TestCase):
+    def test_enter_home_scene_confirms_entry_or_dismisses_leave_prompt(self):
+        for prompt in ("enter_home", "leave_home"):
+            with self.subTest(prompt=prompt):
+                task = Mock()
+                task.loop.return_value = [None, sentinel.frame]
+                task._map_text.side_effect = lambda frame, key, region: key == prompt
+                task.ocr.return_value = [sentinel.confirm]
+
+                MapMixin._enter_home_scene(task)
+
+                task._return_map_hud.assert_called_once_with()
+                task._open_player_map.assert_not_called()
+                if prompt == "enter_home":
+                    task._wait_arrival_hud.assert_called_once_with(in_home=None)
+                    task.send_key.assert_called_once_with("h", down_time=0.09)
+                    task.click.assert_called_once_with(sentinel.confirm, after_sleep=0.5)
+                else:
+                    task._wait_arrival_hud.assert_called_once_with()
+                    self.assertEqual(
+                        task.send_key.call_args_list,
+                        [call("h", down_time=0.09), call("esc", down_time=0.08, after_sleep=0.45)],
+                    )
+                    task.click.assert_not_called()
+
+    def test_reset_home_spawn_waits_for_world_before_entering_again(self):
+        task = Mock()
+        task.loop.side_effect = [[sentinel.leave], [sentinel.enter]]
+        task._map_text.side_effect = lambda frame, key, region: (
+            (frame, key) in {(sentinel.leave, "leave_home"), (sentinel.enter, "enter_home")}
+        )
+        task.ocr.side_effect = [[sentinel.leave_confirm], [sentinel.enter_confirm]]
+
+        MapMixin._enter_home_scene(task, reset_spawn=True)
+
+        actions = [action for action in task.mock_calls if action[0] in {"send_key", "click", "_wait_arrival_hud"}]
+        self.assertEqual(
+            actions,
+            [
+                call.send_key("h", down_time=0.09),
+                call.click(sentinel.leave_confirm, after_sleep=0.5),
+                call._wait_arrival_hud(in_home=False),
+                call.send_key("h", down_time=0.09),
+                call.click(sentinel.enter_confirm, after_sleep=0.5),
+                call._wait_arrival_hud(in_home=True),
+            ],
+        )
+
+    def test_reset_home_spawn_does_not_press_h_again_if_world_never_arrives(self):
+        task = Mock()
+        task.loop.return_value = [sentinel.leave]
+        task._map_text.side_effect = lambda frame, key, region: key == "leave_home"
+        task.ocr.return_value = [sentinel.confirm]
+        task._wait_arrival_hud.side_effect = MapUnavailableError("world HUD unavailable")
+
+        with self.assertRaises(MapUnavailableError):
+            MapMixin._enter_home_scene(task, reset_spawn=True)
+
+        task.send_key.assert_called_once_with("h", down_time=0.09)
+        task.click.assert_called_once_with(sentinel.confirm, after_sleep=0.5)
+        task._wait_arrival_hud.assert_called_once_with(in_home=False)
+
+    def test_reset_home_spawn_rejects_a_second_leave_dialog(self):
+        task = Mock()
+        task.loop.side_effect = [[sentinel.leave], [sentinel.leave_again]]
+        task._map_text.side_effect = lambda frame, key, region: key == "leave_home"
+        task.ocr.return_value = [sentinel.confirm]
+
+        with self.assertRaises(MapUnavailableError):
+            MapMixin._enter_home_scene(task, reset_spawn=True)
+
+        self.assertEqual(
+            task.send_key.call_args_list,
+            [call("h", down_time=0.09), call("h", down_time=0.09), call("esc", down_time=0.08, after_sleep=0.45)],
+        )
+        task.click.assert_called_once_with(sentinel.confirm, after_sleep=0.5)
+
+    def test_wait_for_world_hud_discards_home_and_loading_frames(self):
+        task = Mock(_HOME_HUD_HINT=MapMixin._HOME_HUD_HINT)
+        task.loop.return_value = [sentinel.home, sentinel.world, sentinel.loading, sentinel.world, sentinel.world]
+        task._map_hud.return_value = True
+        task.is_loading_screen.side_effect = lambda frame: frame is sentinel.loading
+        task._map_text.side_effect = lambda frame, key, region: frame is sentinel.home
+        task.active_time.side_effect = [0.0, 2.0, 3.1]
+
+        MapMixin._wait_arrival_hud(task, in_home=False)
+
+        self.assertEqual(task.active_time.call_count, 3)
+        self.assertEqual(task._map_text.call_count, 4)
+
     def test_capture_timeout_breaks_consecutive_position_observations(self):
         task = Mock()
         frame = np.zeros((36, 64, 3), np.uint8)
