@@ -759,10 +759,13 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         self.assertTrue(task.config["循环运行"])
         self.assertTrue(cycle_time.isVisible())
         app.processEvents()
-        self.assertEqual(cycle_time.title_label.mapTo(form, QPoint()).x(),
-                         repeat_row.title_label.mapTo(form, QPoint()).x())
-        self.assertEqual(cycle_time.description_label.mapTo(form, QPoint()).x(),
-                         repeat_row.description_label.mapTo(form, QPoint()).x())
+        self.assertEqual(
+            cycle_time.title_label.mapTo(form, QPoint()).x(), repeat_row.title_label.mapTo(form, QPoint()).x()
+        )
+        self.assertEqual(
+            cycle_time.description_label.mapTo(form, QPoint()).x(),
+            repeat_row.description_label.mapTo(form, QPoint()).x(),
+        )
         cycle_time.spin_box.setValue(1_200_123)
         self.assertEqual(task.config[task.cycle_time_config_key], 1_200_123)
 
