@@ -18,7 +18,6 @@ import cv2
 import numpy as np
 from ok import TaskDisabledException, og
 from ok.core.events import communicate
-from ok.device.capture_methods.bitblt import ForegroundBitBltCaptureMethod
 from ok.device.interaction import BaseInteraction
 from ok.task.exceptions import FinishedException
 from ok.task.TaskExecutor import TaskExecutor
@@ -950,6 +949,14 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         task.get_player_position.assert_not_called()
         task._route_turn.assert_not_called()
 
+    def test_recording_ignores_space_pressed_in_editor_when_game_regains_focus(self):
+        task, control, _ = self.recording([self.start, self.site, self.site])
+        task.hwnd.is_foreground.side_effect = [False, False, True, False]
+        with patch("src.route.navigation.win32api.GetAsyncKeyState", return_value=1):
+            path = task._record_motion(self.route, 0, control, Mock())
+        self.assertFalse(any(pose.jump for pose in path))
+        task.hwnd.bring_to_front.assert_not_called()
+
     def test_save_during_dismount_uses_the_landing_fix_and_keeps_flight_scenery(self):
         frame = cv2.imread(str(FIXTURES / "kibo/shiny_field.jpg"))
         x, z = self.site
@@ -986,7 +993,7 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
     def test_failed_save_capture_cannot_publish_the_last_background_fix(self):
         route = self.store.save_segment(self.route, 0, self.segment)
         task, control, frames = self.recording([self.start, self.site])
-        frames.side_effect = ["start", ManualCaptureError("focus lost")]
+        frames.side_effect = ["start", ManualCaptureError("window changed")]
         with self.assertRaises(ManualCaptureError):
             BaseRouteTask.edit_segment(task, route, 0, control, Mock(), self.store)
         self.assertEqual(route.segment(0), self.segment)
@@ -1240,20 +1247,28 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
             task.create_route("南线", "shiny", store)
         store.create.assert_not_called()
 
-    def test_foreground_debug_job_restores_overlay_after_failure(self):
-        task = RunRouteTask(Mock(), Mock())
-        task.executor.method = Mock(spec=ForegroundBitBltCaptureMethod)
-        overlay = Mock()
-        app = SimpleNamespace(overlay_window=overlay, ok_config={"use_overlay": True})
+    def test_background_recording_accepts_frames_but_rejects_a_replaced_window(self):
+        task = Mock()
+        task.executor.exit_event.is_set.return_value = False
+        task.hwnd = Mock(hwnd=73, top_hwnd=73)
+        task.hwnd.is_foreground.return_value = False
+        frame = object()
+        task.executor.method.get_frame.return_value = frame
         with (
-            patch("src.route.task.og", SimpleNamespace(app=app)),
-            self.assertRaises(TaskDisabledException),
-            task.watching("shiny"),
+            patch("src.core.game_window.win32gui.IsWindow", return_value=True),
+            patch("src.core.game_window.win32gui.IsIconic", return_value=False),
+            patch("src.route.navigation.win32gui.GetForegroundWindow", return_value=12),
         ):
-            overlay.set_boxes_enabled.assert_called_once_with(False)
-            raise TaskDisabledException()
-        self.assertTrue(app.ok_config["use_overlay"])
-        self.assertEqual([c.args for c in overlay.set_boxes_enabled.call_args_list], [(False,), (True,)])
+            self.assertIs(BaseRouteTask._recording_frame(task), frame)
+
+            def replace(**kwargs):
+                task.hwnd.hwnd = 74
+                return frame
+
+            task.executor.method.get_frame.side_effect = replace
+            self.assertIsNone(BaseRouteTask._recording_frame(task))
+        task._inspect_frame.assert_called_once_with(frame)
+        task.hwnd.bring_to_front.assert_not_called()
 
 
 class TestMovementObservations(unittest.TestCase):
@@ -1962,6 +1977,17 @@ class TestHuntSequence(unittest.TestCase):
             BaseRouteTask.preview_segment(task, route, 0)
         task._set_mounted.assert_not_called()
         task._follow_line.assert_not_called()
+        task.hwnd.bring_to_front.assert_not_called()
+
+    def test_preview_requires_input_focus_after_checking_origin(self):
+        route, task = Mock(), Mock(tr=str)
+        task._can_drive.return_value = False
+        task.hwnd.bring_to_front.return_value = False
+        with self.assertRaisesRegex(RouteNavigationError, "游戏窗口已失去焦点"):
+            BaseRouteTask.replay_segment(task, route, 0, ())
+        task._position_at.assert_called_once()
+        task.hwnd.bring_to_front.assert_called_once()
+        task._set_mounted.assert_not_called()
 
     @staticmethod
     def run_hunt(task, route):
@@ -2018,6 +2044,28 @@ class TestHuntSequence(unittest.TestCase):
             scheduler.execute()
         self.assertEqual([c.args[1] for c in task.replay_segment.call_args_list], [0, 1, 0, 0])
         self.assertEqual(task.teleport_to.call_count, 3)
+
+    def test_hunt_stops_after_three_consecutive_failed_teleports(self):
+        task, route = Mock(tr=str), Mock(points=[(1, 2)])
+        task.loop.return_value = range(5)
+        failure = MapUnavailableError("Waypoint 1000017 could not be brought into the visible map")
+        task.teleport_to.side_effect = failure
+        with self.assertRaises(MapUnavailableError) as stopped:
+            self.run_hunt(task, route)
+        self.assertIs(stopped.exception, failure)
+        self.assertEqual(task.teleport_to.call_count, 3)
+        task.replay_segment.assert_not_called()
+
+    def test_successful_teleport_resets_hunt_retries_even_if_movement_then_fails(self):
+        task, route = Mock(tr=str), Mock(points=[(1, 2)])
+        task.loop.return_value = range(6)
+        failure = MapUnavailableError("map covered")
+        task.teleport_to.side_effect = [failure, failure, None, failure, failure, None]
+        task.replay_segment.side_effect = [RoutePathBlocked("ledge"), None]
+        task._clear_site.return_value = False
+        self.run_hunt(task, route)
+        self.assertEqual(task.teleport_to.call_count, 6)
+        task._clear_site.assert_called_once()
 
     def test_hunt_restarts_even_when_the_same_segment_is_blocked_twice(self):
         task, route = Mock(tr=str), Mock(points=[(1, 2), (3, 4)])

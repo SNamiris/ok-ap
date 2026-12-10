@@ -1,4 +1,4 @@
-"""Framework entry point and foreground-only editor capture."""
+"""Framework entry point and editor capture."""
 
 from src.core.config_migration import single_route_to_queue
 from src.core.game_window import capture_manual_frame
@@ -18,6 +18,7 @@ class RunPatrolTask(BaseRouteTask):
         super().__init__(*args, **kwargs)
         self.name = self.tr("运行巡游")
         self.description = self.tr("按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。")
+        self.support_schedule_task = True
         self.default_config = {self.route_config_key: []}
         self.config_type = {self.route_config_key: {"type": "patrol_queue", "options_provider": self.choices}}
         self.progress = None
@@ -41,7 +42,7 @@ class RunPatrolTask(BaseRouteTask):
 
     def capture_point(self, area_id):
         # The editor may start on an already open regional map or on the ordinary HUD.
-        # All map reads, including automatic panning and confirmation, need fresh focused frames.
+        # All map reads, including automatic panning and confirmation, need fresh frames.
         self._capturing = True
         try:
             frame = self.next_frame()

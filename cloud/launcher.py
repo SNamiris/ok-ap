@@ -115,7 +115,7 @@ def configure(session):
         if not connected():
             raise game_window.ManualCaptureError("截图时云游戏连接已断开。")
 
-    game_window.foreground_capture_window = private_capture
+    game_window.capture_window = private_capture
 
     def update_capture(config, capture_method, hwnd, exit_event=None, selected_method=None):
         if not isinstance(capture_method, CloudCapture):
@@ -125,11 +125,6 @@ def configure(session):
 
     # DeviceManager also imports the concrete capture factory directly.
     manager.update_capture_method = update_capture
-
-    from src.gui.route_tab import RouteTab
-
-    # The editor normally activates the control panel after a route operation.
-    RouteTab._return_to_editor = lambda self: None  # ty: ignore[missing-attribute]
 
     config.pop("child_session", None)
     config.update(
@@ -142,7 +137,6 @@ def configure(session):
                 "interaction": [CloudInteraction],
                 # Starting msedge.exe by path would open the user's ordinary Edge profile.
                 "calculate_pc_exe_path": lambda path: None,
-                "require_bg": True,
                 "check_hdr": False,
             },
             "gui_title": "ok-ap · 云游戏",

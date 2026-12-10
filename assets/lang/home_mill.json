@@ -1,0 +1,202 @@
+{
+  "working": {
+    "zh_CN": {
+      "pattern": "(?i)^(?:工作中)$"
+    },
+    "zh_TW": {
+      "pattern": "(?i)^(?:工作中)$"
+    },
+    "en_US": {
+      "pattern": "(?i)^(?:Working)$"
+    },
+    "ja_JP": {
+      "pattern": "(?i)^(?:作業中)$"
+    },
+    "ko_KR": {
+      "pattern": "(?i)^(?:작업중)$"
+    },
+    "es_ES": {
+      "pattern": "(?i)^(?:Trabajando)$"
+    }
+  },
+  "ready": {
+    "zh_CN": {
+      "pattern": "(?i)^(?:待收取)$"
+    },
+    "zh_TW": {
+      "pattern": "(?i)^(?:待收取)$"
+    },
+    "en_US": {
+      "pattern": "(?i)^(?:Ready)$"
+    },
+    "ja_JP": {
+      "pattern": "(?i)^(?:受取待ち)$"
+    },
+    "ko_KR": {
+      "pattern": "(?i)^(?:수령대기)$"
+    },
+    "es_ES": {
+      "pattern": "(?i)^(?:Listo)$"
+    }
+  },
+  "crafted": {
+    "zh_CN": {
+      "pattern": "(?i)^(?:制作完成|製作完成)[!！]?$"
+    },
+    "zh_TW": {
+      "pattern": "(?i)^(?:製作完成)[!！]?$"
+    },
+    "en_US": {
+      "pattern": "(?i)^(?:Complete|Completed|Done)[!！]?$"
+    },
+    "ja_JP": {
+      "pattern": "(?i)^(?:生産完了|製作完了|完成)[!！]?$"
+    },
+    "ko_KR": {
+      "pattern": "(?i)^(?:제작완료|완료)[!！]?$"
+    },
+    "es_ES": {
+      "pattern": "(?i)^(?:Completado|Listo)[!！]?$"
+    }
+  },
+  "product_salt": {
+    "zh_CN": {
+      "pattern": "(?i)(?:盐|鹽)"
+    },
+    "zh_TW": {
+      "pattern": "(?i)(?:鹽)"
+    },
+    "en_US": {
+      "pattern": "(?i)(?:salt)"
+    },
+    "ja_JP": {
+      "pattern": "(?i)(?:塩)"
+    },
+    "ko_KR": {
+      "pattern": "(?i)(?:소금)"
+    },
+    "es_ES": {
+      "pattern": "(?i)(?:sal)"
+    }
+  },
+  "product_wheat_flour": {
+    "zh_CN": {
+      "pattern": "(?i)(?:金麦面粉|金麥麵粉)"
+    },
+    "zh_TW": {
+      "pattern": "(?i)(?:金麥麵粉)"
+    },
+    "en_US": {
+      "pattern": "(?i)(?:(?:gold(?:en)?)?wheatflour)"
+    },
+    "ja_JP": {
+      "pattern": "(?i)(?:金麦粉|金小麦粉)"
+    },
+    "ko_KR": {
+      "pattern": "(?i)(?:금밀가루)"
+    },
+    "es_ES": {
+      "pattern": "(?i)(?:harinadetrigo)"
+    }
+  },
+  "product_moon_potato": {
+    "zh_CN": {
+      "pattern": "(?i)(?:新月薯泥)"
+    },
+    "zh_TW": {
+      "pattern": "(?i)(?:新月薯泥)"
+    },
+    "en_US": {
+      "pattern": "(?i)(?:crescentpotatomash|moonpotatomash|potatomash)"
+    },
+    "ja_JP": {
+      "pattern": "イモペースト"
+    },
+    "ko_KR": {
+      "pattern": "(?i)(?:초승달감자)"
+    },
+    "es_ES": {
+      "pattern": "(?i)(?:purédepatatamedialuna)"
+    }
+  },
+  "product_wolf_pepper": {
+    "zh_CN": {
+      "pattern": "(?i)(?:狼椒粉)"
+    },
+    "zh_TW": {
+      "pattern": "(?i)(?:狼椒粉)"
+    },
+    "en_US": {
+      "pattern": "(?i)(?:wolfpepperpowder|wolfpepper)"
+    },
+    "ja_JP": {
+      "pattern": "レッチルフの粉"
+    },
+    "ko_KR": {
+      "pattern": "(?i)(?:늑대후추)"
+    },
+    "es_ES": {
+      "pattern": "(?i)(?:pimientadelobo)"
+    }
+  },
+  "product_tomato_sauce": {
+    "zh_CN": {
+      "pattern": "(?i)(?:红茄酱|紅茄醬)"
+    },
+    "zh_TW": {
+      "pattern": "(?i)(?:紅茄醬)"
+    },
+    "en_US": {
+      "pattern": "(?i)(?:tomatosauce|tomatopaste)"
+    },
+    "ja_JP": {
+      "pattern": "潤いトマトソ(?:ース|[.]{2,})"
+    },
+    "ko_KR": {
+      "pattern": "(?i)(?:토마토소스)"
+    },
+    "es_ES": {
+      "pattern": "(?i)(?:salsadetomate)"
+    }
+  },
+  "product_corn_flour": {
+    "zh_CN": {
+      "pattern": "(?i)(?:玉米粉)"
+    },
+    "zh_TW": {
+      "pattern": "(?i)(?:玉米粉)"
+    },
+    "en_US": {
+      "pattern": "(?i)(?:cornflour|cornmeal)"
+    },
+    "ja_JP": {
+      "pattern": "コーンミール"
+    },
+    "ko_KR": {
+      "pattern": "(?i)(?:옥수수가루)"
+    },
+    "es_ES": {
+      "pattern": "(?i)(?:harinademaíz)"
+    }
+  },
+  "product_pie_flour": {
+    "zh_CN": {
+      "pattern": "(?i)(?:派派粉)"
+    },
+    "zh_TW": {
+      "pattern": "(?i)(?:派派粉)"
+    },
+    "en_US": {
+      "pattern": "(?i)(?:pieflour|paiflour)"
+    },
+    "ja_JP": {
+      "pattern": "ペペパウダー"
+    },
+    "ko_KR": {
+      "pattern": "파이가루"
+    },
+    "es_ES": {
+      "pattern": "(?i)(?:harinadetarta)"
+    }
+  }
+}

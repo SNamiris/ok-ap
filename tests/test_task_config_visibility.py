@@ -12,6 +12,8 @@
 import unittest
 from unittest import mock
 
+from src.tasks.onetime.run_patrol_task import RunPatrolTask
+from src.tasks.onetime.run_route_task import RunRouteTask
 from src.tasks.test.test_interaction_task import TestInteractionTask
 from src.tasks.test.test_screenshot_task import TestScreenshotTask
 from src.tasks.test.test_teleport_task import TestTeleportTask
@@ -132,6 +134,13 @@ class TestHiddenConfigKeys(unittest.TestCase):
         task.config = dict(task.default_config)
         self.assertEqual(task.config.get("_校准稳定帧数", 5), 5)
         self.assertEqual(task.config.get("_检测间隔(秒)", 0.08), 0.08)
+
+
+class TestScheduleTaskVisibility(unittest.TestCase):
+    def test_route_and_patrol_are_available_for_scheduling(self):
+        for task_class in (RunRouteTask, RunPatrolTask):
+            with self.subTest(task=task_class.__name__):
+                self.assertTrue(build_task(task_class).support_schedule_task)
 
 
 if __name__ == "__main__":

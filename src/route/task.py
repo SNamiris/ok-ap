@@ -7,9 +7,8 @@ from dataclasses import dataclass, field
 from threading import Event
 from typing import Protocol, cast
 
-from ok import TaskDisabledException, og
+from ok import TaskDisabledException
 from ok.core.events import EventSignal, communicate
-from ok.device.capture_methods.bitblt import ForegroundBitBltCaptureMethod
 
 from src.core.base_game_task import BaseGameTask
 from src.core.base_mixin.map_mixin import MapUnavailableError
@@ -142,22 +141,10 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
 
     @contextmanager
     def _watch_frames(self, instance, control):
-        # Foreground BitBlt captures the desktop, including our own OCR annotations.
-        # A stale map-title box can otherwise be read as a second map and send Esc on the HUD.
-        app = og.app
-        overlay = getattr(app, "overlay_window", None)
-        hide_boxes = (
-            app is not None
-            and overlay is not None
-            and isinstance(self.executor.method, ForegroundBitBltCaptureMethod)
-            and app.ok_config.get("use_overlay", False)
-        )
         self._control = control
         self.scheduler = instance
         self._next_inspection = 0.0
         try:
-            if hide_boxes:
-                overlay.set_boxes_enabled(False)
             yield
         except RoutePause as exc:
             self.executor.pause()
@@ -166,8 +153,6 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
         finally:
             self.scheduler = None
             self._control = None
-            if hide_boxes and app is not None and getattr(app, "overlay_window", None) is overlay:
-                overlay.set_boxes_enabled(app.ok_config.get("use_overlay", False))
 
     def create_route(self, name, type_id, store=route_store, *, control=None):
         with self.watching(type_id, control=control):

@@ -21,7 +21,7 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/core/base_mixin/framework_override_mixin.py` | 用"同名覆写 + `super()`"扩展框架方法（不复制框架代码） |
 | `src/core/detector/` | **识别层**：把四类识别源（模板 / YOLO / OCR / 按钮）归一成统一判据 `Hit` / `Detector`，供 Action 生命周期编排使用 |
 | `src/core/config_migration.py` | 配置键迁移工具（改键名时使用，防丢用户配置） |
-| `src/core/game_window.py` | 定位游戏窗口，手动截图时恢复窗口、确认前台焦点并获取新帧 |
+| `src/core/game_window.py` | 定位游戏窗口，手动截图前后核对捕获目标，仅在子会话内处理截图焦点 |
 | `src/core/user_data.py` | 角色模板、战斗方案、路线及其调度配置、路线方案、账号覆盖、按键映射和日常汇总的持久化路径 |
 | `src/core/local_meta.py` | 路线与战斗方案共用的静态名称读取、临时 Python 包加载和清理 |
 | `src/char/` | 角色身份、专属动作 `BaseChar.do_perform()` 和切入条件 |
@@ -31,7 +31,7 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/data/map_images.py` | 下载社区彩色地图、检查地形对齐并缓存，供巡游编辑器、报告和工坊封面使用 |
 | `src/image/combat_hud.py`、`src/image/element_marks.py` | 战斗与技能 HUD、首领架势状态、全队元素印记计数 |
 | `src/data/char_templates.py` | 本机角色头像与绑定索引 |
-| `src/interaction/` | 窗口与键鼠：`GameInteraction`、`CloudInteraction`、`GameChildSessionInteraction`、`child_session_agent`（子会话独立 Agent 入口：单 STA 线程 WGC 捕获、无边框 1080p 窗口贴合、前台保活与 `SendInput` 相对鼠标）、`ChildSessionLogonGuard`（子会话登录启动项防护）、`Mouse`、`ScreenPosition`。各输入后端与自动冲刺共用 `key_mapping.py`，任务传入原始键名，由发送端映射一次 |
+| `src/interaction/` | 窗口与键鼠：`GameInteraction`、`CloudInteraction`、`GameChildSessionInteraction`、`child_session_agent`（子会话独立 Agent 入口：单 STA 线程 WGC 捕获、无边框 1080p 窗口贴合、前台保活与 `SendInput` 相对鼠标）、`ChildSessionLogonGuard`（子会话登录防护：Run/RunOnce 策略、StartupApproved 启动目录与 Run/Run32、UWP 启动项、含隐藏项的登录/会话切换计划任务以及 MuMu/UU 远程服务暂避与崩溃恢复）、`Mouse`、`ScreenPosition`。各输入后端与自动冲刺共用 `key_mapping.py`，任务传入原始键名，由发送端映射一次 |
 | `src/image/` | 图像算法：`rotated_template`（旋转模板匹配）、`stability`（图像指纹）、`frame_processes`、`hsv_config`、`button_detector`（固定 Box 按钮检测，无 OCR）、`glow_target_detector`（可射击光圈，HSV+圆弧拟合）、`treasure_band_detector`（开锁颜色带，HSV+连通域）、`rhythm_detector`（音游音符及长条头尾）、`jenga_detector`（祖赞卡之梯的悬挂图腾与塔顶） |
 | `src/yolo/` | YOLO 模型注册（`models.py`）与 OpenVINO 推理 |
 | `src/tasks/onetime/` | 一次性任务 |
@@ -59,9 +59,35 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 ## 页面导航与加载
 
 脚本拉起游戏后会先校验首帧和分辨率，再等待 `page_login`。
-使用 `ForegroundBitBlt` 时，
-启动流程在每次取帧前确认游戏在前台，失焦时恢复游戏窗口。取帧期间失焦会丢弃该帧并重试。
-WGC 等支持后台截图的方式可以在窗口被遮挡时识别登录页。窗口最小化时，启动流程会先恢复窗口。
+`src/patches/start_login_page_patch.py` 在等待期间检查资源更新弹窗。只有确认按钮和
+弹窗正文同时匹配才点击。游戏已经打开时，也会检查设备校验的首帧是否有此弹窗。
+确认后持续等待登录页出现，下载和校验不占用任务导航时间，用户可以随时取消启动。
+同一弹窗仍在时，至少间隔 5 秒才重试确认。
+
+本机启动检查、后台识别和手动截图都允许窗口被遮挡，不会为了截图激活或恢复游戏。请保持窗口未最小化。
+子会话和云游戏沿用各自的捕获与输入方式。
+
+本机键鼠输入由 `src/interaction/game_interaction.py` 和
+`src/interaction/mouse.py` 检查前台窗口。
+普通输入需要时恢复并激活游戏，已在前台时无需等待切换。真实点击还会核对光标位置和该位置所属窗口。
+拖拽使用左键并移动系统光标。失焦时中断后续拖拽，仍允许释放已经按下的键和鼠标按钮。
+路线、音游等调用 `send_key_down(..., activate=False)` 或被动转向时
+只核对焦点，失焦返回 `False`。
+输入恢复最小化窗口时会关闭该窗口原有的 WGC 会话，下次取帧重新建立。框架仍可能因最小化暂停任务。
+
+本机仅提供 `WGC` 和 `BitBlt_RenderFull`，默认优先 WGC。`src/config.py` 在框架筛选后端前安装
+`src/patches/window_capture_patch.py`，升级 ok-script 时需复核两个入口。
+
+- Windows 构建号 19041 至 20347 可使用带系统边框的 WGC。启动和连接都会检查捕获接口，连接时仍由框架验证首帧。更新的系统沿用框架的无边框支持判断。
+- `BitBlt_RenderFull` 让 `PrintWindow` 直接绘制到内存位图，
+  按框架提供的窗口坐标裁出客户区。调用失败时丢弃本帧，避免误读遮挡窗口。
+  若日志显示拒绝访问（错误 5），请检查脚本与游戏的权限等级。
+
+2026-12-10 通过项目 MCP 在 Windows 10 19045、日服 1920×1080 上复测。用前台窗口完全覆盖游戏，
+交替调用手动截图和执行器取帧。两个后端各采集 24 帧，均识别到主界面，中央场景在相邻帧间均有变化，
+每次取帧前后的前台窗口保持不变。
+同一轮取帧耗时中位数分别为 WGC 12.45 ms、RenderFull 38.60 ms。
+普通权限下 WGC 也能取帧，RenderFull 对本次运行的游戏返回错误 5，程序拒绝该帧。
 
 首次进入主界面时，导航等待主界面连续可见 1.5 秒，避免在每日登录弹窗出现前提前操作。
 两次取帧间隔达到 1.5 秒时重新计时，防止漏掉两帧之间的弹窗。
@@ -111,6 +137,11 @@ view = self.open_region_map(101000)  # 保持弗利斯城邦的区域地图打�
 `teleport_to(area_id, waypoint)` 接受区域内的传送点整数 ID 或目录中的完整名称，调用方可用
 `src.data.game_map.map_catalog()[area_id].waypoints` 枚举。进入家园经主界面 H 和确认框，家园内的四个目的地通过实体路牌交互。
 普通跨图传送经 M、右下角世界地图、区域入口、目标详情卡与传送按钮。脚本会在加载后重新测量玩家位置，核对目标场景和出生点。
+
+拖图时，脚本记录传送点到可点击区域的最短距离。
+距离比上次记录缩短至少 8 像素（按 1080p 等比换算）时，重新计算 18 秒的等待时间。
+来回拖动或持续丢失地形定位不会延长等待。单次定位最多用 90 秒，暂停时间不计。
+若依次更换拖动起点并缩放后地图仍未移动，脚本会提前报错。
 
 调试版任务列表中的「传送测试」提供按地图分组的「目标传送点」菜单。
 选定点位后运行，任务日志会显示实际到达的地图、X/Z 和朝向。
@@ -363,7 +394,7 @@ META = {"name": "到点等待", "scheduler": WaitScheduler}
 `src/route/task.py` 负责路线编辑和整条执行。新建时从小地图确认起始传送点，
 必要时用区域地图定位。编辑器在执行器线程上录制和回放，
 通过事件传递取消与保存请求。录制从上一点直接开始，首段从起始传送点开始。
-开始和保存都用 `capture_manual_frame` 获取新帧。
+开始和保存都用 `capture_manual_frame` 获取新帧。录制时即使编辑器在前台也可读取本机游戏位置，只在游戏有焦点时采样移动键。回放在确认起点后按需激活游戏以发送输入。
 保存时的玩家坐标决定终点，录制与回放均无需选择奇波或点击地图追踪。
 
 `src/image/route_navigation.py` 使用区域底图配准小地图，读取世界 X/Z 和朝向。
@@ -414,7 +445,9 @@ META = {"name": "到点等待", "scheduler": WaitScheduler}
 回放会短暂后退抬高，再单独抬高后继续向前。每条受阻的边只做一次这个动作。
 小地图仍能定位、但连续 6 秒未能沿轨迹前进时，导航会报告受阻。
 
-刷闪从起始传送点出发，清完最后一点就返回。传送、导航或途径点动作遇到可恢复的异常时，调度器会记录原因、重置战斗状态，再次传送到起点，从第一段重跑当前路线。同一段连续失败也会重试。重跑要求游戏仍在前台且任务可继续执行。发现闪光时，任务会暂停并通知玩家。手动停止、执行器退出或游戏提示地图或传送点未解锁时，任务结束。
+刷闪从起始传送点出发，清完最后一点就返回。传送、导航或途径点动作遇到可恢复的异常时，调度器会记录原因、重置战斗状态，再次传送到起点，从第一段重跑当前子路线。
+起点传送连续失败 3 次后，调度器停止重试并抛出最后一次异常。成功返回起点后计数清零，同一路段连续受阻仍可重试。
+重跑要求游戏仍在前台且任务可继续执行。发现闪光时，任务会暂停并通知玩家。手动停止、执行器退出或游戏提示地图或传送点未解锁时，任务结束。
 
 刷闪和巡游共用 `src/image/kibo_hunt.py` 的闪光图标 CNN。它分别检查原帧小地图和缩放后的野外画面，
 返回 960×540 坐标系中的右耳位置。巡游据此换算地图坐标，刷闪在命中后暂停，由玩家接手捕捉。
@@ -491,7 +524,7 @@ ok-script 维护安装根目录的 `configs/`（任务参数和界面设置）�
 每个 `Combat` 独立持有队员实例。游戏内切换队伍后，下一次加载重新读取三个槽位和当前绑定。
 
 用户点击截图或使用截图快捷键时，在实际执行采集的线程调用 `capture_manual_frame(device_manager)`。
-它会先将当前连接的游戏窗口置前并读取新帧，取帧期间失焦会取消保存。框架连接面板、诊断工具和模板页的手动入口在
+它会请求新帧并复核连接和窗口句柄。本机窗口最小化、取帧失败或目标变化时取消保存。仅子会话需要激活并复核远端焦点。框架连接面板、诊断工具和模板页的手动入口在
 `src/patches/manual_screenshot_patch.py` 接入这一规则。任务自动识别和异常留图沿用当时的帧。
 
 ## 战斗状态与调度

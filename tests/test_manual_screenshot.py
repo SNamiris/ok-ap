@@ -10,11 +10,9 @@ import cv2
 import numpy as np
 from ok import og
 from ok.device.capture import CAPTURE_BUSY_WAIT
-from ok.device.capture_methods import hwnd_window as ok_hwnd_window
-from ok.device.capture_methods.hwnd_window import HwndWindow
 
+from src.config import config
 from src.core import game_window
-from src.interaction.mouse import active_and_send_mouse_delta
 from src.patches import manual_screenshot_patch as integration
 from src.tasks.test.test_screenshot_task import TestScreenshotTask
 
@@ -22,77 +20,71 @@ from src.tasks.test.test_screenshot_task import TestScreenshotTask
 class TestManualScreenshot(unittest.TestCase):
     def setUp(self):
         self.front = 12
-        self.minimized = True
-        self.events = []
+        self.minimized = False
         self.pixels = np.full((32, 32, 3), 40, np.uint8)
-        self.window = HwndWindow.__new__(HwndWindow)
-        self.window.hwnd = self.window.top_hwnd = 73
-        self.window.hwnds = []
-        self.update_window_size = Mock()
-        self.window.do_update_window_size = self.update_window_size
-        self.method = Mock()
-        self.method.get_frame.side_effect = self.read_frame
-        self.device = SimpleNamespace(capture_method=self.method, hwnd_window=self.window, config={})
+        self.window = Mock(hwnd=73, top_hwnd=73)
+        self.method = Mock(hwnd_window=self.window)
+        self.method.get_frame.return_value = self.pixels
+        self.device = SimpleNamespace(capture_method=self.method, hwnd_window=self.window)
         self.enterContext(patch.object(game_window.win32gui, "GetForegroundWindow", side_effect=lambda: self.front))
-        self.enterContext(patch.object(game_window.win32gui, "IsWindow", side_effect=lambda hwnd: hwnd == 73))
-        self.enterContext(patch.object(game_window.win32gui, "IsWindowVisible", side_effect=lambda hwnd: hwnd == 73))
+        self.enterContext(patch.object(game_window.win32gui, "IsWindow", side_effect=lambda hwnd: hwnd in (73, 74)))
         self.enterContext(patch.object(game_window.win32gui, "IsIconic", side_effect=lambda _: self.minimized))
-        self.enterContext(patch.object(game_window.win32gui, "ShowWindow", side_effect=self.restore))
-        self.enterContext(patch.object(game_window.win32gui, "BringWindowToTop"))
-        self.enterContext(patch.object(game_window.win32gui, "SetWindowPos"))
-        self.enterContext(patch.object(ok_hwnd_window.win32api, "keybd_event"))
-        self.activate = self.enterContext(
-            patch.object(game_window.win32gui, "SetForegroundWindow", side_effect=self.set_foreground)
-        )
-        self.fallback = self.enterContext(patch.object(game_window, "active_and_send_mouse_delta", return_value=False))
+        self.show = self.enterContext(patch.object(game_window.win32gui, "ShowWindow"))
+        self.activate = self.enterContext(patch.object(game_window.win32gui, "SetForegroundWindow"))
 
-    def restore(self, hwnd, mode):
-        self.assertEqual(mode, 9)  # SW_RESTORE
+    def tearDown(self):
+        self.window.bring_to_front.assert_not_called()
+        self.show.assert_not_called()
+        self.activate.assert_not_called()
+
+    def test_only_window_capture_backends_are_configured(self):
+        self.assertEqual(config["windows"]["capture_method"], ["WGC", "BitBlt_RenderFull"])
+
+    def test_background_capture_accepts_focus_changes_and_requests_each_frame(self):
+        def capture(*, busy_wait):
+            self.assertEqual(busy_wait, CAPTURE_BUSY_WAIT)
+            self.front = 73 if self.front == 12 else 12
+            return self.pixels.copy()
+
+        self.method.get_frame.side_effect = capture
+        first = game_window.capture_manual_frame(self.device)
+        second = game_window.capture_manual_frame(self.device)
+        self.assertIsNot(first, second)
+        self.assertEqual(self.front, 12)
+
+    def test_minimized_or_missing_window_is_not_restored_or_read(self):
+        self.minimized = True
+        with self.assertRaises(game_window.ManualCaptureError):
+            game_window.capture_manual_frame(self.device)
         self.minimized = False
-        self.events.append("restore")
+        self.window.hwnd = 0
+        with self.assertRaises(game_window.ManualCaptureError):
+            game_window.capture_manual_frame(self.device)
+        self.method.get_frame.assert_not_called()
 
-    def set_foreground(self, hwnd):
-        self.front = hwnd
-        self.events.append("foreground")
+    def test_rejects_frame_if_target_changes_or_is_minimized(self):
+        for field in ("capture_method", "hwnd_window", "method_window", "hwnd", "minimized"):
+            with self.subTest(field=field):
 
-    def read_frame(self, *, busy_wait):
-        self.assertEqual(busy_wait, CAPTURE_BUSY_WAIT)
-        self.assertEqual(self.front, 73)
-        self.assertFalse(self.minimized)
-        self.events.append("capture")
-        return self.pixels
+                def change(**kwargs):
+                    if field == "hwnd":
+                        self.window.hwnd = 74
+                    elif field == "method_window":
+                        self.method.hwnd_window = Mock()
+                    elif field == "minimized":
+                        self.minimized = True
+                    else:
+                        setattr(self.device, field, Mock())
+                    return self.pixels
 
-    def test_minimized_and_already_foreground(self):
-        for _ in range(2):
-            self.assertIs(game_window.capture_manual_frame(self.device), self.pixels)
-        self.assertEqual(self.events, ["restore", "foreground", "capture", "capture"])
-        self.update_window_size.assert_called_once()
-
-    def test_minimized_window_without_cached_handle_recovers_before_read(self):
-        self.window.hwnd = self.window.top_hwnd = 0
-        self.window.exe_names, self.window.hwnd_class = ["game.exe"], "UnityWndClass"
-        self.device.config["selected_hwnd"] = 73
-        self.fallback.side_effect = lambda *a, **kw: self.restore(73, 9)
-        self.update_window_size.side_effect = lambda: setattr(self.window, "hwnd", 73)
-        with (
-            patch.object(self.window, "bring_to_front", return_value=False),
-            patch.object(game_window, "find_game_hwnd", return_value=73) as find,
-            patch.object(game_window.time, "sleep", side_effect=lambda _: self.set_foreground(73)),
-        ):
-            self.assertIs(game_window.capture_manual_frame(self.device), self.pixels)
-        find.assert_called_once_with({"exe": ["game.exe"], "hwnd_class": "UnityWndClass"}, timeout=0, preferred_hwnd=73)
-        self.assertEqual(self.events, ["restore", "foreground", "capture"])
-
-    def test_focus_fallback_preserves_the_size_of_a_visible_window(self):
-        self.minimized = False
-        self.fallback.side_effect = active_and_send_mouse_delta
-        with (
-            patch.object(self.window, "bring_to_front", return_value=False),
-            patch.object(game_window.win32gui, "IsWindowVisible", return_value=True),
-            patch.object(game_window.win32gui, "ShowWindow") as show,
-        ):
-            self.assertIs(game_window.capture_manual_frame(self.device), self.pixels)
-        show.assert_called_once_with(73, 5)  # SW_SHOW preserves a maximized game.
+                self.method.get_frame.side_effect = change
+                with self.assertRaises(game_window.ManualCaptureError):
+                    game_window.capture_manual_frame(self.device)
+                self.device.capture_method = self.method
+                self.device.hwnd_window = self.window
+                self.method.hwnd_window = self.window
+                self.window.hwnd = 73
+                self.minimized = False
 
     def test_lookup_prefers_the_selected_game_window_and_filters_other_processes(self):
         def enumerate_windows(callback, data):
@@ -114,23 +106,6 @@ class TestManualScreenshot(unittest.TestCase):
             settings = {"exe": "game.exe", "hwnd_class": "UnityWndClass"}
             self.assertEqual(game_window.find_game_hwnd(settings, timeout=0, preferred_hwnd=73), 73)
             self.assertEqual(game_window.find_game_hwnd(settings, timeout=0, preferred_hwnd=99), 12)
-
-    def test_focus_refused_and_focus_lost_during_capture(self):
-        self.activate.side_effect = None  # Windows receives the request but leaves another window in front.
-        with self.assertRaisesRegex(game_window.ManualCaptureError, "无法将游戏窗口置于前台"):
-            game_window.capture_manual_frame(self.device)
-        self.method.get_frame.assert_not_called()
-        self.fallback.assert_called_once_with(73, only_activate=True)
-        self.front = 73
-
-        def lose_focus(**kwargs):
-            frame = self.read_frame(**kwargs)
-            self.front = 12
-            return frame
-
-        self.method.get_frame.side_effect = lose_focus
-        with self.assertRaisesRegex(game_window.ManualCaptureError, "失去焦点"):
-            game_window.capture_manual_frame(self.device)
 
     def test_screenshot_task_saves_only_the_fresh_frame(self):
         task = Mock(config={}, executor=SimpleNamespace(device_manager=self.device))
@@ -196,7 +171,8 @@ class TestManualScreenshot(unittest.TestCase):
             self.assertEqual(self.front, 12)
             submit.call_args.args[1]()  # Run the queued OCR job after the button handler has returned.
         self.assertEqual(task.ocr.call_count, 2)
-        self.assertEqual(self.events.count("foreground"), 4)
+        self.assertEqual(self.front, 12)
+        self.assertEqual(self.method.get_frame.call_count, 4)
 
         self.device.hwnd_window = None
         with patch.object(integration, "alert_error") as alert:

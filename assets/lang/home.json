@@ -2,30 +2,6 @@
     "little_bobo": {
         "zh_CN": {"pattern": "小份波波饼$"}
     },
-    "seed_shop": {
-        "zh_CN": {"pattern": "^\\s*栗栗花小铺\\s*$"}
-    },
-    "seed_product": {
-        "zh_CN": {"pattern": "种子"}
-    },
-    "seed_shop_batch": {
-        "zh_CN": {"pattern": "^\\s*批量购买\\s*$"}
-    },
-    "seed_shop_buy_all": {
-        "zh_CN": {"pattern": "^\\s*全部购买\\s*$"}
-    },
-    "seed_shop_batch_on": {
-        "zh_CN": {"pattern": "^\\s*开启\\s*$"}
-    },
-    "seed_shop_batch_off": {
-        "zh_CN": {"pattern": "^\\s*关闭\\s*$"}
-    },
-    "seed_shop_stock": {
-        "zh_CN": {"pattern": "^\\s*(?:本日|永久)限购\\s*[：:]?\\s*[0-9０-９]+\\s*$"}
-    },
-    "seed_shop_sold_out": {
-        "zh_CN": {"pattern": "^\\s*(?:已)?售罄\\s*$"}
-    },
     "egg_hatch_name": {
         "zh_CN": {"pattern": "^[\\s]*(?:(?:普通|稀有)的(?:恩赞|丰壤)|健康的恩赞)奇波蛋[\\s]*$"}
     },

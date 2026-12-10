@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 from src.core.user_data import REPORTS_DIR
 from src.data.game_map import map_catalog
 from src.gui.patrol_map import PatrolMap
-from src.gui.route_tab import ImportSubroutesDialog, MergeRoutesDialog, return_to_editor, start_single_route
+from src.gui.route_tab import ImportSubroutesDialog, MergeRoutesDialog, start_single_route
 from src.patrol.store import PatrolPoint, PatrolSubroute, departures, patrol_store
 from src.tasks.onetime.run_patrol_task import RunPatrolTask
 
@@ -786,7 +786,6 @@ class PatrolTab(CustomTab):
             self._append(point)
             self.canvas.fit()
         self._buttons()
-        return_to_editor(self)
 
     def _run(self):
         task = self.task

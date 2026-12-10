@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from src.core.account_override_mixin import AccountOverrideMixin
 from src.core.base_game_task import BaseGameTask
-from src.core.base_mixin.map_mixin import MapUnavailableError
 from src.core.detector.ocr_detector import OcrDetector
 from src.core.detector.template_detector import TemplateDetector
 from src.data.feature_list import FeatureList
@@ -11,19 +10,13 @@ from src.icons import Icons
 from src.image.frame_processes import local_contrast_map
 from src.tasks.daily.daily_feature import DailyFeature
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
-from src.tasks.onetime.home_seed_shop import purchase_seed_cart
 
 
 class HomeDailyTask(BaseGameTask):
-    """收菜，以及可选的孵化桩处理和种子采购。"""
+    """收菜，以及可选的孵化桩处理。"""
 
     _HATCH_STATION_CONFIG = "自动孵化桩"
     _HATCH_EGGS_CONFIG = "孵蛋"
-    _SEED_SHOP_CONFIG = "前往家园种子商店"
-    _SEED_SHOP_SIGN = (0.27, 0.30, 0.91, 0.55)
-    _SEED_SHOP_INTERACT = (0.615, 0.502, 0.77, 0.55)
-    _SEED_SHOP_TITLE = (0.169, 0.129, 0.30, 0.20)
-    _SEED_SHOP_PRODUCTS = (0.046, 0.234, 0.417, 0.286)
 
     # ── 子任务参数（供 DailyFeature 接入日常时复用） ──
     # 账号覆盖存储挂的任务名；参数配置文件即 configs/<sub_task_config_name>.json，
@@ -36,13 +29,11 @@ class HomeDailyTask(BaseGameTask):
     sub_task_default_config: dict = {
         _HATCH_STATION_CONFIG: True,
         _HATCH_EGGS_CONFIG: False,
-        _SEED_SHOP_CONFIG: False,
     }
     # 与 sub_task_default_config 同键的说明文案
     sub_task_config_description: dict = {
         _HATCH_STATION_CONFIG: "进入孵化桩并领取已孵化的奇波。",
         _HATCH_EGGS_CONFIG: "领取后孵化符合条件的奇波蛋。",
-        _SEED_SHOP_CONFIG: "按 H 前往家园，购买全部可购种子，确认售罄后留存截图。",
     }
     # 运行时由 DailyFeature 注入：宿主的账号覆盖查询 fn(config_name) -> dict。
     # 独立运行时为 None，参数直接读自身配置。
@@ -199,95 +190,6 @@ class HomeDailyTask(BaseGameTask):
             self.click(self.box_of_screen(0.8375, 0.8667, 0.8630, 0.9157))
             self.sleep(0.2)
 
-    def _seed_shop_labels(self, frame, key, region):
-        return self.ocr(*region, frame=frame, match=self.lang.home.matchers_for_all_locales(key))
-
-    def _approach_seed_shop(self) -> bool:
-        # The home arrival faces the road. Walk up it briefly, then steer toward the NPC's nameplate.
-        forward_steps = 0
-        movement_steps = 0
-        prompt_since = None
-        for frame in self.loop(9, raise_if_time_out=False):
-            if frame is None or not self._map_hud(frame):
-                prompt_since = None
-                continue
-            if self._seed_shop_labels(frame, "seed_shop", self._SEED_SHOP_INTERACT):
-                now = self.active_time()
-                if prompt_since is None:
-                    prompt_since = now
-                elif now - prompt_since >= 0.2:
-                    return True
-                continue
-
-            prompt_since = None
-            if movement_steps >= 10 or not self._map_text(frame, "leave_home", self._HOME_HUD_HINT):
-                continue
-            signs = self._seed_shop_labels(frame, "seed_shop", self._SEED_SHOP_SIGN)
-            if len(signs) != 1:
-                continue
-            x, y = signs[0].center()
-            height, width = frame.shape[:2]
-            if forward_steps < 2 and y / height < 0.43:
-                key, duration = "w", 0.35
-                forward_steps += 1
-            elif x / width > 0.55:
-                key, duration = "d", 0.24
-            elif x / width < 0.45:
-                key, duration = "a", 0.24
-            else:
-                key, duration = "w", 0.24
-            self.send_key(key, down_time=duration, after_sleep=0.12)
-            movement_steps += 1
-        return False
-
-    def _open_seed_shop(self) -> bool:
-        try:
-            self._enter_home_scene(reset_spawn=True)
-        except MapUnavailableError as exc:
-            self.log_warning(str(exc))
-            return False
-        return self._interact_seed_shop()
-
-    def _interact_seed_shop(self) -> bool:
-        if not self._approach_seed_shop():
-            self.log_warning("未找到栗栗花小铺的交互选项")
-            return False
-
-        # The recording shows the shop action in the first row, above the separate talk action.
-        self.send_key("f", down_time=0.08)
-        for frame in self.loop(8, raise_if_time_out=False):
-            if (
-                frame is not None
-                and self._seed_shop_labels(frame, "seed_shop", self._SEED_SHOP_TITLE)
-                and len(self._seed_shop_labels(frame, "seed_product", self._SEED_SHOP_PRODUCTS)) >= 2
-            ):
-                return True
-        self.log_warning("未确认栗栗花小铺的种子商品列表")
-        return False
-
-    def _close_seed_shop(self) -> bool:
-        for frame in self.loop(3, raise_if_time_out=False):
-            if frame is None:
-                continue
-            if self._map_hud(frame):
-                return True
-            if self._seed_shop_labels(frame, "seed_shop", self._SEED_SHOP_TITLE):
-                self.send_key("esc", down_time=0.08, after_sleep=0.45)
-        return False
-
-    def _reopen_seed_shop(self) -> bool:
-        return self._close_seed_shop() and self._interact_seed_shop()
-
-    def _buy_home_seeds(self) -> bool:
-        evidence = purchase_seed_cart(self, reopen_shop=self._reopen_seed_shop) if self._open_seed_shop() else []
-        for page, frame in enumerate(evidence, 1):
-            self.screenshot(f"home_seed_sold_out_{page}", frame=frame)
-        if evidence:
-            self.log_info(self.tr("种子已全部售罄"))
-
-        self._close_seed_shop()
-        return bool(evidence)
-
     def run_home_daily(self):
         """家园每日完整流程，独立运行与被日常执行共用。"""
         # 收菜
@@ -306,10 +208,6 @@ class HomeDailyTask(BaseGameTask):
         # self.feed()
 
         self.ui_ensure(page_main)
-        if self._sub_task_cfg(self._SEED_SHOP_CONFIG):
-            bought = self._buy_home_seeds()
-            self.ui_ensure(page_main)
-            return bought
 
     def run(self):
         return self.run_home_daily()

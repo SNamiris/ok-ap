@@ -258,6 +258,10 @@ class BaseChar:
     def get_switch_priority(self, current_char: BaseChar | None = None) -> int:
         return SwitchPriority.NORMAL
 
+    def should_stay_on_field(self) -> bool:
+        """本轮行动结束后是否应继续留场，不主动切换给其他队友。"""
+        return False
+
     def wait_switch(self) -> bool:
         """返回 True 表示当前暂缓向该角色发送切入按键。"""
         return False

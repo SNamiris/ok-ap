@@ -14,13 +14,14 @@ import atexit
 import json
 import math
 import os
+import struct
 import time
 import winreg
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from functools import wraps
 from threading import Lock, RLock, Timer
-from typing import Any
+from typing import Any, cast
 
 from ok import Logger, og
 from ok.device.interaction_methods.base import BaseInteraction
@@ -313,6 +314,15 @@ class GameChildSessionInteraction(ChildSessionInteraction):
 
 
 _EXPLORER_POLICIES_KEY = r"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer"
+_STARTUP_APPROVED_BASE = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved"
+_STARTUP_APPROVED_FOLDER_KEY = rf"{_STARTUP_APPROVED_BASE}\StartupFolder"
+_STARTUP_APPROVED_RUN_KEY = rf"{_STARTUP_APPROVED_BASE}\Run"
+_STARTUP_APPROVED_RUN32_KEY = rf"{_STARTUP_APPROVED_BASE}\Run32"
+_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+_RUN32_KEY = r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"
+_UWP_STARTUP_ROOT = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData"
+_UWP_PROTECTED_PREFIXES = ("microsoft.windows.", "microsoftwindows.")
+
 _ROOT_NAMES = {
     winreg.HKEY_CURRENT_USER: "HKCU",
     winreg.HKEY_LOCAL_MACHINE: "HKLM",
@@ -326,14 +336,31 @@ _GUARD_REGISTRY_ENTRIES: tuple[tuple[int, str], ...] = (
     (winreg.HKEY_LOCAL_MACHINE, "DisableCurrentUserRunOnce"),
     (winreg.HKEY_LOCAL_MACHINE, "DisableLocalMachineRunOnce"),
 )
+_TASK_ENUM_HIDDEN = 1
 _TASK_TRIGGER_LOGON = 9
+_TASK_TRIGGER_SESSION_STATE_CHANGE = 11
+_GUARDED_TASK_TRIGGERS = (_TASK_TRIGGER_LOGON, _TASK_TRIGGER_SESSION_STATE_CHANGE)
 _PROTECTED_TASK_PREFIXES = ("\\microsoft\\",)
 _PROTECTED_TASK_NAMES = ("okscript_",)
 
-DEFAULT_LOGON_REGISTRY_TIMEOUT = 90.0
-DEFAULT_LOGON_TASK_TIMEOUT = 45.0
-POST_LOGIN_REGISTRY_HOLD = 45.0
-POST_LOGIN_TASK_HOLD = 5.0
+# NetEase MuMu Remote / UU Remote (GameViewer) services host session-1 backends that
+# listen for WTS_SESSION_LOGON and immediately send ClosePlayer to host MuMu emulators
+# whenever a child session signs in.
+_GUARDED_SERVICE_NAMES: tuple[str, ...] = ("MuMuRemoteService", "GameViewerService")
+_GUARDED_SERVICE_BACKENDS: dict[str, str] = {
+    "mumuremoteservice": "mumuremotebackend.exe",
+    "gameviewerservice": "gameviewerserver.exe",
+}
+_GUARDED_SERVICE_PROCESS_NAMES: frozenset[str] = frozenset(_GUARDED_SERVICE_BACKENDS.values())
+_SERVICE_STOP_TIMEOUT = 6.0
+_SERVICE_BACKEND_EXIT_TIMEOUT = 2.0
+_SERVICE_ERROR_ALREADY_RUNNING = 1056
+_SERVICE_ERROR_NOT_ACTIVE = 1062
+
+DEFAULT_LOGON_REGISTRY_TIMEOUT = 120.0
+DEFAULT_LOGON_TASK_TIMEOUT = 90.0
+POST_LOGIN_REGISTRY_HOLD = 60.0
+POST_LOGIN_TASK_HOLD = 20.0
 
 
 def _logon_guard_state_path() -> str:
@@ -341,8 +368,16 @@ def _logon_guard_state_path() -> str:
     return os.path.join(base, "ok-script", "child_session", "startup_guard_state.json")
 
 
-def _write_guard_state(path: str, registry: list[tuple[int, str, int | None]], tasks: list[str]) -> None:
-    if not registry and not tasks:
+def _write_guard_state(
+    path: str,
+    registry: Sequence[tuple[int, str, int | None]],
+    tasks: Sequence[str],
+    *,
+    startup_approved: Sequence[tuple[int, str, str, bytes | None]] = (),
+    uwp_startup: Sequence[tuple[str, int]] = (),
+    services: Sequence[str] = (),
+) -> None:
+    if not registry and not tasks and not startup_approved and not uwp_startup and not services:
         with suppress(OSError):
             os.remove(path)
         return
@@ -353,7 +388,19 @@ def _write_guard_state(path: str, registry: list[tuple[int, str, int | None]], t
             for root, name, previous in registry
             if root in _ROOT_NAMES
         ],
+        "startup_approved": [
+            {
+                "root": _ROOT_NAMES[root],
+                "subkey": subkey,
+                "name": name,
+                "previous": previous.hex() if previous is not None else None,
+            }
+            for root, subkey, name, previous in startup_approved
+            if root in _ROOT_NAMES
+        ],
+        "uwp_startup": [{"subkey": subkey, "previous": int(previous)} for subkey, previous in uwp_startup],
         "tasks": list(tasks),
+        "services": list(services),
     }
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -365,7 +412,7 @@ def _write_guard_state(path: str, registry: list[tuple[int, str, int | None]], t
         logger.debug(f"could not persist logon guard state: {exc}")
 
 
-def _restore_registry_entries(entries: list[tuple[int, str, int | None]]) -> None:
+def _restore_registry_entries(entries: Sequence[tuple[int, str, int | None]]) -> None:
     for root, value_name, previous in entries:
         try:
             with winreg.OpenKey(root, _EXPLORER_POLICIES_KEY, 0, winreg.KEY_SET_VALUE) as key:
@@ -374,6 +421,177 @@ def _restore_registry_entries(entries: list[tuple[int, str, int | None]]) -> Non
                         winreg.DeleteValue(key, value_name)
                 else:
                     winreg.SetValueEx(key, value_name, 0, winreg.REG_DWORD, int(previous))
+        except OSError:
+            pass
+
+
+def _make_startup_approved_disabled_blob() -> bytes:
+    """Build Task Manager's 12-byte disabled StartupApproved REG_BINARY blob (0x03 + UTC FILETIME)."""
+    filetime = int((time.time() + 11644473600) * 10_000_000)
+    return struct.pack("<IQ", 3, max(0, filetime))
+
+
+def _is_startup_approved_disabled(data: object) -> bool:
+    return isinstance(data, (bytes, bytearray)) and len(data) >= 1 and bool(data[0] & 1)
+
+
+def _resolve_startup_folders() -> tuple[str | None, str | None]:
+    user_folder: str | None = None
+    common_folder: str | None = None
+    try:
+        from win32com.shell import shell, shellcon
+
+        user_folder = shell.SHGetFolderPath(0, shellcon.CSIDL_STARTUP, 0, 0)
+        common_folder = shell.SHGetFolderPath(0, shellcon.CSIDL_COMMON_STARTUP, 0, 0)
+    except Exception:
+        appdata = os.environ.get("APPDATA")
+        programdata = os.environ.get("PROGRAMDATA")
+        if appdata:
+            user_folder = os.path.join(appdata, r"Microsoft\Windows\Start Menu\Programs\Startup")
+        if programdata:
+            common_folder = os.path.join(programdata, r"Microsoft\Windows\Start Menu\Programs\Startup")
+    return user_folder, common_folder
+
+
+def _list_startup_folder_items(folder: str | None) -> list[str]:
+    if not folder or not os.path.isdir(folder):
+        return []
+    items: list[str] = []
+    try:
+        for name in os.listdir(folder):
+            if name.lower() == "desktop.ini":
+                continue
+            if os.path.isfile(os.path.join(folder, name)):
+                items.append(name)
+    except OSError:
+        return []
+    return items
+
+
+def _list_registry_value_names(root: int, subkey: str) -> list[str]:
+    names: list[str] = []
+    try:
+        with winreg.OpenKey(root, subkey, 0, winreg.KEY_READ) as key:
+            index = 0
+            while True:
+                try:
+                    name, _, _ = winreg.EnumValue(key, index)
+                    if name:
+                        names.append(str(name))
+                    index += 1
+                except OSError:
+                    break
+    except OSError:
+        return []
+    return names
+
+
+def _disable_startup_approved_value(
+    root: int, subkey: str, value_name: str, disabled_blob: bytes
+) -> tuple[int, str, str, bytes | None] | None:
+    try:
+        with winreg.CreateKeyEx(root, subkey, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as key:
+            try:
+                existing, _ = winreg.QueryValueEx(key, value_name)
+                if _is_startup_approved_disabled(existing):
+                    return None
+                if not isinstance(existing, (bytes, bytearray)):
+                    return None
+                previous: bytes | None = bytes(existing)
+            except FileNotFoundError:
+                previous = None
+            winreg.SetValueEx(key, value_name, 0, winreg.REG_BINARY, disabled_blob)
+            return (root, subkey, value_name, previous)
+    except OSError:
+        return None
+
+
+def _pause_startup_approved() -> list[tuple[int, str, str, bytes | None]]:
+    """Temporarily mark Startup-folder shortcuts and Run/Run32 items disabled in Explorer's StartupApproved."""
+    disabled_blob = _make_startup_approved_disabled_blob()
+    targets: list[tuple[int, str, str]] = []
+    user_folder, common_folder = _resolve_startup_folders()
+    for name in _list_startup_folder_items(user_folder):
+        targets.append((winreg.HKEY_CURRENT_USER, _STARTUP_APPROVED_FOLDER_KEY, name))
+    for name in _list_startup_folder_items(common_folder):
+        targets.append((winreg.HKEY_LOCAL_MACHINE, _STARTUP_APPROVED_FOLDER_KEY, name))
+        targets.append((winreg.HKEY_CURRENT_USER, _STARTUP_APPROVED_FOLDER_KEY, name))
+    for name in _list_registry_value_names(winreg.HKEY_CURRENT_USER, _RUN_KEY):
+        targets.append((winreg.HKEY_CURRENT_USER, _STARTUP_APPROVED_RUN_KEY, name))
+    for name in _list_registry_value_names(winreg.HKEY_LOCAL_MACHINE, _RUN_KEY):
+        targets.append((winreg.HKEY_LOCAL_MACHINE, _STARTUP_APPROVED_RUN_KEY, name))
+    for name in _list_registry_value_names(winreg.HKEY_LOCAL_MACHINE, _RUN32_KEY):
+        targets.append((winreg.HKEY_LOCAL_MACHINE, _STARTUP_APPROVED_RUN32_KEY, name))
+
+    saved: list[tuple[int, str, str, bytes | None]] = []
+    seen: set[tuple[int, str, str]] = set()
+    for root, subkey, name in targets:
+        dedup_key = (root, subkey.lower(), name.lower())
+        if dedup_key in seen:
+            continue
+        seen.add(dedup_key)
+        entry = _disable_startup_approved_value(root, subkey, name, disabled_blob)
+        if entry is not None:
+            saved.append(entry)
+    return saved
+
+
+def _restore_startup_approved(entries: Sequence[tuple[int, str, str, bytes | None]]) -> None:
+    for root, subkey, value_name, previous in entries:
+        try:
+            with winreg.OpenKey(root, subkey, 0, winreg.KEY_SET_VALUE) as key:
+                if previous is None:
+                    with suppress(FileNotFoundError):
+                        winreg.DeleteValue(key, value_name)
+                else:
+                    winreg.SetValueEx(key, value_name, 0, winreg.REG_BINARY, previous)
+        except OSError:
+            pass
+
+
+def _enum_subkey_names(root: int, subkey: str) -> list[str]:
+    names: list[str] = []
+    try:
+        with winreg.OpenKey(root, subkey, 0, winreg.KEY_READ) as key:
+            index = 0
+            while True:
+                try:
+                    names.append(winreg.EnumKey(key, index))
+                    index += 1
+                except OSError:
+                    break
+    except OSError:
+        return []
+    return names
+
+
+def _pause_uwp_startup_tasks() -> list[tuple[str, int]]:
+    """Temporarily disable user-enabled non-system MSIX/UWP StartupTasks (State 2 -> 1)."""
+    paused: list[tuple[str, int]] = []
+    for pkg in _enum_subkey_names(winreg.HKEY_CURRENT_USER, _UWP_STARTUP_ROOT):
+        if pkg.lower().startswith(_UWP_PROTECTED_PREFIXES):
+            continue
+        pkg_path = f"{_UWP_STARTUP_ROOT}\\{pkg}"
+        for task_id in _enum_subkey_names(winreg.HKEY_CURRENT_USER, pkg_path):
+            task_path = f"{pkg_path}\\{task_id}"
+            try:
+                with winreg.OpenKey(
+                    winreg.HKEY_CURRENT_USER, task_path, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE
+                ) as key:
+                    state, reg_type = winreg.QueryValueEx(key, "State")
+                    if reg_type == winreg.REG_DWORD and int(state) == 2:
+                        winreg.SetValueEx(key, "State", 0, winreg.REG_DWORD, 1)
+                        paused.append((task_path, 2))
+            except OSError:
+                continue
+    return paused
+
+
+def _restore_uwp_startup_tasks(entries: Sequence[tuple[str, int]]) -> None:
+    for subkey, previous in entries:
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, subkey, 0, winreg.KEY_SET_VALUE) as key:
+                winreg.SetValueEx(key, "State", 0, winreg.REG_DWORD, int(previous))
         except OSError:
             pass
 
@@ -415,7 +633,12 @@ def _pause_user_logon_tasks() -> list[str]:
         def walk(folder):
             if not _should_guard_task_folder(folder.Path):
                 return
-            for task in folder.GetTasks(0):
+            try:
+                folder_tasks = list(folder.GetTasks(_TASK_ENUM_HIDDEN))
+            except Exception as exc:
+                logger.warning(f"could not enumerate tasks in {getattr(folder, 'Path', '?')}: {exc}")
+                folder_tasks = []
+            for task in folder_tasks:
                 try:
                     if not task.Enabled:
                         continue
@@ -424,7 +647,7 @@ def _pause_user_logon_tasks() -> list[str]:
                         continue
                     triggers = task.Definition.Triggers
                     has_logon = any(
-                        getattr(trigger, "Type", None) == _TASK_TRIGGER_LOGON and getattr(trigger, "Enabled", False)
+                        getattr(trigger, "Type", None) in _GUARDED_TASK_TRIGGERS and getattr(trigger, "Enabled", False)
                         for trigger in triggers
                     )
                     if not has_logon:
@@ -432,8 +655,13 @@ def _pause_user_logon_tasks() -> list[str]:
                     task.Enabled = False
                     paused.append(str(task.Path))
                 except Exception as exc:
-                    logger.debug(f"skipping logon task guard for {getattr(task, 'Path', '?')}: {exc}")
-            for sub in folder.GetFolders(0):
+                    logger.warning(f"skipping logon task guard for {getattr(task, 'Path', '?')}: {exc}")
+            try:
+                subfolders = list(folder.GetFolders(0))
+            except Exception as exc:
+                logger.debug(f"could not enumerate task subfolders in {getattr(folder, 'Path', '?')}: {exc}")
+                subfolders = []
+            for sub in subfolders:
                 walk(sub)
 
         walk(service.GetFolder("\\"))
@@ -442,11 +670,11 @@ def _pause_user_logon_tasks() -> list[str]:
     try:
         return _run_with_task_scheduler(_collect_and_pause)
     except Exception as exc:
-        logger.debug(f"could not pause user logon scheduled tasks: {exc}")
+        logger.warning(f"could not pause user logon scheduled tasks: {exc}")
         return paused
 
 
-def _resume_scheduled_tasks(task_paths: list[str]) -> None:
+def _resume_scheduled_tasks(task_paths: Sequence[str]) -> None:
     if not task_paths:
         return
 
@@ -468,8 +696,265 @@ def _resume_scheduled_tasks(task_paths: list[str]) -> None:
         logger.warning(f"could not connect to Task Scheduler to restore tasks: {exc}")
 
 
+def _discover_conflicting_services() -> list[tuple[str, int]]:
+    """Return ``(service_name, pid)`` for running services whose backends close host MuMu on session logon."""
+    import psutil
+    import win32service
+
+    active_states = {
+        win32service.SERVICE_RUNNING,
+        win32service.SERVICE_START_PENDING,
+        win32service.SERVICE_CONTINUE_PENDING,
+    }
+    known_lower = {name.lower() for name in _GUARDED_SERVICE_NAMES}
+    scm = None
+    try:
+        scm = win32service.OpenSCManager(None, None, win32service.SC_MANAGER_ENUMERATE_SERVICE)
+        # pywin32's runtime EnumServicesStatusEx takes (scm, ServiceType, ServiceState, GroupName=None);
+        # types-pywin32 erroneously lists an extra InfoLevel parameter.
+        enum_services = cast(
+            Callable[[object, int, int], Sequence[Mapping[str, object]]],
+            win32service.EnumServicesStatusEx,
+        )
+        running = enum_services(scm, win32service.SERVICE_WIN32, win32service.SERVICE_ACTIVE)
+    except Exception as exc:
+        logger.debug(f"could not enumerate active services for logon guard: {exc}")
+        return []
+    finally:
+        if scm is not None:
+            with suppress(Exception):
+                win32service.CloseServiceHandle(scm)
+
+    pid_to_service: dict[int, str] = {}
+    name_to_entry: dict[str, tuple[str, int]] = {}
+    for svc in running:
+        if svc.get("CurrentState") not in active_states:
+            continue
+        svc_name = str(svc.get("ServiceName") or "")
+        raw_pid = svc.get("ProcessId")
+        svc_pid = int(raw_pid) if isinstance(raw_pid, int) else 0
+        if not svc_name:
+            continue
+        name_to_entry[svc_name.lower()] = (svc_name, svc_pid)
+        if svc_pid > 0:
+            pid_to_service[svc_pid] = svc_name
+
+    discovered: list[tuple[str, int]] = []
+    seen: set[str] = set()
+    for preferred in _GUARDED_SERVICE_NAMES:
+        entry = name_to_entry.get(preferred.lower())
+        if entry is not None:
+            discovered.append(entry)
+            seen.add(entry[0].lower())
+
+    for proc in psutil.process_iter(["pid", "ppid", "name"]):
+        try:
+            proc_name = (proc.info["name"] or "").lower()
+            if proc_name not in _GUARDED_SERVICE_PROCESS_NAMES:
+                continue
+            ppid = int(proc.info["ppid"] or 0)
+            owner_name = pid_to_service.get(ppid)
+            if owner_name and owner_name.lower() not in seen:
+                discovered.append((owner_name, ppid))
+                seen.add(owner_name.lower())
+        except Exception:
+            continue
+
+    # Also catch any known service that is running even if its service name case differs.
+    for low, entry in name_to_entry.items():
+        if low in known_lower and low not in seen:
+            discovered.append(entry)
+            seen.add(low)
+    return discovered
+
+
+def _wait_for_service_backends_exit(
+    stopped_service_pids: set[int],
+    expected_backend_names: set[str],
+    *,
+    timeout: float = _SERVICE_BACKEND_EXIT_TIMEOUT,
+) -> None:
+    """Wait until host-session MuMuRemoteBackend / GameViewerServer exit after their services stop."""
+    import psutil
+    from ok.child_session import win_api
+
+    if not stopped_service_pids and not expected_backend_names:
+        return
+    current_session = win_api.current_session_id()
+    deadline = time.monotonic() + max(0.0, float(timeout))
+    kill_threshold = time.monotonic() + min(1.0, max(0.0, float(timeout)) * 0.5)
+    while True:
+        lingering: list[object] = []
+        for proc in psutil.process_iter(["pid", "ppid", "name"]):
+            try:
+                name = (proc.info["name"] or "").lower()
+                if name not in _GUARDED_SERVICE_PROCESS_NAMES:
+                    continue
+                pid = int(proc.info["pid"])
+                ppid = int(proc.info["ppid"] or 0)
+                if ppid in stopped_service_pids or (
+                    name in expected_backend_names and win_api.process_session_id(pid) == current_session
+                ):
+                    lingering.append(proc)
+            except Exception:
+                continue
+        if not lingering:
+            return
+        now = time.monotonic()
+        if now >= kill_threshold:
+            for proc in lingering:
+                try:
+                    kill_fn = getattr(proc, "kill", None)
+                    if callable(kill_fn):
+                        kill_fn()
+                        logger.info(
+                            f"terminated lingering remote backend {getattr(proc, 'info', {}).get('name')} "
+                            f"pid={getattr(proc, 'info', {}).get('pid')}"
+                        )
+                except Exception:
+                    pass
+            kill_threshold = deadline + 1.0
+        if now >= deadline:
+            return
+        time.sleep(0.05)
+
+
+def _stop_conflicting_services(
+    on_service_stopped: Callable[[str], None] | None = None,
+    *,
+    stop_timeout: float = _SERVICE_STOP_TIMEOUT,
+    backend_exit_timeout: float = _SERVICE_BACKEND_EXIT_TIMEOUT,
+) -> list[str]:
+    """Temporarily stop running NetEase remote services before child-session logon."""
+    import win32service
+
+    targets = _discover_conflicting_services()
+    if not targets:
+        return []
+
+    stopped: list[str] = []
+    stopped_pids: set[int] = set()
+    expected_backends: set[str] = set()
+    pending = []
+    scm = None
+    try:
+        scm = win32service.OpenSCManager(None, None, win32service.SC_MANAGER_CONNECT)
+        for name, svc_pid in targets:
+            svc = None
+            try:
+                svc = win32service.OpenService(
+                    scm,
+                    name,
+                    win32service.SERVICE_QUERY_STATUS | win32service.SERVICE_STOP,
+                )
+                state = win32service.QueryServiceStatus(svc)[1]
+                if state == win32service.SERVICE_STOPPED:
+                    win32service.CloseServiceHandle(svc)
+                    continue
+                if state != win32service.SERVICE_STOP_PENDING:
+                    try:
+                        win32service.ControlService(svc, win32service.SERVICE_CONTROL_STOP)
+                    except Exception as exc:
+                        if getattr(exc, "winerror", None) == _SERVICE_ERROR_NOT_ACTIVE:
+                            win32service.CloseServiceHandle(svc)
+                            continue
+                        raise
+                stopped.append(name)
+                if svc_pid > 0:
+                    stopped_pids.add(svc_pid)
+                backend = _GUARDED_SERVICE_BACKENDS.get(name.lower())
+                if backend:
+                    expected_backends.add(backend)
+                if on_service_stopped is not None:
+                    on_service_stopped(name)
+                pending.append((name, svc))
+                svc = None
+            except Exception as exc:
+                logger.warning(f"could not stop conflicting service {name} before child-session logon: {exc}")
+                if svc is not None:
+                    with suppress(Exception):
+                        win32service.CloseServiceHandle(svc)
+
+        deadline = time.monotonic() + max(0.0, float(stop_timeout))
+        while pending and time.monotonic() < deadline:
+            still_pending = []
+            for name, svc in pending:
+                try:
+                    state = win32service.QueryServiceStatus(svc)[1]
+                    if state == win32service.SERVICE_STOPPED:
+                        win32service.CloseServiceHandle(svc)
+                    else:
+                        still_pending.append((name, svc))
+                except Exception:
+                    with suppress(Exception):
+                        win32service.CloseServiceHandle(svc)
+            pending = still_pending
+            if pending:
+                time.sleep(0.05)
+
+        if pending:
+            logger.warning(f"timed out waiting for conflicting services to stop: {[name for name, _ in pending]}")
+    except Exception as exc:
+        logger.warning(f"could not connect to SCM to guard conflicting services: {exc}")
+    finally:
+        for _, svc in pending:
+            with suppress(Exception):
+                win32service.CloseServiceHandle(svc)
+        if scm is not None:
+            with suppress(Exception):
+                win32service.CloseServiceHandle(scm)
+
+    if stopped:
+        _wait_for_service_backends_exit(stopped_pids, expected_backends, timeout=backend_exit_timeout)
+    return stopped
+
+
+def _start_services(service_names: Sequence[str], *, wait_stop_timeout: float = 3.0) -> None:
+    if not service_names:
+        return
+    import win32service
+
+    scm = None
+    try:
+        scm = win32service.OpenSCManager(None, None, win32service.SC_MANAGER_CONNECT)
+        for name in service_names:
+            svc = None
+            try:
+                svc = win32service.OpenService(
+                    scm,
+                    name,
+                    win32service.SERVICE_QUERY_STATUS | win32service.SERVICE_START,
+                )
+                state = win32service.QueryServiceStatus(svc)[1]
+                if state in (win32service.SERVICE_RUNNING, win32service.SERVICE_START_PENDING):
+                    continue
+                if state == win32service.SERVICE_STOP_PENDING:
+                    deadline = time.monotonic() + max(0.0, float(wait_stop_timeout))
+                    while state == win32service.SERVICE_STOP_PENDING and time.monotonic() < deadline:
+                        time.sleep(0.05)
+                        state = win32service.QueryServiceStatus(svc)[1]
+                if state == win32service.SERVICE_STOPPED:
+                    try:
+                        win32service.StartService(svc, None)
+                    except Exception as exc:
+                        if getattr(exc, "winerror", None) != _SERVICE_ERROR_ALREADY_RUNNING:
+                            raise
+            except Exception as exc:
+                logger.warning(f"could not restart guarded service {name}: {exc}")
+            finally:
+                if svc is not None:
+                    with suppress(Exception):
+                        win32service.CloseServiceHandle(svc)
+    except Exception as exc:
+        logger.warning(f"could not connect to SCM to restart guarded services: {exc}")
+    finally:
+        if scm is not None:
+            with suppress(Exception):
+                win32service.CloseServiceHandle(scm)
+
+
 def recover_stale_logon_guard(state_path: str | None = None) -> bool:
-    """Restore any registry policies or logon tasks left guarded by a crashed previous process."""
+    """Restore any policies, StartupApproved entries, UWP tasks, logon tasks, or services left guarded."""
     import psutil
 
     path = state_path or _logon_guard_state_path()
@@ -493,23 +978,61 @@ def recover_stale_logon_guard(state_path: str | None = None) -> bool:
         if root is not None and isinstance(name, str):
             prev = item.get("previous")
             reg_entries.append((root, name, int(prev) if prev is not None else None))
+
+    approved_entries: list[tuple[int, str, str, bytes | None]] = []
+    for item in state.get("startup_approved") or ():
+        root = _NAME_TO_ROOT.get(item.get("root"))
+        subkey = item.get("subkey")
+        name = item.get("name")
+        if root is not None and isinstance(subkey, str) and isinstance(name, str):
+            prev_hex = item.get("previous")
+            prev_bytes: bytes | None = None
+            if isinstance(prev_hex, str):
+                with suppress(ValueError):
+                    prev_bytes = bytes.fromhex(prev_hex)
+            approved_entries.append((root, subkey, name, prev_bytes))
+
+    uwp_entries: list[tuple[str, int]] = []
+    for item in state.get("uwp_startup") or ():
+        subkey = item.get("subkey")
+        prev = item.get("previous")
+        if isinstance(subkey, str) and prev is not None:
+            uwp_entries.append((subkey, int(prev)))
+
     tasks = [str(p) for p in (state.get("tasks") or ()) if p]
+    services = [str(s) for s in (state.get("services") or ()) if s]
+
+    if services:
+        _start_services(services)
     if tasks:
         _resume_scheduled_tasks(tasks)
+    if uwp_entries:
+        _restore_uwp_startup_tasks(uwp_entries)
+    if approved_entries:
+        _restore_startup_approved(approved_entries)
     if reg_entries:
         _restore_registry_entries(reg_entries)
     with suppress(OSError):
         os.remove(path)
-    logger.info(f"recovered stale child-session logon guard (registry={len(reg_entries)}, tasks={tasks})")
+    logger.info(
+        f"recovered stale child-session logon guard (registry={len(reg_entries)}, "
+        f"startup_approved={len(approved_entries)}, uwp_startup={len(uwp_entries)}, "
+        f"tasks={tasks}, services={services})"
+    )
     return True
 
 
 class ChildSessionLogonGuard:
-    """Two-stage logon guard blocking Run/RunOnce and user AtLogon tasks during child-session sign-in.
+    """Two-stage logon guard blocking startup apps and conflicting remote services during child-session sign-in.
 
-    Unlike ok-script's default 15s guard (which expires before Windows Explorer's ~20s delayed
-    startup finishes and does not cover Task Scheduler AtLogon tasks like Clash Verge), this
-    guard stays active through ``on_login_complete()`` + post-login hold windows and persists
+    Protects against:
+    - Host startup apps launching in the child session (e.g. Clash Verge popping up its host window)
+      across Policies\\Explorer Run/RunOnce, Explorer\\StartupApproved (StartupFolder + Run + Run32),
+      MSIX/UWP StartupTasks, and visible/hidden Task Scheduler Logon/SessionStateChange tasks.
+    - NetEase remote services (MuMuRemoteService / GameViewerService) whose session-1 backends
+      listen for WTS_SESSION_LOGON and immediately shut down host MuMu emulator instances.
+
+    Stays active through ``on_login_complete()`` + post-login hold windows and persists
     crash-recovery state so interrupted runs restore cleanly on next start.
     """
 
@@ -527,7 +1050,10 @@ class ChildSessionLogonGuard:
         self._post_login_registry_hold = max(0.0, float(post_login_registry_hold))
         self._post_login_task_hold = max(0.0, float(post_login_task_hold))
         self._saved_registry: list[tuple[int, str, int | None]] = []
+        self._saved_startup_approved: list[tuple[int, str, str, bytes | None]] = []
+        self._saved_uwp_startup: list[tuple[str, int]] = []
         self._paused_tasks: list[str] = []
+        self._stopped_services: list[str] = []
         self._restoring = False
         self._restored = False
         self._reg_timer: Timer | None = None
@@ -536,17 +1062,45 @@ class ChildSessionLogonGuard:
         recover_stale_logon_guard(self._state_path)
         for root, value_name in _GUARD_REGISTRY_ENTRIES:
             self._apply_registry(root, value_name)
+        self._saved_startup_approved = _pause_startup_approved()
+        self._saved_uwp_startup = _pause_uwp_startup_tasks()
         self._paused_tasks = _pause_user_logon_tasks()
-        _write_guard_state(self._state_path, self._saved_registry, self._paused_tasks)
+        self._persist_state_locked()
+
+        def _record_stopped_service(name: str) -> None:
+            with self._lock:
+                if name not in self._stopped_services:
+                    self._stopped_services.append(name)
+                    self._persist_state_locked()
+
+        stopped_services = _stop_conflicting_services(on_service_stopped=_record_stopped_service)
+        with self._lock:
+            for name in stopped_services:
+                if name not in self._stopped_services:
+                    self._stopped_services.append(name)
+            self._persist_state_locked()
 
         logger.info(
-            f"child session logon guard enabled: registry={len(self._saved_registry)}, tasks={self._paused_tasks}"
+            f"child session logon guard enabled: registry={len(self._saved_registry)}, "
+            f"startup_approved={len(self._saved_startup_approved)}, "
+            f"uwp_startup={len(self._saved_uwp_startup)}, "
+            f"tasks={self._paused_tasks}, services={self._stopped_services}"
         )
         atexit.register(self.restore)
-        if task_timeout > 0 and self._paused_tasks:
+        if task_timeout > 0 and (self._paused_tasks or self._stopped_services):
             self._schedule_task_restore(task_timeout)
         if timeout > 0:
             self._schedule_registry_restore(timeout)
+
+    def _persist_state_locked(self) -> None:
+        _write_guard_state(
+            self._state_path,
+            self._saved_registry,
+            self._paused_tasks,
+            startup_approved=self._saved_startup_approved,
+            uwp_startup=self._saved_uwp_startup,
+            services=self._stopped_services,
+        )
 
     def _apply_registry(self, root: int, value_name: str) -> None:
         try:
@@ -568,7 +1122,7 @@ class ChildSessionLogonGuard:
 
     def _schedule_task_restore(self, delay: float) -> None:
         with self._lock:
-            if self._restoring or self._restored or not self._paused_tasks:
+            if self._restoring or self._restored or not (self._paused_tasks or self._stopped_services):
                 return
             if self._task_timer is not None:
                 self._task_timer.cancel()
@@ -589,16 +1143,16 @@ class ChildSessionLogonGuard:
             timer.start()
 
     def on_login_complete(self) -> None:
-        """Shorten scheduled-task hold right after Windows logon and keep Run guard through Explorer delay."""
+        """Shorten task/service hold after Windows logon and keep Explorer startup guards through delayed startup."""
         with self._lock:
             if self._restoring or self._restored:
                 return
-            has_tasks = bool(self._paused_tasks)
+            has_stage1 = bool(self._paused_tasks or self._stopped_services)
         logger.info(
-            f"child session login complete: restoring tasks in {self._post_login_task_hold:.0f}s, "
-            f"registry in {self._post_login_registry_hold:.0f}s"
+            f"child session login complete: restoring tasks/services in {self._post_login_task_hold:.0f}s, "
+            f"startup policies in {self._post_login_registry_hold:.0f}s"
         )
-        if has_tasks:
+        if has_stage1:
             self._schedule_task_restore(self._post_login_task_hold)
         self._schedule_registry_restore(self._post_login_registry_hold)
 
@@ -607,16 +1161,24 @@ class ChildSessionLogonGuard:
             timer = self._task_timer
             self._task_timer = None
             tasks = list(self._paused_tasks)
+            services = list(self._stopped_services)
             self._paused_tasks.clear()
+            self._stopped_services.clear()
         if timer is not None:
             timer.cancel()
-        if not tasks:
+        if not tasks and not services:
             return
-        _resume_scheduled_tasks(tasks)
+        if services:
+            _start_services(services)
+        if tasks:
+            _resume_scheduled_tasks(tasks)
         with self._lock:
             if not self._restoring and not self._restored:
-                _write_guard_state(self._state_path, list(self._saved_registry), list(self._paused_tasks))
-        logger.info(f"child session logon guard restored scheduled tasks: {tasks}")
+                self._persist_state_locked()
+        if tasks:
+            logger.info(f"child session logon guard restored scheduled tasks: {tasks}")
+        if services:
+            logger.info(f"child session logon guard restarted services: {services}")
 
     def restore(self) -> None:
         with self._lock:
@@ -628,9 +1190,15 @@ class ChildSessionLogonGuard:
             self._reg_timer = None
             self._task_timer = None
             saved_reg = list(self._saved_registry)
+            saved_approved = list(self._saved_startup_approved)
+            saved_uwp = list(self._saved_uwp_startup)
             paused_tasks = list(self._paused_tasks)
+            stopped_services = list(self._stopped_services)
             self._saved_registry.clear()
+            self._saved_startup_approved.clear()
+            self._saved_uwp_startup.clear()
             self._paused_tasks.clear()
+            self._stopped_services.clear()
         try:
             if reg_timer is not None:
                 reg_timer.cancel()
@@ -638,9 +1206,18 @@ class ChildSessionLogonGuard:
                 task_timer.cancel()
             with suppress(Exception):
                 atexit.unregister(self.restore)
+            if stopped_services:
+                _start_services(stopped_services)
+                logger.info(f"child session logon guard restarted services: {stopped_services}")
             if paused_tasks:
                 _resume_scheduled_tasks(paused_tasks)
                 logger.info(f"child session logon guard restored scheduled tasks: {paused_tasks}")
+            if saved_uwp:
+                _restore_uwp_startup_tasks(saved_uwp)
+                logger.info(f"child session logon guard restored UWP startup tasks ({len(saved_uwp)})")
+            if saved_approved:
+                _restore_startup_approved(saved_approved)
+                logger.info(f"child session logon guard restored StartupApproved entries ({len(saved_approved)})")
             if saved_reg:
                 _restore_registry_entries(saved_reg)
                 logger.info(f"child session logon guard restored registry values ({len(saved_reg)})")

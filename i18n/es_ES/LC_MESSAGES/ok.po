@@ -131,15 +131,6 @@ msgstr "Abre las incubadoras y recoge los Kibo que hayan eclosionado."
 msgid "领取后孵化符合条件的奇波蛋。"
 msgstr "Después de recogerlos, incuba los huevos de Kibo que cumplan los requisitos."
 
-msgid "前往家园种子商店"
-msgstr "Ir a la tienda de semillas del hogar"
-
-msgid "按 H 前往家园，购买全部可购种子，确认售罄后留存截图。"
-msgstr "Pulsa H para ir al hogar, compra todas las semillas disponibles y guarda capturas cuando se agoten."
-
-msgid "种子已全部售罄"
-msgstr "Todas las semillas están agotadas"
-
 msgid "执行家园每日：收菜、做饭、喂饭"
 msgstr "Ejecutar el diario del hogar: cosechar, cocinar y alimentar"
 
@@ -1566,3 +1557,159 @@ msgstr "Subrutas"
 
 msgid "请先为每条子路线录制至少一个途径点。"
 msgstr "Graba primero al menos un punto de ruta para cada subruta."
+
+msgid "磨坊生产"
+msgstr "Producción del molino"
+
+msgid "在家园中枢的磨坊里按优先级自动生产。"
+msgstr "Produce en el molino del hogar según la prioridad."
+
+msgid "优先高品质食材"
+msgstr "Preferir ingredientes de alta calidad"
+
+msgid "配方原料可替换时，从左往右（低品质→高品质）挑哪一端。"
+msgstr "Qué extremo del selector (calidad baja → alta) usar."
+
+msgid "先执行家园每日收菜"
+msgstr "Recolectar el diario del hogar primero"
+
+msgid "开始生产前先跑一次「家园每日」的收菜，保证原料入账。"
+msgstr "Recolecta el diario del hogar antes de producir para contar los ingredientes."
+
+msgid "生产数量取最大"
+msgstr "Usar cantidad máxima"
+
+msgid "已排产"
+msgstr "En cola"
+
+msgid "生产·盐"
+msgstr "Producir: Sal"
+
+msgid "生产·金麦面粉"
+msgstr "Producir: Harina de trigo"
+
+msgid "生产·新月薯泥"
+msgstr "Producir: Puré de patata"
+
+msgid "生产·狼椒粉"
+msgstr "Producir: Pimienta de lobo"
+
+msgid "生产·红茄酱"
+msgstr "Producir: Salsa de tomate"
+
+msgid "生产·玉米粉"
+msgstr "Producir: Harina de maíz"
+
+msgid "生产·派派粉"
+msgstr "Producir: Harina de tarta"
+
+msgid "要在磨坊里生产的产物；按下面的先后顺序排队，原料不够的自动跳过。"
+msgstr "Productos a fabricar en el molino, en este orden; se omiten los que no tienen material."
+
+msgid "循环执行"
+msgstr "Bucle"
+
+msgid "循环间隔(秒)"
+msgstr "Intervalo (s)"
+
+msgid "灰卡用相对亮度判定"
+msgstr "Tarjeta gris: brillo relativo"
+
+msgid "点「MAX」按现有原料尽量排满；关闭时每次只排 1 个（同一种产物可能占多格），方便把多种产物都排上去。"
+msgstr "MAX llena cada hueco con el material disponible; apagado, 1 unidad por tanda (un mismo producto puede ocupar varios huecos)."
+
+msgid "排满 4 个队列后不结束，等队列空出位置再排下一轮（每轮从下一个产物开始试，顺序会轮转）；没有可排产物且队列已空时自动结束，其余情况一直运行到手动停止。"
+msgstr "Tras llenar los cuatro huecos sigue reponiendo (cada ronda empieza por el producto siguiente, así que el orden rota); se detiene solo cuando no hay nada que producir y la cola está vacía."
+
+msgid "默认按绝对亮度判灰卡（1080p SDR 实测）。开 HDR 或显卡色彩增强时勾上，改成与同帧其它卡片比亮度：只有明显更暗才算灰卡；同帧其它产物卡片不足 2 张时不判灰卡。"
+msgstr "Desactivado usa un umbral absoluto de brillo (medido en 1080p SDR). Actívalo con HDR o mejora de color de la GPU para comparar con las demás tarjetas del mismo fotograma: solo es gris si es claramente más oscura. Con menos de dos tarjetas de otros productos no se evalúa."
+
+msgid "两轮之间等多久；0 表示自动等队列空出位置（推荐），填正数就固定等这么多秒。"
+msgstr "Espera entre rondas; 0 espera automáticamente un hueco libre (recomendado), un valor positivo espera siempre esos segundos."
+
+msgid "未在建筑管理中找到磨坊，请确认磨坊建在「生产建筑」里"
+msgstr "No se encontró el molino; comprueba que sea un edificio de producción."
+
+msgid "磨坊操作未确认，请检查游戏画面和生产队列。"
+msgstr "No se pudo confirmar la acción del molino. Revisa la pantalla del juego y la cola de producción."
+
+msgid "无法确认磨坊配方或原料数量（{product}）。"
+msgstr "No se pudo verificar la receta del molino o la cantidad de ingredientes ({product})."
+
+msgid "自动买种子"
+msgstr "Comprar semillas"
+
+msgid "自动进家园，按每日剩余限额批量购买勾选的种子。已在家园时会先退出再进入。"
+msgstr "Entra en tu hogar y compra en un solo pedido las semillas seleccionadas hasta el límite diario restante. Si ya estás en casa, saldrás y volverás a entrar."
+
+msgid "金麦种子"
+msgstr "Semillas de trigo dorado"
+
+msgid "新月薯种子"
+msgstr "Semillas de patata de luna creciente"
+
+msgid "丰盈玉米种子"
+msgstr "Semillas de maíz abundante"
+
+msgid "脆心红萝种子"
+msgstr "Semillas de zanahoria crujiente"
+
+msgid "红茄种子"
+msgstr "Semillas de tomate"
+
+msgid "糖心包菜种子"
+msgstr "Semillas de col dulce"
+
+msgid "狼椒种子"
+msgstr "Semillas de chile lobo"
+
+msgid "水灵瓜种子"
+msgstr "Semillas de sandía jugosa"
+
+msgid "金沙南瓜种子"
+msgstr "Semillas de calabaza dorada"
+
+msgid "派派种子"
+msgstr "Semillas de fruta Pai"
+
+msgid "月麻种子"
+msgstr "Semillas de lino lunar"
+
+msgid "云棉种子"
+msgstr "Semillas de algodón de nube"
+
+msgid "点击失败，已停止购买。"
+msgstr "Error al hacer clic. Se ha detenido la compra."
+
+msgid "无法确认进出家园的提示。"
+msgstr "No se pudo identificar el aviso para entrar en el hogar o salir de él."
+
+msgid "未找到栗栗花小铺的交互图标。"
+msgstr "No se encontró el icono para hablar con la vendedora de semillas."
+
+msgid "未能打开小铺或开启批量购买。"
+msgstr "No se pudo abrir la tienda o activar la compra múltiple."
+
+msgid "小铺已有待购买商品，请清空后重试。"
+msgstr "Ya hay productos seleccionados. Vacía la cesta y vuelve a intentarlo."
+
+msgid "无法核对商品或最大数量，已停止购买。"
+msgstr "No se pudo verificar el producto o la cantidad máxima. Se ha detenido la compra."
+
+msgid "结算前商品或数量发生变化，已取消付款。"
+msgstr "Los productos o las cantidades cambiaron antes del pago. Se ha cancelado el pago."
+
+msgid "已点击购买但未确认到账，请检查背包后再运行。"
+msgstr "Se pulsó Comprar, pero no se pudo confirmar la entrega. Revisa el inventario antes de volver a ejecutar la tarea."
+
+msgid "已购买种子"
+msgstr "Semillas compradas"
+
+msgid "请先勾选要购买的种子。"
+msgstr "Selecciona primero las semillas que quieres comprar."
+
+msgid "未找到可购买的种子"
+msgstr "Semillas no encontradas o no disponibles"
+
+msgid "进出家园后未检测到加载画面，已停止移动。"
+msgstr "No apareció la pantalla de carga al entrar o salir del hogar. Se ha detenido el movimiento."

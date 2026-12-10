@@ -115,30 +115,6 @@ class HomeModule(_LangModuleBaseT):
     little_bobo: re.Pattern[str]
     """小份波波饼$"""
 
-    seed_shop: re.Pattern[str]
-    """^\\s*栗栗花小铺\\s*$"""
-
-    seed_product: re.Pattern[str]
-    """种子"""
-
-    seed_shop_batch: re.Pattern[str]
-    """^\\s*批量购买\\s*$"""
-
-    seed_shop_buy_all: re.Pattern[str]
-    """^\\s*全部购买\\s*$"""
-
-    seed_shop_batch_on: re.Pattern[str]
-    """^\\s*开启\\s*$"""
-
-    seed_shop_batch_off: re.Pattern[str]
-    """^\\s*关闭\\s*$"""
-
-    seed_shop_stock: re.Pattern[str]
-    """^\\s*(?:本日|永久)限购\\s*[：:]?\\s*[0-9０-９]+\\s*$"""
-
-    seed_shop_sold_out: re.Pattern[str]
-    """^\\s*(?:已)?售罄\\s*$"""
-
     egg_hatch_name: re.Pattern[str]
     """^[\\s]*(?:(?:普通|稀有)的(?:恩赞|丰壤)|健康的恩赞)奇波蛋[\\s]*$"""
 
@@ -176,6 +152,40 @@ class HomeModule(_LangModuleBaseT):
     """孵化[桩柱]"""
 
 
+class HomeMillModule(_LangModuleBaseT):
+    """home_mill — OCR 语言节点（值取自 zh_CN）"""
+
+    working: re.Pattern[str]
+    """(?i)^(?:工作中)$"""
+
+    ready: re.Pattern[str]
+    """(?i)^(?:待收取)$"""
+
+    crafted: re.Pattern[str]
+    """(?i)^(?:制作完成|製作完成)[!！]?$"""
+
+    product_salt: re.Pattern[str]
+    """(?i)(?:盐|鹽)"""
+
+    product_wheat_flour: re.Pattern[str]
+    """(?i)(?:金麦面粉|金麥麵粉)"""
+
+    product_moon_potato: re.Pattern[str]
+    """(?i)(?:新月薯泥)"""
+
+    product_wolf_pepper: re.Pattern[str]
+    """(?i)(?:狼椒粉)"""
+
+    product_tomato_sauce: re.Pattern[str]
+    """(?i)(?:红茄酱|紅茄醬)"""
+
+    product_corn_flour: re.Pattern[str]
+    """(?i)(?:玉米粉)"""
+
+    product_pie_flour: re.Pattern[str]
+    """(?i)(?:派派粉)"""
+
+
 class HomeOrderModule(_LangModuleBaseT):
     """home_order — OCR 语言节点（值取自 zh_CN）"""
 
@@ -196,6 +206,13 @@ class HomeOrderModule(_LangModuleBaseT):
 
     queue_idle: re.Pattern[str]
     """(?i)^(?:空闲中?)$"""
+
+
+class LoginModule(_LangModuleBaseT):
+    """login — OCR 语言节点（值取自 zh_CN）"""
+
+    resource_update: re.Pattern[str]
+    """需要更新.*游戏资源|游戏资源.*需要更新"""
 
 
 class MapNamesModule(_LangModuleBaseT):
@@ -413,7 +430,9 @@ class _LangAccessorTyped:
     commission: CommissionModule
     example: ExampleModule
     home: HomeModule
+    home_mill: HomeMillModule
     home_order: HomeOrderModule
+    login: LoginModule
     map_names: MapNamesModule
     map_ui: MapUiModule
     resource_gathering: ResourceGatheringModule

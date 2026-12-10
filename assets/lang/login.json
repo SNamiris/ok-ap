@@ -1,0 +1,10 @@
+{
+    "resource_update": {
+        "zh_CN": {"pattern": "需要更新.*游戏资源|游戏资源.*需要更新"},
+        "zh_TW": {"pattern": "需要更新.*遊戲資源|遊戲資源.*需要更新"},
+        "en_US": {"pattern": "(?i)^(?=.*[0-9][kmgt])(?=.*(?:update|download)).*game(?:resources|data|assets)"},
+        "ja_JP": {"pattern": "(?i)^(?=.*[0-9][kmgt])(?=.*(?:更新|アップデート|ダウンロード)).*ゲーム(?:リソース|データ)"},
+        "ko_KR": {"pattern": "(?i)^(?=.*[0-9][kmgt])(?=.*(?:업데이트|다운로드)).*게임(?:리소스|데이터)"},
+        "es_ES": {"pattern": "(?i)^(?=.*[0-9][kmgt])(?=.*(?:actualiz|descarg)).*(?:recursos|datos)deljuego"}
+    }
+}

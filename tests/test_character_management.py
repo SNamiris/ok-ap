@@ -345,10 +345,11 @@ class TestCharacterManagement(unittest.TestCase):
             capture = Mock()
             capture.get_frame.return_value = self.frame
             device_manager.capture_method = capture
-            foreground = self.enterContext(patch("src.core.game_window.win32gui.GetForegroundWindow", return_value=12))
+            self.enterContext(patch("src.core.game_window.win32gui.GetForegroundWindow", return_value=12))
+            self.enterContext(patch("src.core.game_window.win32gui.IsWindow", return_value=True))
             self.enterContext(patch("src.core.game_window.win32gui.IsIconic", return_value=False))
             window = Mock(hwnd=73, top_hwnd=73)
-            window.bring_to_front.side_effect = lambda: setattr(foreground, "return_value", 73)
+            capture.hwnd_window = window
             device_manager.hwnd_window = window
             loop = QEventLoop()
             tab.capture_events.finished.connect(loop.quit)
@@ -356,13 +357,13 @@ class TestCharacterManagement(unittest.TestCase):
             QTimer.singleShot(5000, loop, loop.quit)
             loop.exec()
             capture.get_frame.assert_called_once()
-            window.bring_to_front.assert_called_once()
+            window.bring_to_front.assert_not_called()
             self.assertEqual(tab.table.rowCount(), 3)
             device_manager.hwnd_window = None
             tab.capture_button.click()
             QTimer.singleShot(5000, loop, loop.quit)
             loop.exec()
-            self.assertIn("最前面", tab.message.text())
+            self.assertEqual(tab.message.text(), translations.gettext("请先连接游戏窗口，再截图。"))
             self.assertEqual(tab.table.rowCount(), 3)
             capture.get_frame.assert_called_once()
             card = tab.cards[0]

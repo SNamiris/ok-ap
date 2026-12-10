@@ -347,6 +347,24 @@
       "file_name": "home_hatch_list.png",
       "width": 2560,
       "height": 1440
+    },
+    {
+      "id": 80,
+      "file_name": "seed_shop_interact.png",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": 81,
+      "file_name": "seed_shop_list.png",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": 82,
+      "file_name": "seed_shop_batch.png",
+      "width": 1920,
+      "height": 1080
     }
   ],
   "annotations": [
@@ -1324,6 +1342,214 @@
       ],
       "area": 14170,
       "iscrowd": 0
+    },
+    {
+      "id": 124,
+      "image_id": 80,
+      "category_id": 86,
+      "bbox": [
+        1154.0,
+        554.0,
+        33.0,
+        30.0
+      ],
+      "area": 990.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 138,
+      "image_id": 82,
+      "category_id": 100,
+      "bbox": [
+        99.0,
+        492.0,
+        34.0,
+        34.0
+      ],
+      "area": 1156.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 139,
+      "image_id": 82,
+      "category_id": 101,
+      "bbox": [
+        1672.0,
+        900.0,
+        31.0,
+        31.0
+      ],
+      "area": 961.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 140,
+      "image_id": 81,
+      "category_id": 87,
+      "bbox": [
+        390.0,
+        91.0,
+        113.0,
+        68.0
+      ],
+      "area": 7684.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 141,
+      "image_id": 81,
+      "category_id": 88,
+      "bbox": [
+        169.0,
+        358.0,
+        73.0,
+        38.0
+      ],
+      "area": 2774.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 142,
+      "image_id": 81,
+      "category_id": 89,
+      "bbox": [
+        348.0,
+        358.0,
+        73.0,
+        38.0
+      ],
+      "area": 2774.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 143,
+      "image_id": 81,
+      "category_id": 90,
+      "bbox": [
+        527.0,
+        358.0,
+        73.0,
+        38.0
+      ],
+      "area": 2774.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 144,
+      "image_id": 81,
+      "category_id": 91,
+      "bbox": [
+        706.0,
+        358.0,
+        73.0,
+        38.0
+      ],
+      "area": 2774.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 145,
+      "image_id": 81,
+      "category_id": 92,
+      "bbox": [
+        169.0,
+        592.0,
+        73.0,
+        38.0
+      ],
+      "area": 2774.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 146,
+      "image_id": 81,
+      "category_id": 93,
+      "bbox": [
+        348.0,
+        592.0,
+        73.0,
+        38.0
+      ],
+      "area": 2774.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 147,
+      "image_id": 81,
+      "category_id": 94,
+      "bbox": [
+        527.0,
+        592.0,
+        73.0,
+        38.0
+      ],
+      "area": 2774.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 148,
+      "image_id": 81,
+      "category_id": 95,
+      "bbox": [
+        706.0,
+        592.0,
+        73.0,
+        38.0
+      ],
+      "area": 2774.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 149,
+      "image_id": 81,
+      "category_id": 96,
+      "bbox": [
+        169.0,
+        827.0,
+        73.0,
+        38.0
+      ],
+      "area": 2774.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 150,
+      "image_id": 81,
+      "category_id": 97,
+      "bbox": [
+        348.0,
+        827.0,
+        73.0,
+        38.0
+      ],
+      "area": 2774.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 151,
+      "image_id": 81,
+      "category_id": 98,
+      "bbox": [
+        527.0,
+        827.0,
+        73.0,
+        38.0
+      ],
+      "area": 2774.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 152,
+      "image_id": 81,
+      "category_id": 99,
+      "bbox": [
+        706.0,
+        827.0,
+        73.0,
+        38.0
+      ],
+      "area": 2774.0,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -1695,6 +1921,86 @@
       "id": 85,
       "name": "home_building_workshop",
       "supercategory": "features"
+    },
+    {
+      "id": 86,
+      "name": "seed_shop_interact",
+      "supercategory": ""
+    },
+    {
+      "id": 87,
+      "name": "seed_shop_logo",
+      "supercategory": ""
+    },
+    {
+      "id": 88,
+      "name": "seed_shop_wheat",
+      "supercategory": ""
+    },
+    {
+      "id": 89,
+      "name": "seed_shop_potato",
+      "supercategory": ""
+    },
+    {
+      "id": 90,
+      "name": "seed_shop_corn",
+      "supercategory": ""
+    },
+    {
+      "id": 91,
+      "name": "seed_shop_carrot",
+      "supercategory": ""
+    },
+    {
+      "id": 92,
+      "name": "seed_shop_tomato",
+      "supercategory": ""
+    },
+    {
+      "id": 93,
+      "name": "seed_shop_cabbage",
+      "supercategory": ""
+    },
+    {
+      "id": 94,
+      "name": "seed_shop_pepper",
+      "supercategory": ""
+    },
+    {
+      "id": 95,
+      "name": "seed_shop_melon",
+      "supercategory": ""
+    },
+    {
+      "id": 96,
+      "name": "seed_shop_pumpkin",
+      "supercategory": ""
+    },
+    {
+      "id": 97,
+      "name": "seed_shop_pie",
+      "supercategory": ""
+    },
+    {
+      "id": 98,
+      "name": "seed_shop_flax",
+      "supercategory": ""
+    },
+    {
+      "id": 99,
+      "name": "seed_shop_cotton",
+      "supercategory": ""
+    },
+    {
+      "id": 100,
+      "name": "seed_shop_selected",
+      "supercategory": ""
+    },
+    {
+      "id": 101,
+      "name": "seed_shop_plus",
+      "supercategory": ""
     }
   ]
 }

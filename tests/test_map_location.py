@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 from ok import Box
 
+from src.core.base_game_task import BaseGameTask
 from src.core.base_mixin.map_mixin import (
     MapLocalizationError,
     MapLockedError,
@@ -109,7 +110,7 @@ class TestMapDecisions(unittest.TestCase):
                 task._return_map_hud.assert_called_once_with()
                 task._open_player_map.assert_not_called()
                 if prompt == "enter_home":
-                    task._wait_arrival_hud.assert_called_once_with(in_home=None)
+                    task._wait_arrival_hud.assert_called_once_with()
                     task.send_key.assert_called_once_with("h", down_time=0.09)
                     task.click.assert_called_once_with(sentinel.confirm, after_sleep=0.5)
                 else:
@@ -119,71 +120,6 @@ class TestMapDecisions(unittest.TestCase):
                         [call("h", down_time=0.09), call("esc", down_time=0.08, after_sleep=0.45)],
                     )
                     task.click.assert_not_called()
-
-    def test_reset_home_spawn_waits_for_world_before_entering_again(self):
-        task = Mock()
-        task.loop.side_effect = [[sentinel.leave], [sentinel.enter]]
-        task._map_text.side_effect = lambda frame, key, region: (
-            (frame, key) in {(sentinel.leave, "leave_home"), (sentinel.enter, "enter_home")}
-        )
-        task.ocr.side_effect = [[sentinel.leave_confirm], [sentinel.enter_confirm]]
-
-        MapMixin._enter_home_scene(task, reset_spawn=True)
-
-        actions = [action for action in task.mock_calls if action[0] in {"send_key", "click", "_wait_arrival_hud"}]
-        self.assertEqual(
-            actions,
-            [
-                call.send_key("h", down_time=0.09),
-                call.click(sentinel.leave_confirm, after_sleep=0.5),
-                call._wait_arrival_hud(in_home=False),
-                call.send_key("h", down_time=0.09),
-                call.click(sentinel.enter_confirm, after_sleep=0.5),
-                call._wait_arrival_hud(in_home=True),
-            ],
-        )
-
-    def test_reset_home_spawn_does_not_press_h_again_if_world_never_arrives(self):
-        task = Mock()
-        task.loop.return_value = [sentinel.leave]
-        task._map_text.side_effect = lambda frame, key, region: key == "leave_home"
-        task.ocr.return_value = [sentinel.confirm]
-        task._wait_arrival_hud.side_effect = MapUnavailableError("world HUD unavailable")
-
-        with self.assertRaises(MapUnavailableError):
-            MapMixin._enter_home_scene(task, reset_spawn=True)
-
-        task.send_key.assert_called_once_with("h", down_time=0.09)
-        task.click.assert_called_once_with(sentinel.confirm, after_sleep=0.5)
-        task._wait_arrival_hud.assert_called_once_with(in_home=False)
-
-    def test_reset_home_spawn_rejects_a_second_leave_dialog(self):
-        task = Mock()
-        task.loop.side_effect = [[sentinel.leave], [sentinel.leave_again]]
-        task._map_text.side_effect = lambda frame, key, region: key == "leave_home"
-        task.ocr.return_value = [sentinel.confirm]
-
-        with self.assertRaises(MapUnavailableError):
-            MapMixin._enter_home_scene(task, reset_spawn=True)
-
-        self.assertEqual(
-            task.send_key.call_args_list,
-            [call("h", down_time=0.09), call("h", down_time=0.09), call("esc", down_time=0.08, after_sleep=0.45)],
-        )
-        task.click.assert_called_once_with(sentinel.confirm, after_sleep=0.5)
-
-    def test_wait_for_world_hud_discards_home_and_loading_frames(self):
-        task = Mock(_HOME_HUD_HINT=MapMixin._HOME_HUD_HINT)
-        task.loop.return_value = [sentinel.home, sentinel.world, sentinel.loading, sentinel.world, sentinel.world]
-        task._map_hud.return_value = True
-        task.is_loading_screen.side_effect = lambda frame: frame is sentinel.loading
-        task._map_text.side_effect = lambda frame, key, region: frame is sentinel.home
-        task.active_time.side_effect = [0.0, 2.0, 3.1]
-
-        MapMixin._wait_arrival_hud(task, in_home=False)
-
-        self.assertEqual(task.active_time.call_count, 3)
-        self.assertEqual(task._map_text.call_count, 4)
 
     def test_capture_timeout_breaks_consecutive_position_observations(self):
         task = Mock()
@@ -199,8 +135,62 @@ class TestMapDecisions(unittest.TestCase):
         self.assertTrue(all(call.args[0] is frame for call in locate.call_args_list))
 
     @patch("src.core.base_mixin.map_mixin.locate_map_view")
+    def test_slow_pans_reach_white_mausoleum_after_thirty_seconds(self, locate):
+        area = map_catalog()[100000]
+        point = area.waypoint(1000017)
+        px, py = point.pixel
+        task = Mock()
+        task.loop = BaseGameTask.loop.__get__(task)
+        task.next_frame.return_value = SimpleNamespace(shape=(1080, 1920, 3))
+        task.active_time.side_effect = lambda: 2 * task._pan_map.call_count
+        locate.side_effect = [MapView(area, 1, px - x, py - 540, 50, 0.1) for x in range(4500, 1499, -200)]
+
+        self.assertEqual(MapMixin._reveal_waypoint(task, area, point), (1500, 540))
+        self.assertEqual(task._pan_map.call_count, 15)
+
+    @patch("src.core.base_mixin.map_mixin.locate_map_view")
+    def test_waypoint_visible_on_idle_deadline_is_still_accepted(self, locate):
+        area = map_catalog()[100000]
+        point = area.waypoint(1000017)
+        px, py = point.pixel
+        frame = SimpleNamespace(shape=(1080, 1920, 3))
+        task = Mock()
+        task.loop.return_value = [frame, None, frame]
+        task.active_time.side_effect = [0, 0, 17, 18]
+        locate.side_effect = [MapView(area, 1, px - x, py - 540, 50, 0.1) for x in (1800, 1300)]
+        self.assertEqual(MapMixin._reveal_waypoint(task, area, point), (1300, 540))
+        task._pan_map.assert_called_once()
+
+    @patch("src.core.base_mixin.map_mixin.locate_map_view")
+    def test_waypoint_pan_times_out_on_oscillation_or_lost_terrain_and_has_a_total_limit(self, locate):
+        area = map_catalog()[100000]
+        point = area.waypoint(1000017)
+        px, py = point.pixel
+        for scenario, limit in (("oscillation", 18), ("lost terrain", 18), ("slow progress", 90)):
+            with self.subTest(scenario=scenario):
+                task = Mock()
+                task.loop = BaseGameTask.loop.__get__(task)
+                task.next_frame.return_value = SimpleNamespace(shape=(1080, 1920, 3))
+                task.active_time.side_effect = lambda: task.next_frame.call_count
+
+                def view(frame, area):
+                    step = task.next_frame.call_count - 1
+                    if scenario == "lost terrain":
+                        return None
+                    x = 4000 + 200 * (step % 2) if scenario == "oscillation" else 4000 - 10 * step
+                    return MapView(area, 1, px - x, py - 540, 50, 0.1)
+
+                locate.side_effect = view
+                with self.assertRaisesRegex(MapUnavailableError, "1000017"):
+                    MapMixin._reveal_waypoint(task, area, point)
+                self.assertAlmostEqual(task.active_time(), limit, delta=1)
+                if scenario == "lost terrain":
+                    task._pan_map.assert_not_called()
+
+    @patch("src.core.base_mixin.map_mixin.locate_map_view")
     def test_blocked_pan_changes_origin_before_zoom_and_resets_after_motion(self, locate):
         task = Mock()
+        task.active_time.return_value = 0
         frame = SimpleNamespace(shape=(1080, 1920, 3))
         task.loop.return_value = [None] + [frame] * 5
         area = map_catalog()[100000]
@@ -231,6 +221,7 @@ class TestMapDecisions(unittest.TestCase):
         for zoom_works in (True, False):
             with self.subTest(zoom_works=zoom_works):
                 task = Mock()
+                task.active_time.return_value = 0
                 task.loop.return_value = [SimpleNamespace(shape=(1080, 1920, 3))] * 20
                 locate.side_effect = [blocked] * 4 + [visible if zoom_works else blocked]
                 if zoom_works:

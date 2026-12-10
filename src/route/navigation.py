@@ -15,7 +15,7 @@ import win32gui
 from ok import TaskDisabledException
 from ok.task.exceptions import CaptureBusyException
 
-from src.core.game_window import capture_manual_frame
+from src.core.game_window import capture_manual_frame, local_capture_hwnd
 from src.data.feature_list import FeatureList
 from src.data.game_map import map_catalog
 from src.image.combat_hud import battle_visible, on_foot_attack_visible
@@ -486,7 +486,8 @@ class RouteNavigationMixin(_RouteNavigationBase):
         recorder = RouteRecorder()
         last_fix = self.active_time()
         last_position = None
-        jump_down = bool(win32api.GetAsyncKeyState(key_mapping.recording_vk("space")) & 0x8000)
+        had_focus = self.hwnd.is_foreground()
+        jump_down = had_focus and bool(win32api.GetAsyncKeyState(key_mapping.recording_vk("space")) & 0x8000)
         landing = saving_since = None
         for _ in self.loop(time_out=math.inf, yield_frame=False):
             control.check()
@@ -505,9 +506,17 @@ class RouteNavigationMixin(_RouteNavigationBase):
                     continue
             # Sample input with the frame. OCR can finish after a short press ends.
             captured = self.active_time()
-            key = win32api.GetAsyncKeyState(key_mapping.recording_vk("space"))
-            descending = bool(win32api.GetAsyncKeyState(key_mapping.recording_vk("ctrl")) & 0x8000)
-            steering = any(win32api.GetAsyncKeyState(key_mapping.recording_vk(k)) & 0x8000 for k in "wasd")
+            # Background frames still carry position, but keys typed in the editor are not movement.
+            key = 0
+            descending = steering = False
+            focused = self.hwnd.is_foreground()
+            if focused:
+                key = win32api.GetAsyncKeyState(key_mapping.recording_vk("space"))
+                if not had_focus:
+                    key &= 0x8000  # Ignore the previous-press bit left by another window.
+                descending = bool(win32api.GetAsyncKeyState(key_mapping.recording_vk("ctrl")) & 0x8000)
+                steering = any(win32api.GetAsyncKeyState(key_mapping.recording_vk(k)) & 0x8000 for k in "wasd")
+            had_focus = focused
             position = locator.locate(frame, radius=42 if first else 24)
             if first and (position is None or not route.can_start(index, position)):
                 raise RouteNavigationError(self.tr("请前往所选路段的起点，并确认小地图地形可见。"))
@@ -551,30 +560,20 @@ class RouteNavigationMixin(_RouteNavigationBase):
             control.cancel.wait(0.045)
 
     def _recording_frame(self):
-        # The editor takes focus when Save is clicked. A foreground capture must never
-        # block the worker that handles that very click and restores the game window.
         if self.executor.exit_event.is_set():
             raise TaskDisabledException()
-        if is_child_session_window(self.hwnd):
-            remote_hwnd = child_session_window_id(self.hwnd)
-            if not remote_hwnd or not self.hwnd.is_foreground():
-                return None
-            try:
-                frame = self.executor.method.get_frame(busy_wait=0.06)
-            except CaptureBusyException:
-                return None
-            if frame is None or child_session_window_id(self.hwnd) != remote_hwnd:
-                return None
-            self._inspect_frame(frame)
-            return frame
-        window = self.hwnd.hwnd
-        if not window or win32gui.GetForegroundWindow() != window:
+        window = self.hwnd
+        method = self.executor.method
+        child = is_child_session_window(window)
+        window_id = child_session_window_id if child else local_capture_hwnd
+        hwnd = window_id(window)
+        if not hwnd or (child and not window.is_foreground()):
             return None
         try:
-            frame = self.executor.method.get_frame(busy_wait=0.06)
+            frame = method.get_frame(busy_wait=0.06)
         except CaptureBusyException:
             return None
-        if frame is None or win32gui.GetForegroundWindow() != window or self.hwnd.hwnd != window:
+        if frame is None or self.executor.method is not method or self.hwnd is not window or window_id(window) != hwnd:
             return None
         self._inspect_frame(frame)
         return frame
@@ -1158,6 +1157,11 @@ class RouteNavigationMixin(_RouteNavigationBase):
         if locator is None:
             target, origin = _segment_target(route, index)
             locator = self._position_at(target, origin)
+            # Editor playback needs keyboard focus only after validating the starting position.
+            if self._control and not self._can_drive():
+                self._control.check()
+                if not self.hwnd.bring_to_front() or not self._can_drive():
+                    raise RouteNavigationError(self.tr("游戏窗口已失去焦点。"))
         first = path[0]
         if not self._set_mounted(first.flying):
             raise RouteNavigationError(self.tr("未能确认骑乘状态。"))

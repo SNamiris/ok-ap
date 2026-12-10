@@ -51,10 +51,17 @@ class ShinyRouteCombat(Combat):
 
 class ShinyScheduler(DefaultScheduler):
     inspection_interval = 0.18
+    max_start_attempts = 3
 
     def __init__(self, task, route):
         super().__init__(task, route)
         self.combat = ShinyRouteCombat(task)
+        self._start_attempts = 0
+
+    def go_to_start(self, subroute: int = 0):
+        self._start_attempts += 1
+        super().go_to_start(subroute)
+        self._start_attempts = 0
 
     def has_target_lock(self, frame):
         return has_kibo_target_lock(frame)
@@ -64,6 +71,9 @@ class ShinyScheduler(DefaultScheduler):
 
     def _retry_route(self, exc, moving_segment, retried):
         if isinstance(exc, (MapLockedError, WaypointLockedError, CombatTeamError)) or not self.task._can_drive():
+            return False
+        if self._start_attempts >= self.max_start_attempts:
+            self.task.logger.error(f"Route start failed {self._start_attempts} times in a row, stopping retries: {exc}")
             return False
         self.combat.reset_combat_state("restarting shiny route")
         # A failed capture can also break task.sleep(), which inspects frames.

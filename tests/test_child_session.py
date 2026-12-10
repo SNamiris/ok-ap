@@ -29,7 +29,6 @@ from src.config import config as app_config
 from src.core import game_window
 from src.core.base_game_task import BaseGameTask
 from src.core.base_mixin import framework_override_mixin, map_mixin, runtime_mixin
-from src.gui import route_tab
 from src.interaction import child_session as cs
 from src.interaction import child_session_agent
 from src.interaction.key_mapping import key_mapping
@@ -163,16 +162,7 @@ class TestChildSessionConfig(unittest.TestCase):
             patch.object(window_tracker.HwndWindow, "bring_to_front", window_tracker.HwndWindow.bring_to_front)
         )
         stack.enter_context(patch.object(App, "do_show_main", App.do_show_main))
-        stack.enter_context(
-            patch.object(game_window, "foreground_capture_window", game_window.foreground_capture_window)
-        )
-        stack.callback(
-            lambda: (
-                delattr(route_tab.RouteTab, "_return_to_editor")
-                if hasattr(route_tab.RouteTab, "_return_to_editor")
-                else None
-            )
-        )
+        stack.enter_context(patch.object(game_window, "capture_window", game_window.capture_window))
         try:
             session = SimpleNamespace(
                 hwnd=1234,
@@ -866,7 +856,7 @@ class TestChildSessionCoreAndTasks(unittest.TestCase):
     def test_manual_capture_uses_child_session_only(self):
         frame = np.full((1080, 1920, 3), 7, dtype=np.uint8)
         window = _FakeChildWindow(remote_hwnd=321, exists=True, foreground=False, iconic=True)
-        method = SimpleNamespace(get_frame=lambda busy_wait=0: frame)
+        method = SimpleNamespace(hwnd_window=window, get_frame=lambda busy_wait=0: frame)
         device = SimpleNamespace(hwnd_window=window, capture_method=method, config={})
 
         with patch.object(game_window.win32gui, "GetForegroundWindow", side_effect=AssertionError("host win32 called")):
@@ -879,7 +869,7 @@ class TestChildSessionCoreAndTasks(unittest.TestCase):
             window._foreground = False
             return frame
 
-        device.capture_method = SimpleNamespace(get_frame=drop_focus)
+        device.capture_method = SimpleNamespace(hwnd_window=window, get_frame=drop_focus)
         with self.assertRaises(game_window.ManualCaptureError):
             game_window.capture_manual_frame(device)
 
@@ -982,16 +972,6 @@ class TestChildSessionCoreAndTasks(unittest.TestCase):
             self.assertIsNotNone(rec_frame)
             self.assertEqual(route_task.inspected, 1)
 
-        # route_tab.return_to_editor never steals host focus for child-session games.
-        fake_window = Mock()
-        fake_tab = SimpleNamespace(
-            window=lambda: fake_window,
-            isVisible=lambda: True,
-            executor=task.executor,
-        )
-        route_tab.return_to_editor(fake_tab)
-        fake_window.bring_to_front.assert_not_called()
-
         # AutoMinigameTask passes remote child-session window id to gameplay methods.
         minigame = cast(Any, object.__new__(AutoMinigameTask))
         minigame._executor = task.executor
@@ -1019,6 +999,7 @@ class TestChildSessionStartupPatches(unittest.TestCase):
         self.stack.enter_context(patch.object(ctrl_cls, "start_device", ctrl_cls.start_device))
         self.stack.enter_context(patch.object(ctrl_cls, "_wait_until_device_ready", ctrl_cls._wait_until_device_ready))
         self.stack.enter_context(patch.object(ctrl_cls, "check_device_error", ctrl_cls.check_device_error))
+        self.stack.enter_context(patch.object(ctrl_cls, "check_resolution", ctrl_cls.check_resolution))
         self.stack.enter_context(patch.object(ctrl_cls, "_do_start", ctrl_cls._do_start))
         self.stack.enter_context(patch.object(exec_cls, "_prepare_task_for_run", exec_cls._prepare_task_for_run))
         self.stack.enter_context(patch.object(exec_cls, "start", exec_cls.start))
@@ -1073,7 +1054,7 @@ class TestChildSessionStartupPatches(unittest.TestCase):
         self.stack.enter_context(patch.object(controller, "check_device_error", return_value=None))
         self.stack.enter_context(
             patch.object(
-                controller, "_wait_until_login_page", side_effect=lambda: (wait_login_calls.append(1), True)[1]
+                controller, "_wait_until_login_page", side_effect=lambda *a, **kw: (wait_login_calls.append(1), True)[1]
             )
         )
 
@@ -1112,25 +1093,32 @@ class TestChildSessionStartupPatches(unittest.TestCase):
         device = SimpleNamespace(hwnd_window=window, capture_method=method)
 
         with (
-            patch.object(start_login_page_patch, "foreground_capture_window") as mock_fg,
+            patch.object(start_login_page_patch, "capture_window") as mock_fg,
             start_login_page_patch._startup_capture(device) as yielded,
         ):
             self.assertIs(yielded, method)
         mock_fg.assert_not_called()
 
         window._iconic = True
-        with patch.object(start_login_page_patch, "foreground_capture_window") as mock_fg:
+        with patch.object(start_login_page_patch, "capture_window") as mock_fg:
             start_login_page_patch._startup_capture(device)
         mock_fg.assert_called_once_with(device, method)
 
 
 class TestChildSessionLogonGuard(unittest.TestCase):
-    def _make_fake_registry(self, initial: dict[tuple[int, str], int] | None = None):
-        store: dict[tuple[int, str], int] = dict(initial or {})
+    def _make_fake_registry(
+        self,
+        initial: dict[tuple[int, str, str], tuple[object, int]] | None = None,
+    ):
+        # Normalized lookup by (root, subkey.lower(), name.lower()) -> (orig_subkey, orig_name, value, vtype)
+        store: dict[tuple[int, str, str], tuple[str, str, object, int]] = {}
+        for (root, subkey, name), (value, vtype) in (initial or {}).items():
+            store[(root, subkey.lower(), name.lower())] = (subkey, name, value, vtype)
 
         class _FakeKey:
-            def __init__(self, root: int):
+            def __init__(self, root: int, subkey: str):
                 self.root = root
+                self.subkey = subkey
 
             def __enter__(self):
                 return self
@@ -1139,37 +1127,89 @@ class TestChildSessionLogonGuard(unittest.TestCase):
                 return False
 
         def create_key_ex(root, subkey, reserved, access):
-            return _FakeKey(root)
+            return _FakeKey(root, subkey)
 
-        def open_key(root, subkey, reserved, access):
-            return _FakeKey(root)
+        def open_key(root, subkey, reserved=0, access=0):
+            return _FakeKey(root, subkey)
 
         def query_value_ex(key, name):
-            if (key.root, name) not in store:
+            rec = store.get((key.root, key.subkey.lower(), name.lower()))
+            if rec is None:
                 raise FileNotFoundError(name)
-            return store[(key.root, name)], winreg.REG_DWORD
+            return rec[2], rec[3]
 
         def set_value_ex(key, name, reserved, vtype, value):
-            store[(key.root, name)] = int(value)
+            store[(key.root, key.subkey.lower(), name.lower())] = (key.subkey, name, value, vtype)
 
         def delete_value(key, name):
-            if (key.root, name) not in store:
+            k = (key.root, key.subkey.lower(), name.lower())
+            if k not in store:
                 raise FileNotFoundError(name)
-            del store[(key.root, name)]
+            del store[k]
 
-        return store, create_key_ex, open_key, query_value_ex, set_value_ex, delete_value
+        def enum_value(key, index):
+            items = [
+                (orig_name, value, vtype)
+                for (r, sk, _), (_, orig_name, value, vtype) in store.items()
+                if r == key.root and sk == key.subkey.lower()
+            ]
+            if index >= len(items):
+                raise OSError("no more values")
+            return items[index]
+
+        def enum_key(key, index):
+            prefix = key.subkey.lower() + "\\"
+            children: list[str] = []
+            seen: set[str] = set()
+            for (r, sk, _), (orig_sk, _, _, _) in store.items():
+                if r != key.root or not sk.startswith(prefix):
+                    continue
+                rest = orig_sk[len(prefix) :]
+                child = rest.split("\\", 1)[0]
+                if child and child.lower() not in seen:
+                    seen.add(child.lower())
+                    children.append(child)
+            if index >= len(children):
+                raise OSError("no more subkeys")
+            return children[index]
+
+        def get_value(root: int, subkey: str, name: str):
+            rec = store.get((root, subkey.lower(), name.lower()))
+            return rec[2] if rec is not None else None
+
+        return (
+            store,
+            get_value,
+            create_key_ex,
+            open_key,
+            query_value_ex,
+            set_value_ex,
+            delete_value,
+            enum_value,
+            enum_key,
+        )
 
     def _make_fake_task_scheduler(self):
         class _FakeTask:
-            def __init__(self, path: str, enabled: bool, trigger_types: list[tuple[int, bool]]):
+            def __init__(
+                self,
+                path: str,
+                enabled: bool,
+                trigger_types: list[tuple[int, bool]],
+                *,
+                hidden: bool = False,
+            ):
                 self.Path = path
                 self.Name = path.rsplit("\\", 1)[-1]
                 self.Enabled = enabled
+                self.hidden = hidden
                 self.Definition = SimpleNamespace(
                     Triggers=[SimpleNamespace(Type=t, Enabled=en) for t, en in trigger_types]
                 )
 
         clash = _FakeTask("\\Clash Verge", True, [(9, True)])
+        hidden_clash = _FakeTask("\\HiddenClash", True, [(9, True)], hidden=True)
+        session_task = _FakeTask("\\SessionConnectApp", True, [(11, True)])
         onedrive = _FakeTask("\\OneDrive Startup Task", True, [(9, True)])
         disabled_task = _FakeTask("\\DisabledLogon", False, [(9, True)])
         boot_task = _FakeTask("\\BootOnly", True, [(8, True)])
@@ -1183,7 +1223,9 @@ class TestChildSessionLogonGuard(unittest.TestCase):
                 self._subfolders = list(subfolders)
 
             def GetTasks(self, flags):
-                return list(self._tasks)
+                if flags & 1:
+                    return list(self._tasks)
+                return [t for t in self._tasks if not t.hidden]
 
             def GetFolders(self, flags):
                 return list(self._subfolders)
@@ -1195,11 +1237,17 @@ class TestChildSessionLogonGuard(unittest.TestCase):
                 raise KeyError(name)
 
         ms_folder = _FakeFolder("\\Microsoft", [ms_task])
-        root_folder = _FakeFolder("\\", [clash, onedrive, disabled_task, boot_task, okscript_task], [ms_folder])
+        root_folder = _FakeFolder(
+            "\\",
+            [clash, hidden_clash, session_task, onedrive, disabled_task, boot_task, okscript_task],
+            [ms_folder],
+        )
         folders = {"\\": root_folder, "\\Microsoft": ms_folder}
         service = SimpleNamespace(GetFolder=lambda path: folders[path or "\\"])
         return service, {
             "clash": clash,
+            "hidden_clash": hidden_clash,
+            "session_task": session_task,
             "onedrive": onedrive,
             "disabled": disabled_task,
             "boot": boot_task,
@@ -1208,10 +1256,183 @@ class TestChildSessionLogonGuard(unittest.TestCase):
         }
 
     def test_two_stage_guard_pauses_and_restores_registry_and_logon_tasks(self):
-        store, create_k, open_k, query_v, set_v, del_v = self._make_fake_registry(
-            {(winreg.HKEY_CURRENT_USER, "DisableCurrentUserRun"): 0}
+        enabled_blob = bytes.fromhex("020000000000000000000000")
+        already_disabled_blob = bytes.fromhex("030000001122334455667788")
+        uwp_third_party = f"{cs._UWP_STARTUP_ROOT}\\ThirdParty.App_abc\\StartupTask"
+        uwp_system = f"{cs._UWP_STARTUP_ROOT}\\Microsoft.Windows.Shell_xyz\\StartupTask"
+        uwp_already_off = f"{cs._UWP_STARTUP_ROOT}\\AlreadyOff.App_123\\StartupTask"
+        _, get_v, create_k, open_k, query_v, set_v, del_v, enum_v, enum_k = self._make_fake_registry(
+            {
+                (winreg.HKEY_CURRENT_USER, cs._EXPLORER_POLICIES_KEY, "DisableCurrentUserRun"): (0, winreg.REG_DWORD),
+                (winreg.HKEY_CURRENT_USER, cs._STARTUP_APPROVED_FOLDER_KEY, "Clash Verge.lnk"): (
+                    enabled_blob,
+                    winreg.REG_BINARY,
+                ),
+                (winreg.HKEY_CURRENT_USER, cs._STARTUP_APPROVED_FOLDER_KEY, "DisabledByUser.lnk"): (
+                    already_disabled_blob,
+                    winreg.REG_BINARY,
+                ),
+                (winreg.HKEY_CURRENT_USER, cs._RUN_KEY, "MuMuPlayerService"): (
+                    r"D:\MuMu\MuMuNxService.exe",
+                    winreg.REG_SZ,
+                ),
+                (winreg.HKEY_LOCAL_MACHINE, cs._RUN_KEY, "Everything"): (r"D:\Everything.exe", winreg.REG_SZ),
+                (winreg.HKEY_LOCAL_MACHINE, cs._RUN32_KEY, "Legacy32"): (r"D:\Legacy32.exe", winreg.REG_SZ),
+                (winreg.HKEY_CURRENT_USER, uwp_third_party, "State"): (2, winreg.REG_DWORD),
+                (winreg.HKEY_CURRENT_USER, uwp_system, "State"): (2, winreg.REG_DWORD),
+                (winreg.HKEY_CURRENT_USER, uwp_already_off, "State"): (0, winreg.REG_DWORD),
+            }
         )
         service, tasks = self._make_fake_task_scheduler()
+        service_states = {"MuMuRemoteService": "running", "GameViewerService": "running"}
+
+        def fake_stop_services(on_service_stopped=None, **_kwargs):
+            stopped = []
+            for name in list(service_states):
+                service_states[name] = "stopped"
+                stopped.append(name)
+                if on_service_stopped is not None:
+                    on_service_stopped(name)
+            return stopped
+
+        def fake_start_services(names, **_kwargs):
+            for name in names:
+                service_states[name] = "running"
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            user_startup = os.path.join(tmpdir, "user_startup")
+            common_startup = os.path.join(tmpdir, "common_startup")
+            os.makedirs(user_startup)
+            os.makedirs(common_startup)
+            for fname in ("Clash Verge.lnk", "DisabledByUser.lnk", "desktop.ini"):
+                with open(os.path.join(user_startup, fname), "w", encoding="utf-8") as f:
+                    f.write("x")
+            with open(os.path.join(common_startup, "CommonApp.lnk"), "w", encoding="utf-8") as f:
+                f.write("x")
+
+            state_path = os.path.join(tmpdir, "startup_guard_state.json")
+            with (
+                patch.object(cs.winreg, "CreateKeyEx", side_effect=create_k),
+                patch.object(cs.winreg, "OpenKey", side_effect=open_k),
+                patch.object(cs.winreg, "QueryValueEx", side_effect=query_v),
+                patch.object(cs.winreg, "SetValueEx", side_effect=set_v),
+                patch.object(cs.winreg, "DeleteValue", side_effect=del_v),
+                patch.object(cs.winreg, "EnumValue", side_effect=enum_v),
+                patch.object(cs.winreg, "EnumKey", side_effect=enum_k),
+                patch.object(cs, "_resolve_startup_folders", return_value=(user_startup, common_startup)),
+                patch.object(cs, "_run_with_task_scheduler", side_effect=lambda fn: fn(service)),
+                patch.object(cs, "_stop_conflicting_services", side_effect=fake_stop_services),
+                patch.object(cs, "_start_services", side_effect=fake_start_services),
+            ):
+                guard = cs.ChildSessionLogonGuard(
+                    timeout=5.0,
+                    task_timeout=5.0,
+                    post_login_registry_hold=0.15,
+                    post_login_task_hold=0.03,
+                    state_path=state_path,
+                )
+                # 1. All 6 registry policies set to 1.
+                for root, name in cs._GUARD_REGISTRY_ENTRIES:
+                    self.assertEqual(get_v(root, cs._EXPLORER_POLICIES_KEY, name), 1)
+
+                # 2. StartupApproved disabled for Startup folders + Run + Run32, skipping already-disabled & desktop.ini.
+                self.assertTrue(
+                    cs._is_startup_approved_disabled(
+                        get_v(winreg.HKEY_CURRENT_USER, cs._STARTUP_APPROVED_FOLDER_KEY, "Clash Verge.lnk")
+                    )
+                )
+                self.assertEqual(
+                    get_v(winreg.HKEY_CURRENT_USER, cs._STARTUP_APPROVED_FOLDER_KEY, "DisabledByUser.lnk"),
+                    already_disabled_blob,
+                )
+                self.assertIsNone(get_v(winreg.HKEY_CURRENT_USER, cs._STARTUP_APPROVED_FOLDER_KEY, "desktop.ini"))
+                self.assertTrue(
+                    cs._is_startup_approved_disabled(
+                        get_v(winreg.HKEY_LOCAL_MACHINE, cs._STARTUP_APPROVED_FOLDER_KEY, "CommonApp.lnk")
+                    )
+                )
+                self.assertTrue(
+                    cs._is_startup_approved_disabled(
+                        get_v(winreg.HKEY_CURRENT_USER, cs._STARTUP_APPROVED_FOLDER_KEY, "CommonApp.lnk")
+                    )
+                )
+                self.assertTrue(
+                    cs._is_startup_approved_disabled(
+                        get_v(winreg.HKEY_CURRENT_USER, cs._STARTUP_APPROVED_RUN_KEY, "MuMuPlayerService")
+                    )
+                )
+                self.assertTrue(
+                    cs._is_startup_approved_disabled(
+                        get_v(winreg.HKEY_LOCAL_MACHINE, cs._STARTUP_APPROVED_RUN_KEY, "Everything")
+                    )
+                )
+                self.assertTrue(
+                    cs._is_startup_approved_disabled(
+                        get_v(winreg.HKEY_LOCAL_MACHINE, cs._STARTUP_APPROVED_RUN32_KEY, "Legacy32")
+                    )
+                )
+
+                # 3. Non-system enabled UWP StartupTask disabled; system and already-off untouched.
+                self.assertEqual(get_v(winreg.HKEY_CURRENT_USER, uwp_third_party, "State"), 1)
+                self.assertEqual(get_v(winreg.HKEY_CURRENT_USER, uwp_system, "State"), 2)
+                self.assertEqual(get_v(winreg.HKEY_CURRENT_USER, uwp_already_off, "State"), 0)
+
+                # 4. Visible + hidden AtLogon & SessionStateChange tasks paused; protected/boot/disabled untouched.
+                self.assertFalse(tasks["clash"].Enabled)
+                self.assertFalse(tasks["hidden_clash"].Enabled)
+                self.assertFalse(tasks["session_task"].Enabled)
+                self.assertFalse(tasks["onedrive"].Enabled)
+                self.assertFalse(tasks["disabled"].Enabled)
+                self.assertTrue(tasks["boot"].Enabled)
+                self.assertTrue(tasks["okscript"].Enabled)
+                self.assertTrue(tasks["ms"].Enabled)
+
+                # 5. Conflicting remote services stopped and persisted in state file.
+                self.assertEqual(service_states, {"MuMuRemoteService": "stopped", "GameViewerService": "stopped"})
+                self.assertTrue(os.path.exists(state_path))
+
+                # Login completes -> Stage 1 restores tasks & services while Explorer guards stay active.
+                guard.on_login_complete()
+                deadline = time.monotonic() + 1.0
+                while (
+                    not tasks["clash"].Enabled or service_states["MuMuRemoteService"] != "running"
+                ) and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertTrue(tasks["clash"].Enabled)
+                self.assertTrue(tasks["hidden_clash"].Enabled)
+                self.assertTrue(tasks["session_task"].Enabled)
+                self.assertTrue(tasks["onedrive"].Enabled)
+                self.assertEqual(service_states, {"MuMuRemoteService": "running", "GameViewerService": "running"})
+                self.assertEqual(get_v(winreg.HKEY_CURRENT_USER, cs._EXPLORER_POLICIES_KEY, "DisableCurrentUserRun"), 1)
+                self.assertTrue(
+                    cs._is_startup_approved_disabled(
+                        get_v(winreg.HKEY_CURRENT_USER, cs._STARTUP_APPROVED_FOLDER_KEY, "Clash Verge.lnk")
+                    )
+                )
+
+                # Stage 2 restores policies, StartupApproved, UWP tasks and removes state file.
+                deadline = time.monotonic() + 1.5
+                while not guard._restored and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertTrue(guard._restored)
+                self.assertEqual(get_v(winreg.HKEY_CURRENT_USER, cs._EXPLORER_POLICIES_KEY, "DisableCurrentUserRun"), 0)
+                self.assertIsNone(get_v(winreg.HKEY_LOCAL_MACHINE, cs._EXPLORER_POLICIES_KEY, "DisableLocalMachineRun"))
+                self.assertEqual(
+                    get_v(winreg.HKEY_CURRENT_USER, cs._STARTUP_APPROVED_FOLDER_KEY, "Clash Verge.lnk"),
+                    enabled_blob,
+                )
+                self.assertEqual(
+                    get_v(winreg.HKEY_CURRENT_USER, cs._STARTUP_APPROVED_FOLDER_KEY, "DisabledByUser.lnk"),
+                    already_disabled_blob,
+                )
+                self.assertIsNone(get_v(winreg.HKEY_CURRENT_USER, cs._STARTUP_APPROVED_RUN_KEY, "MuMuPlayerService"))
+                self.assertIsNone(get_v(winreg.HKEY_LOCAL_MACHINE, cs._STARTUP_APPROVED_RUN32_KEY, "Legacy32"))
+                self.assertEqual(get_v(winreg.HKEY_CURRENT_USER, uwp_third_party, "State"), 2)
+                self.assertFalse(os.path.exists(state_path))
+
+    def test_guard_stage1_fires_when_only_services_are_stopped(self):
+        _, _, create_k, open_k, query_v, set_v, del_v, enum_v, enum_k = self._make_fake_registry()
+        restarted: list[str] = []
 
         with tempfile.TemporaryDirectory() as tmpdir:
             state_path = os.path.join(tmpdir, "startup_guard_state.json")
@@ -1221,52 +1442,50 @@ class TestChildSessionLogonGuard(unittest.TestCase):
                 patch.object(cs.winreg, "QueryValueEx", side_effect=query_v),
                 patch.object(cs.winreg, "SetValueEx", side_effect=set_v),
                 patch.object(cs.winreg, "DeleteValue", side_effect=del_v),
-                patch.object(cs, "_run_with_task_scheduler", side_effect=lambda fn: fn(service)),
+                patch.object(cs.winreg, "EnumValue", side_effect=enum_v),
+                patch.object(cs.winreg, "EnumKey", side_effect=enum_k),
+                patch.object(cs, "_resolve_startup_folders", return_value=(None, None)),
+                patch.object(cs, "_pause_user_logon_tasks", return_value=[]),
+                patch.object(cs, "_stop_conflicting_services", return_value=["MuMuRemoteService"]),
+                patch.object(cs, "_start_services", side_effect=lambda names, **kw: restarted.extend(names)),
             ):
                 guard = cs.ChildSessionLogonGuard(
                     timeout=5.0,
                     task_timeout=5.0,
-                    post_login_registry_hold=0.15,
+                    post_login_registry_hold=0.2,
                     post_login_task_hold=0.03,
                     state_path=state_path,
                 )
-                # All 6 registry policies set to 1; only user non-Microsoft AtLogon tasks paused.
-                self.assertEqual(len(store), len(cs._GUARD_REGISTRY_ENTRIES))
-                self.assertTrue(all(v == 1 for v in store.values()))
-                self.assertFalse(tasks["clash"].Enabled)
-                self.assertFalse(tasks["onedrive"].Enabled)
-                self.assertFalse(tasks["disabled"].Enabled)
-                self.assertTrue(tasks["boot"].Enabled)
-                self.assertTrue(tasks["okscript"].Enabled)
-                self.assertTrue(tasks["ms"].Enabled)
-                self.assertTrue(os.path.exists(state_path))
-
-                # Login completes -> tasks restore first while registry policy stays active.
                 guard.on_login_complete()
                 deadline = time.monotonic() + 1.0
-                while not tasks["clash"].Enabled and time.monotonic() < deadline:
+                while not restarted and time.monotonic() < deadline:
                     time.sleep(0.01)
-                self.assertTrue(tasks["clash"].Enabled)
-                self.assertTrue(tasks["onedrive"].Enabled)
-                self.assertEqual(store[(winreg.HKEY_CURRENT_USER, "DisableCurrentUserRun")], 1)
-
-                # Then registry policies restore to exact prior values and state file is cleaned up.
-                deadline = time.monotonic() + 1.5
-                while not guard._restored and time.monotonic() < deadline:
-                    time.sleep(0.01)
-                self.assertTrue(guard._restored)
-                self.assertEqual(store, {(winreg.HKEY_CURRENT_USER, "DisableCurrentUserRun"): 0})
+                self.assertEqual(restarted, ["MuMuRemoteService"])
+                guard.restore()
                 self.assertFalse(os.path.exists(state_path))
 
     def test_recover_stale_logon_guard_restores_after_dead_pid(self):
-        store, create_k, open_k, query_v, set_v, del_v = self._make_fake_registry(
+        enabled_blob = bytes.fromhex("020000000000000000000000")
+        disabled_blob = bytes.fromhex("03000000aabbccddeeff0011")
+        uwp_key = f"{cs._UWP_STARTUP_ROOT}\\ThirdParty.App_abc\\StartupTask"
+        _, get_v, create_k, open_k, query_v, set_v, del_v, _, _ = self._make_fake_registry(
             {
-                (winreg.HKEY_CURRENT_USER, "DisableCurrentUserRun"): 1,
-                (winreg.HKEY_LOCAL_MACHINE, "DisableLocalMachineRun"): 1,
+                (winreg.HKEY_CURRENT_USER, cs._EXPLORER_POLICIES_KEY, "DisableCurrentUserRun"): (1, winreg.REG_DWORD),
+                (winreg.HKEY_LOCAL_MACHINE, cs._EXPLORER_POLICIES_KEY, "DisableLocalMachineRun"): (1, winreg.REG_DWORD),
+                (winreg.HKEY_CURRENT_USER, cs._STARTUP_APPROVED_FOLDER_KEY, "Clash Verge.lnk"): (
+                    disabled_blob,
+                    winreg.REG_BINARY,
+                ),
+                (winreg.HKEY_CURRENT_USER, cs._STARTUP_APPROVED_RUN_KEY, "MuMuPlayerService"): (
+                    disabled_blob,
+                    winreg.REG_BINARY,
+                ),
+                (winreg.HKEY_CURRENT_USER, uwp_key, "State"): (1, winreg.REG_DWORD),
             }
         )
         service, tasks = self._make_fake_task_scheduler()
         tasks["clash"].Enabled = False
+        restarted_services: list[str] = []
 
         with tempfile.TemporaryDirectory() as tmpdir:
             state_path = os.path.join(tmpdir, "startup_guard_state.json")
@@ -1278,6 +1497,57 @@ class TestChildSessionLogonGuard(unittest.TestCase):
                             {"root": "HKCU", "name": "DisableCurrentUserRun", "previous": None},
                             {"root": "HKLM", "name": "DisableLocalMachineRun", "previous": 0},
                         ],
+                        "startup_approved": [
+                            {
+                                "root": "HKCU",
+                                "subkey": cs._STARTUP_APPROVED_FOLDER_KEY,
+                                "name": "Clash Verge.lnk",
+                                "previous": enabled_blob.hex(),
+                            },
+                            {
+                                "root": "HKCU",
+                                "subkey": cs._STARTUP_APPROVED_RUN_KEY,
+                                "name": "MuMuPlayerService",
+                                "previous": None,
+                            },
+                        ],
+                        "uwp_startup": [{"subkey": uwp_key, "previous": 2}],
+                        "tasks": ["\\Clash Verge"],
+                        "services": ["MuMuRemoteService", "GameViewerService"],
+                    },
+                    f,
+                )
+            with (
+                patch.object(cs.winreg, "CreateKeyEx", side_effect=create_k),
+                patch.object(cs.winreg, "OpenKey", side_effect=open_k),
+                patch.object(cs.winreg, "QueryValueEx", side_effect=query_v),
+                patch.object(cs.winreg, "SetValueEx", side_effect=set_v),
+                patch.object(cs.winreg, "DeleteValue", side_effect=del_v),
+                patch.object(cs, "_run_with_task_scheduler", side_effect=lambda fn: fn(service)),
+                patch.object(cs, "_start_services", side_effect=lambda names, **kw: restarted_services.extend(names)),
+                patch("psutil.pid_exists", return_value=False),
+            ):
+                recovered = cs.recover_stale_logon_guard(state_path)
+            self.assertTrue(recovered)
+            self.assertEqual(restarted_services, ["MuMuRemoteService", "GameViewerService"])
+            self.assertTrue(tasks["clash"].Enabled)
+            self.assertEqual(get_v(winreg.HKEY_LOCAL_MACHINE, cs._EXPLORER_POLICIES_KEY, "DisableLocalMachineRun"), 0)
+            self.assertIsNone(get_v(winreg.HKEY_CURRENT_USER, cs._EXPLORER_POLICIES_KEY, "DisableCurrentUserRun"))
+            self.assertEqual(
+                get_v(winreg.HKEY_CURRENT_USER, cs._STARTUP_APPROVED_FOLDER_KEY, "Clash Verge.lnk"),
+                enabled_blob,
+            )
+            self.assertIsNone(get_v(winreg.HKEY_CURRENT_USER, cs._STARTUP_APPROVED_RUN_KEY, "MuMuPlayerService"))
+            self.assertEqual(get_v(winreg.HKEY_CURRENT_USER, uwp_key, "State"), 2)
+            self.assertFalse(os.path.exists(state_path))
+
+            # Backwards compatibility with pre-upgrade state files containing only registry and tasks.
+            tasks["clash"].Enabled = False
+            with open(state_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "owner_pid": 999999,
+                        "registry": [{"root": "HKLM", "name": "DisableLocalMachineRun", "previous": 0}],
                         "tasks": ["\\Clash Verge"],
                     },
                     f,
@@ -1291,11 +1561,82 @@ class TestChildSessionLogonGuard(unittest.TestCase):
                 patch.object(cs, "_run_with_task_scheduler", side_effect=lambda fn: fn(service)),
                 patch("psutil.pid_exists", return_value=False),
             ):
-                recovered = cs.recover_stale_logon_guard(state_path)
-            self.assertTrue(recovered)
+                self.assertTrue(cs.recover_stale_logon_guard(state_path))
             self.assertTrue(tasks["clash"].Enabled)
-            self.assertEqual(store, {(winreg.HKEY_LOCAL_MACHINE, "DisableLocalMachineRun"): 0})
             self.assertFalse(os.path.exists(state_path))
+
+    def test_conflicting_services_discovery_stop_and_restart(self):
+        import win32service
+
+        svc_states = {
+            "MuMuRemoteService": win32service.SERVICE_RUNNING,
+            "GameViewerService": win32service.SERVICE_STOPPED,
+            "CustomMuMuHelperSvc": win32service.SERVICE_RUNNING,
+        }
+        svc_pids = {
+            "MuMuRemoteService": 7001,
+            "GameViewerService": 0,
+            "CustomMuMuHelperSvc": 7002,
+        }
+        active_procs = [
+            SimpleNamespace(info={"pid": 9001, "ppid": 7001, "name": "MuMuRemoteBackend.exe"}, kill=Mock()),
+            SimpleNamespace(info={"pid": 9002, "ppid": 7002, "name": "GameViewerServer.exe"}, kill=Mock()),
+        ]
+        # Make killing remove the process from the simulated list.
+        for p in active_procs:
+            p.kill.side_effect = lambda proc=p: active_procs.remove(proc) if proc in active_procs else None
+
+        def fake_enum(_scm, _svc_type, _svc_state):
+            return [
+                {"ServiceName": name, "CurrentState": st, "ProcessId": svc_pids[name]}
+                for name, st in svc_states.items()
+                if st != win32service.SERVICE_STOPPED
+            ]
+
+        def fake_open_service(_scm, name, _access):
+            return name
+
+        def fake_query_status(name):
+            return (0, svc_states[name], 0, 0, 0, 0, 0)
+
+        def fake_control_service(name, ctrl):
+            self.assertEqual(ctrl, win32service.SERVICE_CONTROL_STOP)
+            svc_states[name] = win32service.SERVICE_STOPPED
+            # Simulate MuMuRemoteService terminating its child, while CustomMuMuHelperSvc leaves a lingering child.
+            if name == "MuMuRemoteService":
+                active_procs[:] = [p for p in active_procs if p.info["ppid"] != 7001]
+
+        def fake_start_service(name, _args):
+            svc_states[name] = win32service.SERVICE_RUNNING
+
+        recorded: list[str] = []
+        with (
+            patch.object(win32service, "OpenSCManager", return_value="SCM"),
+            patch.object(win32service, "CloseServiceHandle"),
+            patch.object(win32service, "EnumServicesStatusEx", side_effect=fake_enum),
+            patch.object(win32service, "OpenService", side_effect=fake_open_service),
+            patch.object(win32service, "QueryServiceStatus", side_effect=fake_query_status),
+            patch.object(win32service, "ControlService", side_effect=fake_control_service),
+            patch.object(win32service, "StartService", side_effect=fake_start_service),
+            patch("psutil.process_iter", side_effect=lambda *_a, **_kw: list(active_procs)),
+            patch.object(win_api, "current_session_id", return_value=1),
+            patch.object(win_api, "process_session_id", return_value=1),
+        ):
+            stopped = cs._stop_conflicting_services(
+                on_service_stopped=recorded.append,
+                stop_timeout=1.0,
+                backend_exit_timeout=0.2,
+            )
+            self.assertEqual(stopped, ["MuMuRemoteService", "CustomMuMuHelperSvc"])
+            self.assertEqual(recorded, ["MuMuRemoteService", "CustomMuMuHelperSvc"])
+            # Already-stopped GameViewerService was never touched; lingering backend for CustomMuMuHelperSvc was cleaned up.
+            self.assertEqual(svc_states["GameViewerService"], win32service.SERVICE_STOPPED)
+            self.assertEqual(active_procs, [])
+
+            cs._start_services(stopped)
+            self.assertEqual(svc_states["MuMuRemoteService"], win32service.SERVICE_RUNNING)
+            self.assertEqual(svc_states["CustomMuMuHelperSvc"], win32service.SERVICE_RUNNING)
+            self.assertEqual(svc_states["GameViewerService"], win32service.SERVICE_STOPPED)
 
 
 if __name__ == "__main__":

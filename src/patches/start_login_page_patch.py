@@ -4,28 +4,28 @@
 热更检查），框架自带的 StartController 此时会认为启动完成并立即执行任务，
 导致任务在登录页出现前因 Unknown page 报错。
 
-本补丁仅拦截「脚本自行拉起游戏」路径（device 未连接 → execute → 窗口稳定 →
-设备就绪），在 start_device 宣告完成前持续阻塞并检测 src.data.page.page_login，
-直到识别到 page_login 才返回成功；用户取消启动或退出应用时立即结束等待。
-游戏原本已连接时不阻塞。升级 ok-script 前复核 StartController 契约。
+脚本拉起游戏后，遇到资源更新提示时确认下载，继续等待 page_login，允许取消或退出。
+游戏原本已连接时只检查设备校验用的首帧，命中更新提示才进入同一等待流程。
+升级 ok-script 前复核 StartController 契约。
 """
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable
 from contextlib import nullcontext
 from enum import Enum
-from functools import wraps
+from functools import cache, wraps
 from typing import Protocol, cast
 
-import win32gui
 from ok import Logger, og
-from ok.device.capture import BaseWindowsCaptureMethod, ForegroundBitBltCaptureMethod
+from ok.device.capture import BaseWindowsCaptureMethod
 from ok.feature.Box import relative_box
 
-from src.core.game_window import ManualCaptureError, foreground_capture_window
+from src.core.game_window import ManualCaptureError, capture_window
 from src.data.feature_list import FeatureList
+from src.data.lang import get_lang_accessor
 from src.interaction.child_session import (
     device_uses_child_session,
     is_child_session_window,
@@ -41,6 +41,7 @@ LOGIN_PAGE_POLL_INTERVAL = 0.2
 LOGIN_PAGE_REFRESH_INTERVAL = 2.0
 LOGIN_PAGE_ERROR_LOG_INTERVAL = 10.0
 LOGIN_PAGE_CAPTURE_BUSY_WAIT = 0.5
+UPDATE_CONFIRM_RETRY_INTERVAL = 5.0
 
 
 def _get_login_page():
@@ -96,90 +97,115 @@ def _is_page_login_visible(frame, feature_set, page=None) -> bool:
     return False
 
 
+@cache
+def _resource_update_patterns():
+    return get_lang_accessor().login.matchers_for_all_locales("resource_update")
+
+
+def _find_resource_update_confirm(frame, executor):
+    """确认勾也用于退出等弹窗，只有正文明确要求更新游戏资源时才可点击。"""
+    buttons = executor.feature_set.find_feature(
+        frame, FeatureList.confirm_button.value, limit=1, horizontal_variance=0.02, vertical_variance=0.015
+    )
+    if not buttons:
+        return None
+
+    height, width = frame.shape[:2]
+    body = relative_box(width, height, 0.26, 0.44, to_x=0.74, to_y=0.57)
+    # 启动阶段执行器尚未运行，任务的 ocr() 会等待解除暂停。直接复用已配置的 ONNX OCR。
+    result = executor.ocr_lib().ocr(body.crop_frame(frame))
+    if not result or not result[0]:
+        return None
+    text = "".join(part for _, (part, score) in result[0] if score >= 0.7)
+    text = "".join(text.split())
+    if any(re.search(pattern, text) for pattern in _resource_update_patterns()):
+        return buttons[0]
+    return None
+
+
 def _startup_capture(device):
-    """前台抓屏需要焦点。后台抓屏只在游戏已最小化时恢复窗口。"""
+    """仅在子会话内恢复最小化的游戏。"""
     method = getattr(device, "capture_method", None)
     window = getattr(method, "hwnd_window", None)
     if is_child_session_window(window):
         info_fn = getattr(window, "info", None)
         info = info_fn() if callable(info_fn) else {}
         if isinstance(info, dict) and info.get("iconic"):
-            return foreground_capture_window(device, method)
-        return nullcontext(method)
-    if isinstance(method, BaseWindowsCaptureMethod):
-        hwnd = (window.top_hwnd or window.hwnd) if window is not None else 0
-        if isinstance(method, ForegroundBitBltCaptureMethod) or (hwnd and win32gui.IsIconic(hwnd)):
-            return foreground_capture_window(device, method)
+            return capture_window(device, method)
+    elif isinstance(method, BaseWindowsCaptureMethod) and method.connected():
+        return capture_window(device, method)
     return nullcontext(method)
 
 
-def _wait_until_login_page(self) -> bool:
-    """脚本拉起游戏后阻塞等待 page_login 出现；仅在检测到、取消或退出时返回。"""
-    logger.info("waiting for page_login after launching game")
+def _wait_until_login_page(self, first_capture=None, *, wait_for_login=True) -> bool:
+    """更新耗时不占用设备启动或任务导航的超时，直到登录页出现、取消或退出。"""
+    if wait_for_login:
+        logger.info("waiting for page_login after launching game")
     login_page = _get_login_page()
     last_refresh = None
     last_error_log = None
+    retry_update_at = 0.0
 
     while not self.exit_event.is_set():
         if self._cancelled():
             return False
 
         device_manager = getattr(og, "device_manager", None)
-        connected = False
         try:
-            with _startup_capture(device_manager) as method:
-                connected = method is not None and method.connected()
-                frame = method.get_frame(busy_wait=self.LOGIN_PAGE_CAPTURE_BUSY_WAIT) if connected else None
+            if device_manager is None:
+                raise RuntimeError("device_manager is unavailable")
+            if first_capture is not None:
+                method, frame = first_capture
+                first_capture = None
+                connected = device_manager.capture_method is method
+            else:
+                with _startup_capture(device_manager) as method:
+                    connected = method is not None and method.connected()
+                    frame = method.get_frame(busy_wait=self.LOGIN_PAGE_CAPTURE_BUSY_WAIT) if connected else None
+
+            if self.exit_event.is_set() or self._cancelled():
+                return False
+            if not connected:
+                now = time.monotonic()
+                if last_refresh is None or now - last_refresh >= self.LOGIN_PAGE_REFRESH_INTERVAL:
+                    last_refresh = now
+                    device_manager.do_refresh(True)
+            elif frame is not None:
+                executor = og.executor
+                if executor is None or executor.feature_set is None:
+                    raise RuntimeError("feature_set is unavailable")
+                confirm = _find_resource_update_confirm(frame, executor)
+                if confirm is not None:
+                    wait_for_login = True
+                    # OCR 期间用户可能取消启动或切换设备。重试也必须重新核对弹窗。
+                    if self.exit_event.is_set() or self._cancelled():
+                        return False
+                    same_device = og.device_manager is device_manager and device_manager.capture_method is method
+                    if same_device and time.monotonic() >= retry_update_at:
+                        retry_update_at = time.monotonic() + UPDATE_CONFIRM_RETRY_INTERVAL
+                        if device_manager.interaction.click(*confirm.center(), down_time=0.05) is False:
+                            logger.warning("game resource update click failed, will retry if still visible")
+                        else:
+                            logger.info("confirmed game resource update, waiting for page_login")
+                elif wait_for_login and _is_page_login_visible(frame, executor.feature_set, page=login_page):
+                    logger.info("page_login detected")
+                    return True
         except Exception as exc:
-            # 取帧期间失焦或捕获窗口被替换时，丢弃已返回的桌面像素。
-            frame = None
             now = time.monotonic()
             if last_error_log is None or now - last_error_log >= self.LOGIN_PAGE_ERROR_LOG_INTERVAL:
                 last_error_log = now
-                logger.warning(f"waiting for page_login capture failed: {exc}")
+                logger.warning(f"waiting for page_login failed: {exc}")
 
-        if self.exit_event.is_set():
-            logger.info("exit requested while waiting for page_login")
-            return False
-        if self._cancelled():
-            return False
-
-        if not connected and device_manager is not None:
-            now = time.monotonic()
-            if last_refresh is None or now - last_refresh >= self.LOGIN_PAGE_REFRESH_INTERVAL:
-                last_refresh = now
-                try:
-                    device_manager.do_refresh(True)
-                except Exception as exc:
-                    if last_error_log is None or now - last_error_log >= self.LOGIN_PAGE_ERROR_LOG_INTERVAL:
-                        last_error_log = now
-                        logger.warning(f"waiting for page_login refresh failed: {exc}")
-        elif frame is not None:
-            feature_set = getattr(getattr(og, "executor", None), "feature_set", None)
-            if feature_set is None:
-                now = time.monotonic()
-                if last_error_log is None or now - last_error_log >= self.LOGIN_PAGE_ERROR_LOG_INTERVAL:
-                    last_error_log = now
-                    logger.warning("waiting for page_login: feature_set is unavailable")
-            else:
-                try:
-                    if _is_page_login_visible(frame, feature_set, page=login_page):
-                        logger.info("page_login detected after launching game")
-                        return True
-                except Exception as exc:
-                    now = time.monotonic()
-                    if last_error_log is None or now - last_error_log >= self.LOGIN_PAGE_ERROR_LOG_INTERVAL:
-                        last_error_log = now
-                        logger.warning(f"waiting for page_login detection failed: {exc}")
-
-        time.sleep(self.LOGIN_PAGE_POLL_INTERVAL)
+        if not wait_for_login:
+            return True
+        self.exit_event.wait(self.LOGIN_PAGE_POLL_INTERVAL)
 
     logger.info("exit requested while waiting for page_login")
     return False
 
 
 def _require_upstream_contract(StartController) -> None:
-    required = ("start_device", "_wait_until_device_ready", "check_device_error", "_cancelled")
+    required = ("start_device", "_wait_until_device_ready", "check_device_error", "check_resolution", "_cancelled")
     missing = [name for name in required if not hasattr(StartController, name)]
     if missing:
         raise RuntimeError(f"start_login_page_patch missing StartController attrs: {missing}")
@@ -193,6 +219,7 @@ class _PatchableStartController(Protocol):
     _wait_until_login_page: Callable[..., bool]
     _wait_until_device_ready: Callable[..., bool]
     check_device_error: Callable[..., object]
+    check_resolution: Callable[..., object]
     start_device: Callable[..., object]
 
 
@@ -208,6 +235,7 @@ def install_start_login_page_patch():
     original_start_device = StartController.start_device
     original_wait_until_device_ready = StartController._wait_until_device_ready
     original_check_device_error = StartController.check_device_error
+    original_check_resolution = StartController.check_resolution
 
     @wraps(original_start_device)
     def start_device(self, initial_refresh_done=False):
@@ -235,20 +263,36 @@ def install_start_login_page_patch():
 
     @wraps(original_wait_until_device_ready)
     def wait_until_device_ready(self, refresh_first=True):
-        if getattr(self, "_wait_login_page_after_ready", False):
-            refresh_first = True
-        if not original_wait_until_device_ready(self, refresh_first=refresh_first):
-            return False
-        if getattr(self, "_wait_login_page_after_ready", False):
-            self._wait_login_page_after_ready = False
-            return self._wait_until_login_page()
-        return True
+        launched = getattr(self, "_wait_login_page_after_ready", False)
+        self._login_first_capture = None
+        try:
+            if not original_wait_until_device_ready(self, refresh_first=launched or refresh_first):
+                return False
+            first_capture = self._login_first_capture
+        finally:
+            del self._login_first_capture
+        self._wait_login_page_after_ready = False
+        if not launched and first_capture is None:
+            return True
+        return self._wait_until_login_page(first_capture, wait_for_login=launched)
+
+    @wraps(original_check_resolution)
+    def check_resolution(self, frame=None):
+        # 静止弹窗下 WGC 可能没有第二帧。只在设备就绪检查期间传递本次校验的画面。
+        device_manager = og.device_manager
+        if frame is not None and device_manager is not None and hasattr(self, "_login_first_capture"):
+            self._login_first_capture = (device_manager.capture_method, frame)
+        return original_check_resolution(self, frame=frame)
 
     @wraps(original_check_device_error)
     def check_device_error(self):
-        if not getattr(self, "_wait_login_page_after_ready", False):
+        method = getattr(og.device_manager, "capture_method", None)
+        if isinstance(method, BaseWindowsCaptureMethod):
+            # 框架会尝试用 SetWindowPos 居中无效窗口，可能在检查首帧时激活游戏。
+            if method.connected() and not method.hwnd_window.pos_valid:
+                return self.tr("Window is minimized or out of screen, and don't use full-screen exclusive mode!")
+        elif not getattr(self, "_wait_login_page_after_ready", False):
             return original_check_device_error(self)
-        # 就绪检查本身也要取首帧，每次刷新设备后按当时选中的截图后端处理。
         try:
             with _startup_capture(og.device_manager):
                 return original_check_device_error(self)
@@ -263,6 +307,7 @@ def install_start_login_page_patch():
     target._wait_until_login_page = _wait_until_login_page
     target._wait_until_device_ready = wait_until_device_ready
     target.check_device_error = check_device_error
+    target.check_resolution = check_resolution
     target.start_device = start_device
 
     _PATCH_INSTALLED = True

@@ -8,6 +8,8 @@ import time
 from collections.abc import Callable
 from functools import wraps
 
+import win32api
+import win32con
 import win32gui
 
 
@@ -37,6 +39,62 @@ def _window_input(native):
         return handler(*args, **kwargs)
 
     return dispatch
+
+
+class InputFocusError(RuntimeError):
+    """窗口或鼠标目标失效，本次输入已取消。"""
+
+
+def ensure_foreground(hwnd, *, activate=True) -> bool:
+    """仅在输入前切换窗口。Windows 可能在 SetForegroundWindow 返回之后才完成切换。"""
+    if not hwnd:
+        return False
+    if win32gui.GetForegroundWindow() == hwnd:
+        return True
+    if not activate or not win32gui.IsWindow(hwnd):
+        return False
+    try:
+        if win32gui.IsIconic(hwnd):
+            from src.patches.window_capture_patch import reset_restored_wgc
+
+            win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+            reset_restored_wgc(hwnd)
+        elif not win32gui.IsWindowVisible(hwnd):
+            win32gui.ShowWindow(hwnd, win32con.SW_SHOW)
+        try:
+            win32gui.SetForegroundWindow(hwnd)
+        except win32gui.error:
+            # 保留 Windows 限制置前时的 Alt 重试，异常时也必须释放。
+            win32api.keybd_event(win32con.VK_MENU, 0, 0, 0)
+            try:
+                win32gui.SetForegroundWindow(hwnd)
+            finally:
+                win32api.keybd_event(win32con.VK_MENU, 0, win32con.KEYEVENTF_KEYUP, 0)
+        for _ in range(50):
+            if win32gui.GetForegroundWindow() == hwnd:
+                # Unity 处理焦点切换期间可能丢弃第一条输入。已在前台时无需等待。
+                time.sleep(0.3)
+                return win32gui.GetForegroundWindow() == hwnd
+            time.sleep(0.02)
+    except win32gui.error as exc:
+        _safe_print(f"窗口激活失败 {hwnd}: {exc}")
+    return False
+
+
+def require_foreground(hwnd, *, activate=False):
+    if not ensure_foreground(hwnd, activate=activate):
+        raise InputFocusError(f"游戏窗口未处于前台，已取消输入 (hwnd={hwnd})")
+
+
+def require_pointer_target(hwnd, point):
+    """真实鼠标事件还要防止置顶窗口遮挡和等待期间光标被移走。"""
+    require_foreground(hwnd)
+    # Unity 锁定视角时，光标可能落在偶数尺寸客户区中心左上方一像素。
+    actual = win32api.GetCursorPos()
+    target = win32gui.WindowFromPoint(actual)
+    near = abs(actual[0] - point[0]) <= 1 and abs(actual[1] - point[1]) <= 1
+    if not near or not (target == hwnd or win32gui.IsChild(hwnd, target)):
+        raise InputFocusError("鼠标未指向目标游戏位置，已取消输入")
 
 
 @_window_input
@@ -72,6 +130,7 @@ def smooth_drag(
         x = round(sx + (ex - sx) * t)
         y = round(sy + (ey - sy) * t)
 
+        require_foreground(hwnd)
         user32.SetCursorPos(x, y)
 
         if sleep_time > 0:
@@ -128,11 +187,13 @@ def click_down(hwnd, x, y, key="left"):
     MOUSEEVENTF_LEFTDOWN = 0x0002
     MOUSEEVENTF_RIGHTDOWN = 0x0008
 
+    require_foreground(hwnd, activate=True)
     # 坐标转换
     screen_x, screen_y = win32gui.ClientToScreen(hwnd, (x, y))
 
     # 移动鼠标
     user32.SetCursorPos(screen_x, screen_y)
+    require_pointer_target(hwnd, (screen_x, screen_y))
 
     if key == "left":
         user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
@@ -179,76 +240,11 @@ def active_and_send_mouse_delta(
         steps: 将移动拆分成多少步执行（更平滑）
 
     Returns:
-        bool: 在请求激活时，目标窗口是否已成功成为前台窗口；未请求激活时返回 True。
+        bool: 在请求激活时，目标窗口是否已成功成为前台窗口；未请求激活时也必须已在前台。
     """
 
-    # 如果只需要激活窗口，则强制 activate
-    if only_activate:
-        activate = True
-
-    if activate:
-        if not hwnd:
-            _safe_print(f"窗口激活失败: 无效的窗口句柄 {hwnd}")
-            return False
-
-        try:
-            if not win32gui.IsWindow(hwnd):
-                _safe_print(f"窗口激活失败: 无效的窗口句柄 {hwnd}")
-                return False
-
-            current_hwnd = win32gui.GetForegroundWindow()
-
-            # 如果当前窗口不是目标窗口
-            if current_hwnd != hwnd:
-                # 如果窗口最小化，先恢复
-                if win32gui.IsIconic(hwnd):
-                    win32gui.ShowWindow(hwnd, 9)  # SW_RESTORE
-                    time.sleep(0.15)
-
-                # 如果窗口不可见，先显示
-                if not win32gui.IsWindowVisible(hwnd):
-                    win32gui.ShowWindow(hwnd, 5)  # SW_SHOW
-                    time.sleep(0.15)
-
-                # 以现有大小激活，置前截图时保留最大化窗口的客户区尺寸。
-                win32gui.ShowWindow(hwnd, 5)  # SW_SHOW
-                time.sleep(0.05)
-
-                # 尝试设置前台窗口
-                try:
-                    win32gui.SetForegroundWindow(hwnd)
-                except win32gui.error:
-                    # Windows 前台窗口限制：
-                    # 通过模拟 Alt 键绕过限制
-                    import win32api
-                    import win32con
-
-                    win32api.keybd_event(win32con.VK_MENU, 0, 0, 0)
-                    try:
-                        time.sleep(0.01)
-                        win32gui.SetForegroundWindow(hwnd)
-                    finally:
-                        # 无论第二次 SetForegroundWindow 是否成功，都必须抬起 Alt，
-                        # 否则 Alt 在系统层面保持按下，后续所有按键都变成 Alt 组合键
-                        win32api.keybd_event(win32con.VK_MENU, 0, win32con.KEYEVENTF_KEYUP, 0)
-
-                time.sleep(delay)
-
-                # 检查窗口是否真的在前台
-                final_hwnd = win32gui.GetForegroundWindow()
-                if final_hwnd != hwnd:
-                    _safe_print(f"窗口激活警告: 窗口未完全置于前台 (目标:{hwnd}, 当前:{final_hwnd})")
-                    return False
-
-        except win32gui.error as e:
-            # 错误码 0 通常不是严重错误
-            if e.winerror != 0:
-                _safe_print(f"窗口激活失败 (Win32错误 {e.winerror}): {e}")
-            return False
-
-        except Exception as e:
-            _safe_print(f"窗口激活失败 (未知错误): {type(e).__name__}: {e}")
-            return False
+    if not ensure_foreground(hwnd, activate=activate or only_activate):
+        return False
 
     # 只激活窗口不发送鼠标移动
     if not only_activate:
@@ -278,6 +274,8 @@ def active_and_send_mouse_delta(
                 move_dy -= 1
                 remain_dy += 1
 
+            if win32gui.GetForegroundWindow() != hwnd:
+                return False
             user32.mouse_event(
                 MOUSEEVENTF_MOVE,
                 move_dx,
@@ -360,6 +358,7 @@ def run_at_window_pos(hwnd, func, x, y, sleep_time=0.5, *args, **kwargs):
         **kwargs: 传递给 func 的关键字参数
     """
 
+    require_foreground(hwnd, activate=True)
     # 获取当前鼠标位置
     pt = ctypes.wintypes.POINT()
     user32.GetCursorPos(ctypes.byref(pt))
@@ -373,14 +372,14 @@ def run_at_window_pos(hwnd, func, x, y, sleep_time=0.5, *args, **kwargs):
         user32.SetCursorPos(screen_x, screen_y)
         time.sleep(sleep_time)
 
-        # 执行操作
+        require_pointer_target(hwnd, (screen_x, screen_y))
         func(*args, **kwargs)
 
         time.sleep(sleep_time)
 
     finally:
-        # 恢复鼠标位置
-        user32.SetCursorPos(original[0], original[1])
+        if win32gui.GetForegroundWindow() == hwnd:
+            user32.SetCursorPos(original[0], original[1])
 
 
 @_window_input
@@ -389,12 +388,11 @@ def run_in_window(hwnd, func, *args, **kwargs):
     need_restore = prev != hwnd
 
     try:
-        if need_restore:
-            active_and_send_mouse_delta(hwnd, only_activate=True)
+        require_foreground(hwnd, activate=True)
 
         return func(*args, **kwargs)
 
     finally:
-        if need_restore and prev and win32gui.IsWindow(prev):
+        if need_restore and prev and win32gui.GetForegroundWindow() == hwnd and win32gui.IsWindow(prev):
             with contextlib.suppress(Exception):
                 win32gui.SetForegroundWindow(prev)

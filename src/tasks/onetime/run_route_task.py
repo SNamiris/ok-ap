@@ -22,6 +22,7 @@ class RunRouteTask(BaseRouteTask):
         super().__init__(*args, **kwargs)
         self.name = self.tr("运行路线")
         self.description = self.tr("按队列顺序运行已录制的路线，同一条路线可以多次添加。")
+        self.support_schedule_task = True
         self.default_config = {
             self.route_config_key: [],
             self.repeat_config_key: False,

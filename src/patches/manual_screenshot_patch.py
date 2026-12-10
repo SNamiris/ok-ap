@@ -67,7 +67,7 @@ def _capture_template():
 
 
 def _capture_ocr(task):
-    # 显式传帧。框架默认从 executor.frame 读取，那里可能仍是置前之前的画面。
+    # 显式传入新帧，避免读取 executor.frame 中的缓存。
     return task.ocr(frame=_manual_frame(), log=True, screenshot=True)
 
 

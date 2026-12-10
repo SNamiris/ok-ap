@@ -398,7 +398,7 @@ class RuntimeMixin(TaskMixinBase):
         Args:
             x, y: 窗口客户区坐标（-1 表示窗口中心）。
             alt: True 时按住 Alt 再点击。
-            activate: True 时先激活窗口到前台。
+            activate: True 时提前激活窗口。实际点击前始终检查目标窗口和鼠标位置。
             after_sleep: 点击后等待时间。
         """
         if self._child_session_interaction() is not None:
@@ -416,7 +416,8 @@ class RuntimeMixin(TaskMixinBase):
         from src.interaction.mouse import run_at_window_pos
 
         if activate:
-            self.active_and_send_mouse_delta(0, 0, activate=True, only_activate=True)
+            if not self.active_and_send_mouse_delta(0, 0, activate=True, only_activate=True):
+                raise RuntimeError("游戏窗口未处于前台，已取消点击")
             self.sleep(0.1)
 
         hwnd = self.get_game_hwnd()
@@ -426,9 +427,11 @@ class RuntimeMixin(TaskMixinBase):
 
         if alt:
             self.send_key_down("alt")
-            self.sleep(0.5)
-            run_at_window_pos(hwnd, pyautogui.click, x, y)
-            self.send_key_up("alt")
+            try:
+                self.sleep(0.5)
+                run_at_window_pos(hwnd, pyautogui.click, x, y)
+            finally:
+                self.send_key_up("alt")
         else:
             run_at_window_pos(hwnd, pyautogui.click, x, y)
 

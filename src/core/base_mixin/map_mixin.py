@@ -43,6 +43,9 @@ MARKER_LIST = (0.595, 0.475, 0.805, 0.765)
 SWITCH_NOTICES = (0.16, 0.18, 0.84, 0.82)
 # Keep both ends clear of map controls even at the maximum pan of ±33% width and ±30% height.
 PAN_STARTS = ((0.405, 0.42), (0.555, 0.56), (0.565, 0.41))
+PAN_MIN_MOTION = 8 / 1080  # Fraction of the frame height.
+PAN_IDLE_SECONDS = 18
+PAN_TOTAL_SECONDS = 90
 HOME_SIGNS = {70103: "ranch", 70104: "house", 70105: "garden", 70106: "square"}
 # World-map badges in the supported client. Prefer the actual label; always verify the resulting atlas.
 WORLD_BADGES = {100000: (0.47, 0.47), 101000: (0.585, 0.67), 200000: (0.418, 0.70)}
@@ -82,8 +85,6 @@ def _named_box(boxes, names, other_names=()):
 
 
 class MapMixin(TaskMixinBase):
-    _HOME_HUD_HINT = (0.89, 0.71, 0.99, 0.78)
-
     def _map_names(self, kind, entry):
         return [entry.name, *self.lang.map_names.matchers_for_all_locales(f"{kind}_{entry.id}")]
 
@@ -206,15 +207,10 @@ class MapMixin(TaskMixinBase):
             self._return_map_hud()
             return position
 
-    def _wait_arrival_hud(self, *, in_home: bool | None = None):
+    def _wait_arrival_hud(self):
         since = None
         for frame in self.loop(time_out=65, raise_if_time_out=False):
-            if (
-                frame is not None
-                and self._map_hud(frame)
-                and not self.is_loading_screen(frame)
-                and (in_home is None or bool(self._map_text(frame, "leave_home", self._HOME_HUD_HINT)) == in_home)
-            ):
+            if frame is not None and self._map_hud(frame) and not self.is_loading_screen(frame):
                 now = self.active_time()
                 if since is None:
                     since = now
@@ -225,41 +221,34 @@ class MapMixin(TaskMixinBase):
             self.sleep(0.12)
         raise MapUnavailableError("The game HUD did not appear after travel")
 
-    def _enter_home_scene(self, *, reset_spawn: bool = False):
-        """Enter home, optionally leaving first to return to the arrival point."""
+    def _enter_home_scene(self):
+        """Enter home or dismiss the leave prompt if already there."""
         self._return_map_hud()
-        for attempt in range(2 if reset_spawn else 1):
-            self.send_key("h", down_time=0.09)
-            for frame in self.loop(time_out=6, raise_if_time_out=False):
-                if frame is None:
-                    continue
-                leaving = bool(self._map_text(frame, "leave_home", (0.31, 0.44, 0.69, 0.55)))
-                if leaving and not reset_spawn:
-                    self.send_key("esc", down_time=0.08, after_sleep=0.45)
-                    self._wait_arrival_hud()
-                    return
-                if leaving and attempt:
-                    self.send_key("esc", down_time=0.08, after_sleep=0.45)
-                    raise MapUnavailableError("Home is still active after trying to leave")
-                if self._map_text(frame, "locked", (0.20, 0.2, 0.80, 0.66)):
-                    raise MapLockedError("Home is locked")
-                if leaving or self._map_text(frame, "enter_home", (0.31, 0.44, 0.69, 0.55)):
-                    confirm = self.ocr(
-                        0.56,
-                        0.58,
-                        0.73,
-                        0.65,
-                        frame=frame,
-                        match=self.lang.example.matchers_for_all_locales("confirm_button"),
-                    )
-                    if confirm:
-                        self.click(confirm[0], after_sleep=0.5)
-                        break
-            else:
-                raise MapUnavailableError("The home travel confirmation was unavailable")
-            self._wait_arrival_hud(in_home=not leaving if reset_spawn else None)
-            if not leaving:
+        self.send_key("h", down_time=0.09)
+        for frame in self.loop(time_out=6, raise_if_time_out=False):
+            if frame is None:
+                continue
+            if self._map_text(frame, "leave_home", (0.31, 0.44, 0.69, 0.55)):
+                self.send_key("esc", down_time=0.08, after_sleep=0.45)
+                self._wait_arrival_hud()
                 return
+            if self._map_text(frame, "locked", (0.20, 0.2, 0.80, 0.66)):
+                raise MapLockedError("Home is locked")
+            if self._map_text(frame, "enter_home", (0.31, 0.44, 0.69, 0.55)):
+                confirm = self.ocr(
+                    0.56,
+                    0.58,
+                    0.73,
+                    0.65,
+                    frame=frame,
+                    match=self.lang.example.matchers_for_all_locales("confirm_button"),
+                )
+                if confirm:
+                    self.click(confirm[0], after_sleep=0.5)
+                    break
+        else:
+            raise MapUnavailableError("The home travel confirmation was unavailable")
+        self._wait_arrival_hud()
 
     def _enter_map_home(self, home):
         self._enter_home_scene()
@@ -347,24 +336,38 @@ class MapMixin(TaskMixinBase):
     def _reveal_waypoint(self, area, point):
         previous = None
         pan_index = 0
-        for frame in self.loop(time_out=18, raise_if_time_out=False):
-            if frame is None:
-                continue
-            view = locate_map_view(frame, area)
-            if not view:
+        best_gap = math.inf
+        last_progress = self.active_time()
+        reason = f"no progress for {PAN_IDLE_SECONDS}s"
+        for frame in self.loop(time_out=PAN_TOTAL_SECONDS, raise_if_time_out=False):
+            now = self.active_time()
+            idle = now - last_progress >= PAN_IDLE_SECONDS
+            if frame is None or (view := locate_map_view(frame, area)) is None:
+                if idle:
+                    break
                 continue
             h, w = frame.shape[:2]
             x, y = view.map_to_screen(*point.pixel)
-            if 0.12 * w < x < 0.84 * w and 0.14 * h < y < 0.85 * h:
+            left, right = 0.12 * w, 0.84 * w
+            top, bottom = 0.14 * h, 0.85 * h
+            if left < x < right and top < y < bottom:
                 return round(x), round(y)
+            # Only a new best distance to the clickable region buys time. Ignore jitter and backtracking.
+            gap = math.hypot(max(left - x, x - right, 0), max(top - y, y - bottom, 0)) / h
+            if best_gap - gap >= PAN_MIN_MOTION:
+                best_gap = gap
+                last_progress = now
+            elif idle:
+                break
             # Pressing an icon can swallow the drag. Try other origins before treating the map as clamped.
             if (
                 previous
-                and math.dist(previous.map_to_screen(*point.pixel), (x, y)) < 8 * h / 1080
+                and math.dist(previous.map_to_screen(*point.pixel), (x, y)) < PAN_MIN_MOTION * h
                 and math.isclose(previous.scale, view.scale, rel_tol=0.002)
             ):
                 if pan_index == len(PAN_STARTS):
-                    break  # Neither panning nor zooming changed the view.
+                    reason = "neither panning nor zooming changed the view"
+                    break
                 pan_index += 1
             else:
                 pan_index = 0
@@ -375,7 +378,9 @@ class MapMixin(TaskMixinBase):
                 dx = max(-0.33 * w, min(0.33 * w, w / 2 - x))
                 dy = max(-0.30 * h, min(0.30 * h, h / 2 - y))
                 self._pan_map(w, h, dx, dy, origin=PAN_STARTS[pan_index])
-        raise MapUnavailableError(f"Waypoint {point.id} could not be brought into the visible map")
+        else:
+            reason = f"reached the {PAN_TOTAL_SECONDS}s pan limit"
+        raise MapUnavailableError(f"Waypoint {point.id} could not be brought into the visible map ({reason})")
 
     def _select_waypoint(self, area, point):
         names = self._map_names("waypoint", point)

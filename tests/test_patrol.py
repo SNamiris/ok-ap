@@ -177,7 +177,7 @@ class PatrolTest(unittest.TestCase):
                 task.run()
             run.assert_called_once_with(self.plan.directory)
 
-    def test_manual_capture_requires_focus_and_matches_the_selected_map(self):
+    def test_manual_capture_uses_fresh_frames_and_matches_the_selected_map(self):
         frame = np.zeros((1080, 1920, 3), np.uint8)
         frame[298:782, 548:1372] = cv2.imread(str(FIXTURES / "map/village.webp"))
         task = object.__new__(RunPatrolTask)
@@ -190,7 +190,7 @@ class PatrolTest(unittest.TestCase):
             self.assertLess(math.dist(point.xz, self.plan.origin), 1)
             with self.assertRaises(ValueError):
                 task.capture_point(100000)
-            capture.side_effect = ManualCaptureError("focus")
+            capture.side_effect = ManualCaptureError("window changed")
             with self.assertRaises(ManualCaptureError):
                 task.capture_point(200000)
             self.assertFalse(task._capturing)

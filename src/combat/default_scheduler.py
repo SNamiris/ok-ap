@@ -68,6 +68,8 @@ class DefaultScheduler(BaseScheduler):
 
     def choose_switch_target(self, current: BaseChar) -> BaseChar | None:
         """优先级最高的一组中优先选冷却已结束、最久未上场的角色，平局按槽位。"""
+        if current.should_stay_on_field():
+            return None
         return self._pick_switch_target(current, skip_deferred=False)
 
     def _pick_switch_target(self, current: BaseChar, *, skip_deferred: bool) -> BaseChar | None:

@@ -145,14 +145,14 @@ class TestCombatEventInterfaces(unittest.TestCase):
         with (
             combat.preempt_perform_on_flash() as preempted,
             patch("src.combat.flash_defense.win32gui.GetForegroundWindow", return_value=42),
-            patch("src.interaction.game_interaction.active_and_send_mouse_delta", return_value=False) as activate,
+            patch("src.interaction.mouse.ensure_foreground", return_value=False) as activate,
             patch("src.interaction.game_interaction.ctypes.windll.user32.mouse_event") as mouse_event,
             patch.object(combat, "on_flash_defense_sent", wraps=combat.on_flash_defense_sent) as notify,
         ):
             self.assertFalse(defense._execute_flash_defense("yellow"))
             self.assertFalse(preempted.is_set())
 
-        activate.assert_called_once_with(42, only_activate=True)
+        activate.assert_called_once_with(42, activate=True)
         mouse_event.assert_not_called()
         notify.assert_not_called()
         self.assertEqual(combat.state.events.drain(), [])

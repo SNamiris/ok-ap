@@ -292,7 +292,11 @@ class CloudTests(unittest.TestCase):
         from src.core.base_mixin.runtime_mixin import send_mouse_delta
         from src.interaction import mouse
 
-        with patch.object(mouse, "window_input_handlers", None), patch.object(mouse, "user32") as native:
+        with (
+            patch.object(mouse, "window_input_handlers", None),
+            patch.object(mouse.win32gui, "GetForegroundWindow", return_value=101),
+            patch.object(mouse, "user32") as native,
+        ):
             self.assertTrue(send_mouse_delta(101, 84, 0, activate=False, steps=3, delay=0))
             self.assertEqual(native.mouse_event.call_args_list, [call(mouse.MOUSEEVENTF_MOVE, 28, 0, 0, 0)] * 3)
 

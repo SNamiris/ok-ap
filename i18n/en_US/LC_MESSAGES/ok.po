@@ -131,15 +131,6 @@ msgstr "Open hatch stations and collect hatched Kibo."
 msgid "领取后孵化符合条件的奇波蛋。"
 msgstr "After collecting, incubate eligible Kibo eggs."
 
-msgid "前往家园种子商店"
-msgstr "Visit Home Seed Shop"
-
-msgid "按 H 前往家园，购买全部可购种子，确认售罄后留存截图。"
-msgstr "Press H to go home, buy every available seed, and save screenshots once all seeds are sold out."
-
-msgid "种子已全部售罄"
-msgstr "All seeds are sold out"
-
 msgid "执行家园每日：收菜、做饭、喂饭"
 msgstr "Run home daily: harvest crops, cook, and feed"
 
@@ -1566,3 +1557,159 @@ msgstr "Sub-routes"
 
 msgid "请先为每条子路线录制至少一个途径点。"
 msgstr "Record at least one waypoint for every sub-route first."
+
+msgid "磨坊生产"
+msgstr "Mill Production"
+
+msgid "在家园中枢的磨坊里按优先级自动生产。"
+msgstr "Queue mill recipes in priority order from the homestead."
+
+msgid "优先高品质食材"
+msgstr "Prefer High-Quality Ingredients"
+
+msgid "配方原料可替换时，从左往右（低品质→高品质）挑哪一端。"
+msgstr "Which end of the substitute picker (low to high quality) to take."
+
+msgid "先执行家园每日收菜"
+msgstr "Claim Home Daily First"
+
+msgid "开始生产前先跑一次「家园每日」的收菜，保证原料入账。"
+msgstr "Run the Home Daily harvest before producing so the ingredients are counted."
+
+msgid "生产数量取最大"
+msgstr "Use Max Quantity"
+
+msgid "已排产"
+msgstr "Queued"
+
+msgid "生产·盐"
+msgstr "Produce: Salt"
+
+msgid "生产·金麦面粉"
+msgstr "Produce: Wheat Flour"
+
+msgid "生产·新月薯泥"
+msgstr "Produce: Moon Potato Mash"
+
+msgid "生产·狼椒粉"
+msgstr "Produce: Wolf Pepper"
+
+msgid "生产·红茄酱"
+msgstr "Produce: Tomato Sauce"
+
+msgid "生产·玉米粉"
+msgstr "Produce: Corn Flour"
+
+msgid "生产·派派粉"
+msgstr "Produce: Pie Flour"
+
+msgid "要在磨坊里生产的产物；按下面的先后顺序排队，原料不够的自动跳过。"
+msgstr "Products to make at the mill, queued in this order; ones without material are skipped."
+
+msgid "循环执行"
+msgstr "Loop"
+
+msgid "循环间隔(秒)"
+msgstr "Loop Interval (s)"
+
+msgid "灰卡用相对亮度判定"
+msgstr "Grey card: relative brightness"
+
+msgid "点「MAX」按现有原料尽量排满；关闭时每次只排 1 个（同一种产物可能占多格），方便把多种产物都排上去。"
+msgstr "MAX fills each slot with available material; when off each batch is 1 unit (the same product may take several slots), so several products still get queued."
+
+msgid "排满 4 个队列后不结束，等队列空出位置再排下一轮（每轮从下一个产物开始试，顺序会轮转）；没有可排产物且队列已空时自动结束，其余情况一直运行到手动停止。"
+msgstr "After filling the four queue slots it keeps going, refilling as slots free up (each round starts with the next product, so the order rotates); it stops automatically when nothing can be produced and the queue is empty, otherwise it runs until you stop it."
+
+msgid "默认按绝对亮度判灰卡（1080p SDR 实测）。开 HDR 或显卡色彩增强时勾上，改成与同帧其它卡片比亮度：只有明显更暗才算灰卡；同帧其它产物卡片不足 2 张时不判灰卡。"
+msgstr "Off uses an absolute brightness threshold (measured at 1080p SDR). Enable it with HDR or GPU colour enhancement to compare with the other cards in the same frame: a card is grey only when clearly darker. It is not treated as grey when fewer than two other product cards are visible."
+
+msgid "两轮之间等多久；0 表示自动等队列空出位置（推荐），填正数就固定等这么多秒。"
+msgstr "How long to wait between rounds; 0 waits for a free queue slot automatically (recommended), a positive value always waits that many seconds."
+
+msgid "未在建筑管理中找到磨坊，请确认磨坊建在「生产建筑」里"
+msgstr "Mill not found in building management; make sure it is a production building."
+
+msgid "磨坊操作未确认，请检查游戏画面和生产队列。"
+msgstr "Could not confirm the mill action. Check the game screen and production queue."
+
+msgid "无法确认磨坊配方或原料数量（{product}）。"
+msgstr "Could not verify the mill recipe or ingredient quantity ({product})."
+
+msgid "自动买种子"
+msgstr "Buy seeds"
+
+msgid "自动进家园，按每日剩余限额批量购买勾选的种子。已在家园时会先退出再进入。"
+msgstr "Enter your home and buy the remaining daily stock of the selected seeds in one order. If already home, leave and re-enter first."
+
+msgid "金麦种子"
+msgstr "Golden wheat seeds"
+
+msgid "新月薯种子"
+msgstr "Crescent potato seeds"
+
+msgid "丰盈玉米种子"
+msgstr "Bountiful corn seeds"
+
+msgid "脆心红萝种子"
+msgstr "Crisp carrot seeds"
+
+msgid "红茄种子"
+msgstr "Tomato seeds"
+
+msgid "糖心包菜种子"
+msgstr "Sweetheart cabbage seeds"
+
+msgid "狼椒种子"
+msgstr "Wolf pepper seeds"
+
+msgid "水灵瓜种子"
+msgstr "Juicy watermelon seeds"
+
+msgid "金沙南瓜种子"
+msgstr "Golden sand pumpkin seeds"
+
+msgid "派派种子"
+msgstr "Pie fruit seeds"
+
+msgid "月麻种子"
+msgstr "Moon flax seeds"
+
+msgid "云棉种子"
+msgstr "Cloud cotton seeds"
+
+msgid "点击失败，已停止购买。"
+msgstr "Click failed. Purchasing stopped."
+
+msgid "无法确认进出家园的提示。"
+msgstr "Could not identify the prompt to enter or leave home."
+
+msgid "未找到栗栗花小铺的交互图标。"
+msgstr "Could not find the seed shop interaction icon."
+
+msgid "未能打开小铺或开启批量购买。"
+msgstr "Could not open the shop or enable bulk buying."
+
+msgid "小铺已有待购买商品，请清空后重试。"
+msgstr "The cart already contains items. Clear it and try again."
+
+msgid "无法核对商品或最大数量，已停止购买。"
+msgstr "Could not verify the item or maximum quantity. Purchasing stopped."
+
+msgid "结算前商品或数量发生变化，已取消付款。"
+msgstr "The items or quantities changed before checkout. Payment was cancelled."
+
+msgid "已点击购买但未确认到账，请检查背包后再运行。"
+msgstr "Purchase clicked, but receipt was not confirmed. Check your inventory before running again."
+
+msgid "已购买种子"
+msgstr "Seeds purchased"
+
+msgid "请先勾选要购买的种子。"
+msgstr "Select the seeds to buy first."
+
+msgid "未找到可购买的种子"
+msgstr "Seeds not found or unavailable"
+
+msgid "进出家园后未检测到加载画面，已停止移动。"
+msgstr "No loading screen appeared after confirming travel. Movement stopped."

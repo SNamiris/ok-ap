@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QApplication
 from src.gui import key_mapping_settings as ui
 from src.interaction import cloud_game, game_interaction
 from src.interaction.key_mapping import KEYS, SIDE_VKS, KeyMapping
+from src.interaction.mouse import InputFocusError
 from src.patches.key_mapping_settings_patch import install_key_mapping_settings_patch
 
 
@@ -64,9 +65,7 @@ class TestKeyMapping(MappingTest):
         with patch.object(game_interaction, "Controller"):
             device = game_interaction.GameInteraction(Mock(), window)
         self.enterContext(patch.object(game_interaction.win32gui, "GetForegroundWindow", return_value=42))
-        self.activate = self.enterContext(
-            patch.object(game_interaction, "active_and_send_mouse_delta", return_value=True)
-        )
+        self.activate = self.enterContext(patch("src.interaction.mouse.ensure_foreground", return_value=True))
         return device
 
     def test_tap_swap_and_long_press_keep_original_target(self):
@@ -98,7 +97,8 @@ class TestKeyMapping(MappingTest):
         device.send_key_down("space")
         device.send_key_up("esc")
         self.activate.return_value = False
-        device.send_key("space", down_time=0)
+        with self.assertRaises(InputFocusError):
+            device.send_key("space", down_time=0)
         device.keyboard.release.assert_not_called()
         device.send_key_up("space")
         device.keyboard.release.assert_called_once_with(Key.space)
