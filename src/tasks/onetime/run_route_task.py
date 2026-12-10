@@ -39,7 +39,7 @@ class RunRouteTask(BaseRouteTask):
                 "cycle_time_key": self.cycle_time_config_key,
             },
             self.repeat_config_key: {"sub_configs": {True: [self.cycle_time_config_key]}},
-            self.cycle_time_config_key: {"min": 0, "max": MAX_CYCLE_TIME_MS, "step": 1000},
+            self.cycle_time_config_key: {"min": 0, "max": MAX_CYCLE_TIME_MS, "step": 1000, "indent": False},
         }
 
     def route_choices(self):

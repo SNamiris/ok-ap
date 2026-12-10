@@ -7,7 +7,7 @@ from typing import Protocol, cast
 from ok import og
 from ok.ui.qt.kit.buttons import Button
 from ok.ui.qt.tasks import config_form
-from ok.ui.qt.tasks.config_editors import ConfigEditor
+from ok.ui.qt.tasks.config_editors import ConfigEditor, NumberEditor
 from PySide6.QtWidgets import QMenu
 
 from src.gui.collapsible_text_editor import CollapsibleTextEditor
@@ -46,6 +46,11 @@ class GroupedDropDownEditor(ConfigEditor):
         self.button.setText(_app_tr(self.labels.get(value, value)))
 
 
+class UnindentedNumberEditor(NumberEditor):
+    def set_indent(self, indent: bool) -> None:
+        super().set_indent(False)
+
+
 class _PatchableConfigForm(Protocol):
     config_editor: Callable[..., object]
 
@@ -74,6 +79,8 @@ def install_cascade_dropdown_patch():
             return GroupedDropDownEditor(config_desc, config, key, spec["option_groups"], spec.get("option_labels"))
         if isinstance(spec, dict) and spec.get("type") == "text_edit" and spec.get("collapsible"):
             return CollapsibleTextEditor(config_desc, config, key)
+        if isinstance(spec, dict) and spec.get("indent") is False and type(value) is int:
+            return UnindentedNumberEditor(config_desc, config, key, spec)
         return original(config_type, config_desc, config, key, value, task)
 
     cast(_PatchableConfigForm, config_form).config_editor = config_editor

@@ -55,6 +55,7 @@ class ConfigTypeSpec(TypedDict, total=False):
     repeat_key: str
     cycle_time_key: str
     collapsible: bool
+    indent: bool
     min: int | float
     max: int | float
     step: int | float

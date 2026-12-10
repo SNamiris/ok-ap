@@ -26,7 +26,7 @@ from ok.ui.qt.kit.dialogs import Dialog
 from ok.ui.qt.kit.inputs import ComboBox
 from ok.ui.qt.tasks import config_form
 from ok.util.config import Config
-from PySide6.QtCore import QEvent, QTimer
+from PySide6.QtCore import QEvent, QPoint, QTimer
 from PySide6.QtWidgets import QApplication
 
 from src.combat import META as COMBAT_META
@@ -706,7 +706,8 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
     def test_queue_editor_adds_reorders_removes_refreshes_and_resets(self):
         app, task, form = self.queue_form()
         editor = form.config_widget_by_key["路线队列"]
-        repeat = form.config_widget_by_key["循环运行"].switch_button
+        repeat_row = form.config_widget_by_key["循环运行"]
+        repeat = repeat_row.switch_button
         cycle_time = form.config_widget_by_key[task.cycle_time_config_key]
         self.assertFalse(repeat.isChecked())
         self.assertFalse(cycle_time.isVisible())
@@ -758,6 +759,11 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         repeat.setChecked(True)
         self.assertTrue(task.config["循环运行"])
         self.assertTrue(cycle_time.isVisible())
+        app.processEvents()
+        self.assertEqual(cycle_time.title_label.mapTo(form, QPoint()).x(),
+                         repeat_row.title_label.mapTo(form, QPoint()).x())
+        self.assertEqual(cycle_time.description_label.mapTo(form, QPoint()).x(),
+                         repeat_row.description_label.mapTo(form, QPoint()).x())
         cycle_time.spin_box.setValue(1_200_123)
         self.assertEqual(task.config[task.cycle_time_config_key], 1_200_123)
 
