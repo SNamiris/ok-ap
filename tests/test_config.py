@@ -3,7 +3,6 @@ import unittest
 
 
 class TestConfig(unittest.TestCase):
-
     def test_config_registered_tasks_importable(self):
         from src.config import config
 
@@ -49,7 +48,7 @@ class TestConfig(unittest.TestCase):
                 self.assertTrue(np.all(frame == 255))
                 x, y, rw, rh = rect
                 expected = frame.copy()
-                expected[y:y + rh, x:x + rw] = 0
+                expected[y : y + rh, x : x + rw] = 0
                 np.testing.assert_array_equal(config["screenshot_processor"](frame), expected)
         self.assertEqual(callback(0, 1080), [])
         self.assertEqual(callback(1920, 0), [])

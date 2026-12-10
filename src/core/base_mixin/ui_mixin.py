@@ -3,7 +3,15 @@ from __future__ import annotations
 from ok import Logger, WaitFailedException
 
 from src.core.base_mixin._typing import TaskMixinBase
-from src.data.page import Page, PageAction, PageNotFoundError
+from src.data.page import (
+    Page,
+    PageAction,
+    PageNotFoundError,
+    page_claim_popup,
+    page_login,
+    page_main,
+    page_small_month_card,
+)
 from src.image.loading_screen import loading_screen_visible
 
 logger = Logger.get_logger(__name__)
@@ -13,13 +21,15 @@ class UIMixin(TaskMixinBase):
     """UI 路由导航 Mixin，提供基于 Page 拓扑的状态检测与跳转能力。"""
 
     once_sleep_time = 1.5
+    _logged_in = False
+    # 登录加载结束和小月卡退场时，主界面都可能短暂出现。
+    LOGIN_MAIN_STABLE_SECONDS = 1.5
 
     def is_loading_screen(self, frame=None) -> bool:
         """判断游戏是否处于加载界面，可传入已有帧。"""
         return loading_screen_visible(self.frame if frame is None else frame)
 
-    def ui_page_appear(self, page: Page | str) -> bool:
-        """检查当前帧是否匹配指定页面的特征。"""
+    def _ui_page_appear_in_frame(self, page: Page | str, frame=None) -> bool:
         target_page = Page.get(page)
         features = target_page.check_feature
         if features is None:
@@ -28,9 +38,23 @@ class UIMixin(TaskMixinBase):
         if target_page.relative_box is not None:
             # find_one 的 box 使用像素坐标，需按当前画面尺寸转换。
             check_kwargs["box"] = self.box_of_screen(*target_page.relative_box)
+        if frame is not None:
+            check_kwargs["frame"] = frame
         if isinstance(features, (list, tuple)):
             return any(self.find_one(feature, **check_kwargs) is not None for feature in features)
         return self.find_one(features, **check_kwargs) is not None
+
+    def ui_page_appear(self, page: Page | str) -> bool:
+        """检查当前帧是否匹配指定页面的特征。"""
+        return self._ui_page_appear_in_frame(page)
+
+    def _ui_route_page(self, destination: Page) -> Page | None:
+        if self.ui_page_appear(destination):
+            return destination
+        for page in Page.iter_pages():
+            if page.parent is not None and page.check_feature is not None and self.ui_page_appear(page):
+                return page
+        return None
 
     def ui_goto(
         self,
@@ -64,6 +88,10 @@ class UIMixin(TaskMixinBase):
 
         logger.info(f"UI goto destination: {dest_page}")
         page_not_found_time = None
+        settling_login = dest_page is page_main and not self._logged_in
+        main_since = None
+        last_main = 0.0
+        awaiting_reward = False
 
         try:
             for frame in self.loop(time_out, raise_if_time_out=False):
@@ -80,40 +108,61 @@ class UIMixin(TaskMixinBase):
                     logger.info("UI goto aborted: task is disabled")
                     return False
 
-                current_page: Page | None = None
-                if frame is not None:
-                    if self.is_loading_screen(frame):
-                        page_not_found_time = None
+                if frame is not None and self.is_loading_screen(frame):
+                    page_not_found_time = None
+                    main_since = None
+                    settling_login = True
+                    self.sleep(0.1)
+                    continue
+
+                if awaiting_reward:
+                    # 小月卡退场后会短暂露出主界面。等待获得弹窗，避免重复点击或按返回。
+                    if frame is None or not self.ui_page_appear(page_claim_popup):
                         self.sleep(0.1)
                         continue
-
-                    if self.ui_page_appear(page=dest_page):
-                        logger.info(f"Page arrived: {dest_page}")
-                        return True
-
-                    for page in Page.iter_pages():
-                        if page.parent is None or page.check_feature is None:
-                            continue
-                        if self.ui_page_appear(page):
-                            current_page = page
-                            break
-
-                if current_page is not None:
-                    page_not_found_time = None
-                    next_page = current_page.parent
-                    if next_page is not None:
-                        button = current_page.links.get(next_page)
-                        logger.info(f"Page switch: {current_page} -> {next_page} via {button}")
-                        self._ui_execute_action(button)
-                        if interval > 0:
-                            self.sleep(interval)
+                    current_page = page_claim_popup
+                    awaiting_reward = False
                 else:
+                    current_page = self._ui_route_page(dest_page) if frame is not None else None
+
+                if current_page is not page_main:
+                    main_since = None
+                if current_page is None:
                     now = self.active_time()
                     if page_not_found_time is None:
                         page_not_found_time = now
                     elif now - page_not_found_time > page_not_found_tolerance:
-                        raise PageNotFoundError('Unknown page.')
+                        raise PageNotFoundError("Unknown page.")
                     self.sleep(0.1)
+                    continue
+
+                page_not_found_time = None
+                if settling_login and current_page is page_main:
+                    now = self.active_time()
+                    # 取帧中断可能跳过整段动画，间隔过长的两帧不能证明主界面持续可见。
+                    if main_since is None or now - last_main >= self.LOGIN_MAIN_STABLE_SECONDS:
+                        main_since = now
+                    last_main = now
+                    if now - main_since < self.LOGIN_MAIN_STABLE_SECONDS:
+                        self.sleep(0.1)
+                        continue
+                    self._logged_in = True
+                    settling_login = False
+                if current_page is dest_page:
+                    logger.info(f"Page arrived: {dest_page}")
+                    return True
+
+                if current_page in (page_login, page_small_month_card):
+                    self._logged_in = False
+                    settling_login = True
+                    awaiting_reward = current_page is page_small_month_card
+                next_page = current_page.parent
+                if next_page is not None:
+                    button = current_page.links.get(next_page)
+                    logger.info(f"Page switch: {current_page} -> {next_page} via {button}")
+                    self._ui_execute_action(button)
+                    if interval > 0:
+                        self.sleep(interval)
 
             # 超时检测
             logger.error(f"UI goto {dest_page} timed out after {time_out}s")
@@ -138,6 +187,8 @@ class UIMixin(TaskMixinBase):
         Returns:
             bool: 是否成功处于目标页面。
         """
+        if Page.get(page) is page_main:
+            return self.ui_goto(page, time_out=time_out)
         frame = self.next_frame()
         if frame is not None and not self.is_loading_screen(frame) and self.ui_page_appear(page):
             return True

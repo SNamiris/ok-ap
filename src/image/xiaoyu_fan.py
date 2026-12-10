@@ -42,27 +42,43 @@ def read_xiaoyu_fan(frame) -> FanReading | None:
     white = cv2.inRange(hsv, np.array((0, 0, 195), dtype=np.uint8), np.array((180, 45, 255), dtype=np.uint8))
     _, _, stats, centers = cv2.connectedComponentsWithStats(white)
     x, y, w, h, area = stats[1:].T
-    candidates = ((w >= 3) & (w <= 15) & (h >= 8) & (h <= 16)
-                  & (area >= .48 * w * h) & (area < .87 * w * h)
-                  & (x > 58) & (x + w < region.shape[1] - 58)
-                  & (y > 58) & (y + h + 2 < region.shape[0]))
+    candidates = (
+        (w >= 3)
+        & (w <= 15)
+        & (h >= 8)
+        & (h <= 16)
+        & (area >= 0.48 * w * h)
+        & (area < 0.87 * w * h)
+        & (x > 58)
+        & (x + w < region.shape[1] - 58)
+        & (y > 58)
+        & (y + h + 2 < region.shape[0])
+    )
     y, w, h = y[candidates], w[candidates], h[candidates]
     cx = np.rint(centers[1:, 0][candidates]).astype(int)
     cy = y + h + 1
     # 扇轴上的白色花瓣末端有分叉。即使扇面被技能染白也能找到扇轴。
     tip = y + h - 2
     leg = np.maximum(1, w // 4)
-    shape = ((white[y + h // 2, cx] > 0) & (white[y - 1, cx] == 0)
-             & (white[tip, cx] == 0) & (white[cy, cx] == 0)
-             & ((white[tip, cx - leg] | white[tip, cx + leg]) > 0))
+    shape = (
+        (white[y + h // 2, cx] > 0)
+        & (white[y - 1, cx] == 0)
+        & (white[tip, cx] == 0)
+        & (white[cy, cx] == 0)
+        & ((white[tip, cx - leg] | white[tip, cx + leg]) > 0)
+    )
     cx, cy = cx[shape], cy[shape]
     if not len(cx):
         return None
 
     brightness = region.min(axis=2).astype(np.float32)
-    samples = [np.minimum(brightness[cy[:, None, None] - dy, cx[:, None, None] - dx],
-                          brightness[cy[:, None, None] - dy, cx[:, None, None] + dx])
-               for dx, dy in _SPOKES]
+    samples = [
+        np.minimum(
+            brightness[cy[:, None, None] - dy, cx[:, None, None] - dx],
+            brightness[cy[:, None, None] - dy, cx[:, None, None] + dx],
+        )
+        for dx, dy in _SPOKES
+    ]
     edge = np.maximum.reduce(samples[:3])
     outside = (samples[3] + samples[4]) / 2
     score = np.minimum(edge.mean(axis=2) - 184, (edge - outside).mean(axis=2))
@@ -71,7 +87,7 @@ def read_xiaoyu_fan(frame) -> FanReading | None:
         return None
 
     angle = _ANGLES[opening]
-    rays = np.deg2rad(angle * np.array([-.45, 0, .45]))[:, None]
+    rays = np.deg2rad(angle * np.array([-0.45, 0, 0.45]))[:, None]
     radii = np.array([39, 45, 50, 53])
     px = cx[pivot] + np.rint(np.sin(rays) * radii).astype(int)
     py = cy[pivot] - np.rint(np.cos(rays) * radii).astype(int)

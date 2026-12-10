@@ -12,6 +12,18 @@ REMEMBER_BOX = (0.36, 0.497, 0.48, 0.53)
 CONFIRM_BOX = (0.5755, 0.5935, 0.5979, 0.6352)
 SKIP_PROMPT_BOX = (0.27, 0.443, 0.73, 0.502)
 
+# 通用「提示」弹窗的按钮栏。这类弹窗是同一个组件：白色面板固定 960x260 且以屏幕
+# 中心居中（三张实拍弹窗的面板中心分别为 0.5000/0.5009、0.4987/0.5116），确认按钮
+# 固定贴在面板底边、横向约 0.672 处。
+# 因此以面板为基准取「面板横向整宽 + 底部 30%」再加 3% 余量，即下面这条带。
+# 实测：三张弹窗得分 0.91~1.00 全部命中；59 张非弹窗截图（含 2560x1440 战斗画面）
+# 无一误报，最高仅 0.71。模板尺寸由框架按实际分辨率自动缩放，1440p/4K 同样适用。
+CONFIRM_BUTTON_BAND = (0.22, 0.518, 0.78, 0.65)
+# 「本次登录不再提示」复选框比按钮栏高一行，距面板底边更远；同样以面板为基准放宽。
+REMEMBER_CHECKBOX_BAND = (0.435, 0.482, 0.495, 0.545)
+CONFIRM_BUTTON_TEMPLATES = (FeatureList.confirm_button_2, FeatureList.confirm_button_3)
+CONFIRM_THRESHOLD = 0.8
+
 TUTORIAL_CLOSE_BOX = (0.4120, 0.7741, 0.5854, 0.8231)
 TUTORIAL_CLOSE_BUTTON = ButtonThresholds.for_button(
     text_hsv=((0, 0, 200), (180, 25, 255)),
@@ -29,6 +41,50 @@ class SkipDialogTask(BaseGameTask, TriggerTask):
         self.name = "跳剧情"
         self.description = "跳过剧情触发式任务：自动点击跳过对话框和确认按钮。"
         self.icon = Icons.Trigger
+        self.default_config.update({"确认提示弹窗": False})
+        self.config_description["确认提示弹窗"] = (
+            "识别到带「取消 / 确认」按钮的系统提示框时自动点击确认；弹窗上有「本次登录不再提示」时一并勾选。"
+        )
+
+    def _switch_on(self, key: str) -> bool:
+        """读取布尔开关；config 尚未加载时回落到 default_config。"""
+        value = self.config.get(key) if self.config is not None else None
+        if value is None:
+            value = self.default_config.get(key)
+        return value is True
+
+    def _confirm_popup_button(self, frame):
+        """在按钮栏内匹配确认按钮模板，返回命中位置或 None。"""
+        band = self.box_of_screen(*CONFIRM_BUTTON_BAND)
+        for feature in CONFIRM_BUTTON_TEMPLATES:
+            if hit := self.find_one(feature, box=band, frame=frame, threshold=CONFIRM_THRESHOLD):
+                return hit
+        return None
+
+    def _remember_checkbox(self, frame):
+        """只在「未勾选」时返回复选框位置；已勾选或找不到时返回 None。"""
+        band = self.box_of_screen(*REMEMBER_CHECKBOX_BAND)
+        if self.find_one(FeatureList.dialog_remember_check, box=band, frame=frame):
+            return None
+        return self.find_one(FeatureList.dialog_remember_uncheck, box=band, frame=frame)
+
+    def handle_confirm_popup(self) -> bool:
+        """处理系统提示弹窗：能勾就勾「本次登录不再提示」，然后点确认。
+
+        只认按钮外观，不读弹窗文字，因此孵化消耗、微粒溢出、邮件已领完等
+        各种提示框都由同一段逻辑处理。
+        """
+        frame = self.frame
+        if frame is None:
+            return False
+        confirm = self._confirm_popup_button(frame)
+        if confirm is None:
+            return False
+        if checkbox := self._remember_checkbox(frame):
+            self.click(checkbox, after_sleep=0.2)
+        logger.info("检测到提示弹窗，点击确认")
+        self.click(confirm)
+        return True
 
     def _find_tutorial_close(self, frame=None):
         if frame is None:
@@ -116,3 +172,7 @@ class SkipDialogTask(BaseGameTask, TriggerTask):
             logger.info("检测到教程，开始处理")
             self.handle_tutorial()
             return
+
+        # 放在最后：剧情跳过和教程各有更强的特征，先让它们各自处理自己的画面。
+        if self._switch_on("确认提示弹窗"):
+            self.handle_confirm_popup()

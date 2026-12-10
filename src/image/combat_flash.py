@@ -13,9 +13,9 @@ _JOIN = np.ones((5, 5), np.uint8)
 
 
 def _has_clipped_yellow_cross(mask, x, y):
-    row = mask[max(0, y - 2):y + 3].max(axis=0)
-    column = mask[:, max(0, x - 2):x + 3].max(axis=1)
-    arms = (row[:x][::-1], row[x + 1:], column[:y][::-1], column[y + 1:])
+    row = mask[max(0, y - 2) : y + 3].max(axis=0)
+    column = mask[:, max(0, x - 2) : x + 3].max(axis=1)
+    arms = (row[:x][::-1], row[x + 1 :], column[:y][::-1], column[y + 1 :])
     short = [arm for arm in arms if arm[23:63].sum() < 28]
     if not short:
         return True
@@ -37,7 +37,7 @@ def _has_thin_arm(mask, x, y):
         if stop <= start:
             continue
         strip = mask[top:bottom, start:stop]
-        on_axis = strip[max(0, y - 2) - top:y + 3 - top].any(axis=0)
+        on_axis = strip[max(0, y - 2) - top : y + 3 - top].any(axis=0)
         if np.count_nonzero(on_axis & (strip.sum(axis=0) <= 10)) >= 12:
             return True
     return False
@@ -54,11 +54,11 @@ def _has_cross(mask, brightness, *, allow_clipped=False, center_bounds=None):
             x_min, x_max, y_min, y_max = center_bounds
             if not (x_min <= x < x_max and y_min <= y < y_max):
                 continue
-        if brightness[max(0, y - 8):y + 9, max(0, x - 8):x + 9].max() < 240:
+        if brightness[max(0, y - 8) : y + 9, max(0, x - 8) : x + 9].max() < 240:
             continue
         if 64 <= x < mask.shape[1] - 64 and 64 <= y < mask.shape[0] - 64:
-            row = mask[y - 2:y + 3, x - 64:x + 64].max(axis=0)
-            column = mask[y - 64:y + 64, x - 2:x + 3].max(axis=1)
+            row = mask[y - 2 : y + 3, x - 64 : x + 64].max(axis=0)
+            column = mask[y - 64 : y + 64, x - 2 : x + 3].max(axis=1)
             if min(row[:40].sum(), row[-40:].sum(), column[:40].sum(), column[-40:].sum()) < 28:
                 continue
         elif not (allow_clipped and _has_clipped_yellow_cross(mask, x, y)):

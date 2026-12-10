@@ -71,8 +71,10 @@ class TestButtonDetector(unittest.TestCase):
         result = self.detector.find(frame, BUTTON_BOX)
         self.assertIsNotNone(result, "按钮中央有亮色文本时应命中")
         assert result is not None
-        self.assertEqual((result.x, result.y, result.width, result.height),
-                         (BUTTON_BOX.x, BUTTON_BOX.y, BUTTON_BOX.width, BUTTON_BOX.height))
+        self.assertEqual(
+            (result.x, result.y, result.width, result.height),
+            (BUTTON_BOX.x, BUTTON_BOX.y, BUTTON_BOX.width, BUTTON_BOX.height),
+        )
         self.assertEqual(result.name, DEFAULT_BUTTON_THRESHOLDS.box_name)
         self.assertGreater(result.confidence, 0.5)
 

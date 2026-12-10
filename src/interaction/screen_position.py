@@ -33,7 +33,9 @@ class ScreenPosition:
 
     @property
     def bottom_right_quarter(self) -> Box:
-        return Box(x=self.parent.width * 3 // 4, y=self.parent.height * 3 // 4, to_x=self.parent.width, to_y=self.parent.height)
+        return Box(
+            x=self.parent.width * 3 // 4, y=self.parent.height * 3 // 4, to_x=self.parent.width, to_y=self.parent.height
+        )
 
     @property
     def left(self) -> Box:
@@ -53,5 +55,9 @@ class ScreenPosition:
 
     @property
     def center(self) -> Box:
-        return Box(x=self.parent.width // 4, y=self.parent.height // 4,
-                   to_x=self.parent.width * 3 // 4, to_y=self.parent.height * 3 // 4)
+        return Box(
+            x=self.parent.width // 4,
+            y=self.parent.height // 4,
+            to_x=self.parent.width * 3 // 4,
+            to_y=self.parent.height * 3 // 4,
+        )

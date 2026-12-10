@@ -167,10 +167,7 @@ class CombatTimers:
     def clear_prefix(self, prefix: tuple[Hashable, ...]) -> None:
         """按元组 Key 前缀批量清理（例如切出槽位时清理局部动作节拍）。"""
         n = len(prefix)
-        to_remove = [
-            k for k in self._entries
-            if isinstance(k, tuple) and len(k) >= n and k[:n] == prefix
-        ]
+        to_remove = [k for k in self._entries if isinstance(k, tuple) and len(k) >= n and k[:n] == prefix]
         for key in to_remove:
             self._entries.pop(key, None)
 

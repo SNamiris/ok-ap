@@ -58,16 +58,9 @@ class AccountMixin(AccountOverrideMixin, BaseGameTask):
         )
         self.config_description.update(
             {
-                "多账户模式": (
-                    "开启后按账号列表逐个切换账号执行"
-                ),
-                "多账户独立配置": (
-                    "开启后同一任务可为不同账号使用不同参数\n"
-                    "在「账号配置」页为每个账号设置要覆盖的项"
-                ),
-                "账号列表": (
-                    "每行一个账号，切换顺序即执行顺序"
-                ),
+                "多账户模式": ("开启后按账号列表逐个切换账号执行"),
+                "多账户独立配置": ("开启后同一任务可为不同账号使用不同参数\n在「账号配置」页为每个账号设置要覆盖的项"),
+                "账号列表": ("每行一个账号，切换顺序即执行顺序"),
             }
         )
         if not hasattr(self, "config_type") or self.config_type is None:
@@ -127,10 +120,12 @@ class AccountMixin(AccountOverrideMixin, BaseGameTask):
         Args:
             username: 要切换到的账号标识（手机号）；界面按后四位匹配。
         """
-        if not (result := self.find_feature(
-        feature_name=FeatureList.login_out,
-            mask_function=make_hsv_isolator(HSVRange.WHITE),
-        )):
+        if not (
+            result := self.find_feature(
+                feature_name=FeatureList.login_out,
+                mask_function=make_hsv_isolator(HSVRange.WHITE),
+            )
+        ):
             return
         self.click(result)
         if not self.active_and_send_mouse_delta(0, 0, activate=True, only_activate=True):
@@ -196,9 +191,7 @@ class AccountMixin(AccountOverrideMixin, BaseGameTask):
                 account_id = str(account.get("account_id", "")).strip() or username
                 if not username:
                     self.log_info(
-                        self.tr("第 {idx}/{total} 个账号为空，已跳过").format(
-                            idx=repeat_idx + 1, total=repeat_times
-                        )
+                        self.tr("第 {idx}/{total} 个账号为空，已跳过").format(idx=repeat_idx + 1, total=repeat_times)
                     )
                     continue
 
@@ -212,6 +205,7 @@ class AccountMixin(AccountOverrideMixin, BaseGameTask):
                         log_suffix=account_log_suffix,
                     )
                 )
+                self._logged_in = False
                 self.login_flow(username)
             else:
                 self.set_current_account("", "")

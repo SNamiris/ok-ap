@@ -29,7 +29,7 @@ class TestToolGatheringTask(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.world = _imread(WORLD_SAMPLE)
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.14 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
         cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         cls.double_ore = _imread(GATHERING_FIXTURES / "two_dust_ore.png")
         cls.tree = _imread(GATHERING_FIXTURES / "red_fruit.png")
@@ -57,10 +57,18 @@ class TestToolGatheringTask(unittest.TestCase):
     def test_tools_are_options_of_one_registered_task(self):
         task = self.build_task("挖矿")
         self.assertEqual(task.name, "自动收集")
-        self.assertEqual(task.default_config, {
-            "_enabled": False, "挖矿": False, "砍树": False, "拾取": True,
-            "挖矿黑名单": "", "砍树黑名单": "", "拾取黑名单": "",
-        })
+        self.assertEqual(
+            task.default_config,
+            {
+                "_enabled": False,
+                "挖矿": False,
+                "砍树": False,
+                "拾取": True,
+                "挖矿黑名单": "",
+                "砍树黑名单": "",
+                "拾取黑名单": "",
+            },
+        )
         registered = [name for _, name in config["trigger_tasks"]]
         self.assertEqual(registered.count("AutoPickupTask"), 1)
         self.assertNotIn("AutoMiningTask", registered)
@@ -121,8 +129,11 @@ class TestToolGatheringTask(unittest.TestCase):
                 self.assertFalse(task._can_collect(frame))
 
     def test_bundled_blacklist_only_filters_the_pickup_icon(self):
-        for option, frame in (("拾取", self.world), ("挖矿", self.prompt_frame(self.double_ore)),
-                              ("砍树", self.prompt_frame(self.tree))):
+        for option, frame in (
+            ("拾取", self.world),
+            ("挖矿", self.prompt_frame(self.double_ore)),
+            ("砍树", self.prompt_frame(self.tree)),
+        ):
             task = self.build_task(option)
             for custom_rule in ("", "^其他$"):
                 with self.subTest(option=option, custom_rule=custom_rule):

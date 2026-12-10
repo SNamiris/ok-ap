@@ -3,9 +3,15 @@ from collections.abc import Callable
 from typing import NotRequired, TypedDict
 
 import numpy as np
-from ok import ConfigOption
+from ok import ConfigOption, og
+from ok.device.interaction import BaseInteraction
 from ok.feature.Box import Box
 
+from src.interaction.child_session import (
+    BASE_WINDOWS_LAUNCH_ARGUMENTS,
+    child_session_launch_arguments,
+    device_uses_child_session,
+)
 from src.interaction.game_interaction import GameInteraction
 
 version = "dev"
@@ -39,14 +45,20 @@ class ItemMapConfig(TypedDict):
 
 class WindowsConfig(TypedDict):
     exe: list[str]
-    launch_arguments: str
-    start_method: str
+    launch_arguments: NotRequired[str | Callable[[], str]]
+    start_method: NotRequired[str]
+    title: NotRequired[str]
+    calculate_pc_exe_path: NotRequired[Callable[[str | None], str | None] | str]
     hwnd_class: str
-    interaction: list[type[GameInteraction]]
+    interaction: list[type[BaseInteraction]]
     capture_method: list[str]
     check_hdr: bool
-    force_no_hdr: bool
+    force_no_hdr: NotRequired[bool]
     require_bg: bool
+
+
+class ChildSessionConfig(TypedDict):
+    resolution: tuple[int, int]
 
 
 class SupportedResolutionConfig(TypedDict):
@@ -77,6 +89,7 @@ class AppConfig(TypedDict):
     ocr: dict[str, OcrBackendConfig]
     item_map: ItemMapConfig
     windows: WindowsConfig
+    child_session: NotRequired[ChildSessionConfig]
     start_timeout: int
     supported_resolution: SupportedResolutionConfig
     screenshots_folder: str
@@ -88,7 +101,6 @@ class AppConfig(TypedDict):
     custom_tabs: list[list[str]]
     trigger_tasks: list[list[str]]
     global_configs: NotRequired[list[ConfigOption]]
-    check_updates_on_startup: NotRequired[bool]
     yolo: NotRequired[dict[str, object]]
 
 
@@ -99,6 +111,14 @@ def blur_area(width: int, height: int) -> list[Box]:
     if w <= 0 or h <= 0:
         return []
     return [Box(int(x1 * width), height - h, w, h)]
+
+
+def _windows_launch_arguments() -> str:
+    """Resolve Windows game launch arguments; use borderless resolution inside child sessions."""
+    dm = getattr(og, "device_manager", None)
+    if device_uses_child_session(dm):
+        return child_session_launch_arguments(config, include_dx11=False)
+    return BASE_WINDOWS_LAUNCH_ARGUMENTS
 
 
 def make_bottom_left_black(frame: np.ndarray) -> np.ndarray:  # 可选. 某些游戏截图时遮挡UID使用
@@ -114,7 +134,7 @@ def make_bottom_left_black(frame: np.ndarray) -> np.ndarray:  # 可选. 某些�
     try:
         height, width = frame.shape[:2]
         for box in blur_area(width, height):
-            frame[box.y:box.y + box.height, box.x:box.x + box.width] = 0
+            frame[box.y : box.y + box.height, box.x : box.x + box.width] = 0
 
         return frame
     except Exception as e:
@@ -136,22 +156,22 @@ config: AppConfig = {
     "wait_until_before_delay": 0,
     "wait_until_check_delay": 0,
     "wait_until_settle_time": 0,  # 调用 wait_until时候, 在第一次满足条件的时候, 会等待再次检测, 以避免某些滑动动画没到预定位置就在动画路径中被检测到
-    'ocr': {
-        'default': {
-            'lib': 'onnxocr',
-            'params': {'use_openvino': True, 'use_npu': True},
+    "ocr": {
+        "default": {
+            "lib": "onnxocr",
+            "params": {"use_openvino": True, "use_npu": True},
         },
     },
-    'item_map': {
+    "item_map": {
         # 物品地图数据的相对路径（如有）
-        'summary_json': os.path.join('assets', 'items', 'map', 'summary.json'),
-        'item_names_json': os.path.join('assets', 'items', 'map', 'item_names.json'),
+        "summary_json": os.path.join("assets", "items", "map", "summary.json"),
+        "item_names_json": os.path.join("assets", "items", "map", "item_names.json"),
     },
     "windows": {  # Windows游戏请填写此设置
         "exe": ["AzurPromilia.exe", "AzurPromiliaJP.exe"],  # 蓝色星原：旅谣 国服 / 日服
-        "launch_arguments": "-start=azurpromilia_launcher",
+        "launch_arguments": _windows_launch_arguments,
         "start_method": "os.startfile",
-        'hwnd_class': 'UnityWndClass',  # 增加重名检查准确度
+        "hwnd_class": "UnityWndClass",  # 增加重名检查准确度
         # GUI 需要可迭代配置；设备管理器需要类对象，使用包装器同时满足两者。
         "interaction": [GameInteraction],
         # 部分游戏支持 PostMessage:可后台点击, 极少游戏支持 ForegroundPostMessage:前台使用PostMessage Pynput/PyDirect:仅支持前台使用
@@ -160,6 +180,9 @@ config: AppConfig = {
         "check_hdr": False,  # 当用户开启AutoHDR时候提示用户, 但不禁止使用
         "force_no_hdr": False,  # True=当用户开启AutoHDR时候禁止使用
         "require_bg": True,  # 要求使用后台截图
+    },
+    "child_session": {
+        "resolution": (1920, 1080),
     },
     "start_timeout": 60,  # default 60
     "supported_resolution": {
@@ -180,10 +203,12 @@ config: AppConfig = {
     "onetime_tasks": [  # 用户点击触发的任务（一次性业务任务在前，调试/测试任务在后）
         ["src.tasks.onetime.daily_task", "DailyTask"],
         ["src.tasks.onetime.home_daily_task", "HomeDailyTask"],
+        ["src.tasks.onetime.home_hatch_task", "HomeHatchTask"],
         ["src.tasks.onetime.commission_daily_task", "CommissionDailyTask"],
         ["src.tasks.onetime.claim_daily_task", "ClaimDailyTask"],
         ["src.tasks.onetime.home_order_task", "HomeOrderTask"],
         ["src.tasks.onetime.run_route_task", "RunRouteTask"],
+        ["src.tasks.onetime.run_patrol_task", "RunPatrolTask"],
         ["src.tasks.test.test_screenshot_task", "TestScreenshotTask"],
         ["src.tasks.test.test_interaction_task", "TestInteractionTask"],
         ["src.tasks.test.test_treasure_band_task", "TestTreasureBandTask"],
@@ -194,6 +219,7 @@ config: AppConfig = {
         ["src.gui.character_tab", "CharacterTab"],
         ["src.gui.combat_tab", "CombatTab"],
         ["src.gui.route_tab", "RouteTab"],
+        ["src.gui.patrol_tab", "PatrolTab"],
         ["src.gui.workshop_tab", "WorkshopTab"],
         ["src.gui.account_config_tab", "AccountConfigTab"],
     ],

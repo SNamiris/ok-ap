@@ -39,23 +39,50 @@ class WorkshopUiTest(unittest.TestCase):
         manifest = package.suggest_manifest(self.folder, "combat")
         self.data = package.build_package(self.folder, manifest)
         self.work = {
-            "id": 13, "version_id": 2, "version": "1.0.0", "name": "测试作品", "type": "combat", "tags": ["测试"],
-            "author": "demo", "author_id": 1, "downloads": 1, "likes": 2, "ratings": 1, "rating": 5,
-            "status": "published", "liked": False, "favorited": False, "subscribed": False, "my_rating": 0,
-            "manifest": manifest, "cover_url": None,
+            "id": 13,
+            "version_id": 2,
+            "version": "1.0.0",
+            "name": "测试作品",
+            "type": "combat",
+            "tags": ["测试"],
+            "author": "demo",
+            "author_id": 1,
+            "downloads": 1,
+            "likes": 2,
+            "ratings": 1,
+            "rating": 5,
+            "status": "published",
+            "liked": False,
+            "favorited": False,
+            "subscribed": False,
+            "my_rating": 0,
+            "manifest": manifest,
+            "cover_url": None,
         }
         self.version = {
-            "id": 2, "work_id": 13, "status": "published", "manifest": manifest, "version": "1.0.0",
-            "created_at": "2026-01-01", "file_size": len(self.data), "sha256": hashlib.sha256(self.data).hexdigest(),
+            "id": 2,
+            "work_id": 13,
+            "status": "published",
+            "manifest": manifest,
+            "version": "1.0.0",
+            "created_at": "2026-01-01",
+            "file_size": len(self.data),
+            "sha256": hashlib.sha256(self.data).hexdigest(),
         }
         self.user = {"id": 1, "login": "demo", "admin": False}
         self.client = Mock(origin="https://example.org")
         self.client.get.side_effect = self.get
         self.client.catalog.side_effect = lambda **params: {**self.get("/works", **params), "viewer": self.user}
         self.client.updates.return_value = []
-        self.client.download.return_value = self.data, {
-            **self.version, "version_id": 2, "type": "combat", "origin": self.client.origin,
-        }
+        self.client.download.return_value = (
+            self.data,
+            {
+                **self.version,
+                "version_id": 2,
+                "type": "combat",
+                "origin": self.client.origin,
+            },
+        )
         self.client.source_archive.return_value = self.data
         self.page = WorkshopTab(self.client)
         self.page.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
@@ -136,8 +163,10 @@ class WorkshopUiTest(unittest.TestCase):
         form._pack(destination)
         self.wait(lambda: form.isEnabled() and Path(destination).exists())
         form.reject()
-        with (patch("src.gui.workshop_tab.QFileDialog.getOpenFileName", return_value=(destination, "")),
-              patch("src.gui.workshop_tab.confirm", return_value=True)):
+        with (
+            patch("src.gui.workshop_tab.QFileDialog.getOpenFileName", return_value=(destination, "")),
+            patch("src.gui.workshop_tab.confirm", return_value=True),
+        ):
             self.page._import()
             self.wait(lambda: self.dialog(InstalledDialog))
         self.assertIsNone(installer.installed()[0]["work_id"])
@@ -145,8 +174,13 @@ class WorkshopUiTest(unittest.TestCase):
 
     def test_device_login_and_interactions(self):
         self.page.set_user(None)
-        self.client.device.return_value = {"device_code": "demo", "user_code": "TEST", "interval": 5, "expires_in": 600,
-                                                "verification_url": "https://example.org/device"}
+        self.client.device.return_value = {
+            "device_code": "demo",
+            "user_code": "TEST",
+            "interval": 5,
+            "expires_in": 600,
+            "verification_url": "https://example.org/device",
+        }
         self.client.poll.return_value = {"token": "sample", "user": self.user}
         with patch("src.gui.workshop_dialogs.QDesktopServices.openUrl", return_value=True) as browser:
             login = LoginDialog(self.page)
@@ -256,3 +290,54 @@ class WorkshopUiTest(unittest.TestCase):
         self.assertTrue(self.page.has_update(row))
         self.assertTrue(row["revoked"])
         self.assertFalse(row["trusted"])
+
+    def test_detail_dialog_displays_subroutes_summary(self):
+        base_manifest = self.work["manifest"]
+        assert isinstance(base_manifest, dict)
+        manifest = {
+            **base_manifest,
+            "type": "route",
+            "route": {
+                "area": 100000,
+                "area_name": "新芽山谷、弗利斯城邦",
+                "waypoint": 1000003,
+                "waypoint_name": "森之节点",
+                "segments": 3,
+                "length_m": 120,
+                "flying": True,
+                "type": "shiny",
+                "subroutes": [
+                    {
+                        "name": "北线",
+                        "area": 100000,
+                        "area_name": "新芽山谷",
+                        "waypoint": 1000003,
+                        "waypoint_name": "森之节点",
+                        "segments": 1,
+                        "length_m": 40,
+                        "flying": False,
+                    },
+                    {
+                        "name": "南线",
+                        "area": 200000,
+                        "area_name": "弗利斯城邦",
+                        "waypoint": 2000001,
+                        "waypoint_name": "城邦节点",
+                        "segments": 2,
+                        "length_m": 80,
+                        "flying": True,
+                    },
+                ],
+            },
+        }
+        self.work["type"] = "route"
+        self.work["manifest"] = manifest
+        self.version["manifest"] = manifest
+        detail = DetailDialog(self.page, self.work)
+        detail.open()
+        self.wait(detail.install.isEnabled)
+        text = detail.description.toPlainText()
+        self.assertIn("2 条子路线", text)
+        self.assertIn("1. 北线", text)
+        self.assertIn("2. 南线", text)
+        detail.reject()

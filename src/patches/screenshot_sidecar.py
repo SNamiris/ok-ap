@@ -44,16 +44,18 @@ def serialize_boxes(ui_dict: dict, x_offset: float = 0, y_offset: float = 0) -> 
             text = str(name)
             if confidence > 0:
                 text += f"_{round(confidence * 100)}"
-            boxes.append({
-                "name": name,
-                "x": box.x + x_offset,
-                "y": box.y + y_offset,
-                "width": width,
-                "height": height,
-                "confidence": confidence,
-                "color": list(color),
-                "text": text,
-            })
+            boxes.append(
+                {
+                    "name": name,
+                    "x": box.x + x_offset,
+                    "y": box.y + y_offset,
+                    "width": width,
+                    "height": height,
+                    "confidence": confidence,
+                    "color": list(color),
+                    "text": text,
+                }
+            )
     return boxes
 
 
@@ -71,8 +73,7 @@ def find_box_font():
     from PIL import ImageFont
 
     fonts_dir = os.path.join(os.environ["WINDIR"], "Fonts")
-    for candidate in ["msyh.ttc", "msyh.ttf", "simsun.ttc", "simsun.ttf",
-                      "arial.ttf", "arial.ttc"]:
+    for candidate in ["msyh.ttc", "msyh.ttf", "simsun.ttc", "simsun.ttf", "arial.ttf", "arial.ttc"]:
         path = os.path.join(fonts_dir, candidate)
         if os.path.exists(path):
             return ImageFont.truetype(path, 30)
@@ -96,8 +97,9 @@ def render_boxed_image(sidecar: dict, original_path: str | Path, output_path: st
             x, y = box["x"], box["y"]
             width, height = box["width"], box["height"]
             draw.rectangle([x, y, x + width, y + height], outline=color, width=2)
-            draw.multiline_text((x, y + height + 8), box["text"], fill=color,
-                                font=font, stroke_width=1, stroke_fill="black")
+            draw.multiline_text(
+                (x, y + height + 8), box["text"], fill=color, font=font, stroke_width=1, stroke_fill="black"
+            )
         img.save(output_path)
 
 

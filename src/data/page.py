@@ -32,7 +32,9 @@ type PageAction = Callable[[TaskMixinBase], object] | Box | Hit | str | int | fl
 
 class PageNotFoundError(Exception):
     """当前画面持续未匹配到任何已注册的 Page 拓扑节点时抛出。"""
+
     pass
+
 
 class Page:
     """页面定义与寻路拓扑节点。
@@ -60,9 +62,7 @@ class Page:
             return name_or_page
         if name_or_page in cls.all_pages:
             return cls.all_pages[name_or_page]
-        raise KeyError(
-            f"Page '{name_or_page}' not found. Registered pages: {list(cls.all_pages.keys())}"
-        )
+        raise KeyError(f"Page '{name_or_page}' not found. Registered pages: {list(cls.all_pages.keys())}")
 
     @classmethod
     def clear_connection(cls) -> None:
@@ -236,60 +236,83 @@ class Page:
         self._pending_links.append((button, destination, back_button))
         return self
 
+
 def _send_key(key):
     return lambda task: task.send_key(key)
+
 
 def _click_box(x, y, to_x, to_y):
     return lambda task: task.click(task.box_of_screen(x, y, to_x, to_y))
 
+
 def _find_with_scroll_then_click(feature, box):
-    return lambda task: task.click(task.detect_with_scroll(
-        TemplateDetector(
-            feature,
-            box=task.box_of_screen(*box)
-        ),
-        task.box_of_screen(*box)
-    ))
+    return lambda task: task.click(
+        task.detect_with_scroll(TemplateDetector(feature, box=task.box_of_screen(*box)), task.box_of_screen(*box))
+    )
 
 
-page_main = Page(FeatureList.char_button, check_kwargs={'mask_function': make_hsv_isolator(HSVRange.WHITE, invert=False)})
+page_main = Page(
+    FeatureList.char_button, check_kwargs={"mask_function": make_hsv_isolator(HSVRange.WHITE, invert=False)}
+)
 
 # menu
-page_menu = Page(FeatureList.menu_backpack, check_kwargs={'mask_function': make_hsv_isolator(HSVRange.WHITE, invert=False)}, relative_box=(0.55, 0.85, 0.65, 0.95))
-page_main.link(_send_key('esc'), page_menu, back_button=_send_key('esc'))
+page_menu = Page(
+    FeatureList.menu_backpack,
+    check_kwargs={"mask_function": make_hsv_isolator(HSVRange.WHITE, invert=False)},
+    relative_box=(0.55, 0.85, 0.65, 0.95),
+)
+page_main.link(_send_key("esc"), page_menu, back_button=_send_key("esc"))
 
 # home
 page_home = Page(FeatureList.home_kibo_manage)
-page_menu.link(_click_box(0.2932, 0.8861, 0.3099, 0.9204), page_home, back_button=_send_key('esc'))
+page_menu.link(_click_box(0.2932, 0.8861, 0.3099, 0.9204), page_home, back_button=_send_key("esc"))
 
 # home_building
 page_home_building = Page(FeatureList.home_building_check)
-page_home.link(_click_box(0.1010, 0.6648, 0.1292, 0.6907), page_home_building, back_button=_send_key('esc'))
+page_home.link(_click_box(0.1010, 0.6648, 0.1292, 0.6907), page_home_building, back_button=_send_key("esc"))
 
 # home_building_crafting_table
-page_home_building_crafting_table = Page(FeatureList.home_building_crafting_table, check_kwargs={'threshold': 0.6}, relative_box=(0.1224, 0.3454, 0.2010, 0.4389))
-page_home_building.link(_find_with_scroll_then_click(FeatureList.home_building_crafting_table, (0.0880, 0.1213, 0.7995, 0.8694)), page_home_building_crafting_table, back_button=_send_key('esc'))
+page_home_building_crafting_table = Page(
+    FeatureList.home_building_crafting_table,
+    check_kwargs={"threshold": 0.6},
+    relative_box=(0.1224, 0.3454, 0.2010, 0.4389),
+)
+page_home_building.link(
+    _find_with_scroll_then_click(FeatureList.home_building_crafting_table, (0.0880, 0.1213, 0.7995, 0.8694)),
+    page_home_building_crafting_table,
+    back_button=_send_key("esc"),
+)
 
 # home_building_pot
-page_home_building_pot = Page(FeatureList.home_building_pot, check_kwargs={'threshold': 0.6}, relative_box=(0.1224, 0.3454, 0.2010, 0.4389))
-page_home_building.link(_find_with_scroll_then_click(FeatureList.home_building_pot, (0.0880, 0.1213, 0.7995, 0.8694)), page_home_building_pot, back_button=_send_key('esc'))
+page_home_building_pot = Page(
+    FeatureList.home_building_pot, check_kwargs={"threshold": 0.6}, relative_box=(0.1224, 0.3454, 0.2010, 0.4389)
+)
+page_home_building.link(
+    _find_with_scroll_then_click(FeatureList.home_building_pot, (0.0880, 0.1213, 0.7995, 0.8694)),
+    page_home_building_pot,
+    back_button=_send_key("esc"),
+)
 
 # home_restaurant
 page_home_restaurant = Page(FeatureList.home_restaurant_check)
-page_home.link(_click_box(0.7229, 0.8731, 0.7510, 0.9083), page_home_restaurant, back_button=_send_key('esc'))
+page_home.link(_click_box(0.7229, 0.8731, 0.7510, 0.9083), page_home_restaurant, back_button=_send_key("esc"))
 
 # page_home_order
 page_home_order = Page(FeatureList.home_order_sell)
-page_home.link(_click_box(0.7917, 0.8769, 0.8130, 0.9120), page_home_order, back_button=_send_key('esc'))
+page_home.link(_click_box(0.7917, 0.8769, 0.8130, 0.9120), page_home_order, back_button=_send_key("esc"))
 
 # commission
 page_commission = Page(FeatureList.commission_check)
-page_main.link(_send_key('f4'), page_commission, _send_key('esc'))
+page_main.link(_send_key("f4"), page_commission, _send_key("esc"))
 
 # commission_daily
-page_commission_daily_material = Page(FeatureList.commission_daily_material_check).link(_send_key('esc'), page_commission)
-page_commission_daily_boss = Page(FeatureList.commission_daily_boss_check).link(_send_key('esc'), page_commission)
-page_commission_daily_equipment = Page(FeatureList.commission_daily_equipment_check).link(_send_key('esc'), page_commission)
+page_commission_daily_material = Page(FeatureList.commission_daily_material_check).link(
+    _send_key("esc"), page_commission
+)
+page_commission_daily_boss = Page(FeatureList.commission_daily_boss_check).link(_send_key("esc"), page_commission)
+page_commission_daily_equipment = Page(FeatureList.commission_daily_equipment_check).link(
+    _send_key("esc"), page_commission
+)
 page_commission.link(_click_box(0.6635, 0.6713, 0.7042, 0.7074), page_commission_daily_material)
 page_commission_daily_boss.link(_click_box(0.3000, 0.9398, 0.3208, 0.9565), page_commission_daily_material)
 page_commission_daily_equipment.link(_click_box(0.3000, 0.9398, 0.3208, 0.9565), page_commission_daily_material)
@@ -303,15 +326,17 @@ page_mail = Page(
     [FeatureList.mail_all_icon, FeatureList.mail_button_claim_all],
     check_kwargs={"mask_function": make_hsv_isolator(HSVRange.WHITE, invert=False)},
 )
-page_menu.link(_click_box(0.1401, 0.0972, 0.1563, 0.1194), page_mail, back_button=_send_key('esc'))
+page_menu.link(_click_box(0.1401, 0.0972, 0.1563, 0.1194), page_mail, back_button=_send_key("esc"))
 
 # shop
-page_shop = Page(FeatureList.shop_check, check_kwargs={'mask_function': make_hsv_isolator(HSVRange.WHITE, invert=False)})
-page_main.link(_send_key('f6'), page_shop, _send_key('esc'))
+page_shop = Page(
+    FeatureList.shop_check, check_kwargs={"mask_function": make_hsv_isolator(HSVRange.WHITE, invert=False)}
+)
+page_main.link(_send_key("f6"), page_shop, _send_key("esc"))
 
 # active
 page_active = Page(FeatureList.active_check)
-page_main.link(_send_key('f5'), page_active, _send_key('esc'))
+page_main.link(_send_key("f5"), page_active, _send_key("esc"))
 
 # big_month_card
 # 中日文页签的图标横坐标不同；每个标记围绕自己的标注位置搜索。
@@ -319,10 +344,13 @@ page_big_month_card = Page(
     [FeatureList.big_month_card_task_check, FeatureList.big_month_card_reward_check, FeatureList.big_month_card_check],
     check_kwargs={"horizontal_variance": 0.016, "vertical_variance": 0.005},
 )
-page_main.link(_send_key('f2'), page_big_month_card, _send_key('esc'))
+page_main.link(_send_key("f2"), page_big_month_card, _send_key("esc"))
 
 # login
-page_login = Page(FeatureList.login_out).link(_click_box(0.4786, 0.8722, 0.5245, 0.9120), page_main)
+_click_bottom_blank = _click_box(0.4786, 0.8722, 0.5245, 0.9120)
+page_login = Page(FeatureList.login_out).link(_click_bottom_blank, page_main)
+page_claim_popup = Page(FeatureList.claim_popup, check_kwargs={"threshold": 0.97}).link(_click_bottom_blank, page_main)
+page_small_month_card = Page(FeatureList.small_month_card).link(_click_bottom_blank, page_claim_popup)
 
 
 Page.build()

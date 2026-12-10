@@ -86,8 +86,11 @@ class TaskHarness:
         task.draw_boxes = lambda *a, **kw: None
         task.box_of_screen = Mock(
             side_effect=lambda x, y, to_x, to_y, name=None, **kw: Box(
-                round(x * FRAME_WIDTH), round(y * FRAME_HEIGHT),
-                round((to_x - x) * FRAME_WIDTH), round((to_y - y) * FRAME_HEIGHT), name=name,
+                round(x * FRAME_WIDTH),
+                round(y * FRAME_HEIGHT),
+                round((to_x - x) * FRAME_WIDTH),
+                round((to_y - y) * FRAME_HEIGHT),
+                name=name,
             )
         )
         task.scale_distance = lambda value, minimum=1: max(minimum, int(value))
@@ -159,8 +162,7 @@ class TestCalibration(unittest.TestCase):
         self.h.step()  # 进入校准
         for i in range(need - 1):
             self.h.step()
-            self.assertEqual(self.h.task._state, AutoMinigameTask.CALIBRATING_BANDS,
-                             f"第 {i + 1} 帧还不该完成校准")
+            self.assertEqual(self.h.task._state, AutoMinigameTask.CALIBRATING_BANDS, f"第 {i + 1} 帧还不该完成校准")
         self.h.step()
         self.assertEqual(self.h.task._state, AutoMinigameTask.UNLOCKING)
 
@@ -175,8 +177,7 @@ class TestCalibration(unittest.TestCase):
         self.h.step(4)
         self.game.bands.append((1316, 800, 19, 40))
         self.h.step(4)
-        self.assertEqual(self.h.task._state, AutoMinigameTask.CALIBRATING_BANDS,
-                         "数量变化后稳定计数应重置")
+        self.assertEqual(self.h.task._state, AutoMinigameTask.CALIBRATING_BANDS, "数量变化后稳定计数应重置")
 
     def test_band_position_drift_resets_stability(self):
         """位置漂移超过容差 → 重置。"""
@@ -373,6 +374,7 @@ class TestRunLoop(unittest.TestCase):
     def test_run_resets_after_finish(self):
         game = FakeGame()
         h = TaskHarness(game)
+
         def next_frame():
             game.key_center_y = game.bands[0][1] + 20 if game.bands else None
             game.has_treasure = bool(game.bands)

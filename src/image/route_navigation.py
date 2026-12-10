@@ -31,14 +31,14 @@ def _cone_edge_samples():
     radii = np.arange(14, 53, dtype=np.float32)
     sine, cosine = np.sin(angles), np.cos(angles)
     x, y = 68 + radii * sine, 68 - radii * cosine
-    return np.hstack((x + 2*cosine, x - 2*cosine)), np.hstack((y + 2*sine, y - 2*sine))
+    return np.hstack((x + 2 * cosine, x - 2 * cosine)), np.hstack((y + 2 * sine, y - 2 * sine))
 
 
 def minimap_heading(frame, *, camera=False):
     """Clockwise from map north. The view cone follows the camera even while the body is still."""
     h, w = frame.shape[:2]
     if camera:
-        crop = frame[round(55*h/1080):round(192*h/1080), round(77*w/1920):round(214*w/1920), :3]
+        crop = frame[round(55 * h / 1080) : round(192 * h / 1080), round(77 * w / 1920) : round(214 * w / 1920), :3]
         if not crop.size:
             return None
         gray = cv2.cvtColor(cv2.resize(crop, (137, 137)), cv2.COLOR_BGR2GRAY)
@@ -52,19 +52,18 @@ def minimap_heading(frame, *, camera=False):
         if scores[best] < 8 or scores[best] - np.roll(scores, -best)[13:-12].max() < 4:
             return None
         return float(best)
-    crop = frame[round(105*h/1080):round(142*h/1080), round(127*w/1920):round(164*w/1920), :3]
+    crop = frame[round(105 * h / 1080) : round(142 * h / 1080), round(127 * w / 1920) : round(164 * w / 1920), :3]
     if not crop.size:
         return None
     hsv = cv2.cvtColor(cv2.resize(crop, (37, 37)), cv2.COLOR_BGR2HSV)
     ink = cv2.inRange(hsv, np.array((8, 76, 203), dtype=np.uint8), np.array((29, 255, 255), dtype=np.uint8))
     _, labels, stats, centers = cv2.connectedComponentsWithStats(ink)
-    candidates = [i for i in range(1, len(stats)) if 28 <= stats[i, 4] <= 90
-                  and math.dist(centers[i], (18, 18)) < 4]
+    candidates = [i for i in range(1, len(stats)) if 28 <= stats[i, 4] <= 90 and math.dist(centers[i], (18, 18)) < 4]
     if len(candidates) != 1:
         return None
     i = candidates[0]
     x, y = np.rint(centers[i]).astype(int)
-    body = labels[y-9:y+10, x-9:x+10] == i
+    body = labels[y - 9 : y + 10, x - 9 : x + 10] == i
     shapes = _minimap_chevrons()
     intersection = (shapes & body).sum(axis=(1, 2))
     scores = intersection / (shapes.sum(axis=(1, 2)) + body.sum() - intersection)
@@ -107,7 +106,7 @@ class MinimapLocator:
             return None
         h, w = frame.shape[:2]
         # Center of the minimap in the 1920x1080 client, with the player and outer HUD masked.
-        region = frame[round(55*h/1080):round(192*h/1080), round(77*w/1920):round(214*w/1920)]
+        region = frame[round(55 * h / 1080) : round(192 * h / 1080), round(77 * w / 1920) : round(214 * w / 1920)]
         if not region.size:
             return None
         query = _terrain(cv2.resize(cv2.cvtColor(region[:, :, :3], cv2.COLOR_BGR2GRAY), (137, 137)))
@@ -117,12 +116,13 @@ class MinimapLocator:
         scales = [self.scale] if self.scale else default * np.geomspace(0.64, 1.55, 19)
         center = np.array(self.area.projection.world_to_pixel(*self.position)) * self.ratio - 0.5
         r = 68 + radius
-        yy, xx = np.mgrid[-r:r+1, -r:r+1].astype(np.float32)
+        yy, xx = np.mgrid[-r : r + 1, -r : r + 1].astype(np.float32)
         best = None
         for scale in scales:
             scale = np.float32(scale)
-            tile = cv2.remap(self.reference, xx * scale + np.float32(center[0]),
-                             yy * scale + np.float32(center[1]), cv2.INTER_LINEAR)
+            tile = cv2.remap(
+                self.reference, xx * scale + np.float32(center[0]), yy * scale + np.float32(center[1]), cv2.INTER_LINEAR
+            )
             scores = cv2.matchTemplate(_terrain(tile), query, cv2.TM_CCORR_NORMED, mask=self.mask)
             scores[~np.isfinite(scores)] = -1
             _, score, _, (x, y) = cv2.minMaxLoc(scores)
@@ -130,16 +130,17 @@ class MinimapLocator:
                 continue
             # Reject ambiguous parallel roads, repeated textures and moving HUD decorations.
             other = scores.copy()
-            other[max(0,y-6):y+7, max(0,x-6):x+7] = -1
+            other[max(0, y - 6) : y + 7, max(0, x - 6) : x + 7] = -1
             if score - other.max() < 0.065:
                 continue
-            shift = np.array([x-radius, y-radius], dtype=float)
-            if 0 < x < 2*radius and 0 < y < 2*radius:
-                for axis, (lo, hi) in enumerate(((scores[y, x-1], scores[y, x+1]),
-                                                 (scores[y-1, x], scores[y+1, x]))):
-                    curvature = 2*score - lo - hi
+            shift = np.array([x - radius, y - radius], dtype=float)
+            if 0 < x < 2 * radius and 0 < y < 2 * radius:
+                for axis, (lo, hi) in enumerate(
+                    ((scores[y, x - 1], scores[y, x + 1]), (scores[y - 1, x], scores[y + 1, x]))
+                ):
+                    curvature = 2 * score - lo - hi
                     if curvature > 1e-5:
-                        shift[axis] += np.clip((hi-lo)/(2*curvature), -0.5, 0.5)
+                        shift[axis] += np.clip((hi - lo) / (2 * curvature), -0.5, 0.5)
             native = (center + shift * scale + 0.5) / self.ratio
             best = score, float(scale), tuple(map(float, self.area.projection.pixel_to_world(*native)))
         if best:
@@ -203,7 +204,7 @@ class Scenery:
 def _rotation_fields(points):
     # Small roll-free camera rotations produce these two image flow fields.
     x, y = ((points - [240, 135]) / 325.0).T
-    return np.stack((np.column_stack((1+x*x, x*y)), np.column_stack((x*y, 1+y*y))), axis=2)
+    return np.stack((np.column_stack((1 + x * x, x * y)), np.column_stack((x * y, 1 + y * y))), axis=2)
 
 
 @dataclass
@@ -226,10 +227,12 @@ class SceneMatch:
             return None
         probe = after.observed[j] - self.observed[i]
         fields = _rotation_fields(after.observed[j]).reshape(-1, 2)
+
         # Project out pitch/yaw. Near and far scenery have different vertical parallax.
         def without_rotation(values):
             v = values.ravel()
             return v - fields @ np.linalg.lstsq(fields, v, rcond=None)[0]
+
         step = without_rotation(probe)
         target = without_rotation(after.goal[j] - after.observed[j])
         if np.linalg.norm(step) < 0.55 * math.sqrt(len(i)):

@@ -8,11 +8,16 @@ from typing import TYPE_CHECKING
 from ok import TaskDisabledException
 
 from src.core.base_mixin.map_mixin import MapLocalizationError
+from src.data.game_map import map_catalog
 from src.route.navigation import RouteNavigationError
 from src.route.store import Route
 
 if TYPE_CHECKING:
     from src.route.task import BaseRouteTask
+
+
+def _route_subroutes(route):
+    return route.subroutes if isinstance(route, Route) else (route,)
 
 
 class RoutePause(TaskDisabledException):
@@ -38,7 +43,17 @@ class BaseScheduler(ABC):
         # Validate before moving. Editor operations skip this so broken segments can be repaired.
         if self.route is None:
             raise RouteNavigationError(self.task.tr("请先录制至少一个途径点。"))
-        self._segments = tuple(self.route.segment(i) for i in range(len(self.route.points)))
+        subroutes = _route_subroutes(self.route)
+        if any(not sub.points for sub in subroutes):
+            raise RouteNavigationError(
+                self.task.tr("请先为每条子路线录制至少一个途径点。")
+                if len(subroutes) > 1
+                else self.task.tr("请先录制至少一个途径点。")
+            )
+        if isinstance(self.route, Route):
+            self._segments = tuple(sub.segment(i) for sub in subroutes for i in range(len(sub.points)))
+        else:
+            self._segments = tuple(self.route.segment(i) for i in range(len(self.route.points)))
         if not self._segments:
             raise RouteNavigationError(self.task.tr("请先录制至少一个途径点。"))
         self.run()
@@ -47,11 +62,16 @@ class BaseScheduler(ABC):
     def run(self) -> None:
         """Choose every move, action and stopping condition for this run."""
 
-    def go_to_start(self):
+    def go_to_start(self, subroute: int = 0):
         if self.route is None:
             raise RouteNavigationError(self.task.tr("请先录制至少一个途径点。"))
+        subroutes = _route_subroutes(self.route)
+        sub = subroutes[subroute]
+        if len(subroutes) > 1:
+            label = sub.name or self.task.tr(map_catalog()[sub.area_id].waypoint(sub.waypoint_id).name)
+            self.task.info_set(self.task.tr("子路线"), f"{subroute + 1}/{len(subroutes)} · {label}")
         try:
-            self.task.teleport_to(self.route.area_id, self.route.waypoint_id)
+            self.task.teleport_to(sub.area_id, sub.waypoint_id)
         except MapLocalizationError as exc:
             # Stacked icons can hide the map arrow. The first segment verifies the origin.
             self.task.logger.info(f"Verifying route teleport on the minimap: {exc}")

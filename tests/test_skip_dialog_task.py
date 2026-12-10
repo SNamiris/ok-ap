@@ -31,7 +31,9 @@ def _make_skip_story_frame(
 ):
     """合成剧情梗概页面帧，在 SKIP_STORY_BOX 内绘制按钮与指定宽度的伪文字。"""
     frame = np.full((height, width, 3), background_bgr, dtype=np.uint8)
-    box = relative_box(width, height, SKIP_STORY_BOX[0], SKIP_STORY_BOX[1], to_x=SKIP_STORY_BOX[2], to_y=SKIP_STORY_BOX[3])
+    box = relative_box(
+        width, height, SKIP_STORY_BOX[0], SKIP_STORY_BOX[1], to_x=SKIP_STORY_BOX[2], to_y=SKIP_STORY_BOX[3]
+    )
     cv2.rectangle(
         frame,
         (box.x, box.y),
@@ -144,7 +146,7 @@ class TestSkipDialogTaskSkipStoryIntegration(unittest.TestCase):
 class TestSkipConfirmation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.14 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
         cls.features = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         unchecked = cv2.imread(str(REPO_ROOT / "ok_templates/screenshot_20261126_123546.png"))
         checked = cv2.imread(str(REPO_ROOT / "ok_templates/screenshot_20261126_123650.png"))
@@ -167,9 +169,14 @@ class TestSkipConfirmation(unittest.TestCase):
         task.run()
 
         clicks = [call.args[0] for call in task.click.call_args_list]
-        self.assertEqual([box.name for box in clicks], [
-            FeatureList.skip_dialog, FeatureList.dialog_remember_uncheck, FeatureList.confirm_button_2,
-        ])
+        self.assertEqual(
+            [box.name for box in clicks],
+            [
+                FeatureList.skip_dialog,
+                FeatureList.dialog_remember_uncheck,
+                FeatureList.confirm_button_2,
+            ],
+        )
         x, y = clicks[1].center()
         self.assertTrue(882 <= x <= 896 and 548 <= y <= 562)
         task.ocr.assert_not_called()

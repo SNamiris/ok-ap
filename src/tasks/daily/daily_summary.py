@@ -109,7 +109,8 @@ def build_summary_lines(task, summary_info: dict) -> list[str]:
         lines.extend([_tr("异常信息:"), f"  {exception_text}", ""])
 
     if current_task:
-        lines.extend([_tr("当前正在执行的任务:"), f"  {_tr(current_task)}", ""])
+        label = _tr("中断时的任务:") if status in ("异常结束", "已中止") else _tr("当前正在执行的任务:")
+        lines.extend([label, f"  {_tr(current_task)}", ""])
 
     lines.extend(format_failure_details_by_account(per_round, failure_details, translate=_tr))
 
@@ -129,10 +130,10 @@ def build_summary_lines(task, summary_info: dict) -> list[str]:
     for round_item in per_round:
         success = round_item.get("success", [])
         failed = round_item.get("failed", [])
+        aborted = round_item.get("aborted", [])
         skipped = round_item.get("skipped", [])
-        # 注意：per_round 里的 all 是「未处理」的剩余项，任务执行过程中会被逐个移除，
-        # 因此总数必须由三项统计相加，不能直接用 len(all)。
-        total = len(success) + len(failed) + len(skipped)
+        pending = round_item.get("all", [])
+        total = sum(map(len, (success, failed, aborted, skipped, pending)))
 
         # 多轮或存在账号上下文时才打印轮次表头，单账户单轮保持简洁
         if len(per_round) > 1 or round_item.get("account_user") or round_item.get("account_id"):
@@ -146,8 +147,15 @@ def build_summary_lines(task, summary_info: dict) -> list[str]:
             )
 
         lines.append(
-            _tr("总任务数: {total} | 成功: {success} | 失败: {failed} | 跳过: {skipped}").format(
-                total=total, success=len(success), failed=len(failed), skipped=len(skipped)
+            _tr(
+                "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}"
+            ).format(
+                total=total,
+                success=len(success),
+                failed=len(failed),
+                aborted=len(aborted),
+                skipped=len(skipped),
+                pending=len(pending),
             )
         )
         lines.append("")
@@ -157,9 +165,10 @@ def build_summary_lines(task, summary_info: dict) -> list[str]:
         lines.append(_tr("失败任务:"))
         lines.append(f"  {', '.join(_tr(t) for t in failed) if failed else _tr('无')}")
         lines.append("")
-        lines.append(_tr("跳过任务:"))
-        lines.append(f"  {', '.join(_tr(t) for t in skipped) if skipped else _tr('无')}")
-        lines.append("")
+        for label, items in (("已中止任务:", aborted), ("跳过任务:", skipped), ("未处理任务:", pending)):
+            lines.append(_tr(label))
+            lines.append(f"  {', '.join(_tr(t) for t in items) if items else _tr('无')}")
+            lines.append("")
 
     return lines
 

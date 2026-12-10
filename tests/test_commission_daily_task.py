@@ -13,6 +13,7 @@ from onnxocr.onnx_paddleocr import ONNXPaddleOcr
 
 from src.config import config
 from src.data.feature_list import FeatureList
+from src.data.lang import get_lang_accessor
 from src.tasks.onetime.commission_daily_task import (
     BOARD_POWER_BOX,
     CHEST_CLAIM_BOX,
@@ -45,7 +46,7 @@ def _imread(path: Path) -> np.ndarray:
 class TestCommissionButtons(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.14 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
         cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         cls.auto_off = _imread(SCREENSHOTS / "screenshot_20260924_233956.png")
         cls.battle = _imread(SCREENSHOTS / "screenshot_20260924_235313.png")
@@ -122,12 +123,34 @@ class TestCommissionCombat(unittest.TestCase):
         task.ui_page_appear = lambda page: task.frame == "board"
         task.find_button = Mock(side_effect=lambda box, *, frame, thresholds: "return" if frame == "result" else None)
         states = {
-            "entry": initially_on, "before": initially_on, "investigate": False,
-            "wave1": False, "gap": False, "wave2": False, "chest": False,
-            "claim": False, "auto": True, "opening": False,
+            "entry": initially_on,
+            "before": initially_on,
+            "investigate": False,
+            "wave1": False,
+            "gap": False,
+            "wave2": False,
+            "chest": False,
+            "claim": False,
+            "auto": True,
+            "opening": False,
         }
-        frames = iter(("entry", "before", "hidden", "investigate", "wave1", "gap", "wave2",
-                       "chest", "claim", "auto", "opening", "result", "board"))
+        frames = iter(
+            (
+                "entry",
+                "before",
+                "hidden",
+                "investigate",
+                "wave1",
+                "gap",
+                "wave2",
+                "chest",
+                "claim",
+                "auto",
+                "opening",
+                "result",
+                "board",
+            )
+        )
 
         def advance(timeout):
             for frame in frames:
@@ -137,7 +160,11 @@ class TestCommissionCombat(unittest.TestCase):
 
         task.loop = Mock(side_effect=advance)
         task._game_auto_combat_enabled = lambda frame: states.get(frame)
-        labels = {"investigate": "前往调查 0/1", "gap": "击败敌人波次 1/2", "chest": "宝箱を開けて、クエスト報酬を受け取る"}
+        labels = {
+            "investigate": "前往调查 0/1",
+            "gap": "击败敌人波次 1/2",
+            "chest": "宝箱を開けて、クエスト報酬を受け取る",
+        }
         task.ocr = Mock(side_effect=lambda box, frame: [Box(0, 0, 1, 1, name=labels.get(frame, ""))])
         events = []
         task.send_key = Mock(side_effect=lambda key, **kwargs: events.append((task.frame, key)))
@@ -155,15 +182,18 @@ class TestCommissionCombat(unittest.TestCase):
             task.run_once()
 
         expected = [("before", "f1")] if initially_on else []
-        expected.extend([("investigate", "w"), ("wave1", "fight"), ("wave2", "fight"),
-                         ("claim", "f1"), ("result", "return")])
+        expected.extend(
+            [("investigate", "w"), ("wave1", "fight"), ("wave2", "fight"), ("claim", "f1"), ("result", "return")]
+        )
         self.assertEqual(events, expected)
 
 
 class TestCommissionOcr(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.ocr = ONNXPaddleOcr(logger=logging.getLogger(__name__), use_angle_cls=False, use_npu=False, use_openvino=True)
+        cls.ocr = ONNXPaddleOcr(
+            logger=logging.getLogger(__name__), use_angle_cls=False, use_npu=False, use_openvino=True
+        )
 
     def make_task(self, width=1920, height=1080):
         executor = Mock(config=config, locale="zh_CN", pause_start=None, text_fix={}, ocr_po_translation=None)
@@ -245,8 +275,15 @@ class TestCommissionOcr(unittest.TestCase):
         self.assertIsNotNone(claim)
         task.ocr = Mock(return_value=task.ocr(box=task.box_of_screen(*CHEST_REWARD_BOX), frame=frame))
         for group, cost in COMMISSION_COSTS.items():
-            for power, y in ((cost - 1, None), (cost, 457), (2 * cost - 1, 457),
-                             (2 * cost, 502), (3 * cost - 1, 502), (3 * cost, 546), (300, 546)):
+            for power, y in (
+                (cost - 1, None),
+                (cost, 457),
+                (2 * cost - 1, 457),
+                (2 * cost, 502),
+                (3 * cost - 1, 502),
+                (3 * cost, 546),
+                (300, 546),
+            ):
                 with self.subTest(group=group, power=power):
                     task._read_power = Mock(return_value=power)
                     action = task._chest_action(frame, claim, cost)
@@ -279,10 +316,61 @@ class TestCommissionOcr(unittest.TestCase):
                 self.assertIn(stage, names)
                 self.assertEqual(find_boxes_by_name([*labels, Box(0, 0, 1, 1, name="")], names), [label])
 
+    def test_traditional_chinese_matches_only_the_requested_stage(self):
+        # 台服 3384957 的关卡名。「無懼的戰砧」等名称与简体逐字转换的结果不同。
+        expected = {
+            "银光闪闪": "銀光閃閃",
+            "结晶萃取": "結晶萃取",
+            "千锤百炼": "千錘百鍊",
+            "无惧之战砧": "無懼的戰砧",
+            "凋零的挽歌": "凋零的輓歌",
+            "温和的雷鸣": "溫和的雷鳴",
+            "深巢梦魇": "深巢夢魘",
+            "林间幻梦": "林間幻夢",
+            "吞噬之渊": "吞噬之淵",
+            "焚灼之域": "焚灼之域",
+            "苍雷之卫": "蒼雷之衛",
+            "烈炎之佑": "烈炎之佑",
+            "常青之庇": "常青之庇",
+            "湍流之守": "湍流之守",
+            "丘薮之陲": "丘藪之陲",
+            "长风之护": "長風之護",
+            "厚岩之盾": "厚岩之盾",
+            "严寒之屏": "嚴寒之屏",
+            "日月之捍": "日月之捍",
+            "急炽之御": "急熾之御",
+        }
+        task = self.make_task()
+        self.assertEqual(set(expected), set(task.commission_types))
+        tw = get_lang_accessor("zh_TW").commission
+        labels = {stage: Box(0, 0, 1, 1, name=name) for stage, name in expected.items()}
+        candidates = [*labels.values(), Box(0, 0, 1, 1, name="")]
+        for stage, label in labels.items():
+            with self.subTest(stage=stage):
+                key = COMMISSION_NAME_KEYS[task.commission_types[stage]][stage]
+                # 即使简繁同名也要检查繁体词条，避免其他语言的匹配规则掩盖漏填。
+                self.assertEqual(find_boxes_by_name(candidates, [getattr(tw, key)]), [label])
+                names = task.lang.commission.matchers_for_all_locales(key)
+                self.assertEqual(find_boxes_by_name(candidates, names), [label])
+
+    def test_traditional_chinese_variants_match_whole_stage_names(self):
+        tw = get_lang_accessor("zh_TW").commission
+        # 卡片 OCR 会读出「錬」，台服的委托掉落说明另有「急熾之禦」写法。
+        for matcher, text in (
+            (tw.hundredfold_tempering, "千錘百錬"),
+            (tw.hundredfold_tempering, "千錘百煉"),
+            (tw.searing_guard, "急熾之禦"),
+        ):
+            with self.subTest(text=text):
+                label = Box(0, 0, 1, 1, name=text)
+                description = Box(0, 0, 1, 1, name=f"委託-{text}Ⅴ")
+                self.assertEqual(find_boxes_by_name([label, description], matcher), [label])
+
     def test_material_list_and_selected_title_on_screenshots(self):
         samples = (
             (SCREENSHOTS / "screenshot_20260923_223434.png", "银光闪闪"),
             (FIXTURES / "ja_material_labels.png", "银光闪闪"),
+            (FIXTURES / "zh_tw_material_labels.png", "千锤百炼"),
         )
         for path, selected in samples:
             frame = _imread(path)
@@ -309,6 +397,29 @@ class TestCommissionOcr(unittest.TestCase):
                     self.assertEqual(bool(title), stage == selected)
             self.assertEqual(centers, sorted(set(centers)))
 
+    def test_issue_194_selects_visible_card_or_starts_selected_stage_without_scrolling(self):
+        # 保留原图中的卡片、标题和单人挑战按钮。第三张卡片读作「千錘百錬」，标题读作「千錘百鍊」。
+        frame = _imread(FIXTURES / "zh_tw_material_labels.png")
+        for stage, center in (("银光闪闪", (331, 645)), ("结晶萃取", (612, 707)), ("千锤百炼", (1744, 789))):
+            with self.subTest(stage=stage):
+                task = self.make_task()
+                task.config = {"选择委托": stage, "使用游戏内自动战斗": True}
+                task.executor.frame = frame
+                task.executor.next_frame.return_value = frame
+                task.ui_ensure = Mock()
+                task.ui_page_appear = Mock(return_value=True)
+                task._game_auto_combat_enabled = Mock(side_effect=[None, True])
+                task._finish_commission = Mock()
+                task.sleep = Mock()
+                task.scroll = Mock(side_effect=AssertionError("三张卡片均可见，不应滚动"))
+                task.click = Mock()
+                task.run_once()
+                task.click.assert_called_once()
+                target = task.click.call_args.args[0]
+                x, y = getattr(target, "box", target).center()
+                self.assertAlmostEqual(x, center[0], delta=10)
+                self.assertAlmostEqual(y, center[1], delta=10)
+
     def test_each_run_uses_the_current_account_stage_in_both_regions(self):
         task = self.make_task()
         task.ui_ensure = Mock()
@@ -321,7 +432,10 @@ class TestCommissionOcr(unittest.TestCase):
         task.loop = lambda timeout: iter(("list", "detail", "combat") if timeout == 120 else ("done",))
         task.detect_with_scroll = lambda detector, **_: task._resolve_detector(detector).detect("cards")
         task.ocr = lambda match, frame, **_: find_boxes_by_name(labels_by_frame[frame], match)
-        for group, stage, label in (("daily_boss", "凋零的挽歌", "凋落の挽歌"), ("daily_equipment", "长风之护", "大気の護り")):
+        for group, stage, label in (
+            ("daily_boss", "凋零的挽歌", "凋落の挽歌"),
+            ("daily_equipment", "长风之护", "大気の護り"),
+        ):
             with self.subTest(stage=stage):
                 target = Box(10, 20, 50, 10, name=label)
                 other = Box(80, 20, 50, 10, name="銀の輝き")

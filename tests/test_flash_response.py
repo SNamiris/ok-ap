@@ -62,7 +62,7 @@ class TestCombatInterruptActionAndAutoCombatFlash(unittest.TestCase):
             frame=object(),
             scene=CombatScene(),
             debug=False,
-            interaction=SimpleNamespace(hwnd_window=hwnd_window),
+            interaction=SimpleNamespace(hwnd_window=hwnd_window, click=Mock()),
             reset_scene=Mock(),
         )
         task = _TimedAutoCombatTask(executor, SimpleNamespace(tr=str))
@@ -82,18 +82,25 @@ class TestCombatInterruptActionAndAutoCombatFlash(unittest.TestCase):
                 task.use_sleep_check = Mock(side_effect=lambda *_: nullcontext())
                 task.combat.detect_enter_combat = Mock(return_value=entered)
                 task.combat.load_chars = Mock(return_value=True)
-                task.combat._create_scheduler = Mock(return_value=SimpleNamespace(policy=CombatPolicy(), run=actions.run))
+                task.combat._create_scheduler = Mock(
+                    return_value=SimpleNamespace(policy=CombatPolicy(), run=actions.run)
+                )
                 task.combat.combat_end = Mock()
 
                 with patch(
-                    "src.combat.combat.has_kibo_target_lock", return_value=already_locked,
+                    "src.combat.combat.has_kibo_target_lock",
+                    return_value=already_locked,
                 ) as check_lock:
                     task.run()
 
-                locking = [
-                    call.middle_click(name="acquire target", down_time=0.05, after_sleep=0.20),
-                    call.next_frame(),
-                ] if entered and not already_locked else []
+                locking = (
+                    [
+                        call.middle_click(name="acquire target", down_time=0.05, after_sleep=0.20),
+                        call.next_frame(),
+                    ]
+                    if entered and not already_locked
+                    else []
+                )
                 self.assertEqual(actions.mock_calls, locking + ([call.run()] if entered else []))
                 self.assertEqual(check_lock.call_count, int(entered))
 
@@ -146,9 +153,12 @@ class TestCombatInterruptActionAndAutoCombatFlash(unittest.TestCase):
             self.assertEqual([e.name for e in events], ["combat.flash_red"])
 
             task.now += 0.25
-            task.executor._frame = object()
+            shared_frame = task.executor._frame = object()
             self.assertTrue(monitor.step_once())
-            task.click.assert_called_once_with(key="right", down_time=0.08, after_sleep=0)
+            task.executor.interaction.click.assert_called_once_with(key="right", down_time=0.08)
+            task.click.assert_not_called()
+            task.executor.reset_scene.assert_not_called()
+            self.assertIs(task.executor._frame, shared_frame)
 
             events = task.combat.state.events.drain()
             self.assertEqual([e.name for e in events], ["combat.flash_yellow"])
@@ -170,7 +180,7 @@ class TestCombatInterruptActionAndAutoCombatFlash(unittest.TestCase):
                 ready_to_send.set()
                 results.append(defense._execute_flash_defense("red"))
 
-        with (patch.object(defense, "_is_game_foreground", return_value=True), ExitStack() as protection):
+        with patch.object(defense, "_is_game_foreground", return_value=True), ExitStack() as protection:
             with combat.input_lock:
                 worker = threading.Thread(target=defend, daemon=True)
                 worker.start()
@@ -297,7 +307,7 @@ class TestAsyncFlashDefenseMonitor(unittest.TestCase):
             debug=False,
             paused=False,
             exit_event=threading.Event(),
-            interaction=SimpleNamespace(hwnd_window=hwnd_window),
+            interaction=SimpleNamespace(hwnd_window=hwnd_window, click=Mock()),
             reset_scene=Mock(),
         )
         task = AutoCombatTask(executor, SimpleNamespace(tr=str))
@@ -327,9 +337,12 @@ class TestAsyncFlashDefenseMonitor(unittest.TestCase):
 
         task.use_sleep_check = Mock(side_effect=lambda *_: nullcontext())
         task.combat.in_combat = enter_combat
-        task.combat._create_scheduler = Mock(return_value=SimpleNamespace(
-            policy=CombatPolicy(auto_lock=False), run=perform,
-        ))
+        task.combat._create_scheduler = Mock(
+            return_value=SimpleNamespace(
+                policy=CombatPolicy(auto_lock=False),
+                run=perform,
+            )
+        )
         task.combat.combat_end = Mock()
 
         def next_frame_gen():
@@ -363,7 +376,8 @@ class TestAsyncFlashDefenseMonitor(unittest.TestCase):
                 events.extend(e.name for e in task.combat.state.events.drain())
                 time.sleep(0.01)
 
-            task.click.assert_called_once_with(key="right", down_time=0.08, after_sleep=0)
+            executor.interaction.click.assert_called_once_with(key="right", down_time=0.08)
+            task.click.assert_not_called()
             self.assertIn("combat.flash_red", events)
             self.assertIn("combat.flash_yellow", events)
 

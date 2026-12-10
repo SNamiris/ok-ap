@@ -5,6 +5,7 @@
 输入处理方式。模板提供最常见的默认实现，可直接在 src/config.py 的
 windows.interaction 中引用。
 """
+
 import ctypes
 import time
 from functools import wraps
@@ -13,10 +14,11 @@ from threading import RLock
 import win32api
 import win32con
 import win32gui
-from ok.device.interaction import PostMessageInteraction
+from ok.device.interaction import BaseInteraction, PostMessageInteraction
 from ok.util.logger import Logger
-from pynput.keyboard import Controller, Key
+from pynput.keyboard import Controller, Key, KeyCode
 
+from src.interaction.key_mapping import KEYS, key_mapping, normalize_key
 from src.interaction.mouse import active_and_send_mouse_delta
 
 logger = Logger.get_logger(__name__)
@@ -27,10 +29,7 @@ MOUSEEVENTF_MIDDLEUP = 0x0040
 
 
 class RECT(ctypes.Structure):
-    _fields_ = [("left", ctypes.c_long),
-                ("top", ctypes.c_long),
-                ("right", ctypes.c_long),
-                ("bottom", ctypes.c_long)]
+    _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long), ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
 
 
 def _serialized_input(method):
@@ -42,13 +41,43 @@ def _serialized_input(method):
     return locked
 
 
-class GameInteraction(PostMessageInteraction):
+_SPECIAL_KEYS = {
+    "shift": Key.shift_l,
+    "rshift": Key.shift_r,
+    "ctrl": Key.ctrl_l,
+    "rctrl": Key.ctrl_r,
+    "alt": Key.alt_l,
+    "ralt": Key.alt_r,
+    "pageup": Key.page_up,
+    "pagedown": Key.page_down,
+    "capslock": Key.caps_lock,
+    "numlock": Key.num_lock,
+    "scrolllock": Key.scroll_lock,
+    "printscreen": Key.print_screen,
+}
 
+
+def keyboard_key(name: str, *, use_vk: bool = True):
+    """录入的键和冲刺切人按虚拟键发送。未映射的普通字符沿用 pynput 的布局转换。"""
+    if len(name) == 1 and not use_vk:
+        return name
+    special = _SPECIAL_KEYS.get(name, getattr(Key, name, None))
+    if special is not None:
+        return special
+    if name in KEYS:
+        if name == "num/":
+            return KeyCode.from_vk(KEYS[name][2], _flags=win32con.KEYEVENTF_EXTENDEDKEY)
+        return KeyCode.from_vk(KEYS[name][2])
+    return name
+
+
+class GameInteraction(PostMessageInteraction):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.input_lock = RLock()
         self.cursor_position = None
-        self._pressed_keys = {}  # 已成功按下的按键计数映射（规范化身份 -> 次数）
+        self._pressed_keys: dict[str, tuple[str, int]] = {}  # 逻辑键 -> (按下时的实际键, 持有次数)
+        self._held_outputs = {}  # 同一实际键可能被多个逻辑键共用，松开时复用首次发送的对象。
         self.keyboard = Controller()
         self.click_pos = None
         self.move_Cursor = False
@@ -100,8 +129,7 @@ class GameInteraction(PostMessageInteraction):
     @_serialized_input
     def click(self, x=-1, y=-1, move_back=False, name=None, down_time=0.001, move=True, key="left"):
         if key == "middle":
-            self._click_middle(x, y, down_time)
-            return
+            return self._click_middle(x, y, down_time)
 
         self.try_activate()
 
@@ -137,7 +165,7 @@ class GameInteraction(PostMessageInteraction):
         self._restore_cursor()
         self._mouse_button_down = False
 
-    def _click_middle(self, x=-1, y=-1, down_time=0.001):
+    def _click_middle(self, x=-1, y=-1, down_time=0.001) -> bool:
         """真实鼠标事件点击中键。
 
         PostMessage 的鼠标消息在游戏窗口未真实激活时可能被游戏丢弃，
@@ -145,7 +173,7 @@ class GameInteraction(PostMessageInteraction):
         """
         hwnd = self.hwnd_window.hwnd
         if not active_and_send_mouse_delta(hwnd, only_activate=True):
-            return
+            return False
         if x < 0:
             x = round(self.capture.width * 0.5)
             y = round(self.capture.height * 0.5)
@@ -155,6 +183,7 @@ class GameInteraction(PostMessageInteraction):
         ctypes.windll.user32.mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, 0)
         time.sleep(max(down_time, 0.02))
         ctypes.windll.user32.mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, 0)
+        return True
 
     def send(self, msg, wparam, lparam):
         win32gui.SendMessage(self.hwnd, msg, wparam, lparam)
@@ -191,12 +220,13 @@ class GameInteraction(PostMessageInteraction):
         finally:
             self.cursor_position = None
 
-    def _normalize_key(self, key) -> str:
-        """规范化按键身份：esc/escape 归一为同一身份。"""
-        k = str(key).lower()
-        if k in ("esc", "escape"):
-            return "esc"
-        return k
+    def send_key(self, key, down_time=0.01):
+        BaseInteraction.send_key(self, key, down_time)
+        if self.send_key_down(key):
+            try:
+                time.sleep(down_time)
+            finally:
+                self.send_key_up(key)
 
     @_serialized_input
     def send_key_down(self, key, activate=True):
@@ -219,62 +249,25 @@ class GameInteraction(PostMessageInteraction):
                         logger.warning(f"按键置顶失败: key={key} 游戏={hwnd} 当前前台={win32gui.GetForegroundWindow()}")
                         return False
                 time.sleep(0.3)
-        self.keyboard.press(self._convert_key(key))
-        norm = self._normalize_key(key)
-        self._pressed_keys[norm] = self._pressed_keys.get(norm, 0) + 1
+        source = normalize_key(key)
+        target, count = self._pressed_keys.get(source) or (key_mapping.resolve(source), 0)
+        output = self._held_outputs.get(target) or keyboard_key(target, use_vk=target != source)
+        self.keyboard.press(output)
+        self._held_outputs[target] = output
+        self._pressed_keys[source] = target, count + 1
         return True
 
     @_serialized_input
     def send_key_up(self, key):
-        # 配对保护：仅释放实际按下过的按键，避免向原前台应用发送未配对释放
-        norm = self._normalize_key(key)
-        if self._pressed_keys.get(norm, 0) <= 0:
+        # 按住期间修改映射也要松开原键。多个逻辑键共用实际键时由最后一个释放。
+        source = normalize_key(key)
+        if source not in self._pressed_keys:
             return
-        self._pressed_keys[norm] -= 1
-        if self._pressed_keys[norm] <= 0:
-            del self._pressed_keys[norm]
-        self.keyboard.release(self._convert_key(key))
-
-    def _convert_key(self, key: str):
-        aliases = {
-            # Shift
-            "shift": Key.shift,
-            "lshift": Key.shift_l,
-            "rshift": Key.shift_r,
-
-            # Ctrl
-            "ctrl": Key.ctrl,
-            "lctrl": Key.ctrl_l,
-            "rctrl": Key.ctrl_r,
-
-            # Alt
-            "alt": Key.alt,
-            "lalt": Key.alt_l,
-            "ralt": Key.alt_r,
-
-            # 常用
-            "enter": Key.enter,
-            "tab": Key.tab,
-            "space": Key.space,
-            "backspace": Key.backspace,
-            "delete": Key.delete,
-            "esc": Key.esc,
-            "escape": Key.esc,
-
-            "up": Key.up,
-            "down": Key.down,
-            "left": Key.left,
-            "right": Key.right,
-
-            "home": Key.home,
-            "end": Key.end,
-            "pageup": Key.page_up,
-            "pagedown": Key.page_down,
-        }
-
-        key = key.lower()
-
-        if key in aliases:
-            return aliases[key]
-
-        return getattr(Key, key, key)
+        target, count = self._pressed_keys[source]
+        if count > 1:
+            self._pressed_keys[source] = target, count - 1
+            return
+        if not any(k != source and held == target for k, (held, _) in self._pressed_keys.items()):
+            self.keyboard.release(self._held_outputs[target])
+            del self._held_outputs[target]
+        del self._pressed_keys[source]

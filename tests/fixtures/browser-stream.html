@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ok-ap offline WebRTC fixture</title>
+<style>
+  body { margin: 0; }
+  #gameVideo { position: absolute; left: 12.5vw; top: 8vh; width: 75vw; }
+  video { width: 100%; display: block; }
+</style>
+<div id="gameVideo"><video id="WelinkGameVideo" muted autoplay playsinline></video></div>
+<script>
+  const video = document.querySelector('video');
+  const canvas = document.createElement('canvas');
+  canvas.width = 960; canvas.height = 540;
+  const ctx = canvas.getContext('2d');
+  const track = new MediaStreamTrackGenerator({kind:'video'});
+  const writer = track.writable.getWriter();
+  video.srcObject = new MediaStream([track]);
+  const decoy = document.createElement('video');
+  decoy.muted = decoy.autoplay = true;
+  decoy.style = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none';
+  decoy.srcObject = new MediaStream([track.clone()]);
+  document.body.append(decoy);
+  const events = [];
+  let position = 0, walking = false, frameNo = 0;
+  async function draw() {
+    if (walking) position++;
+    ctx.fillStyle = '#167048'; ctx.fillRect(0, 0, 960, 540);
+    const gray = Math.min(255, position * 8);
+    ctx.fillStyle = `rgb(${gray},${gray},${gray})`; ctx.fillRect(90, 60, 30, 30);
+    ctx.fillStyle = frameNo++ % 2 ? '#00f' : '#f00'; ctx.fillRect(480, 200, 50, 50);
+    const frame = new VideoFrame(canvas, {timestamp:Math.round(performance.now()*1000)});
+    try { await writer.write(frame); } finally { frame.close(); }
+  }
+  const ticks = setInterval(draw, 65);
+  for (const kind of ['keydown', 'keyup', 'mousedown', 'mouseup', 'wheel']) {
+    window.addEventListener(kind, e => {
+      const r = video.getBoundingClientRect();
+      events.push({kind, code:e.code, ctrl:e.ctrlKey, trusted:e.isTrusted, target:e.target.tagName,
+                   x:Math.round((e.clientX-r.x)*1920/r.width), y:Math.round((e.clientY-r.y)*1080/r.height)});
+      if (e.code === 'KeyW') walking = kind === 'keydown';
+    });
+  }
+</script>

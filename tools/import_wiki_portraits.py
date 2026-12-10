@@ -17,8 +17,7 @@ if str(ROOT) not in sys.path:
 from src.image.team_portraits import PORTRAIT_SIZE  # noqa: E402
 
 WIKI_API = (
-    "https://wiki.biligame.com/ap/api.php"
-    "?action=query&list=allimages&aiprefix=Tex_icon_hero_m_&ailimit=50&format=json"
+    "https://wiki.biligame.com/ap/api.php?action=query&list=allimages&aiprefix=Tex_icon_hero_m_&ailimit=50&format=json"
 )
 OUTPUT_DIR = Path("assets/char_portraits")
 
@@ -50,9 +49,9 @@ WIKI_ICON_TO_CHAR: dict[str, tuple[str, str]] = {
 }
 
 CROP_OVERRIDES: dict[str, tuple[int, int, int, int]] = {
-    "Tex_icon_hero_m_101008.png": (72, 15, 212, 155),   # Peipei (266x238)
-    "Tex_icon_hero_m_101014.png": (63, 35, 203, 175),   # LanXiangzi (258x262)
-    "Tex_icon_hero_m_199008.png": (75, 48, 215, 188),   # Maple (279x271)
+    "Tex_icon_hero_m_101008.png": (72, 15, 212, 155),  # Peipei (266x238)
+    "Tex_icon_hero_m_101014.png": (63, 35, 203, 175),  # LanXiangzi (258x262)
+    "Tex_icon_hero_m_199008.png": (75, 48, 215, 188),  # Maple (279x271)
 }
 
 

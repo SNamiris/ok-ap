@@ -7,10 +7,10 @@
 - Python：依赖通过 [uv](https://docs.astral.sh/uv/) 管理，`uv sync` 创建仓库本地 `.venv`，
   用 `uv run python ...` 执行。`pyproject.toml` + `uv.lock` 为唯一来源，
   `requirements.txt` 为发布流水线的派生产物（`uv run --locked python scripts/release/gen_release_requirements.py`），**勿手改**。
-- **锁定的框架版本是 `ok-script==3.0.14`**
+- **锁定的框架版本是 `ok-script==3.0.23`**
   （`pyproject.toml` / `uv.lock` / `requirements.txt` / `.venv` 四处一致）。
   需要离线查阅框架源码时，可解压 wheel 到本地
-  （`python -m pip download ok-script==3.0.14 --no-deps`，
+  （`python -m pip download ok-script==3.0.23 --no-deps`，
   wheel 是 `py3-none-any`，解压即全部源码）。
 - 测试：`run_tests.ps1`（经 `uv run`）或
   `uv run python -m unittest discover -s tests`。
@@ -87,7 +87,8 @@
    `ok_templates`、枚举文件 `src/data/feature_list.py` 和类名 `FeatureList`。
    新增、删除或改名时重新生成枚举并更新调用处。插件可直接写入该路径。
    内置导出器按文件名生成类名，须先输出 `FeatureList.py`，
-   成功后移至 `src/data/feature_list.py`。
+   成功后移至 `src/data/feature_list.py`。通过任一入口重新生成枚举后，
+   按开发快速入门中的 Ruff 命令统一引号和 LF 换行符。
 5. **验证并提交。** 在插件模板面板核对拆分预览能定位回整图上的原框。运行
    `uv run --locked python -m unittest discover -s tests -p test_template_sources.py`，
    逐项核对源图尺寸、标签、文件名、像素及框架在原图上的匹配位置。

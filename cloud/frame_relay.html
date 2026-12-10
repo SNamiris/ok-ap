@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<script type="text/plain" id="worker">
+onconnect = ({ports: [client]}) => {
+  let socket;
+  client.onmessage = ({data, ports: [port]}) => {
+    if (!port) { socket?.close(); close(); return; }
+    socket = new WebSocket(data);
+    socket.onopen = () => port.postMessage('open');
+    socket.onmessage = () => port.postMessage('request');
+    socket.onerror = () => port.postMessage('error');
+    socket.onclose = () => { port.postMessage('close'); close(); };
+    port.onmessage = ({data}) => {
+      if (data === 'close') socket.close();
+      else if (data instanceof ArrayBuffer && socket.readyState === WebSocket.OPEN) socket.send(data);
+    };
+  };
+};
+</script>
+<script nonce="SCRIPT_NONCE">
+'use strict';
+addEventListener('message', event => {
+  if (event.source !== parent || event.origin !== EXPECTED_PARENT || event.ports.length !== 1) return;
+  const script = document.getElementById('worker').textContent;
+  const url = URL.createObjectURL(new Blob([script], {type:'text/javascript'}));
+  const worker = new SharedWorker(url);
+  worker.port.postMessage(RECEIVER_URL, event.ports);
+  addEventListener('pagehide', () => {
+    worker.port.postMessage(null);
+    worker.port.close();
+    URL.revokeObjectURL(url);
+  });
+}, {once:true});
+</script>

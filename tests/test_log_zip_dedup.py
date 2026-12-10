@@ -12,7 +12,6 @@ from src.patches.log_zip_dedup import (
 
 
 class TestLogZipDedup(unittest.TestCase):
-
     def test_md5_hex_deterministic(self):
         h1 = md5_hex(b"hello world")
         h2 = md5_hex(b"hello world")

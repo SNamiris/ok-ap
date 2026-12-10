@@ -60,9 +60,20 @@ class TestAutoPickupTask(unittest.TestCase):
         rules = r"商店, 调查，野花、^矿.{1,3}$､树[,，]枝﹐需\,保留﹑A{,4}،B{2,}" + "\n低木，，"
         patterns = _blacklist_patterns(rules)
         assert patterns is not None
-        self.assertEqual([pattern.pattern for pattern in patterns], [
-            "商店", "调查", "野花", "^矿.{1,3}$", "树[,，]枝", r"需\,保留", "A{,4}", "B{2,}", "低木",
-        ])
+        self.assertEqual(
+            [pattern.pattern for pattern in patterns],
+            [
+                "商店",
+                "调查",
+                "野花",
+                "^矿.{1,3}$",
+                "树[,，]枝",
+                r"需\,保留",
+                "A{,4}",
+                "B{2,}",
+                "低木",
+            ],
+        )
         grouped = _blacklist_patterns("^(甲,(乙，丙))$，(?#含(逗号,备注)^商店$")
         assert grouped is not None
         self.assertEqual(len(grouped), 2)
@@ -92,7 +103,9 @@ class TestAutoPickupTask(unittest.TestCase):
         result = task.run()
 
         self.assertFalse(result)
-        task.find_one.assert_called_once_with(FeatureList.interact_collect, box=mock.ANY, frame=INITIAL_FRAME, use_gray_scale=False)
+        task.find_one.assert_called_once_with(
+            FeatureList.interact_collect, box=mock.ANY, frame=INITIAL_FRAME, use_gray_scale=False
+        )
         task.send_key.assert_not_called()
         task.next_frame.assert_not_called()
 
@@ -197,12 +210,32 @@ class TestAutoPickupTask(unittest.TestCase):
         self.assertTrue(result)
         self.assertEqual(task.send_key.call_count, 2)
 
-
     def test_builtin_blacklist_matches_interactions_in_every_ui_locale(self):
         labels = (
-            "互动", "前往", "层", "触摸花瓣", "推动", "按压", "开启玩法", "采矿场", "对话", "投食点",
-            "开始", "看书", "深藏器中·乌咪", "藏在这里", "堆叠抱枕", "商店", "继续前进", "下一阶段",
-            "结束教程", "退出副本", "第3層", "營地商店", "深藏器中烏咪", "調查",
+            "互动",
+            "前往",
+            "层",
+            "触摸花瓣",
+            "推动",
+            "按压",
+            "开启玩法",
+            "采矿场",
+            "对话",
+            "投食点",
+            "开始",
+            "看书",
+            "深藏器中·乌咪",
+            "藏在这里",
+            "堆叠抱枕",
+            "商店",
+            "继续前进",
+            "下一阶段",
+            "结束教程",
+            "退出副本",
+            "第3層",
+            "營地商店",
+            "深藏器中烏咪",
+            "調查",
         )
         for locale in get_supported_locales():
             pattern = get_lang_accessor(locale).resource_gathering.blocked_label
@@ -217,14 +250,17 @@ class TestAutoPickupTask(unittest.TestCase):
         task.active_time = mock.Mock(return_value=0.0)
         task.send_key = mock.Mock(return_value=True)
         task.next_frame = mock.Mock(return_value=INITIAL_FRAME)
-        task.ocr = mock.Mock(side_effect=[
-            [Box(0, 0, 30, 10, name="低木枝", confidence=0.95)],
-            [Box(0, 0, 30, 10, name="野生红 果", confidence=0.96)],
-        ])
+        task.ocr = mock.Mock(
+            side_effect=[
+                [Box(0, 0, 30, 10, name="低木枝", confidence=0.95)],
+                [Box(0, 0, 30, 10, name="野生红 果", confidence=0.96)],
+            ]
+        )
         self.assertTrue(task.run())
         task.send_key.assert_called_once_with("f", after_sleep=0.1)
         for matches in (
-            [], [Box(0, 0, 30, 10, name="低木", confidence=0.5)],
+            [],
+            [Box(0, 0, 30, 10, name="低木", confidence=0.5)],
             [Box(0, 0, 30, 10, name="野花丛", confidence=0.95)],
         ):
             task.ocr = mock.Mock(return_value=matches)
@@ -240,7 +276,7 @@ class TestAutoPickupRealScreenshots(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.14 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
         cls.feature_set = FeatureSet(debug=False, coco_json=None, **app_config["template_matching"])
 
     @unittest.skipUnless(SINGLE_COLLECT_SCREENSHOT.exists(), "本地缺少单目标拾取截图样本")
@@ -260,10 +296,14 @@ class TestAutoPickupRealScreenshots(unittest.TestCase):
         task = _build_task(frame=frame, feature_set=self.feature_set)
         # 采集图标仍可识别，真实的 F 裁图已移到下一行。
         self.assertIsNotNone(task.find_one(FeatureList.interact_collect, frame=other_row))
-        self.assertIsNotNone(task.find_one(
-            FeatureList.interact_collect_key, frame=other_row,
-            box=Box(x, y + 54, width, height), use_gray_scale=True,
-        ))
+        self.assertIsNotNone(
+            task.find_one(
+                FeatureList.interact_collect_key,
+                frame=other_row,
+                box=Box(x, y + 54, width, height),
+                use_gray_scale=True,
+            )
+        )
         task.send_key = mock.Mock(return_value=True)
         task.next_frame = mock.Mock(return_value=other_row)
         task.active_time = mock.Mock(side_effect=[0.0, 0.1])

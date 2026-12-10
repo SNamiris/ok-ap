@@ -107,46 +107,49 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
         self.name = self.tr("自动战斗")
         self.description = self.tr("检测到进入战斗时自动战斗。")
         self.icon = Icons.Trigger
-        self.default_config.update({
-            RED_THRESHOLD: 100,
-            BAR_FILL: 55,
-            DETECT_TIMER: True,
-            FORCE_ON_KEY: True,
-            EXIT_RED_THRESHOLD: 70,
-            EXIT_BAR_FILL: 55,
-        })
-        self.config_description.update({
-            RED_THRESHOLD: self.tr(
-                "红条检测灵敏度百分比。数值越高，要求红色越纯，可减少场景红色特效造成的误触发；100 为原设定。"
-            ),
-            BAR_FILL: self.tr(
-                "入战判定时血条色带需要横贯的比例百分比。数值越高，越能排除零散红色像素；55 为原设定。"
-            ),
-            DETECT_TIMER: self.tr(
-                "关闭后不再通过战斗倒计时数字进入战斗，可减少倒计时残留画面导致的误触发。"
-            ),
-            FORCE_ON_KEY: self.tr(
-                "按下 E/R 任一技能键时强制进入自动战斗：任务未启用会先自动启用，"
-                "并在技能演出遮挡 HUD 期间保持战斗状态，避免因为看不清血条而过早退出战斗。"
-            ),
-            EXIT_RED_THRESHOLD: self.tr(
-                "脱战判定时红条检测灵敏度。数值越低越宽松，血条更暗淡也算仍在战斗；70 为默认，调到 100 与入战同样严格。"
-            ),
-            EXIT_BAR_FILL: self.tr(
-                "脱战判定时血条色带需要横贯的比例百分比。低于 55 可能把角色特效误判成血条，不建议调低；55 为默认。"
-            ),
-        })
-        self.config_type.update({
-            RED_THRESHOLD: {"min": 50, "max": 200, "step": 5},
-            BAR_FILL: {"min": 10, "max": 100, "step": 1},
-            EXIT_RED_THRESHOLD: {"min": 30, "max": 200, "step": 5},
-            EXIT_BAR_FILL: {"min": 30, "max": 100, "step": 1},
-        })
+        self.default_config.update(
+            {
+                RED_THRESHOLD: 100,
+                BAR_FILL: 55,
+                DETECT_TIMER: True,
+                FORCE_ON_KEY: False,
+                EXIT_RED_THRESHOLD: 70,
+                EXIT_BAR_FILL: 55,
+            }
+        )
+        self.config_description.update(
+            {
+                RED_THRESHOLD: self.tr(
+                    "红条检测灵敏度百分比。数值越高，要求红色越纯，可减少场景红色特效造成的误触发；100 为原设定。"
+                ),
+                BAR_FILL: self.tr(
+                    "入战判定时血条色带需要横贯的比例百分比。数值越高，越能排除零散红色像素；55 为原设定。"
+                ),
+                DETECT_TIMER: self.tr("关闭后不再通过战斗倒计时数字进入战斗，可减少倒计时残留画面导致的误触发。"),
+                FORCE_ON_KEY: self.tr(
+                    "默认关闭。开启后，按下 E/R 任一技能键会强制进入自动战斗："
+                    "任务未启用时会先自动启用，并在技能演出遮挡 HUD 期间保持战斗状态。"
+                    "注意这会在你没主动开启任务时也接管按键。"
+                ),
+                EXIT_RED_THRESHOLD: self.tr(
+                    "脱战判定时红条检测灵敏度。数值越低越宽松，血条更暗淡也算仍在战斗；70 为默认，调到 100 与入战同样严格。"
+                ),
+                EXIT_BAR_FILL: self.tr(
+                    "脱战判定时血条色带需要横贯的比例百分比。低于 55 可能把角色特效误判成血条，不建议调低；55 为默认。"
+                ),
+            }
+        )
+        self.config_type.update(
+            {
+                RED_THRESHOLD: {"min": 50, "max": 200, "step": 5},
+                BAR_FILL: {"min": 10, "max": 100, "step": 1},
+                EXIT_RED_THRESHOLD: {"min": 30, "max": 200, "step": 5},
+                EXIT_BAR_FILL: {"min": 30, "max": 100, "step": 1},
+            }
+        )
         self.default_config[FLASH_SAMPLE_HZ] = DEFAULT_FLASH_SAMPLE_HZ
         self.config_type[FLASH_SAMPLE_HZ] = {"min": 1, "max": MAX_FLASH_SAMPLE_HZ, "step": 1}
-        self.config_description[FLASH_SAMPLE_HZ] = self.tr(
-            "闪光采样的目标帧率，实际帧率取决于游戏和截图方式。"
-        )
+        self.config_description[FLASH_SAMPLE_HZ] = self.tr("闪光采样的目标帧率，实际帧率取决于游戏和截图方式。")
         self.default_config.update({FLASH_DEFENSE: False, **FLASH_KEY_DEFAULTS})
         for key in FLASH_KEY_DEFAULTS:
             self.config_description[key] = self.tr(
@@ -236,7 +239,7 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
         self.disable()
 
     def force_on_key_enabled(self) -> bool:
-        return bool((self.config or self.default_config).get(FORCE_ON_KEY, True))
+        return bool((self.config or self.default_config).get(FORCE_ON_KEY, False))
 
     def can_force_combat(self) -> bool:
         """只要快捷键开关开启、未暂停且游戏窗口在前台就响应技能键。
@@ -266,11 +269,7 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
             return
         with self._lifecycle_lock:
             # 不把 self.enabled 当前提：任务禁用时同样要能收到 E/R 来强制启动。
-            enabled = (
-                self.force_on_key_enabled()
-                and not self._destroyed
-                and not exit_event.is_set()
-            )
+            enabled = self.force_on_key_enabled() and not self._destroyed and not exit_event.is_set()
             if self._listener:
                 if enabled and self._listener.listener.is_alive():
                     return

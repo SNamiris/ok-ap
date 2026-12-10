@@ -47,8 +47,11 @@ class WorkshopClientTest(unittest.TestCase):
         return f"http://127.0.0.1:{server.server_port}"
 
     def setUp(self):
-        self.enterContext(patch.dict(os.environ, OK_AP_WORKSHOP_PUBLIC_KEY="", OK_AP_WORKSHOP_MIRROR="",
-                                     NO_PROXY="127.0.0.1,localhost"))
+        self.enterContext(
+            patch.dict(
+                os.environ, OK_AP_WORKSHOP_PUBLIC_KEY="", OK_AP_WORKSHOP_MIRROR="", NO_PROXY="127.0.0.1,localhost"
+            )
+        )
         self.folder = Path(self.enterContext(TemporaryDirectory()))
         self.requests = []
         self.file_requests = []
@@ -65,9 +68,16 @@ class WorkshopClientTest(unittest.TestCase):
     def sign(self):
         digest = hashlib.sha256(self.data).hexdigest()
         payload = f"ok-ap-v1\n7\n3\ncombat\n1.0.0\n{digest}\n{len(self.data)}".encode()
-        return {"work_id": 7, "version_id": 3, "type": "combat", "version": "1.0.0",
-                "sha256": digest, "file_size": len(self.data), "signature": encode(self.key.sign(payload)),
-                "url": self.primary + "/api/v1/versions/3/file"}
+        return {
+            "work_id": 7,
+            "version_id": 3,
+            "type": "combat",
+            "version": "1.0.0",
+            "sha256": digest,
+            "file_size": len(self.data),
+            "signature": encode(self.key.sign(payload)),
+            "url": self.primary + "/api/v1/versions/3/file",
+        }
 
     def serve_file(self, path, auth, body):
         self.file_requests.append((path, auth))
@@ -110,8 +120,14 @@ class WorkshopClientTest(unittest.TestCase):
         self.assertEqual(sum(path.endswith("/config") for path, _, _ in self.requests), 1)
 
     def test_release_binds_identity_and_type_before_fetching_archive(self):
-        for field, value in (("work_id", 9), ("version_id", 4), ("type", "route"), ("version", "2.0.0"),
-                             ("file_size", 0), ("signature", "!")):
+        for field, value in (
+            ("work_id", 9),
+            ("version_id", 4),
+            ("type", "route"),
+            ("version", "2.0.0"),
+            ("file_size", 0),
+            ("signature", "!"),
+        ):
             self.release = {**self.sign(), field: value}
             with self.subTest(field=field), self.assertRaises(WorkshopError):
                 self.client.download(7, 3)

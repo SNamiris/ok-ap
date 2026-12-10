@@ -99,8 +99,9 @@ class TestDailyFeature(unittest.TestCase):
             return "done"
 
         impl.run = fake_run
-        host = _FakeHost(tasks if tasks is not None else [impl], account_id="acc_x",
-                         account_name="0705", overrides=overrides)
+        host = _FakeHost(
+            tasks if tasks is not None else [impl], account_id="acc_x", account_name="0705", overrides=overrides
+        )
         feature = DailyFeature(host, HomeDailyTask, switch_key="家园每日")
         return feature, impl, captured, host
 

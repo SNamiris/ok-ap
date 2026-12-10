@@ -22,7 +22,7 @@ def read_image(path: Path) -> np.ndarray:
 class TestClaimMail(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.14 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
         cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         # Issue #148 的 1920x1080 截图只保留左侧邮件列表，按原位置回放。
         cls.empty = np.zeros((1080, 1920, 3), np.uint8)

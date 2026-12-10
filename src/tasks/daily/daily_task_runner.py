@@ -3,7 +3,7 @@
 移植自 ok-gf2 的 ``src/tasks/DailyTaskRunner.py``，适配 ok-ap 的结构和约定。
 
 核心功能：
-- 任务清单声明、四态统计（成功/失败/跳过/未处理）
+- 任务清单声明、五态统计（成功/失败/中止/跳过/未处理）
 - 失败标记与截图、异常兜底与汇总
 - 按账号分组的轮次执行
 
@@ -23,6 +23,8 @@ from __future__ import annotations
 import contextlib
 from collections.abc import Callable, Iterable
 
+from ok.task.exceptions import FinishedException, TaskDisabledException
+
 TaskItem = tuple[str, Callable[[], object]]
 # 可选的第三元素：开关谓词。提供时替代默认的 config.get(key) 判断（例如多开关 OR 逻辑）。
 TaskItemWithSwitch = tuple[str, Callable[[], object], Callable[[], bool]]
@@ -30,17 +32,18 @@ TaskItemWithSwitch = tuple[str, Callable[[], object], Callable[[], bool]]
 # 不做开关判定、恒执行的内置任务项。
 ALWAYS_RUN_KEYS = ("ensure_main",)
 
-# 四态到 UI info 键的映射，仅在 publish_info=True 时写入。
+# 五态到 UI info 键的映射，仅在 publish_info=True 时写入。
 _STATUS_INFO_MAP = (
     ("failed", "已失败的任务列表"),
     ("success", "已完成的任务列表"),
+    ("aborted", "已中止的任务列表"),
     ("skipped", "已跳过的任务列表"),
     ("all", "未处理的任务列表"),
 )
 
 
 def _new_task_status(task_items: Iterable[TaskItem | TaskItemWithSwitch]) -> dict[str, list[str]]:
-    return {"success": [], "failed": [], "skipped": [], "all": [item[0] for item in task_items]}
+    return {"success": [], "failed": [], "aborted": [], "skipped": [], "all": [item[0] for item in task_items]}
 
 
 class DailyTaskRunner:
@@ -58,7 +61,7 @@ class DailyTaskRunner:
             task: DailyTask 实例，执行器通过它调用 log_info / info_set / ensure_main / screenshot。
             task_items: 任务清单，元素为 (任务名, 执行函数) 或 (任务名, 执行函数, 开关谓词)。
             ensure_main_kwargs: 传给 task.ensure_main 的参数，默认沿用 ``recheck_time=2, time_out=90``。
-            publish_info: 是否把四态写入 UI info。默认关闭，开启后会在面板上多出统计信息。
+            publish_info: 是否把五态写入 UI info。默认关闭，开启后会在面板上多出统计信息。
         """
         self.task = task
         self.task_items = list(task_items)
@@ -158,14 +161,13 @@ class DailyTaskRunner:
             **self._current_account_info(),
             "success": list(self.task_status.get("success", [])),
             "failed": list(self.task_status.get("failed", [])),
+            "aborted": list(self.task_status.get("aborted", [])),
             "skipped": list(self.task_status.get("skipped", [])),
             "all": list(self.task_status.get("all", [])),
         }
         self.final_summary.setdefault("per_round", []).append(round_summary)
         if round_summary["failed"]:
-            self.final_summary.setdefault("all_fail_tasks", []).append(
-                (round_index, list(round_summary["failed"]))
-            )
+            self.final_summary.setdefault("all_fail_tasks", []).append((round_index, list(round_summary["failed"])))
         return round_summary
 
     def _reset_task_status(self):
@@ -203,7 +205,6 @@ class DailyTaskRunner:
 
     def execute_task(self, key, func, predicate=None):
         """执行单个任务项，返回 True 表示可以继续，False 表示该项失败。"""
-        self.task_status["all"].remove(key)
         if predicate is not None:
             enabled = bool(predicate())
         elif key in ALWAYS_RUN_KEYS:
@@ -211,6 +212,7 @@ class DailyTaskRunner:
         else:
             keys = [key] if isinstance(key, str) else list(key)
             enabled = any(self.task.config.get(k, False) for k in keys)
+        self.task_status["all"].remove(key)
         if not enabled:
             self.task_status["skipped"].append(key)
             return True
@@ -272,9 +274,7 @@ class DailyTaskRunner:
                             idx=round_index, failed=self.task_status["failed"]
                         )
                     else:
-                        message = self._tr("以下任务未完成或失败: {failed}").format(
-                            failed=self.task_status["failed"]
-                        )
+                        message = self._tr("以下任务未完成或失败: {failed}").format(failed=self.task_status["failed"])
                     self.task.log_info(message, notify=True)
                 else:
                     if repeat_total > 1:
@@ -298,10 +298,7 @@ class DailyTaskRunner:
                 if self.final_summary["all_fail_tasks"]:
                     self.task.log_info(
                         self._tr("执行完成，失败统计: {failed}").format(
-                            failed=[
-                                (idx, list(keys))
-                                for idx, keys in self.final_summary["all_fail_tasks"]
-                            ]
+                            failed=[(idx, list(keys)) for idx, keys in self.final_summary["all_fail_tasks"]]
                         ),
                         notify=True,
                     )
@@ -312,11 +309,16 @@ class DailyTaskRunner:
 
     def handle_exception(self, e: Exception):
         """记录异常现场后重新抛出，保持「异常向外传播」的原有语义。"""
-        self.final_summary["status"] = "异常结束"
-        self.final_summary["exception"] = str(e)
-        self.final_summary["current_task"] = self.current_task_key or self.final_summary.get("current_task", "")
-        if self.current_task_key:
-            self.set_task_failure(self._tr("异常: {err}").format(err=e), task_name=self.current_task_key)
+        stopped = isinstance(e, (TaskDisabledException, FinishedException))
+        self.final_summary["status"] = "已中止" if stopped else "异常结束"
+        reason = str(e) or type(e).__name__
+        self.final_summary["exception"] = reason
+        key = self.current_task_key
+        self.final_summary["current_task"] = key or self.final_summary.get("current_task", "")
+        if key is not None and not any(key in self.task_status[state] for state in ("success", "failed", "aborted")):
+            self.task_status["aborted" if stopped else "failed"].append(key)
+            if not stopped:
+                self.set_task_failure(self._tr("异常: {err}").format(err=reason), task_name=key)
 
         # 只有真正进入过轮次才归档；切号阶段失败时 task_status 还是上一轮的残留，补记会产生错误数据
         if self._round_entered and self._current_round_index is not None:
@@ -324,7 +326,8 @@ class DailyTaskRunner:
         self._sync_task_status_info()
 
         with contextlib.suppress(Exception):
-            self.task.info_set("当前失败的任务", self.get_current_task_name())
+            info_key = "当前中止的任务" if stopped else "当前失败的任务"
+            self.task.info_set(info_key, self.get_current_task_name())
         with contextlib.suppress(Exception):
             self.task.screenshot("DailyTask_Exception")
 

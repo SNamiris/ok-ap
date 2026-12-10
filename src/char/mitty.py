@@ -9,7 +9,9 @@ class Mitty(BaseChar):
 
     def get_switch_priority(self, current_char: BaseChar | None = None) -> int:
         """让其他先手辅助（如米砂）先行动，米蒂再上场蓄力叠雷印记并把离场技留给主 C。"""
-        ready = self.combat.allies_acted_since(self, self.last_perform_end, predicate=lambda ally: not ally.defer_opening)
+        ready = self.combat.allies_acted_since(
+            self, self.last_perform_end, predicate=lambda ally: not ally.defer_opening
+        )
         return SwitchPriority.NORMAL if ready else SwitchPriority.LOW
 
     def do_perform(self) -> None:

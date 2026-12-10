@@ -58,6 +58,19 @@ jobs:
             exit 1
           fi
 
+      - name: ruff format（仅改动的 Python 文件）
+        if: steps.changed.outputs.py != '0'
+        run: |
+          fail=0
+          while IFS= read -r -d '' file; do
+            [ -f "$file" ] || continue
+            uv run --locked --no-sync ruff format --check "$file" || fail=1
+          done < /tmp/py.z
+          if [ "$fail" -ne 0 ]; then
+            echo "::error::ruff format 未通过。自动修复：uv run --locked --no-sync ruff format <文件>"
+            exit 1
+          fi
+
       - name: ANN401（仅改动的 Python 文件）
         if: steps.changed.outputs.py != '0'
         run: |

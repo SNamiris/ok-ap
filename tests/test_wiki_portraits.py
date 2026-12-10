@@ -53,7 +53,8 @@ class TestBuiltinWikiPortraits(unittest.TestCase):
         candidates = {
             uuid: name
             for uuid, name in bindings.items()
-            if name in {"TushanXiaoyu", "Ruby", "Mitty", "Starborn"} and (Path("user_data/char") / f"{uuid}.png").is_file()
+            if name in {"TushanXiaoyu", "Ruby", "Mitty", "Starborn"}
+            and (Path("user_data/char") / f"{uuid}.png").is_file()
         }
         if not candidates:
             self.skipTest("No target in-game portraits present in user_data/char")
@@ -68,5 +69,7 @@ class TestBuiltinWikiPortraits(unittest.TestCase):
                 assert img is not None
                 matched = manager._match(img, (), capture=False, extra_names=())
                 self.assertGreater(len(builtin), 0)
-                self.assertEqual(matched.char_name, expected, f"uuid={uuid} matched {matched.char_name} ({matched.similarity})")
+                self.assertEqual(
+                    matched.char_name, expected, f"uuid={uuid} matched {matched.char_name} ({matched.similarity})"
+                )
                 self.assertGreaterEqual(matched.similarity, TeamManager.BUILTIN_MATCH_THRESHOLD)

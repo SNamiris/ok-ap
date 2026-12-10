@@ -17,7 +17,7 @@
     },
     "silver_glimmer": {
         "zh_CN": {"string": "银光闪闪"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "銀光閃閃"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "銀の輝き"},
         "ko_KR": {"string": ""},
@@ -25,7 +25,7 @@
     },
     "crystal_extraction": {
         "zh_CN": {"string": "结晶萃取"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "結晶萃取"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "結晶抽出"},
         "ko_KR": {"string": ""},
@@ -33,7 +33,7 @@
     },
     "hundredfold_tempering": {
         "zh_CN": {"string": "千锤百炼"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"pattern": "^千[錘鍾]百[鍊錬煉]$"},
         "en_US": {"string": ""},
         "ja_JP": {"pattern": "^千[錘鍾]百錬$"},
         "ko_KR": {"string": ""},
@@ -41,7 +41,7 @@
     },
     "fearless_anvil": {
         "zh_CN": {"string": "无惧之战砧"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "無懼的戰砧"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "恐れなき戦場"},
         "ko_KR": {"string": ""},
@@ -49,7 +49,7 @@
     },
     "withering_elegy": {
         "zh_CN": {"string": "凋零的挽歌"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "凋零的輓歌"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "凋落の挽歌"},
         "ko_KR": {"string": ""},
@@ -57,7 +57,7 @@
     },
     "gentle_thunder": {
         "zh_CN": {"string": "温和的雷鸣"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "溫和的雷鳴"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "穏やかな雷鳴"},
         "ko_KR": {"string": ""},
@@ -65,7 +65,7 @@
     },
     "deep_nest_nightmare": {
         "zh_CN": {"string": "深巢梦魇"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "深巢夢魘"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "深巣の悪夢"},
         "ko_KR": {"string": ""},
@@ -73,7 +73,7 @@
     },
     "forest_dream": {
         "zh_CN": {"string": "林间幻梦"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "林間幻夢"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "森に舞う幻夢"},
         "ko_KR": {"string": ""},
@@ -81,7 +81,7 @@
     },
     "devouring_abyss": {
         "zh_CN": {"string": "吞噬之渊"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "吞噬之淵"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "貪食の深淵"},
         "ko_KR": {"string": ""},
@@ -89,7 +89,7 @@
     },
     "scorching_domain": {
         "zh_CN": {"string": "焚灼之域"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "焚灼之域"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "灼熱の領域"},
         "ko_KR": {"string": ""},
@@ -97,7 +97,7 @@
     },
     "azure_thunder_guard": {
         "zh_CN": {"string": "苍雷之卫"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "蒼雷之衛"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "蒼雷の護り"},
         "ko_KR": {"string": ""},
@@ -105,7 +105,7 @@
     },
     "blazing_flame_guard": {
         "zh_CN": {"string": "烈炎之佑"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "烈炎之佑"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "烈炎の護り"},
         "ko_KR": {"string": ""},
@@ -113,7 +113,7 @@
     },
     "evergreen_shelter": {
         "zh_CN": {"string": "常青之庇"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "常青之庇"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "常青の庇護"},
         "ko_KR": {"string": ""},
@@ -121,7 +121,7 @@
     },
     "torrent_guard": {
         "zh_CN": {"string": "湍流之守"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "湍流之守"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "急流の護り"},
         "ko_KR": {"string": ""},
@@ -129,7 +129,7 @@
     },
     "hill_frontier": {
         "zh_CN": {"string": "丘薮之陲"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "丘藪之陲"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "丘陵の辺境"},
         "ko_KR": {"string": ""},
@@ -137,7 +137,7 @@
     },
     "gale_guard": {
         "zh_CN": {"string": "长风之护"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "長風之護"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "大気の護り"},
         "ko_KR": {"string": ""},
@@ -145,7 +145,7 @@
     },
     "stone_shield": {
         "zh_CN": {"string": "厚岩之盾"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "厚岩之盾"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "厚岩の重盾"},
         "ko_KR": {"string": ""},
@@ -153,7 +153,7 @@
     },
     "frost_barrier": {
         "zh_CN": {"string": "严寒之屏"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "嚴寒之屏"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "厳寒の壁"},
         "ko_KR": {"string": ""},
@@ -161,7 +161,7 @@
     },
     "sun_moon_guard": {
         "zh_CN": {"string": "日月之捍"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"string": "日月之捍"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "日月の守り"},
         "ko_KR": {"string": ""},
@@ -169,7 +169,7 @@
     },
     "searing_guard": {
         "zh_CN": {"string": "急炽之御"},
-        "zh_TW": {"string": ""},
+        "zh_TW": {"pattern": "^急熾之[御禦]$"},
         "en_US": {"string": ""},
         "ja_JP": {"string": "急熾の守り"},
         "ko_KR": {"string": ""},

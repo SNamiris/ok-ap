@@ -52,7 +52,7 @@ class TestMinigameTriggers(unittest.TestCase):
         frame = cv2.imread(str(TREASURE_FRAME))
         self.assertIsNotNone(frame)
         assert frame is not None
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.14 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
         self.executor.feature_set = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         self.executor.device_manager.supported_ratio = 16 / 9
         self.executor.method.height, self.executor.method.width = frame.shape[:2]
@@ -60,8 +60,9 @@ class TestMinigameTriggers(unittest.TestCase):
         return self.minigame_task("宝箱开锁"), frame
 
     def load_tasks(self):
-        TaskManager(self.executor, self.app,
-                    onetime_tasks=config["onetime_tasks"], trigger_tasks=config["trigger_tasks"])
+        TaskManager(
+            self.executor, self.app, onetime_tasks=config["onetime_tasks"], trigger_tasks=config["trigger_tasks"]
+        )
         return {type(task): task for task in self.executor.trigger_tasks}
 
     def test_minigames_share_one_persistent_trigger(self):
@@ -172,6 +173,7 @@ class TestMinigameTriggers(unittest.TestCase):
             with self.subTest(game=game):
                 task.config[game] = True
                 self.executor.nullable_frame.return_value = frame
+
                 # The executor can pause and resume while a new frame is pending.
                 def next_frame(game=game, frame=frame):
                     task.config[game] = False
@@ -248,10 +250,13 @@ class TestMinigameTriggers(unittest.TestCase):
         self.executor.interaction.reset_mock()
         task.run()
 
-        self.assertEqual(self.executor.interaction.method_calls, [
-            call.send_key_down("f", activate=False),
-            call.send_key_up("f"),
-        ])
+        self.assertEqual(
+            self.executor.interaction.method_calls,
+            [
+                call.send_key_down("f", activate=False),
+                call.send_key_up("f"),
+            ],
+        )
         player.confirm_placement.assert_called_once()
         self.assertTrue(task.enabled)
         task.ensure_in_front.assert_not_called()
@@ -277,10 +282,13 @@ class TestMinigameTriggers(unittest.TestCase):
         self.executor.interaction.reset_mock()
         task.run()
 
-        self.assertEqual(self.executor.interaction.method_calls, [
-            call.send_key_down("a", activate=False),
-            call.send_key_up("a"),
-        ])
+        self.assertEqual(
+            self.executor.interaction.method_calls,
+            [
+                call.send_key_down("a", activate=False),
+                call.send_key_up("a"),
+            ],
+        )
         self.assertFalse(task._held_keys)
         self.assertTrue(task.enabled)
         task.ensure_in_front.assert_not_called()

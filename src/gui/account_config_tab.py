@@ -92,10 +92,12 @@ class AccountConfigTab(CustomTab):
         header_layout = QVBoxLayout(header)
         header_layout.setContentsMargins(0, 0, 0, 0)
         header_layout.setSpacing(6)
-        tip = Label(self.tr(
-            "按账号和任务配置独立参数。先选账号，再选任务，下面会自动出现该任务的属性控件。"
-            "账号页只需要填写账号名，无需填写密码。系统兼容旧格式 `账号,密码` 但不会保存密码。"
-        ))
+        tip = Label(
+            self.tr(
+                "按账号和任务配置独立参数。先选账号，再选任务，下面会自动出现该任务的属性控件。"
+                "账号页只需要填写账号名，无需填写密码。系统兼容旧格式 `账号,密码` 但不会保存密码。"
+            )
+        )
         tip.setWordWrap(True)
         header_layout.addWidget(tip)
         self.add_card(self.tr("账号配置中心"), header)
@@ -199,7 +201,9 @@ class AccountConfigTab(CustomTab):
             return []
         tasks = []
         seen = set()
-        for task in list(getattr(self.executor, "onetime_tasks", [])) + list(getattr(self.executor, "trigger_tasks", [])):
+        for task in list(getattr(self.executor, "onetime_tasks", [])) + list(
+            getattr(self.executor, "trigger_tasks", [])
+        ):
             # 声明了子任务参数的任务也纳入：家园每日等子任务的参数
             # 平时只存在子任务自己的配置文件里，按账号覆盖时在账号配置页编辑
             if not getattr(task, "support_multi_account", False) and not getattr(task, "sub_task_default_config", None):
@@ -232,12 +236,11 @@ class AccountConfigTab(CustomTab):
         for entry in parse_account_list_text(self.account_list_edit.toPlainText()):
             username = entry["username"]
             key = next(
-                (k for k, meta in registry.items()
-                 if isinstance(meta, dict) and meta.get("username") == username),
+                (k for k, meta in registry.items() if isinstance(meta, dict) and meta.get("username") == username),
                 username,
             )
             raw_items.append((key, username))
-        for key in (self.overrides_data.get("accounts") or {}):
+        for key in self.overrides_data.get("accounts") or {}:
             meta = registry.get(key)
             name = str(meta.get("username", "") or key) if isinstance(meta, dict) else key
             raw_items.append((str(key), name))
@@ -484,10 +487,12 @@ class AccountConfigTab(CustomTab):
         self.overrides_data = load_overrides()
         self.rebuild_account_selector()
         self.render_task_editor()
-        self._set_status(self.tr("账号列表已保存（新建 {created}，复用 {reused}）").format(
-            created=summary.get('created_count', 0),
-            reused=summary.get('reused_count', 0),
-        ))
+        self._set_status(
+            self.tr("账号列表已保存（新建 {created}，复用 {reused}）").format(
+                created=summary.get("created_count", 0),
+                reused=summary.get("reused_count", 0),
+            )
+        )
 
     def save_current_account_config(self):
         if not self.current_account_key:
@@ -515,9 +520,11 @@ class AccountConfigTab(CustomTab):
         self.overrides_data = update_overrides(clear_task)
         self._editor_cards.pop(self._editor_card_key(account_key, task_class), None)
         self.render_task_editor()
-        self._set_status(self.tr("已清空：{account} / {task} 覆盖").format(
-            account=self.current_account_name or account_key, task=task.name
-        ))
+        self._set_status(
+            self.tr("已清空：{account} / {task} 覆盖").format(
+                account=self.current_account_name or account_key, task=task.name
+            )
+        )
 
     def clear_current_account_overrides(self):
         account_key = self._current_account_key()
@@ -536,6 +543,6 @@ class AccountConfigTab(CustomTab):
         for k in keys_to_remove:
             self._editor_cards.pop(k, None)
         self.render_task_editor()
-        self._set_status(self.tr("已清空账号全部覆盖：{account}").format(
-            account=self.current_account_name or account_key
-        ))
+        self._set_status(
+            self.tr("已清空账号全部覆盖：{account}").format(account=self.current_account_name or account_key)
+        )

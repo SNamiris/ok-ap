@@ -21,8 +21,15 @@ class TestUserData(unittest.TestCase):
         self.enterContext(chdir(root))
         self.legacy = root / "configs" / "account_scoped_overrides.json"
         self.stored = root / ACCOUNT_OVERRIDES_FILE
-        self.enterContext(patch.multiple(accounts, _STORE_PATH=str(self.stored), _LEGACY_STORE_PATH=str(self.legacy),
-                                         _CACHE_MTIME=object(), _CACHE_DATA={}))
+        self.enterContext(
+            patch.multiple(
+                accounts,
+                _STORE_PATH=str(self.stored),
+                _LEGACY_STORE_PATH=str(self.legacy),
+                _CACHE_MTIME=object(),
+                _CACHE_DATA={},
+            )
+        )
 
     def test_framework_locations_and_project_feature_writes(self):
         self.assertEqual(config["config_folder"], "configs")
@@ -39,7 +46,7 @@ class TestUserData(unittest.TestCase):
         self.assertFalse(Path("user_data").exists())
 
         accounts.sync_account_list_text("demo")
-        key, = templates.add([(np.zeros((56, 56, 3), dtype=np.uint8), "Starborn")])
+        (key,) = templates.add([(np.zeros((56, 56, 3), dtype=np.uint8), "Starborn")])
         runner = Mock(final_summary={"status": "完成"})
         task = object.__new__(DailyTask)
         task.name = "DailyTask"
@@ -85,8 +92,9 @@ class TestUserData(unittest.TestCase):
         self.assertFalse(current.directory.exists())
         self.assertTrue(old.index.is_file())
 
-        self.assertEqual([(t.uuid, t.char_name) for t in current.templates()],
-                         [(named, "Starborn"), (default, "BaseChar")])
+        self.assertEqual(
+            [(t.uuid, t.char_name) for t in current.templates()], [(named, "Starborn"), (default, "BaseChar")]
+        )
         self.assertFalse(old.directory.exists())
         self.assertEqual({path.name: path.read_bytes() for path in current.directory.iterdir()}, files)
         current.bind(named, "Starborn")
@@ -95,9 +103,9 @@ class TestUserData(unittest.TestCase):
     def test_existing_char_store_takes_precedence_when_both_directories_exist(self):
         portrait = np.zeros((56, 56, 3), dtype=np.uint8)
         current = CharTemplateStore()
-        new_key, = current.add([(portrait, "Starborn")])
+        (new_key,) = current.add([(portrait, "Starborn")])
         old = CharTemplateStore(Path("user_data/chara"))
-        old_key, = old.add([(portrait, None)])
+        (old_key,) = old.add([(portrait, None)])
         self.assertEqual([t.uuid for t in CharTemplateStore().templates()], [new_key])
         self.assertEqual([t.uuid for t in old.templates()], [old_key])
 

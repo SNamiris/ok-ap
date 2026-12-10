@@ -3,6 +3,7 @@
 Usage:
     python scripts/validate_all.py
 """
+
 import sys
 
 try:
@@ -31,7 +32,9 @@ for lang in LOCALES:
         mo_ok = False
         print(f"  ❌ {lang}: .mo compile failed: {e}")
         failed = True
-    print(f"  {'✅' if not empty and mo_ok else '❌'} {lang}: {len(po)} entries, {len(empty)} empty, mo={'ok' if mo_ok else 'fail'}")
+    print(
+        f"  {'✅' if not empty and mo_ok else '❌'} {lang}: {len(po)} entries, {len(empty)} empty, mo={'ok' if mo_ok else 'fail'}"
+    )
 
 if failed:
     sys.exit(1)

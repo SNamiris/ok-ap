@@ -3,21 +3,48 @@ import contextlib
 import ctypes
 import ctypes.wintypes
 import math
+import sys
 import time
+from collections.abc import Callable
+from functools import wraps
 
 import win32gui
 
-user32 = ctypes.windll.user32
+
+def _load_user32() -> ctypes.CDLL:
+    if sys.platform != "win32":
+        raise OSError("Windows mouse input requires user32")
+    return ctypes.windll.user32
+
+
+user32 = _load_user32()
 
 # Windows 鼠标事件：相对移动
 MOUSEEVENTF_MOVE = 0x0001
 
+# Tasks import these functions directly, sometimes before a device is configured.
+window_input_handlers: dict[str, Callable[..., object]] | None = None
 
+
+def _window_input(native):
+    @wraps(native)
+    def dispatch(*args, **kwargs):
+        if window_input_handlers is None:
+            return native(*args, **kwargs)
+        handler = window_input_handlers.get(native.__name__)
+        if handler is None:
+            raise ValueError(f"当前输入设备不支持 {native.__name__}")
+        return handler(*args, **kwargs)
+
+    return dispatch
+
+
+@_window_input
 def smooth_drag(
-        hwnd,
-        start,
-        end,
-        duration=0.12,
+    hwnd,
+    start,
+    end,
+    duration=0.12,
 ):
     """
     平滑拖动鼠标（保持按下状态）。
@@ -57,12 +84,12 @@ def _safe_print(message):
 
 
 def calc_direction_step(
-        from_pos,
-        to_pos,
-        max_step=100,
-        min_step=5,
-        slow_radius=200,
-        deadzone=8,
+    from_pos,
+    to_pos,
+    max_step=100,
+    min_step=5,
+    slow_radius=200,
+    deadzone=8,
 ):
     """
     平滑版移动计算
@@ -82,11 +109,7 @@ def calc_direction_step(
         return 0, 0
 
     # 指数减速
-    step = min_step + (
-        max_step - min_step
-    ) * (
-        1 - math.exp(-dist / slow_radius)
-    )
+    step = min_step + (max_step - min_step) * (1 - math.exp(-dist / slow_radius))
 
     step = min(step, max_step)
 
@@ -95,6 +118,8 @@ def calc_direction_step(
 
     return dx, dy
 
+
+@_window_input
 def click_down(hwnd, x, y, key="left"):
     """
     在指定窗口内模拟鼠标按下事件。
@@ -114,6 +139,8 @@ def click_down(hwnd, x, y, key="left"):
     elif key == "right":
         user32.mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0)
 
+
+@_window_input
 def click_up(hwnd, key="left"):
     """
     在指定窗口内模拟鼠标抬起事件。
@@ -127,15 +154,17 @@ def click_up(hwnd, key="left"):
     elif key == "right":
         user32.mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0)
 
+
 # ===== device control =====
+@_window_input
 def active_and_send_mouse_delta(
-        hwnd,
-        dx=1,
-        dy=1,
-        activate=True,
-        only_activate=False,
-        delay=0.005,
-        steps=5,
+    hwnd,
+    dx=1,
+    dy=1,
+    activate=True,
+    only_activate=False,
+    delay=0.005,
+    steps=5,
 ) -> bool:
     """
     激活指定窗口并发送相对鼠标移动。
@@ -171,7 +200,6 @@ def active_and_send_mouse_delta(
 
             # 如果当前窗口不是目标窗口
             if current_hwnd != hwnd:
-
                 # 如果窗口最小化，先恢复
                 if win32gui.IsIconic(hwnd):
                     win32gui.ShowWindow(hwnd, 9)  # SW_RESTORE
@@ -224,7 +252,6 @@ def active_and_send_mouse_delta(
 
     # 只激活窗口不发送鼠标移动
     if not only_activate:
-
         abs_steps = max(1, steps)
 
         base_dx = dx // abs_steps
@@ -234,7 +261,6 @@ def active_and_send_mouse_delta(
         remain_dy = dy % abs_steps
 
         for _i in range(abs_steps):
-
             move_dx = base_dx
             move_dy = base_dy
 
@@ -314,6 +340,7 @@ def move_to_target_once(hwnd, ocr_obj, screen_center_func, max_step=100, min_ste
     return dx, dy
 
 
+@_window_input
 def run_at_window_pos(hwnd, func, x, y, sleep_time=0.5, *args, **kwargs):
     """
     临时将鼠标移动到窗口客户区指定位置执行函数，
@@ -356,6 +383,7 @@ def run_at_window_pos(hwnd, func, x, y, sleep_time=0.5, *args, **kwargs):
         user32.SetCursorPos(original[0], original[1])
 
 
+@_window_input
 def run_in_window(hwnd, func, *args, **kwargs):
     prev = win32gui.GetForegroundWindow()
     need_restore = prev != hwnd

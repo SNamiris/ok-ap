@@ -293,8 +293,7 @@ class OrderInterface(BaseGameTask):
 
     def _board_views(self):
         self._board()
-        self.scroll_relative(0.665, 0.50, 60)
-        self.sleep(0.42)
+        self.scroll_relative(0.665, 0.50, 60, after_sleep=0.42)
         previous = None
         for step, frame in enumerate(self.loop(55, raise_if_time_out=False)):
             if not self._on_board(frame):
@@ -304,8 +303,7 @@ class OrderInterface(BaseGameTask):
                 return
             yield frame, self._cards(frame, step)
             previous = field
-            self.scroll_relative(0.665, 0.50, -8)
-            self.sleep(0.42)
+            self.scroll_relative(0.665, 0.50, -8, after_sleep=0.42)
         raise OrderReadError("Order board did not reach the bottom")
 
     def _scan_board(self):
@@ -374,8 +372,7 @@ class OrderInterface(BaseGameTask):
             if not has_source_scroll(frame):
                 return
             previous = panel
-            self.scroll_relative(0.69, 0.563, -5)
-            self.sleep(0.27)
+            self.scroll_relative(0.69, 0.563, -5, after_sleep=0.27)
         raise OrderReadError("Could not reach the end of the material source list")
 
     def _detail_name(self, frame):
@@ -439,8 +436,7 @@ class OrderInterface(BaseGameTask):
     def _enter_building(self, item, building):
         frame = self._wait_view(is_detail, "material sources")
         if has_source_scroll(frame):
-            self.scroll_relative(0.69, 0.563, 16)
-            self.sleep(0.26)
+            self.scroll_relative(0.69, 0.563, 16, after_sleep=0.26)
         for rows in self._source_views():
             for label, y, enabled in rows:
                 if enabled and self._building_name(label) == building:

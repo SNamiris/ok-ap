@@ -131,9 +131,9 @@ class _StarLinkEInput:
         try:
             # 只要监听常驻就维护星结界面状态，供自动战斗的 E/R 做场景隔离。
             frame = self.task.frame
-            detected = bool(frame is not None and self.task.find_feature(
-                feature_name=FeatureList.star_link_icon, frame=frame
-            ))
+            detected = bool(
+                frame is not None and self.task.find_feature(feature_name=FeatureList.star_link_icon, frame=frame)
+            )
             set_star_link_visible(detected)
             if not self.task.toggle_key_enabled() or not self._can_toggle():
                 with self._lock:
@@ -190,38 +190,39 @@ class StarLinkAssistTask(BaseGameTask, TriggerTask):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "辅助星结"
-        self.description = (
-            "星结辅助触发式任务：缔结星结时，光标指向目标出现可射击光圈，"
-            "自动点击屏幕准心完成射击。"
-        )
+        self.description = "星结辅助触发式任务：缔结星结时，光标指向目标出现可射击光圈，自动点击屏幕准心完成射击。"
         self.icon = Icons.Trigger
         self.trigger_interval = 0  # 每轮都参与，靠自身冷却限流
 
         # 保留 TriggerTask 的 _enabled，否则配置加载时会丢弃已保存的开关。
-        self.default_config.update({
-            "检测绿色": True,
-            "检测黄色": True,
-            "检测红色": True,
-            "要求环形": True,
-            "_最小面积": 60,
-            "_连续命中帧数": 1,
-            "_点击冷却(秒)": 0.35,
-            "_按下时长(秒)": 0.01,
-            "_点击后等待(秒)": 0.0,
-            "记录点击日志": True,
-            "画调试框": True,
-            E_TOGGLE_KEY: True,
-        })
-        self.config_description.update({
-            E_TOGGLE_KEY: "任务启用后默认待机，需在星结识别状态下按物理 E 键才会真正启动自动点击；"
-                          "已启动时再按 E 会关闭任务的 UI 开关（彻底禁用）。"
-                          "关闭后必须先到任务列表重新启用，E 键无法从禁用状态恢复。"
-                          "关闭本项后只能通过任务列表开关控制。",
-            "要求环形": "只认圆环形 / 弧形的彩色光效（可射击标识）；关掉后退回「最大彩色团块」模式，可匹配实心提示。",
-            "_最小面积": "光效像素数下限，按 1920x1080 为基准，随分辨率自动缩放。",
-            "_连续命中帧数": "连续多少帧命中才点击，用于过滤淡入淡出的过渡帧。",
-            "_点击冷却(秒)": "两次点击之间的最短间隔，防止一次提示被点成连击。",
-        })
+        self.default_config.update(
+            {
+                "检测绿色": True,
+                "检测黄色": True,
+                "检测红色": True,
+                "要求环形": True,
+                "_最小面积": 60,
+                "_连续命中帧数": 1,
+                "_点击冷却(秒)": 0.35,
+                "_按下时长(秒)": 0.01,
+                "_点击后等待(秒)": 0.0,
+                "记录点击日志": True,
+                "画调试框": True,
+                E_TOGGLE_KEY: True,
+            }
+        )
+        self.config_description.update(
+            {
+                E_TOGGLE_KEY: "任务启用后默认待机，需在星结识别状态下按物理 E 键才会真正启动自动点击；"
+                "已启动时再按 E 会关闭任务的 UI 开关（彻底禁用）。"
+                "关闭后必须先到任务列表重新启用，E 键无法从禁用状态恢复。"
+                "关闭本项后只能通过任务列表开关控制。",
+                "要求环形": "只认圆环形 / 弧形的彩色光效（可射击标识）；关掉后退回「最大彩色团块」模式，可匹配实心提示。",
+                "_最小面积": "光效像素数下限，按 1920x1080 为基准，随分辨率自动缩放。",
+                "_连续命中帧数": "连续多少帧命中才点击，用于过滤淡入淡出的过渡帧。",
+                "_点击冷却(秒)": "两次点击之间的最短间隔，防止一次提示被点成连击。",
+            }
+        )
 
         self._streak = 0
         self._last_click_at: float | None = None  # None = 尚未点击过，不受冷却限制
@@ -281,11 +282,7 @@ class StarLinkAssistTask(BaseGameTask, TriggerTask):
         if exit_event is None or not hasattr(exit_event, "bind_stop"):
             return
         with self._lifecycle_lock:
-            enabled = (
-                self.toggle_key_enabled()
-                and not getattr(self, "_destroyed", False)
-                and not exit_event.is_set()
-            )
+            enabled = self.toggle_key_enabled() and not getattr(self, "_destroyed", False) and not exit_event.is_set()
             if self._e_input:
                 if enabled and self._e_input.listener.is_alive():
                     return
@@ -364,9 +361,7 @@ class StarLinkAssistTask(BaseGameTask, TriggerTask):
 
     def _roi(self):
         if self._roi_cache is None:
-            self._roi_cache = self.box_of_screen(
-                ROI_X, ROI_Y, ROI_TO_X, ROI_TO_Y, name="glow_roi"
-            )
+            self._roi_cache = self.box_of_screen(ROI_X, ROI_Y, ROI_TO_X, ROI_TO_Y, name="glow_roi")
         return self._roi_cache
 
     def _detector(self) -> GlowTargetDetector:
@@ -387,9 +382,7 @@ class StarLinkAssistTask(BaseGameTask, TriggerTask):
         }
         key = (colors, *overrides.values())
         if self._detector_cache is None or self._detector_key != key:
-            self._detector_cache = GlowTargetDetector(
-                DEFAULT_GLOW_THRESHOLDS.with_(**overrides), colors=colors
-            )
+            self._detector_cache = GlowTargetDetector(DEFAULT_GLOW_THRESHOLDS.with_(**overrides), colors=colors)
             self._detector_key = key
         return self._detector_cache
 

@@ -103,8 +103,7 @@ msgid "辅助星结"
 msgstr "星結アシスト"
 
 msgid "星结辅助触发式任务：缔结星结时，光标指向目标出现可射击光圈，自动点击屏幕准心完成射击。"
-msgstr ""
-"星結アシストトリガータスク：星結を結ぶ際、カーソルがターゲットを捉えて射撃可能リングが表示されたら、画面中央のクロスヘアを自動クリックして射撃します。"
+msgstr "星結アシストトリガータスク：星結を結ぶ際、カーソルがターゲットを捉えて射撃可能リングが表示されたら、画面中央のクロスヘアを自動クリックして射撃します。"
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "宝箱开锁"
@@ -1254,3 +1253,391 @@ msgstr "黄閃光パリィキー"
 #: src/tasks/trigger/auto_combat_task.py
 msgid "游戏改键时填写对应键名。鼠标键用 mouse_left、mouse_right 或 mouse_middle。"
 msgstr "キー設定を変更している場合は対応するキー名を入力してください。マウスボタンは mouse_left、mouse_right、mouse_middle を使用します。"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止"
+msgstr "中止"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止的任务列表"
+msgstr "中止したタスク一覧"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "当前中止的任务"
+msgstr "中止したタスク"
+
+#: src/tasks/daily/daily_summary.py
+msgid "中断时的任务:"
+msgstr "中断時のタスク:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}"
+msgstr "予定タスク数: {total} | 成功: {success} | 失敗: {failed} | 中止: {aborted} | スキップ: {skipped} | 未処理: {pending}"
+
+#: src/tasks/daily/daily_summary.py
+msgid "已中止任务:"
+msgstr "中止したタスク:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "未处理任务:"
+msgstr "未処理のタスク:"
+
+#: src/gui/key_mapping_settings.py
+msgid "按键映射"
+msgstr "キー割り当て"
+
+#: src/gui/key_mapping_settings.py
+msgid "添加映射后，依次按下程序默认键和游戏中的实际键。例如将 F 改为 G，就先按 F，再按 G。点击已有按键可重新录入，修改自动保存。请避开启动和停止等全局快捷键。"
+msgstr "割り当てを追加し、プログラムの既定のキー、ゲームで使うキーの順に押します。例えば F を G に変更するには、F、G の順に押します。登録済みのキーはクリックして変更できます。変更は自動保存されます。開始・停止などのグローバルショートカットは避けてください。"
+
+#: src/gui/key_mapping_settings.py
+msgid "程序按键"
+msgstr "既定のキー"
+
+#: src/gui/key_mapping_settings.py
+msgid "实际按键"
+msgstr "ゲームに送るキー"
+
+#: src/gui/key_mapping_settings.py
+msgid "添加映射"
+msgstr "割り当てを追加"
+
+#: src/gui/key_mapping_settings.py
+msgid "请按键"
+msgstr "キーを押してください"
+
+#: src/gui/key_mapping_settings.py
+msgid "无法保存按键映射。"
+msgstr "キーの割り当てを保存できませんでした。"
+
+#: src/gui/key_mapping_settings.py
+msgid "暂不支持这个键，请按其他键。"
+msgstr "このキーには対応していません。別のキーを押してください。"
+
+#: src/gui/key_mapping_settings.py
+msgid "这个程序按键已有映射，请修改对应行。"
+msgstr "この既定のキーは割り当て済みです。該当する行を編集してください。"
+
+#: src/gui/key_mapping_settings.py
+msgid "请按不同的键。要恢复默认按键，请删除这一行。"
+msgstr "別のキーを押してください。既定のキーに戻すには、この行を削除してください。"
+
+#: src/gui/patrol_tab.py
+msgid "巡游管理"
+msgstr "巡回管理"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "巡游路线"
+msgstr "巡回ルート"
+
+#: src/gui/workshop_tab.py
+msgid "巡游"
+msgstr "巡回"
+
+#: src/gui/patrol_tab.py
+msgid "新建巡游"
+msgstr "巡回を作成"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "运行巡游"
+msgstr "巡回を開始"
+
+#: src/gui/patrol_tab.py
+msgid "停止巡游"
+msgstr "巡回を停止"
+
+#: src/gui/patrol_tab.py
+msgid "全图"
+msgstr "全体地図"
+
+#: src/gui/patrol_tab.py
+msgid "查看路线"
+msgstr "ルート全体"
+
+#: src/gui/patrol_tab.py
+msgid "从游戏添加途径点"
+msgstr "現在地を追加"
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "巡游报告"
+msgstr "巡回レポート"
+
+#: src/gui/patrol_tab.py
+msgid "重命名"
+msgstr "名前を変更"
+
+#: src/gui/patrol_tab.py
+msgid "删除巡游"
+msgstr "巡回を削除"
+
+#: src/gui/patrol_tab.py
+msgid "地图"
+msgstr "地図"
+
+#: src/gui/patrol_tab.py
+msgid "起始传送点"
+msgstr "出発ワープ地点"
+
+#: src/gui/patrol_tab.py
+msgid "打开巡游目录"
+msgstr "巡回フォルダーを開く"
+
+#: src/gui/patrol_tab.py
+msgid "到点升降（米）"
+msgstr "到着時の昇降（m）"
+
+#: src/gui/patrol_tab.py
+msgid "正数上升，负数下降。高度按坐骑速度估算，可在 meta.py 校准。"
+msgstr "正の値で上昇、負の値で下降します。高度の推定に使う騎乗速度は meta.py で調整できます。"
+
+#: src/gui/patrol_tab.py
+msgid "正在读取游戏位置…"
+msgstr "現在地を取得中…"
+
+#: src/gui/patrol_tab.py
+msgid "绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处"
+msgstr "緑は完了 · 橙は現在区間 · 破線は未通過 · 青点は現在地 · 黄星はミニマップ推定位置 · 桃星は発見地点"
+
+#: src/gui/patrol_tab.py
+msgid "正在传送"
+msgstr "ワープ中"
+
+#: src/gui/patrol_tab.py
+msgid "巡游中"
+msgstr "巡回中"
+
+#: src/gui/patrol_tab.py
+msgid "已完成"
+msgstr "完了"
+
+#: src/gui/patrol_tab.py
+msgid "已停止"
+msgstr "停止済み"
+
+#: src/gui/patrol_tab.py
+msgid "失败"
+msgstr "失敗"
+
+#: src/gui/patrol_tab.py
+msgid "{count} 个途径点 · {distance:.0f} 米"
+msgstr "経由地 {count} 件 · {distance:.0f} m"
+
+#: src/gui/patrol_tab.py
+msgid "点击地图追加途径点，拖动平移，滚轮缩放。修改自动保存。"
+msgstr "クリックで経由地を追加、ドラッグで移動、ホイールで拡大縮小します。変更は自動保存されます。"
+
+#: src/gui/patrol_tab.py
+msgid "选择地图和传送点，再新建巡游。绿色圆点是可选起点。"
+msgstr "地図とワープ地点を選んで巡回を作成します。緑の点は出発地点の候補です。"
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "特殊奇波"
+msgstr "特殊キボ"
+
+#: src/gui/patrol_tab.py
+msgid "第 {number} 段"
+msgstr "区間 {number}"
+
+#: src/gui/patrol_tab.py
+msgid "预计完成 {time}"
+msgstr "完了予定 {time}"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "请先选择巡游路线。"
+msgstr "巡回ルートを選択してください。"
+
+#: src/tasks/onetime/run_patrol_task.py src/patrol/scheduler.py
+msgid "地图与巡游路线不符。"
+msgstr "現在の地図が巡回ルートと異なります。"
+
+#: src/patrol/scheduler.py
+msgid "停稳后偏离巡游途径点。"
+msgstr "停止位置が経由地の範囲外です。"
+
+#: src/patrol/scheduler.py
+msgid "升降时无法确认原地位置。"
+msgstr "昇降中の水平位置を確認できません。"
+
+#: src/gui/route_queue_editor.py
+msgid "请先在巡游管理中添加途径点。"
+msgstr "巡回管理で経由地を追加してください。"
+
+#: src/gui/route_queue_editor.py
+msgid "请选择巡游路线"
+msgstr "巡回ルートを選択"
+
+#: src/gui/workshop_tab.py
+msgid "将删除本地文件。"
+msgstr "ローカルファイルを削除します。"
+
+#: src/gui/workshop_dialogs.py
+msgid "可选。路线和巡游默认生成地图预览。"
+msgstr "任意。ルートと巡回には地図プレビューが自動生成されます。"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "巡游队列"
+msgstr "巡回キュー"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。"
+msgstr "キューの順に一度ずつ巡回します。同じ巡回を複数回追加できます。巡回管理でルートを編集し、進捗を確認できます。"
+
+#: src/tasks/onetime/run_patrol_task.py src/gui/route_queue_editor.py
+msgid "请为队列第 {number} 项选择巡游。"
+msgstr "キューの {number} 番目の巡回を選択してください。"
+
+#: src/gui/route_queue_editor.py
+msgid "读取后将替换当前巡游队列。"
+msgstr "読み込むと現在の巡回キューが置き換わります。"
+
+#: src/gui/route_queue_editor.py
+msgid "尚未保存巡游方案。"
+msgstr "保存済みの巡回プランがありません。"
+
+#: src/gui/patrol_tab.py
+msgid "起点升降（米）"
+msgstr "出発時の昇降（m）"
+
+#: src/gui/patrol_tab.py
+msgid "留空使用 meta.py 的起点升降，默认上升 12 米。"
+msgstr "空欄の場合は meta.py の設定を使用します。初期設定では 12 m 上昇します。"
+
+#: src/gui/patrol_tab.py
+msgid "起点升降请输入 −1000 到 1000 之间的米数，或留空。"
+msgstr "出発時の昇降は −1000～1000 m の範囲で入力するか、空欄にしてください。"
+
+#: src/gui/patrol_tab.py
+msgid "将巡游「{name}」及其配置移到回收站？"
+msgstr "巡回「{name}」とその設定をごみ箱に移動しますか？"
+
+msgid "新增子路线"
+msgstr "サブルート追加"
+
+msgid "请先在游戏中站到新子路线的起始传送点旁。"
+msgstr "先にゲーム内で新しいサブルートの開始テレポート地点の横に立ってください。"
+
+msgid "子路线名称"
+msgstr "サブルート名"
+
+msgid "可选，留空使用传送点名称"
+msgstr "任意。空欄でテレポート地点名を使用"
+
+msgid "添加"
+msgstr "追加"
+
+msgid "合并路线"
+msgstr "ルート統合"
+
+msgid "子路线"
+msgstr "サブルート"
+
+msgid "导入"
+msgstr "インポート"
+
+msgid "从已有路线导入子路线到当前路线"
+msgstr "既存のルートから現在のルートへサブルートを取り込みます"
+
+msgid "上移子路线"
+msgstr "サブルートを上に移動"
+
+msgid "下移子路线"
+msgstr "サブルートを下に移動"
+
+msgid "按顺序添加两条以上路线，复制其路段合并为一条新路线。原路线保持不变。"
+msgstr "2つ以上のルートを順に追加し、区間をコピーして新しいルートに統合します。元のルートは変更されません。"
+
+msgid "导入子路线"
+msgstr "サブルートを取り込む"
+
+msgid "按顺序选择要复制到当前路线的已有路线。原路线保持不变。"
+msgstr "現在のルートへコピーする既存ルートを順に選択してください。元のルートは変更されません。"
+
+msgid "重命名子路线"
+msgstr "サブルート名を変更"
+
+msgid "留空使用传送点名称。"
+msgstr "空欄の場合はテレポート地点名を使用します。"
+
+msgid "删除子路线"
+msgstr "サブルートを削除"
+
+msgid "添加子路线"
+msgstr "サブルートを追加"
+
+msgid "站在当前子路线的起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。"
+msgstr "現在のサブルートの開始テレポート地点または前の地点に立ち、「次の区間を録画」をクリックしてください。保存時の座標が新しい終点になります。"
+
+msgid "请先准备至少两条可运行的路线。"
+msgstr "実行可能なルートを少なくとも2つ用意してください。"
+
+msgid "没有可导入的路线。"
+msgstr "取り込み可能なルートがありません。"
+
+msgid "从路线中移除子路线「{name}」及其 {count} 个路段？"
+msgstr "このルートからサブルート「{name}」とその {count} 区間を削除しますか？"
+
+msgid "{count} 条子路线 · 共 {points} 段"
+msgstr "{count} サブルート・計 {points} 区間"
+
+msgid "已合并为路线「{name}」。"
+msgstr "ルート「{name}」に統合しました。"
+
+msgid "已导入 {count} 条子路线。"
+msgstr "{count} 件のサブルートを取り込みました。"
+
+msgid "已删除子路线「{name}」。"
+msgstr "サブルート「{name}」を削除しました。"
+
+msgid "子路线已添加，可点击「录制下一段」。"
+msgstr "サブルートを追加しました。「次の区間を録画」をクリックしてください。"
+
+msgid "{count} 条子路线 · {points} 段"
+msgstr "{count} サブルート・{points} 区間"
+
+msgid "{points} 段"
+msgstr "{points} 区間"
+
+msgid "合并巡游"
+msgstr "巡回を統合"
+
+msgid "从已有巡游导入子路线到当前巡游"
+msgstr "既存の巡回から現在の巡回へサブルートを取り込みます"
+
+msgid "子路线名称（可选，留空使用传送点名称）"
+msgstr "サブルート名（任意・空欄でテレポート地点名を使用）"
+
+msgid "按顺序添加两条以上巡游，复制其途径点合并为一条新巡游。原巡游保持不变。"
+msgstr "2つ以上の巡回を順に追加し、経由地をコピーして新しい巡回に統合します。元の巡回は変更されません。"
+
+msgid "按顺序选择要复制到当前巡游的已有巡游。原巡游保持不变。"
+msgstr "現在の巡回へコピーする既存の巡回を順に選択してください。元の巡回は変更されません。"
+
+msgid "请先准备至少两条可运行的巡游路线。"
+msgstr "実行可能な巡回ルートを少なくとも2つ用意してください。"
+
+msgid "没有可导入的巡游路线。"
+msgstr "取り込み可能な巡回ルートがありません。"
+
+msgid "从巡游中移除子路线「{name}」及其 {count} 个途径点？"
+msgstr "この巡回からサブルート「{name}」とその {count} 経由地を削除しますか？"
+
+msgid "本子路线 {sub_count} 点 · 共 {count} 点 · {distance:.0f} 米"
+msgstr "このサブルート {sub_count} 地点・計 {count} 地点・{distance:.0f} m"
+
+msgid "子路线 {current}/{total}"
+msgstr "サブルート {current}/{total}"
+
+msgid "{count} 条子路线 · {points} 点"
+msgstr "{count} サブルート・{points} 地点"
+
+msgid "{points} 点"
+msgstr "{points} 地点"
+
+msgid "{count} 条子路线"
+msgstr "{count} サブルート"
+
+msgid "子路线列表"
+msgstr "サブルート一覧"
+
+msgid "请先为每条子路线录制至少一个途径点。"
+msgstr "各サブルートに少なくとも1つの経由地を録画してください。"

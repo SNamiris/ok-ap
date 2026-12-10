@@ -49,10 +49,7 @@ class Hit:
         return True
 
     def __repr__(self) -> str:
-        return (
-            f"Hit(source={self.source!r}, box={self.box}, "
-            f"confidence={self.confidence:.2f}, text={self.text!r})"
-        )
+        return f"Hit(source={self.source!r}, box={self.box}, confidence={self.confidence:.2f}, text={self.text!r})"
 
     @classmethod
     def from_box(cls, box, source: str = "", confidence: float | None = None) -> Hit:

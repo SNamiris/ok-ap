@@ -16,11 +16,18 @@ from src.core.config_migration import migrate_config_file_keys, migrate_config_v
 from src.core.game_window import find_game_hwnd
 from src.data.feature_list import FeatureList
 from src.data.lang import get_lang_accessor
-from src.data.page import PageNotFoundError, page_main
+from src.data.page import (
+    PageNotFoundError,
+    page_claim_popup,
+    page_login,
+    page_main,
+    page_small_month_card,
+)
 from src.image.button_detector import ButtonThresholds
 from src.image.frame_processes import make_hsv_isolator
 from src.image.hsv_config import HSVRange
 from src.image.stability import hamming_distance, perceptual_hash
+from src.interaction.child_session import is_child_session_window
 from src.interaction.screen_position import ScreenPosition
 
 # 剧情梗概页右侧「跳过剧情 / ストーリーをスキップ」完整按钮区域（1920x1080: 1083,770 -> 1513,826）。
@@ -68,6 +75,8 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
     """
 
     previous_trigger_config: str | None = None
+    ensure_main_on_start: bool = True
+    start_ensure_main_timeout: float = 90.0
     config: dict[str, TaskConfigValue]
     default_config: dict[str, TaskConfigValue]
     config_type: dict[str, ConfigTypeSpec]
@@ -105,7 +114,6 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
         self._active_time_paused_total = 0.0
         self._seen_executor_pause_start = getattr(self.executor, "pause_start", None)
         self._active_time_lock = threading.Lock()
-        self._logged_in = False
         self._sleep_checks: tuple[Callable[[], None], ...] = ()
 
     @property
@@ -182,8 +190,9 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
             self._task_pause_started_at = None
         return super().unpause()
 
-    def wait_until(self, condition, time_out=0, pre_action=None, post_action=None, settle_time=-1,
-                   raise_if_not_found=False):
+    def wait_until(
+        self, condition, time_out=0, pre_action=None, post_action=None, settle_time=-1, raise_if_not_found=False
+    ):
         """Framework wait_until variant whose timeout freezes while paused."""
         self.executor.reset_scene()
         start = self.active_time()
@@ -219,11 +228,29 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
         return None
 
     # ── 坐标 / 点击辅助（把比例坐标四舍五入到 3 位小数） ──
-    def box_of_screen(self, x=0, y=0, to_x=1.0, to_y=1.0, width=0.0, height=0.0,
-                      name=None, hcenter=False, vcenter=False, confidence=1.0):
+    def box_of_screen(
+        self,
+        x=0,
+        y=0,
+        to_x=1.0,
+        to_y=1.0,
+        width=0.0,
+        height=0.0,
+        name=None,
+        hcenter=False,
+        vcenter=False,
+        confidence=1.0,
+    ):
         return super().box_of_screen(
-            _round_ratio(x), _round_ratio(y), _round_ratio(to_x), _round_ratio(to_y),
-            width=width, height=height, name=name, hcenter=hcenter, vcenter=vcenter,
+            _round_ratio(x),
+            _round_ratio(y),
+            _round_ratio(to_x),
+            _round_ratio(to_y),
+            width=width,
+            height=height,
+            name=name,
+            hcenter=hcenter,
+            vcenter=vcenter,
             confidence=confidence,
         )
 
@@ -294,10 +321,10 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
         key_migrations = {}
         value_migrations = {}
         for klass in type(self).__mro__:
-            table = getattr(klass, 'config_key_migrations', None)
+            table = getattr(klass, "config_key_migrations", None)
             if table:
                 key_migrations.update(table)
-            vtable = getattr(klass, 'config_value_migrations', None)
+            vtable = getattr(klass, "config_value_migrations", None)
             if vtable:
                 value_migrations.update(vtable)
         migrate_config_file_keys(self.__class__.__name__, key_migrations)
@@ -386,17 +413,51 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
                     self.sleep(after_sleep)
                 self.info_set("current task", self.tr("in main esc={esc}").format(esc=esc))
                 return
-        raise RuntimeError('Failed to ensure main.')
+        raise RuntimeError("Failed to ensure main.")
+
+    def should_ensure_main_on_start(self) -> bool:
+        """一次性任务由执行器启动前，是否自动处理登录并返回主界面。"""
+        return (
+            bool(self.ensure_main_on_start)
+            and not isinstance(self, TriggerTask)
+            and bool(getattr(self, "needs_frame", True))
+        )
+
+    def _has_login_out_button(self, frame=None) -> bool:
+        return (
+            self.find_one(
+                feature=[FeatureList.login_out],
+                mask_function=make_hsv_isolator(HSVRange.WHITE),
+                box=self.box_of_screen(0.92, 0.65, 0.99, 0.99),
+                frame=frame,
+            )
+            is not None
+        )
+
+    def is_login_screen(self, frame=None) -> bool:
+        """判断当前画面是否处于登录页、登录加载或小月卡等启动登录阶段。"""
+        current = self.frame if frame is None else frame
+        if current is None:
+            return False
+        if self.is_loading_screen(current):
+            return True
+        if frame is None or frame is getattr(self.executor, "frame", None):
+            return (
+                self.ui_page_appear(page_login)
+                or self.ui_page_appear(page_small_month_card)
+                or self._has_login_out_button(frame=frame)
+            )
+        return (
+            self._ui_page_appear_in_frame(page_login, current)
+            or self._ui_page_appear_in_frame(page_small_month_card, current)
+            or self._has_login_out_button(frame=current)
+        )
 
     def handle_login(self):
         """
         处理登录界面的各种弹窗（月卡、签到、奖励等）。
         """
-        if not self._logged_in and self.find_one(
-            feature=[FeatureList.login_out],
-            mask_function=make_hsv_isolator(HSVRange.WHITE),
-            box=self.box_of_screen(0.92, 0.65, 0.99, 0.99),
-        ):
+        if not self._logged_in and self._has_login_out_button():
             self.click(0.5, 0.5)
             return True
         return False
@@ -404,11 +465,15 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
     def handle_confirm(self):
         """处理游戏内的特定确认弹窗（如断线重连、系统提示等）。"""
         if result := (
-            self.find_one(feature=[
-                FeatureList.confirm_button,
-                FeatureList.confirm_button_2,
-                FeatureList.confirm_button_3,
-            ], vertical_variance=0.01, horizontal_variance=0.02)
+            self.find_one(
+                feature=[
+                    FeatureList.confirm_button,
+                    FeatureList.confirm_button_2,
+                    FeatureList.confirm_button_3,
+                ],
+                vertical_variance=0.01,
+                horizontal_variance=0.02,
+            )
         ):
             self.log_info("检测到特定弹窗，尝试点击确认")
             self.click(result)
@@ -417,18 +482,20 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
 
     def handle_claim_popup(self) -> bool:
         """识别领奖标题下方的三枚菱形，点击底部空白处关闭弹窗。"""
-        if not self.find_one(FeatureList.claim_popup, threshold=0.97):
+        if not self.ui_page_appear(page_claim_popup):
             return False
         self.click(self.safe_box)
         return True
 
     def get_game_hwnd(self) -> int:
         """Return the game hwnd resolved from the configured window features."""
+        device_manager = getattr(getattr(self, "executor", None), "device_manager", None)
+        hwnd_window = getattr(device_manager, "hwnd_window", None)
+        if is_child_session_window(hwnd_window):
+            return 0
         hwnd = find_game_hwnd(app_config.get("windows", {}))
         if hwnd:
             return hwnd
-        device_manager = getattr(getattr(self, "executor", None), "device_manager", None)
-        hwnd_window = getattr(device_manager, "hwnd_window", None)
         return getattr(hwnd_window, "hwnd", 0)
 
     def register_config_groups(self, groups: dict, dropdown_name: str = "配置选择"):
@@ -468,9 +535,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
                     else:
                         self.default_config[key] = None
 
-        self.config_description.update({
-            dropdown_key: "配置默认隐藏，选择后展开对应配置项。"
-        })
+        self.config_description.update({dropdown_key: "配置默认隐藏，选择后展开对应配置项。"})
 
     def find_skip_story_button(self, frame=None):
         """查找剧情梗概页面的跳过剧情按钮，兼容多语言不同长度文本。"""
@@ -484,15 +549,19 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
     def find_confirm(self):
         """查找对话框中的确认按钮，返回匹配的特征或 None。"""
         frame = self.next_frame()
-        return self.find_skip_story_button(frame=frame) or self.find_one(
-            feature=[FeatureList.confirm_button, FeatureList.confirm_button_2],
-            vertical_variance=0.01,
-            horizontal_variance=0.02,
-            frame=frame
-        ) or self.find_one(
-            feature=[FeatureList.confirm_button_2],
-            box=self.box_of_screen(0.5755, 0.5935, 0.5979, 0.6352),
-            frame=frame
+        return (
+            self.find_skip_story_button(frame=frame)
+            or self.find_one(
+                feature=[FeatureList.confirm_button, FeatureList.confirm_button_2],
+                vertical_variance=0.01,
+                horizontal_variance=0.02,
+                frame=frame,
+            )
+            or self.find_one(
+                feature=[FeatureList.confirm_button_2],
+                box=self.box_of_screen(0.5755, 0.5935, 0.5979, 0.6352),
+                frame=frame,
+            )
         )
 
     def _detect_with_scroll(
@@ -513,8 +582,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
 
         last_hash = None
         for _ in range(max_scrolls):
-            self.scroll(scroll_x, scroll_y, scroll_count)
-            self.sleep(delay)
+            self.scroll(scroll_x, scroll_y, scroll_count, after_sleep=delay)
             frame = self.next_frame()
 
             if result := detector.detect(frame):
@@ -522,10 +590,10 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
 
             current_hash = perceptual_hash(box.crop_frame(frame))
             if last_hash is not None and hamming_distance(last_hash, current_hash) <= 1:
-                raise CannotFindException('Cannot find with scroll.')
+                raise CannotFindException("Cannot find with scroll.")
             last_hash = current_hash
 
-        raise CannotFindException('Cannot find with scroll.')
+        raise CannotFindException("Cannot find with scroll.")
 
     def detect_with_scroll(
         self,
@@ -543,10 +611,9 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
                 return self._detect_with_scroll(detector, box, scroll_count, max_scrolls, delay)
             except CannotFindException:
                 scroll_x, scroll_y = box.center()
-                self.scroll(scroll_x, scroll_y, -scroll_count * max_scrolls)
-                self.sleep(delay)
+                self.scroll(scroll_x, scroll_y, -scroll_count * max_scrolls, after_sleep=delay)
         if raise_if_not_found:
-            raise CannotFindException('Cannot find with scroll.')
+            raise CannotFindException("Cannot find with scroll.")
 
     @overload
     def loop(

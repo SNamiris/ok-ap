@@ -72,10 +72,7 @@ def backup_module_dir(module_name: str) -> None:
 
 def main():
     # 收集所有模块目录
-    module_dirs = sorted(
-        d.name for d in LANG_ROOT.iterdir()
-        if d.is_dir() and not d.name.endswith("_backup")
-    )
+    module_dirs = sorted(d.name for d in LANG_ROOT.iterdir() if d.is_dir() and not d.name.endswith("_backup"))
 
     print(f"找到 {len(module_dirs)} 个模块目录\n")
 
@@ -97,10 +94,7 @@ def main():
 
 def cleanup():
     """删除所有模块目录（保留备份）。"""
-    module_dirs = sorted(
-        d.name for d in LANG_ROOT.iterdir()
-        if d.is_dir() and not d.name.endswith("_backup")
-    )
+    module_dirs = sorted(d.name for d in LANG_ROOT.iterdir() if d.is_dir() and not d.name.endswith("_backup"))
 
     print(f"将删除 {len(module_dirs)} 个旧模块目录...")
     confirm = input("确认删除？(yes/no): ")

@@ -18,8 +18,8 @@ _ANGLES = np.arange(16) * np.pi / 8
 
 def _orb_color(hsv, x, y, radius):
     # 中心饱和度较高的像素保留底色，避开两侧偏白的高光和 V 的描边。
-    patch = hsv[y-radius:y+radius+1, x-radius:x+radius+1]
-    yy, xx = np.ogrid[-radius:radius+1, -radius:radius+1]
+    patch = hsv[y - radius : y + radius + 1, x - radius : x + radius + 1]
+    yy, xx = np.ogrid[-radius : radius + 1, -radius : radius + 1]
     pixels = patch[(xx * xx + yy * yy <= radius * radius) & (patch[:, :, 2] >= 125)]
     if len(pixels) < radius * radius:
         return None
@@ -41,18 +41,17 @@ def _bright_discs(bgr, y, radius, angles):
 
     rim = ring(radius)
     edge = np.abs(rim - ring(radius + 5)).max(axis=2)
-    return (rim.max(axis=2).mean(axis=1) > 178) & ((edge > 22).mean(axis=1) > .50)
+    return (rim.max(axis=2).mean(axis=1) > 178) & ((edge > 22).mean(axis=1) > 0.50)
 
 
 def _small_orbs(bgr, hsv):
     # 小球亮边呈圆形，左上和右下各有一处接近白色的高光。
     y = 970 - _TOP
     sat = hsv[:, :, 1].astype(np.int16)
-    core = sat[y-2:y+3, _CENTERS].mean(axis=0)
-    glints = np.minimum(sat[y-6:y-2, _CENTERS-5].min(axis=0),
-                        sat[y+2:y+7, _CENTERS+5].min(axis=0))
+    core = sat[y - 2 : y + 3, _CENTERS].mean(axis=0)
+    glints = np.minimum(sat[y - 6 : y - 2, _CENTERS - 5].min(axis=0), sat[y + 2 : y + 7, _CENTERS + 5].min(axis=0))
     # 相邻球的高光也会落在两球中间的候选圆上，但中间空隙的底色比两侧球心都淡。
-    centers = bgr[y-2:y+3, _CENTERS[:, None] + np.arange(-2, 3)]
+    centers = bgr[y - 2 : y + 3, _CENTERS[:, None] + np.arange(-2, 3)]
     chroma = (centers.max(axis=3) - centers.min(axis=3)).mean(axis=(0, 2))
     padded = np.pad(chroma, 1)
     between_orbs = chroma + 18 < np.minimum(padded[:-2], padded[2:])

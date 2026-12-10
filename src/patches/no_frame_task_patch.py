@@ -16,6 +16,7 @@ class _PatchableBaseTask(Protocol):
 class _WrappedCallable(Protocol):
     __wrapped__: Callable[..., object]
 
+
 logger = logging.getLogger(__name__)
 
 
@@ -31,9 +32,7 @@ class _FrameReadySentinel:
         return True
 
     def __getattr__(self, item):
-        raise AttributeError(
-            f"Task declared needs_frame=False, should not access frame attribute {item!r}"
-        )
+        raise AttributeError(f"Task declared needs_frame=False, should not access frame attribute {item!r}")
 
 
 _FRAME_READY = _FrameReadySentinel()
@@ -89,6 +88,4 @@ def _require_upstream_contract(TaskExecutor) -> None:
     required_executor_attrs = ("next_frame", "reset_scene", "execute", "check_enabled")
     missing = [name for name in required_executor_attrs if not hasattr(TaskExecutor, name)]
     if missing:
-        raise RuntimeError(
-            f"no_frame_task_patch missing TaskExecutor attrs: {missing}"
-        )
+        raise RuntimeError(f"no_frame_task_patch missing TaskExecutor attrs: {missing}")

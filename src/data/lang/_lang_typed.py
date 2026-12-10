@@ -7,14 +7,27 @@
 string 节点 -> str（运行时按当前 UI 语言取值，docstring 显示基准值）；
 pattern 节点 -> re.Pattern[str]（docstring 显示文本）。
 """
+
 import re
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from . import LangModule as _LangModuleBase
+
     _LangModuleBaseT = _LangModuleBase
 else:
     _LangModuleBaseT = object
+
+
+class CloudRouteModule(_LangModuleBaseT):
+    """cloud_route — OCR 语言节点（值取自 zh_CN）"""
+
+    takeoff: re.Pattern[str]
+    """起飞"""
+
+    altitude: re.Pattern[str]
+    """提升高度|降低高度"""
+
 
 class CommissionModule(_LangModuleBaseT):
     """commission — OCR 语言节点（值取自 zh_CN）"""
@@ -86,7 +99,6 @@ class CommissionModule(_LangModuleBaseT):
     """急炽之御"""
 
 
-
 class ExampleModule(_LangModuleBaseT):
     """example — OCR 语言节点（值取自 zh_CN）"""
 
@@ -97,13 +109,11 @@ class ExampleModule(_LangModuleBaseT):
     """取消"""
 
 
-
 class HomeModule(_LangModuleBaseT):
     """home — OCR 语言节点（值取自 zh_CN）"""
 
     little_bobo: re.Pattern[str]
     """小份波波饼$"""
-
 
 
 class HomeOrderModule(_LangModuleBaseT):
@@ -126,7 +136,6 @@ class HomeOrderModule(_LangModuleBaseT):
 
     queue_idle: re.Pattern[str]
     """(?i)^(?:空闲中?)$"""
-
 
 
 class MapNamesModule(_LangModuleBaseT):
@@ -277,7 +286,6 @@ class MapNamesModule(_LangModuleBaseT):
     """中央广场"""
 
 
-
 class MapUiModule(_LangModuleBaseT):
     """map_ui — OCR 语言节点（值取自 zh_CN）"""
 
@@ -324,13 +332,11 @@ class MapUiModule(_LangModuleBaseT):
     """前往中央广场"""
 
 
-
 class ResourceGatheringModule(_LangModuleBaseT):
     """resource_gathering — OCR 语言节点（值取自 zh_CN）"""
 
     blocked_label: re.Pattern[str]
     """伐木[场場]|元素祭[坛壇]|[寻尋][觅覓][潜潛][影景]|修[复復]|坐[骑騎]挑[战戰]|奇波[变變]身|建造|星[辉輝][矿礦][场場]|[采採]石[场場]|[采採]集小屋|[调調][查査]|商店|[阅閱][读讀]|互[动動]|前往|[层層]|[触觸]摸花瓣|推[动動]|按[压壓]|[开開][启啟]玩法|[采採][矿礦][场場]|[对對][话話]|投食[点點]|[开開]始|看[书書]|深藏器中[·・•‧]?[乌烏]咪|藏在[这這][里裡裏]|堆[叠疊]抱枕|[继繼][续續]前[进進]|下一[阶階]段|[结結]束教程|退出副本"""
-
 
 
 class SkipDialogModule(_LangModuleBaseT):
@@ -340,10 +346,10 @@ class SkipDialogModule(_LangModuleBaseT):
     """跳过.{0,6}剧情"""
 
 
-
-
 class _LangAccessorTyped:
     """self.lang 的类型化声明（仅类型提示，运行时由 __getattr__ 动态加载）"""
+
+    cloud_route: CloudRouteModule
     commission: CommissionModule
     example: ExampleModule
     home: HomeModule

@@ -24,10 +24,10 @@ COLLECTION_ICONS = (
 
 # 先匹配完整的正则语法单元，保留其中的标点。
 _RULE_TOKENS = re.compile(
-    r"\\."                         # 转义字符
+    r"\\."  # 转义字符
     r"|\[\^?\]?(?:\\.|[^\]\\])*\]"  # 字符组
-    r"|\{[0-9]*,[0-9]*\}"          # 重复次数
-    r"|\(\?#(?:\\.|[^)\\])*\)"     # 正则注释
+    r"|\{[0-9]*,[0-9]*\}"  # 重复次数
+    r"|\(\?#(?:\\.|[^)\\])*\)"  # 正则注释
     r"|(?P<opening>\()|(?P<closing>\))|(?P<comma>[,，、､﹐﹑،])"
 )
 
@@ -42,7 +42,7 @@ def _split_blacklist_rules(text: str):
             elif token.lastgroup == "closing":
                 depth -= 1
             elif token.lastgroup == "comma" and depth == 0:
-                yield line[start:token.start()].strip()
+                yield line[start : token.start()].strip()
                 start = token.end()
         yield line[start:].strip()
 
@@ -111,8 +111,11 @@ class AutoPickupTask(BaseGameTask, TriggerTask):
         # F 随选中行移动，同名资源也只检查 F 所在行。
         scale = frame.shape[0] / 1080
         keys = self.find_feature(
-            FeatureList.interact_collect_key, box=Box(1075 * scale, 545 * scale, 35 * scale, 335 * scale),
-            frame=frame, use_gray_scale=True, limit=2,
+            FeatureList.interact_collect_key,
+            box=Box(1075 * scale, 545 * scale, 35 * scale, 335 * scale),
+            frame=frame,
+            use_gray_scale=True,
+            limit=2,
         )
         if len(keys) != 1:
             return False

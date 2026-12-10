@@ -47,6 +47,10 @@ class PreemptBlockedError(RuntimeError):
     """当前出战角色声明了不可切出保护时，拒绝直接执行切人。"""
 
 
+class FlashDefensePreempted(Exception):
+    """闪光防御已发键，默认调度器应重新评估当前角色的行动。"""
+
+
 @dataclass(frozen=True)
 class CombatEvent:
     """战斗中角色、定时器或外部条件发出的事件快照。"""

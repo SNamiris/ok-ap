@@ -15,7 +15,6 @@ def build_task(debug=True):
 
 
 class TestUINavigateTaskCase(unittest.TestCase):
-
     def test_init_properties(self):
         task = build_task(debug=False)
         self.assertEqual(task.name, "UI导航测试")

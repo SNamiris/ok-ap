@@ -4,7 +4,6 @@ from src.core.sequence_parser import parse_int_sequence, parse_sequence
 
 
 class TestSequenceParser(unittest.TestCase):
-
     def test_parse_sequence_none(self):
         self.assertEqual(parse_sequence(None), [])
 

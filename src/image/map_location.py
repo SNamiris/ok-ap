@@ -134,8 +134,8 @@ def _on_recenter_button(value, x, y, unit):
     # Outside the viewport the same arrow is painted on a dark circular button.
     # Compare the disk with the terrain just beyond its rim around its circumference.
     h, w = value.shape
-    margin = min(x, y, w-1-x, h-1-y)
-    if not 47*unit <= margin <= 155*unit:
+    margin = min(x, y, w - 1 - x, h - 1 - y)
+    if not 47 * unit <= margin <= 155 * unit:
         return False
     angles = np.arange(32) * (2 * np.pi / 32)
     radii = np.array([27, 31, 44, 47])[:, None] * unit
@@ -166,7 +166,9 @@ def player_arrow(frame, *, offscreen=False) -> tuple[float, float, float] | None
         if min(x, y) < radius or x + radius >= w or y + radius >= h:
             continue
         block = labels[y - radius : y + radius + 1, x - radius : x + radius + 1]
-        component = cv2.resize((block == index).astype(np.uint8), (39, 39), interpolation=cv2.INTER_NEAREST).astype(bool)
+        component = cv2.resize((block == index).astype(np.uint8), (39, 39), interpolation=cv2.INTER_NEAREST).astype(
+            bool
+        )
         intersection = (shapes & component).sum(axis=(1, 2))
         scores = intersection / (shapes.sum(axis=(1, 2)) + component.sum() - intersection)
         # The dark diamond lies ten pixels behind the pivot. Use it to resolve nearly

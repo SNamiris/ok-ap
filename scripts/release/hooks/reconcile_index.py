@@ -37,17 +37,17 @@ def main():
         if line.strip() and not line.lstrip().startswith("#")
     ]
     actual = source_files(source, items)
-    tracked = subprocess.run(
-        ["git", "ls-files", "-z"], check=True, capture_output=True
-    ).stdout.decode("utf-8").split("\0")
+    tracked = (
+        subprocess.run(["git", "ls-files", "-z"], check=True, capture_output=True).stdout.decode("utf-8").split("\0")
+    )
     stale = [
-        name for name in tracked
-        if name and name not in actual
-        and any(name == item or name.startswith(item + "/") for item in items)
+        name
+        for name in tracked
+        if name and name not in actual and any(name == item or name.startswith(item + "/") for item in items)
     ]
     for start in range(0, len(stale), 100):
         subprocess.run(
-            ["git", "rm", "--cached", "--ignore-unmatch", "--", *stale[start:start + 100]],
+            ["git", "rm", "--cached", "--ignore-unmatch", "--", *stale[start : start + 100]],
             check=True,
         )
     if stale:

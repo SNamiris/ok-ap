@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable, Generator, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from math import inf
-from threading import Lock, RLock
+from threading import Event, Lock, RLock, get_ident
 from typing import TYPE_CHECKING, NoReturn, overload
 
 from ok import BaseScene, TaskDisabledException, WaitFailedException
@@ -13,6 +13,7 @@ from src.char.base_char import BaseChar
 from src.combat.base_scheduler import BaseScheduler
 from src.combat.combat_events import (
     CombatEvent,
+    FlashDefensePreempted,
     InterruptKind,
     PreemptBlockedError,
     PreemptRequest,
@@ -28,6 +29,7 @@ from src.combat.team_manager import team_manager as default_team_manager
 from src.image.combat_hud import battle_visible, read_boss_state, skill_e_cooldown_crop, skill_ready
 from src.image.kibo_hunt import has_kibo_target_lock
 from src.image.team_portraits import SLOT_COUNT, valid_frame
+from src.interaction.child_session import GameChildSessionInteraction
 from src.interaction.game_interaction import GameInteraction
 
 if TYPE_CHECKING:
@@ -99,6 +101,7 @@ class Combat:
         self._defer_optional_hud = False
         self._last_break_press = -inf
         self.flash_monitor: FlashDefenseMonitor[np.ndarray] | None = None
+        self._flash_preempt: tuple[int, Event] | None = None
         self._dispatch_lock = Lock()
         self._input_lock = RLock()
         self._interrupt_lock = RLock()
@@ -109,8 +112,10 @@ class Combat:
         self.last_result: CombatResult | None = None
         self.chars: list[BaseChar] = []
         # 显式传入 battle_visible 时以证据模式工作，不再回退到任务自带的完整检测器。
-        self._detector = detect_in_combat if detect_in_combat is not None else (
-            None if battle_visible is not None else getattr(task, "detect_in_combat", None)
+        self._detector = (
+            detect_in_combat
+            if detect_in_combat is not None
+            else (None if battle_visible is not None else getattr(task, "detect_in_combat", None))
         )
         # HUD 证据只回答“画面上有没有战斗信号”；入战与脱战决策统一走 detect_in_combat 的宽限逻辑。
         self._battle_evidence = battle_visible
@@ -133,7 +138,9 @@ class Combat:
     @property
     def input_lock(self):
         interaction = getattr(getattr(self.task, "executor", None), "interaction", None)
-        return interaction.input_lock if isinstance(interaction, GameInteraction) else self._input_lock
+        if isinstance(interaction, (GameInteraction, GameChildSessionInteraction)):
+            return interaction.input_lock
+        return self._input_lock
 
     @property
     def blocked_interrupts(self) -> InterruptKind:
@@ -193,7 +200,9 @@ class Combat:
         """用入战时同一组头像匹配结果检查队伍，并确定本场打法。"""
         if len(slots) == SLOT_COUNT and all(slot.char_name == BASE_CHAR_NAME for slot in slots):
             raise CombatTeamError(
-                self.task.tr("队伍中的三名角色均为「默认」，任务已停止。请在「角色管理」中截图并绑定至少一名角色后重试。")
+                self.task.tr(
+                    "队伍中的三名角色均为「默认」，任务已停止。请在「角色管理」中截图并绑定至少一名角色后重试。"
+                )
             )
         recognized = set()
         for slot in slots:
@@ -207,20 +216,25 @@ class Combat:
         if missing and not self._use_selected_plan:
             raise CombatTeamError(f"Required character missing from detected team: {', '.join(sorted(missing))}")
         matches_team = self.meta.get("matches_team")
-        mismatch = not missing and matches_team is not None and not matches_team(tuple(slot.char_name for slot in slots))
+        mismatch = (
+            not missing and matches_team is not None and not matches_team(tuple(slot.char_name for slot in slots))
+        )
         if mismatch and not self._use_selected_plan:
             raise CombatTeamError("Detected team does not match explicit combat plan")
         if missing or mismatch:
             self.task.logger.info("战斗方案与当前队伍不匹配，使用默认战斗方案")
             self.meta, self.char_overrides = validate_meta(META, self.team_manager.factory)
             effective_names = [
-                slot.char_name if slot.char_name in self.char_overrides
+                slot.char_name
+                if slot.char_name in self.char_overrides
                 else self.team_manager.factory.resolve_name(slot.char_name)
                 for slot in slots
             ]
             if len(slots) == SLOT_COUNT and all(name == BASE_CHAR_NAME for name in effective_names):
                 raise CombatTeamError(
-                    self.task.tr("队伍中的三名角色均为「默认」，任务已停止。请在「角色管理」中截图并绑定至少一名角色后重试。")
+                    self.task.tr(
+                        "队伍中的三名角色均为「默认」，任务已停止。请在「角色管理」中截图并绑定至少一名角色后重试。"
+                    )
                 )
 
     def request_combat(self, seconds: float = 3.0) -> None:
@@ -319,8 +333,9 @@ class Combat:
     def time_elapsed_accounting_for_freeze(self, start: float) -> float:
         if start < 0:
             return 10000.0
-        frozen = sum(duration - freeze_time for since, duration, freeze_time in self.state.freeze_durations
-                     if start < since)
+        frozen = sum(
+            duration - freeze_time for since, duration, freeze_time in self.state.freeze_durations if start < since
+        )
         return max(0.0, self.task.active_time() - start - frozen)
 
     def on_switch_cooldown(self, char: BaseChar) -> bool:
@@ -343,8 +358,11 @@ class Combat:
             return
         if frame is None:
             frame = self.task.frame
-        if (not self.state.hud_visible or not valid_frame(frame)
-                or self.team_manager.team_state(frame) != (True, char.index, len(self.chars))):
+        if (
+            not self.state.hud_visible
+            or not valid_frame(frame)
+            or self.team_manager.team_state(frame) != (True, char.index, len(self.chars))
+        ):
             return
         slot = self.slot_state(char)
         slot.burst_ready = skill_ready(frame, "r")
@@ -358,7 +376,13 @@ class Combat:
             rows = ocr.ocr(crop, det=False, cls=False) if ocr is not None else None
             if rows and rows[0]:
                 text, confidence = rows[0][0]
-                if confidence >= 0.85 and len(text) <= 2 and text.isascii() and text.isdecimal() and 0 < int(text) <= 60:
+                if (
+                    confidence >= 0.85
+                    and len(text) <= 2
+                    and text.isascii()
+                    and text.isdecimal()
+                    and 0 < int(text) <= 60
+                ):
                     self.state.timers.set(key, int(text))
                     return
         except (TaskDisabledException, NotInCombatException):
@@ -379,12 +403,16 @@ class Combat:
     def record_perform(self, char: BaseChar) -> None:
         self.slot_state(char).last_perform = self.task.active_time()
 
-    def allies_acted_since(self, char: BaseChar, since: float, *,
-                          predicate: Callable[[BaseChar], bool] | None = None) -> bool:
+    def allies_acted_since(
+        self, char: BaseChar, since: float, *, predicate: Callable[[BaseChar], bool] | None = None
+    ) -> bool:
         """所选队友是否都在 since 之后完成过行动。没有符合条件的队友时为真。"""
         self.slot_state(char)
-        return all(ally.last_perform_end >= 0 and ally.last_perform_end > since for ally in self.chars
-                   if ally is not char and (predicate is None or predicate(ally)))
+        return all(
+            ally.last_perform_end >= 0 and ally.last_perform_end > since
+            for ally in self.chars
+            if ally is not char and (predicate is None or predicate(ally))
+        )
 
     def load_chars(self) -> bool:
         """从同一帧识别队伍并初始化所有槽位，只在配队变化时报告角色名。"""
@@ -455,8 +483,7 @@ class Combat:
         if self._defer_optional_hud:
             self.state.hud_visible = True
             return
-        sample_time = None if self.state.policy.track_timers else self.task.active_time()
-        self.state.read_hud(frame, sample_time=sample_time)
+        self.state.read_hud(frame)
 
     def update_state(self, frame: np.ndarray | None = None) -> BaseChar | None:
         """从同一帧更新槽位、元素印记、首领状态，并推进逻辑时钟与定时器。"""
@@ -540,6 +567,29 @@ class Combat:
         monitor.send_signal(signal)
         return True
 
+    @contextmanager
+    def preempt_perform_on_flash(self) -> Generator[Event, None, None]:
+        """仅在本次角色行动内接收来自闪光监控线程的抢占。"""
+        preempted = Event()
+        with self.input_lock:
+            self._flash_preempt = (get_ident(), preempted)
+        try:
+            yield preempted
+        finally:
+            with self.input_lock:
+                self._flash_preempt = None
+
+    def on_flash_defense_sent(self) -> None:
+        """在发键成功后通知角色行动，由调度线程在检查点让出。"""
+        with self.input_lock:
+            pending = self._flash_preempt
+            if (
+                pending is not None
+                and self.state.policy.allow_preempt
+                and not self.is_interrupt_blocked(InterruptKind.PREEMPT)
+            ):
+                pending[1].set()
+
     def try_break_shield(self) -> bool:
         if not self.state.hud_visible:
             return False
@@ -622,9 +672,20 @@ class Combat:
     def check_combat(self) -> None:
         if self.state.active and not self.state.skip_combat_check and not self.in_combat():
             self.raise_not_in_combat(self.state.end_reason)
+        pending = self._flash_preempt
+        if (
+            pending is not None
+            and pending[1].is_set()
+            and pending[0] == get_ident()
+            and not self.is_interrupt_blocked(InterruptKind.PREEMPT)
+        ):
+            raise FlashDefensePreempted
 
     def raise_not_in_combat(
-        self, message: str, *, error_type: type[NotInCombatException] = NotInCombatException,
+        self,
+        message: str,
+        *,
+        error_type: type[NotInCombatException] = NotInCombatException,
     ) -> NoReturn:
         self.task.logger.info(message)
         dead = self.is_char_dead()
@@ -664,12 +725,15 @@ class Combat:
             raise PreemptBlockedError(f"Cannot switch out while {current.name} blocks SWITCH")
         last_send = -1.0
         recorded = None
+        switched = False
         remaining = self.switch_char_time_out
         visible_since = self.task.active_time()
         # 演出时无法切人，给界面恢复留出有上限的额外时间。
         self._switching_chars += 1
         try:
-            for frame in self.task.loop(time_out=self.switch_char_time_out + self.HUD_HIDE_TIMEOUT, raise_if_time_out=False):
+            for frame in self.task.loop(
+                time_out=self.switch_char_time_out + self.HUD_HIDE_TIMEOUT, raise_if_time_out=False
+            ):
                 observed = self.update_state(frame)
                 now = self.task.active_time()
                 if visible_since is not None:
@@ -681,9 +745,8 @@ class Combat:
                     self.check_combat()
                     continue
                 if observed is target:
-                    if post_action is not None:
-                        post_action(target)
-                    return target
+                    switched = True
+                    break
                 self.check_combat()
                 if observed is None:
                     continue
@@ -702,6 +765,10 @@ class Combat:
             self._switching_chars -= 1
             if self._switching_chars == 0 and self.state.hud_visible and self.state.policy.track_timers:
                 self.state.clock.advance(frozen=False)
+        if switched:
+            if post_action is not None:
+                post_action(target)
+            return target
         self.raise_not_in_combat(f"failed switch chars {current} -> {target}", error_type=SwitchTimeoutException)
 
     def wait_combat(self, time_out: float = 10.0, raise_if_not_found: bool = True) -> bool:
@@ -751,7 +818,9 @@ class Combat:
                 with self.task.use_sleep_check(self.sleep_check, self.sleep_check_interval):
                     self._defer_optional_hud = True
                     try:
-                        entered = (self.wait_combat(wait_combat_time, False) if wait_combat_time > 0 else self.in_combat())
+                        entered = (
+                            self.wait_combat(wait_combat_time, False) if wait_combat_time > 0 else self.in_combat()
+                        )
                     finally:
                         self._defer_optional_hud = False
                     if not entered:
@@ -767,7 +836,9 @@ class Combat:
                 raise
             except NotInCombatException as exc:
                 reason = str(exc)
-                outcome = CombatOutcome.SWITCH_TIMEOUT if isinstance(exc, SwitchTimeoutException) else CombatOutcome.ENDED
+                outcome = (
+                    CombatOutcome.SWITCH_TIMEOUT if isinstance(exc, SwitchTimeoutException) else CombatOutcome.ENDED
+                )
                 self._leave(reason)
                 self.task.logger.info(f"combat_once out of combat: {exc}")
             if entered:

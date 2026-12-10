@@ -74,7 +74,14 @@ uv run python main_debug.py
 | 调试版模板页 | 点击「保存」，选「拆分（推荐）」和「assets（独立应用）」。模板名有增删改时勾选「生成标签枚举文件」，填 `FeatureList.py`。导出成功后在项目根运行 `Move-Item -LiteralPath FeatureList.py -Destination src/data/feature_list.py -Force`，保留框架按文件名生成的 `FeatureList` 类名。 |
 | VS Code 的 ok-script-toolkit | 在标注管理中发布 Template，选「拆分模板（推荐）」和主项目 `assets`。枚举路径及类名使用根目录 `ok-script-toolkit.json` 中的 `src/data/feature_list.py` 和 `FeatureList`。 |
 
-命令行也可从项目根目录重建拆分图和枚举。以下命令调用调试版所用的同一个导出器。
+通过以上任一入口重新生成枚举后，在项目根目录统一引号和换行符。
+
+```powershell
+$enum = 'src/data/feature_list.py'
+uv run --locked ruff format --config "format.line-ending='lf'" $enum
+```
+
+也可以从项目根目录运行以下命令，一次完成模板导出和枚举格式化。
 
 ```powershell
 @'
@@ -86,10 +93,10 @@ generate_templates(
     generate_label_enmu='FeatureList',
 )
 '@ | uv run --locked python -
-if ($LASTEXITCODE -eq 0) {
-    $target = 'src/data/feature_list.py'
-    Move-Item -LiteralPath FeatureList.py -Destination $target -Force
-}
+if ($LASTEXITCODE -ne 0) { throw '模板导出失败' }
+uv run --locked ruff format --config "format.line-ending='lf'" FeatureList.py
+if ($LASTEXITCODE -ne 0) { throw '枚举格式化失败' }
+Move-Item -LiteralPath FeatureList.py -Destination src/data/feature_list.py -Force
 ```
 
 `assets/templates/` 中一个模板对应一张 PNG。

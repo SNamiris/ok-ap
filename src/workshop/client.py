@@ -39,8 +39,12 @@ _TRANSIENT = (requests.RequestException, WorkshopUnavailable)
 def _origin(url: str, *, local: bool) -> str:
     parts = urlsplit(url)
     loopback = local and parts.hostname in {"127.0.0.1", "localhost", "::1"}
-    if (not parts.hostname or parts.username is not None or parts.password is not None
-            or (parts.scheme != "https" and not (parts.scheme == "http" and loopback))):
+    if (
+        not parts.hostname
+        or parts.username is not None
+        or parts.password is not None
+        or (parts.scheme != "https" and not (parts.scheme == "http" and loopback))
+    ):
         raise WorkshopError("Expected HTTPS or a local development server")
     return f"{parts.scheme}://{parts.netloc.lower()}"
 
@@ -59,11 +63,15 @@ def _write(path: Path, data: bytes):
 
 
 def verify_release(release: dict, key: bytes, work_id: int, version_id: int) -> None:
-    if (release.get("work_id") != work_id or release.get("version_id") != version_id
-            or release.get("type") not in ("route", "combat")
-            or not re.fullmatch(r"[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}", str(release.get("version")))
-            or not re.fullmatch(r"[a-f0-9]{64}", str(release.get("sha256")))
-            or type(release.get("file_size")) is not int or not 0 < release["file_size"] <= MAX_ARCHIVE):
+    if (
+        release.get("work_id") != work_id
+        or release.get("version_id") != version_id
+        or release.get("type") not in ("route", "combat", "patrol")
+        or not re.fullmatch(r"[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}", str(release.get("version")))
+        or not re.fullmatch(r"[a-f0-9]{64}", str(release.get("sha256")))
+        or type(release.get("file_size")) is not int
+        or not 0 < release["file_size"] <= MAX_ARCHIVE
+    ):
         raise WorkshopError("Unexpected workshop release metadata")
     fields = ("work_id", "version_id", "type", "version", "sha256", "file_size")
     message = "\n".join(["ok-ap-v1", *(str(release[field]) for field in fields)])
@@ -139,8 +147,19 @@ class WorkshopClient:
             self.session.unlink(missing_ok=True)
             self.invalidate()
 
-    def _request(self, method, url, *, auth=False, params=None, body=None, binary=False, limit=2 * 1024 * 1024,
-                 response_headers=None, signed_ids=None):
+    def _request(
+        self,
+        method,
+        url,
+        *,
+        auth=False,
+        params=None,
+        body=None,
+        binary=False,
+        limit=2 * 1024 * 1024,
+        response_headers=None,
+        signed_ids=None,
+    ):
         headers = {}
         if auth and (token := self._token()):
             headers["Authorization"] = f"Bearer {token}"
@@ -153,8 +172,16 @@ class WorkshopClient:
             origin = _origin(url, local=self.local)
             if origin != self.origin:
                 headers.pop("Authorization", None)
-            with requests.request(method, url, params=params, data=body, headers=headers, stream=True,
-                                  timeout=(5, 45), allow_redirects=False) as response:
+            with requests.request(
+                method,
+                url,
+                params=params,
+                data=body,
+                headers=headers,
+                stream=True,
+                timeout=(5, 45),
+                allow_redirects=False,
+            ) as response:
                 if response.is_redirect and method == "GET" and binary:
                     url = urljoin(url, response.headers["Location"])
                     params = None
@@ -270,12 +297,13 @@ class WorkshopClient:
                     missing[key] = url
             keys = list(missing)
             for start in range(0, len(keys), 6):
-                group = keys[start:start + 6]
+                group = keys[start : start + 6]
                 if len(group) < 2:
                     continue
                 try:
-                    result = self._request("GET", self.origin + "/api/v1/covers",
-                                           params={"ids": ",".join(map(str, group))})
+                    result = self._request(
+                        "GET", self.origin + "/api/v1/covers", params={"ids": ",".join(map(str, group))}
+                    )
                     for item in result["items"]:
                         key = item["id"]
                         if key not in group or item["type"] not in ("image/png", "image/webp"):
@@ -311,8 +339,14 @@ class WorkshopClient:
 
     def _file(self, path: str, *, limit: int, response_headers=None) -> bytes:
         try:
-            return self._request("GET", urljoin(self.origin, path), auth=True, binary=True, limit=limit,
-                                 response_headers=response_headers)
+            return self._request(
+                "GET",
+                urljoin(self.origin, path),
+                auth=True,
+                binary=True,
+                limit=limit,
+                response_headers=response_headers,
+            )
         except _TRANSIENT:
             if not self.mirror or not path.startswith("/api/v1/versions/"):
                 raise
@@ -321,8 +355,13 @@ class WorkshopClient:
     def download(self, work_id: int, version_id: int) -> tuple[bytes, dict]:
         endpoint = f"/works/{work_id}/download"
         try:
-            result = self._request("GET", self.origin + "/api/v1" + endpoint, auth=True,
-                                   params={"version_id": version_id, "format": "zip"}, signed_ids=(work_id, version_id))
+            result = self._request(
+                "GET",
+                self.origin + "/api/v1" + endpoint,
+                auth=True,
+                params={"version_id": version_id, "format": "zip"},
+                signed_ids=(work_id, version_id),
+            )
         except _TRANSIENT:
             if not self.mirror:
                 raise
@@ -352,7 +391,7 @@ class WorkshopClient:
     def updates(self, versions: list[dict]) -> list[dict]:
         result = []
         for start in range(0, len(versions), 100):
-            batch = versions[start:start + 100]
+            batch = versions[start : start + 100]
             response = self._request("POST", self.origin + "/api/v1/updates", body={"items": batch})
             items = response["items"]
             keys = {(v["work_id"], v["version_id"]) for v in batch}

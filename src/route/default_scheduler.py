@@ -5,8 +5,8 @@ from enum import Enum, auto
 
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
-from src.route.base_scheduler import BaseScheduler
-from src.route.navigation import RoutePathBlocked
+from src.route.base_scheduler import BaseScheduler, _route_subroutes
+from src.route.navigation import RouteInputReleaseError, RoutePathBlocked
 
 
 class PointResult(Enum):
@@ -23,6 +23,12 @@ class DefaultScheduler(BaseScheduler):
     def begin_lap(self, lap: int):
         self.go_to_start()
 
+    def begin_subroute(self, subroute: int, lap: int = 1):
+        if subroute == 0:
+            self.begin_lap(lap)
+        else:
+            self.go_to_start(subroute)
+
     def on_point(self, index: int, lap: int) -> PointResult:
         return PointResult.NEXT
 
@@ -38,25 +44,31 @@ class DefaultScheduler(BaseScheduler):
     def run(self):
         if self.route is None:
             return
+        subroutes = _route_subroutes(self.route)
         retried = set()
-        for _ in self.task.loop(time_out=math.inf, yield_frame=False):
-            moving_segment = None
-            try:
-                # Existing user meta.py hooks take a lap argument. Each dispatch now walks once.
-                self.begin_lap(1)
-                action = PointResult.NEXT
-                for index in range(len(self.route.points)):
-                    moving_segment = index
-                    self.go_to_point(index, rejoin=action is PointResult.REJOIN)
-                    moving_segment = None
-                    action = self.on_point(index, 1)
-                    if action is PointResult.STOP:
-                        return
-            except (TaskDisabledException, FinishedException):
-                # RoutePause is also a request to hand control back to the player.
-                raise
-            except Exception as exc:
-                if not self._retry_route(exc, moving_segment, retried):
+        offset = 0
+        for sub_index, sub in enumerate(subroutes):
+            count = len(sub.points)
+            for _ in self.task.loop(time_out=math.inf, yield_frame=False):
+                moving_segment = None
+                try:
+                    # Existing user meta.py hooks take a lap argument. Each dispatch now walks once.
+                    self.begin_subroute(sub_index, 1)
+                    action = PointResult.NEXT
+                    for local_index in range(count):
+                        index = offset + local_index
+                        moving_segment = index
+                        self.go_to_point(index, rejoin=action is PointResult.REJOIN)
+                        moving_segment = None
+                        action = self.on_point(index, 1)
+                        if action is PointResult.STOP:
+                            return
+                except (TaskDisabledException, FinishedException, RouteInputReleaseError):
+                    # RoutePause is also a request to hand control back to the player.
                     raise
-                continue
-            return
+                except Exception as exc:
+                    if not self._retry_route(exc, moving_segment, retried):
+                        raise
+                    continue
+                break
+            offset += count

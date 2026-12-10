@@ -55,7 +55,6 @@ class MockTask(UIMixin):
 
 
 class TestPage(unittest.TestCase):
-
     def setUp(self):
         # clear_all_pages 也会清掉真实页面的导航边，测试使用独立注册表。
         self.enterContext(patch.object(Page, "all_pages", {}))
@@ -142,8 +141,7 @@ class TestPage(unittest.TestCase):
         p_map = Page("feat_map", name="map")
 
         # 链式调用
-        p_main.link("btn_bag", p_bag, back_button="btn_close_bag") \
-              .link("btn_map", "map", back_button="btn_close_map")
+        p_main.link("btn_bag", p_bag, back_button="btn_close_bag").link("btn_map", "map", back_button="btn_close_map")
 
         Page.build()
 
@@ -202,7 +200,6 @@ class TestPage(unittest.TestCase):
 
 
 class TestUIMixin(unittest.TestCase):
-
     def setUp(self):
         self.enterContext(patch.object(Page, "all_pages", {}))
         self.task = MockTask()
@@ -305,11 +302,17 @@ class TestUIMixin(unittest.TestCase):
         dest = Page("feat_dest", name="dest")
         Page("feat_start", name="start").link("go", dest)
         Page.build()
-        self.replay_frames([
-            (0, set()), (2.9, set()),
-            (3.5, {"loading", "feat_start"}), (8, {"loading", "feat_dest"}),
-            (10, set()), (12.9, set()), (13, {"feat_dest"}),
-        ])
+        self.replay_frames(
+            [
+                (0, set()),
+                (2.9, set()),
+                (3.5, {"loading", "feat_start"}),
+                (8, {"loading", "feat_dest"}),
+                (10, set()),
+                (12.9, set()),
+                (13, {"feat_dest"}),
+            ]
+        )
 
         self.assertTrue(self.task.ui_goto(dest, time_out=20, page_not_found_tolerance=3))
         self.assertEqual(self.task.active_time(), 13)
@@ -317,10 +320,16 @@ class TestUIMixin(unittest.TestCase):
 
     def test_unknown_page_after_loading_gets_full_tolerance(self):
         dest = Page("feat_dest", name="dest")
-        self.replay_frames([
-            (0, set()), (2, {"loading"}), (7, {"loading"}),
-            (9, set()), (11.9, set()), (12.1, set()),
-        ])
+        self.replay_frames(
+            [
+                (0, set()),
+                (2, {"loading"}),
+                (7, {"loading"}),
+                (9, set()),
+                (11.9, set()),
+                (12.1, set()),
+            ]
+        )
 
         with self.assertRaises(PageNotFoundError):
             self.task.ui_goto(dest, time_out=20, page_not_found_tolerance=3)

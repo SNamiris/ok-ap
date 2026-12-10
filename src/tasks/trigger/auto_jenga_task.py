@@ -68,6 +68,7 @@ class JengaPrediction(TypedDict):
     measured_contact: bool
     contact_top: float
 
+
 logger = logging.getLogger(__name__)
 
 
@@ -403,10 +404,7 @@ class JengaPlayer:
         )
         measured_contact = bool(
             (not short or (self.greedy_release and span >= 0.8))
-            and (
-                self.greedy_release
-                or (self.greedy_high_sway and np.hypot(tower_x[1], tower_x[2]) >= 0.6 * scale)
-            )
+            and (self.greedy_release or (self.greedy_high_sway and np.hypot(tower_x[1], tower_x[2]) >= 0.6 * scale))
             and receiver_height is not None
             and (0.62 if tower.kind == "owl" else 0.70) <= (tower.bottom - tower.top) / scale <= 0.86
             and complete_held
@@ -434,7 +432,9 @@ class JengaPlayer:
             # An uncertain flight lasts longer/shorter for both bodies: the
             # sculpture keeps its horizontal velocity while the receiver
             # keeps swaying. The receiver's physics tick is separate.
-            target = self._value(tower_x, math.pi / 2, release_time + duration + contact_clock_step + contact_tick_error)
+            target = self._value(
+                tower_x, math.pi / 2, release_time + duration + contact_clock_step + contact_tick_error
+            )
             return x - target, duration
 
         left, right = 0.0, self.max_delay
@@ -472,9 +472,7 @@ class JengaPlayer:
         flight_uncertainty = max(contact_reserve + anchor_reserve, phase_jitter / 2)
         release_jitter = np.array([-timing_uncertainty, 0.0, timing_uncertainty])
         flight_early = (
-            anchor_reserve + max(0.0, phase_jitter / 2 - contact_reserve)
-            if measured_contact
-            else flight_uncertainty
+            anchor_reserve + max(0.0, phase_jitter / 2 - contact_reserve) if measured_contact else flight_uncertainty
         )
         flight_jitter = np.array([-flight_early, 0.0, flight_uncertainty])
         contact_jitter = np.array([-contact_clock_step, 0.0, contact_clock_step])
@@ -585,7 +583,9 @@ class JengaPlayer:
             candidates.append((left + right) / 2)
         candidates.append(self.release_delay)
         landing_margin = self.good_margin(carried.kind, tower.kind, scale)
-        greedy = bool(self.greedy_release or (self.greedy_high_sway and np.hypot(tower_x[1], tower_x[2]) >= 0.6 * scale))
+        greedy = bool(
+            self.greedy_release or (self.greedy_high_sway and np.hypot(tower_x[1], tower_x[2]) >= 0.6 * scale)
+        )
         if greedy:
             self.handoff_target_at = None
             self.handoff_window = None
@@ -945,10 +945,7 @@ class JengaGameplayMixin(_MinigameBase):
             last_observed = -math.inf
             missing_since = None
             for _ in self.loop(time_out=math.inf, yield_frame=False, raise_if_time_out=False):
-                if (
-                    not self._can_input(hwnd)
-                    or self._capture_context() != capture_context
-                ):
+                if not self._can_input(hwnd) or self._capture_context() != capture_context:
                     break
                 started = time.perf_counter()
                 frame = self.next_frame()

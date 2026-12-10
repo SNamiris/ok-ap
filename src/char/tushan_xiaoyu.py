@@ -11,8 +11,9 @@ class TushanXiaoyu(BaseChar):
 
     def get_switch_priority(self, current_char: BaseChar | None = None) -> int:
         """队友各完成一次行动后轮到小玉，下一轮从她这次行动结束重新计起。"""
-        return (SwitchPriority.HIGH if self.combat.allies_acted_since(self, self.last_perform_end)
-                else SwitchPriority.LOW)
+        return (
+            SwitchPriority.HIGH if self.combat.allies_acted_since(self, self.last_perform_end) else SwitchPriority.LOW
+        )
 
     def do_perform(self) -> None:
         burst_cast = self.cast_rotation()

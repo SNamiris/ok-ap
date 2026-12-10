@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 from src.char.base_char import SwitchPriority
 from src.combat.base_scheduler import BaseScheduler
+from src.combat.combat_events import FlashDefensePreempted
 from src.combat.combat_policy import CombatPolicy
 
 if TYPE_CHECKING:
@@ -41,7 +42,14 @@ class DefaultScheduler(BaseScheduler):
             if opener is not current:
                 combat.switch_to(opener)
                 return
-        current.perform()
+        if combat.flash_monitor is None:
+            current.perform()
+        else:
+            try:
+                with combat.preempt_perform_on_flash():
+                    current.perform()
+            except FlashDefensePreempted:
+                return
         if not combat.state.active or combat.get_current_char() is not current:
             return
         target = self.choose_switch_target(current)
@@ -53,16 +61,19 @@ class DefaultScheduler(BaseScheduler):
     def choose_opener(self, current: BaseChar) -> BaseChar:
         """只在本场第一次行动前选首发；固定配队可直接返回 require_char() 的结果。"""
         if current.defer_opening:
-            target = self.choose_switch_target(current)
-            if target is not None and not target.defer_opening:
+            target = self._pick_switch_target(current, skip_deferred=True)
+            if target is not None:
                 return target
         return current
 
     def choose_switch_target(self, current: BaseChar) -> BaseChar | None:
         """优先级最高的一组中优先选冷却已结束、最久未上场的角色，平局按槽位。"""
+        return self._pick_switch_target(current, skip_deferred=False)
+
+    def _pick_switch_target(self, current: BaseChar, *, skip_deferred: bool) -> BaseChar | None:
         candidates = []
         for char in self.combat.chars:
-            if char is current:
+            if char is current or (skip_deferred and char.defer_opening):
                 continue
             priority = char.get_switch_priority(current_char=current)
             if priority > SwitchPriority.NO:

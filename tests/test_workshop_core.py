@@ -56,8 +56,14 @@ class WorkshopCoreTest(unittest.TestCase):
     def release(self, number):
         version = f"{number}.0.0"
         data = package.build_package(self.folder, {**self.manifest, "version": version})
-        return data, {"work_id": 5, "version_id": number, "version": version, "type": "combat",
-                      "sha256": hashlib.sha256(data).hexdigest(), "file_size": len(data)}
+        return data, {
+            "work_id": 5,
+            "version_id": number,
+            "version": version,
+            "type": "combat",
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "file_size": len(data),
+        }
 
     def trust(self, row):
         info = installer.inspect_installed(row["id"])
@@ -220,9 +226,11 @@ class WorkshopCoreTest(unittest.TestCase):
 
     def test_static_character_alias_and_class(self):
         (self.folder / "meta.py").write_text(
-            "from .rotation import Custom as Fighter\nMETA = {'chars': (Fighter, None, None)}", encoding="utf-8")
+            "from .rotation import Custom as Fighter\nMETA = {'chars': (Fighter, None, None)}", encoding="utf-8"
+        )
         (self.folder / "rotation.py").write_text(
-            "from src.char.starborn import Starborn as Hero\nclass Custom(Hero): pass", encoding="utf-8")
+            "from src.char.starborn import Starborn as Hero\nclass Custom(Hero): pass", encoding="utf-8"
+        )
         manifest = package.suggest_manifest(self.folder, "combat")
         self.assertEqual(manifest["requires"]["characters"], ["Starborn"])
 
@@ -237,8 +245,19 @@ class WorkshopCoreTest(unittest.TestCase):
         raw = archive([*entries, ("a/b.py", "text")]).replace(b"a/b.py", b"a\\b.py")
         with self.assertRaises(ValueError):
             package.inspect_package(raw)
-        for path in ("../x.py", "C:/x.py", "aux.py", "x.py.", ".hidden.py",
-                     "META.PY", "meta.py/sub.py", "__pycache__/x.py", "x.exe", "route.json", link):
+        for path in (
+            "../x.py",
+            "C:/x.py",
+            "aux.py",
+            "x.py.",
+            ".hidden.py",
+            "META.PY",
+            "meta.py/sub.py",
+            "__pycache__/x.py",
+            "x.exe",
+            "route.json",
+            link,
+        ):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 package.inspect_package(archive([*entries, (path, "text")]))
         with self.assertRaises(ValueError):
@@ -264,7 +283,9 @@ class WorkshopCoreTest(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, "-m", "src.workshop.package", "validate", "route.zip"],
             env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])},
-            capture_output=True, timeout=45, check=False,
+            capture_output=True,
+            timeout=45,
+            check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["sha256"], details["sha256"])
@@ -291,3 +312,56 @@ class WorkshopCoreTest(unittest.TestCase):
         route.meta_file.unlink()
         with self.assertRaises(ValueError):
             package.build_package(route.directory, manifest)
+
+    def test_multi_subroute_route_and_patrol_packages_validate_and_stay_backwards_compatible(self):
+        from src.patrol.store import PatrolPoint, PatrolStore
+
+        a1, a2 = map_catalog()[100000], map_catalog()[200000]
+        w1, w2 = a1.waypoint(1000003), a2.waypoint(2000001)
+        source = RouteStore(Path("routes_multi"))
+        r1 = source.create("北线", a1, w1, w1.spawn_xz, type_id="shiny")
+        r1 = source.save_segment(
+            r1, 0, [RoutePose(r1.origin, False), RoutePose((r1.origin[0] + 20, r1.origin[1]), False)]
+        )
+        r2 = source.create("南线", a2, w2, w2.spawn_xz, type_id="shiny")
+        r2 = source.save_segment(
+            r2, 0, [RoutePose(r2.origin, False), RoutePose((r2.origin[0] + 30, r2.origin[1]), False)]
+        )
+        merged = source.merge("双图路线", [r1.directory.name, r2.directory.name], type_id="shiny")
+        manifest = package.suggest_manifest(merged.directory, "route")
+        data = package.build_package(merged.directory, manifest)
+        details = package.inspect_package(data)
+        summary = details["manifest"]["route"]
+        self.assertEqual(summary["segments"], 2)
+        self.assertEqual(summary["length_m"], 50)
+        self.assertEqual(len(summary["subroutes"]), 2)
+        self.assertEqual(summary["area_name"], f"{a1.name}、{a2.name}")
+        with Image.open(BytesIO(details["cover"])) as cover:
+            self.assertEqual(cover.size, (960, 540))
+        row = installer.install(data)
+        installed = RouteStore().load(row["directory"])
+        self.assertEqual(len(installed.subroutes), 2)
+        self.assertEqual(installed.subroutes[1].area_id, 200000)
+
+        # Stray root .jsonl inside a multi-subroute route archive must be rejected.
+        bad_entries = [(name, raw) for name, raw in package._unpack(data).items()]
+        bad_entries.append(("0001.jsonl", b"{}\n"))
+        with self.assertRaises(ValueError):
+            package.inspect_package(archive(bad_entries))
+
+        # Multi-subroute patrol package builds, validates, installs and loads cleanly.
+        pstore = PatrolStore(Path("patrols_multi"))
+        p1 = pstore.create("巡游A", 100000, 1000003)
+        p1 = pstore.update(p1, points=(PatrolPoint(p1.origin[0] + 15, p1.origin[1]),))
+        p2 = pstore.create("巡游B", 200000, 2000001)
+        p2 = pstore.update(p2, points=(PatrolPoint(p2.origin[0] + 25, p2.origin[1]),))
+        pmerged = pstore.merge("合集巡游", [p1.directory.name, p2.directory.name])
+        pdata = package.build_package(pmerged.directory, package.suggest_manifest(pmerged.directory, "patrol"))
+        pdetails = package.inspect_package(pdata)
+        self.assertEqual(len(pdetails["manifest"]["route"]["subroutes"]), 2)
+        self.assertEqual(pdetails["manifest"]["route"]["length_m"], 40)
+        with Image.open(BytesIO(pdetails["cover"])) as cover:
+            self.assertEqual(cover.size, (960, 540))
+        prow = installer.install(pdata)
+        pinstalled = PatrolStore().load(prow["directory"])
+        self.assertEqual(len(pinstalled.subroutes), 2)

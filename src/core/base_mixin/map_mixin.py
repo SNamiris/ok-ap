@@ -14,6 +14,7 @@ from src.data.page import page_main
 from src.image.button_detector import ButtonThresholds
 from src.image.map_location import MapView, PlayerPosition, locate_map_view, locate_player, player_arrow
 from src.image.stability import hamming_distance, perceptual_hash
+from src.interaction.child_session import is_child_session_interaction, is_child_session_window
 from src.interaction.mouse import active_and_send_mouse_delta, click_down, click_up, smooth_drag
 
 
@@ -167,7 +168,7 @@ class MapMixin(TaskMixinBase):
             previous = pose
             if view and not pose and not clicked_recenter and (button := player_arrow(frame, offscreen=True)):
                 h, w = frame.shape[:2]
-                self.click_relative(button[0]/w, button[1]/h, after_sleep=0.45)
+                self.click_relative(button[0] / w, button[1] / h, after_sleep=0.45)
                 clicked_recenter = True
                 continue
             if (
@@ -287,9 +288,29 @@ class MapMixin(TaskMixinBase):
         raise MapUnavailableError("The world map did not open")
 
     def _pan_map(self, w, h, dx, dy, *, origin=PAN_STARTS[0]):
-        hwnd = self.hwnd.hwnd
         start = round(origin[0] * w), round(origin[1] * h)
         end = start[0] + round(dx), start[1] + round(dy)
+        interaction = getattr(getattr(self, "executor", None), "interaction", None)
+        if interaction is not None and (
+            is_child_session_window(self.hwnd) or is_child_session_interaction(interaction)
+        ):
+            if self.hwnd is None or not self.hwnd.bring_to_front():
+                raise MapUnavailableError("Could not focus the game to pan its map")
+            self.move(*start)
+            self.sleep(0.15)
+            interaction.mouse_down(*start, key="left")
+            try:
+                self.sleep(0.15)
+                if hasattr(interaction, "smooth_drag"):
+                    interaction.smooth_drag(start, end, duration=0.45)
+                else:
+                    interaction.move(*end)
+                self.sleep(0.15)
+            finally:
+                interaction.mouse_up(key="left")
+            self.sleep(0.5)
+            return
+        hwnd = self.hwnd.hwnd
         if not active_and_send_mouse_delta(hwnd, only_activate=True):
             raise MapUnavailableError("Could not focus the game to pan its map")
         self.move(*start)

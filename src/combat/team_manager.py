@@ -74,8 +74,9 @@ class TeamManager:
         current = min(range(count), key=contrasts.__getitem__)
         return True, current, count
 
-    def _match(self, portrait: np.ndarray, templates: tuple[CharTemplate, ...], capture: bool,
-               extra_names: Collection[str]) -> TeamSlot:
+    def _match(
+        self, portrait: np.ndarray, templates: tuple[CharTemplate, ...], capture: bool, extra_names: Collection[str]
+    ) -> TeamSlot:
         best = TeamSlot(portrait)
         for template in templates:
             if template.image is None:
@@ -106,8 +107,9 @@ class TeamManager:
                 return builtin_best
         return best
 
-    def _read_slots(self, frame: np.ndarray | None, *, capture: bool = False,
-                    extra_names: Collection[str] = ()) -> list[TeamSlot]:
+    def _read_slots(
+        self, frame: np.ndarray | None, *, capture: bool = False, extra_names: Collection[str] = ()
+    ) -> list[TeamSlot]:
         if not valid_frame(frame):
             return [TeamSlot()] * SLOT_COUNT
         templates = self.store.templates()
@@ -141,18 +143,19 @@ class TeamManager:
         with self._lock:
             self.store.bind(key, name)
             self.current_team = tuple(
-                replace(slot, char_name=name)
-                if slot.template_id == key else slot for slot in self.current_team
+                replace(slot, char_name=name) if slot.template_id == key else slot for slot in self.current_team
             )
 
     def delete(self, key: str) -> None:
         with self._lock:
             self.store.delete(key)
-            self.current_team = tuple(TeamSlot(slot.portrait) if slot.template_id == key else slot
-                                      for slot in self.current_team)
+            self.current_team = tuple(
+                TeamSlot(slot.portrait) if slot.template_id == key else slot for slot in self.current_team
+            )
 
-    def instantiate(self, combat: Combat, frame: np.ndarray | None, count: int,
-                    previous: list[BaseChar]) -> list[BaseChar]:
+    def instantiate(
+        self, combat: Combat, frame: np.ndarray | None, count: int, previous: list[BaseChar]
+    ) -> list[BaseChar]:
         local_names = {name for name in combat.char_overrides if self.factory.get_spec(name) is None}
         # 独立实现也能匹配同名的已有绑定，只在声明了它的战斗中使用。
         observed = self._read_slots(frame, extra_names=local_names) if local_names else self.observe(frame)
@@ -160,11 +163,16 @@ class TeamManager:
         combat.validate_team(slots)
 
         return [
-            self.factory.create(combat, i, slot.char_name, slot.confidence, previous[i] if i < len(previous) else None,
-                                behavior=combat.char_overrides.get(slot.char_name))
+            self.factory.create(
+                combat,
+                i,
+                slot.char_name,
+                slot.confidence,
+                previous[i] if i < len(previous) else None,
+                behavior=combat.char_overrides.get(slot.char_name),
+            )
             for i, slot in enumerate(slots)
         ]
 
 
 team_manager = TeamManager()
-

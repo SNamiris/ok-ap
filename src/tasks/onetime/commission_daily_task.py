@@ -52,15 +52,15 @@ COMMISSION_NAME_KEYS = {
 ALL_COMISSIONS = {group: list(stages) for group, stages in COMMISSION_NAME_KEYS.items()}
 
 COMMISSION_PAGES = {
-    'daily_material': page_commission_daily_material,
-    'daily_boss': page_commission_daily_boss,
-    'daily_equipment': page_commission_daily_equipment,
+    "daily_material": page_commission_daily_material,
+    "daily_boss": page_commission_daily_boss,
+    "daily_equipment": page_commission_daily_equipment,
 }
 
 COMMISSION_COSTS = {
-    'daily_material': 30,
-    'daily_boss': 30,
-    'daily_equipment': 40,
+    "daily_material": 30,
+    "daily_boss": 30,
+    "daily_equipment": 40,
 }
 
 # 卡片名称随卡面高低错落，详情标题的高度也随界面布局变化。
@@ -71,7 +71,10 @@ COMMISSION_OBJECTIVE_BOX = (0.012, 0.110, 0.350, 0.150)
 # 两种布局中「单人挑战」都位于「多人匹配」右侧。
 COMMISSION_SOLO_BOXES = ((0.863, 0.716, 0.953, 0.746), (0.837, 0.800, 0.956, 0.838))
 COMMISSION_SOLO_BUTTON = ButtonThresholds.for_dark_button(
-    require_backdrop=True, min_backdrop_ratio=0.78, center_x_range=(0.1, 0.9), box_name="commission_solo",
+    require_backdrop=True,
+    min_backdrop_ratio=0.78,
+    center_x_range=(0.1, 0.9),
+    box_name="commission_solo",
 )
 
 # 取按钮内侧避开圆角，中央检测区域为不同语言的文字留出宽度。
@@ -143,7 +146,9 @@ class CommissionDailyTask(BaseGameTask):
         super().__init__(*args, **kwargs)
         self.name = "委托每日"
         self.icon = Icons.Task
-        self.description = self.tr("请先解锁该关的自动战斗。出现开箱弹窗时，按当前体力选择可领取的最高倍数，最多 3 倍。")
+        self.description = self.tr(
+            "请先解锁该关的自动战斗。出现开箱弹窗时，按当前体力选择可领取的最高倍数，最多 3 倍。"
+        )
         # 注册子任务参数声明（含控件类型）
         self._init_commission_daily_config()
 
@@ -224,7 +229,7 @@ class CommissionDailyTask(BaseGameTask):
         return None
 
     def _get_power(self):
-        for frame in self.loop(3, raise_if_time_out=CannotFindException('Failed to get power.')):
+        for frame in self.loop(3, raise_if_time_out=CannotFindException("Failed to get power.")):
             if (power := self._read_power(frame, BOARD_POWER_BOX)) is not None:
                 return power
 
@@ -250,8 +255,7 @@ class CommissionDailyTask(BaseGameTask):
                 else:
                     amounts.append(value)
             # 菜单按 1、2、3 倍从上到下排列。核对行位置，排除奖励图标上的数字。
-            elif (x > self.width * 0.55 and 1 <= value <= 3
-                  and abs(y / self.height - (0.382 + value * 0.041)) < 0.018):
+            elif x > self.width * 0.55 and 1 <= value <= 3 and abs(y / self.height - (0.382 + value * 0.041)) < 0.018:
                 options[value] = box
 
         if selector is None:
@@ -287,7 +291,7 @@ class CommissionDailyTask(BaseGameTask):
             if enabled is None:
                 continue
             if enabled:
-                self.send_key('f1')
+                self.send_key("f1")
                 self.sleep(self.once_sleep_time)
                 continue
             if combat.combat_once(raise_if_not_found=False):
@@ -297,7 +301,7 @@ class CommissionDailyTask(BaseGameTask):
             if find_boxes_by_name(objective, reward):
                 return
             if find_boxes_by_name(objective, investigate):
-                self.send_key('w', down_time=0.6)
+                self.send_key("w", down_time=0.6)
 
     def run_once(self):
         stage = self.commission_name
@@ -317,7 +321,9 @@ class CommissionDailyTask(BaseGameTask):
                 break
 
             if box := self.find_button(
-                self.box_of_screen(*COMMISSION_START_BOX), frame=frame, thresholds=COMMISSION_START_BUTTON,
+                self.box_of_screen(*COMMISSION_START_BOX),
+                frame=frame,
+                thresholds=COMMISSION_START_BUTTON,
             ):
                 self.click(box)
                 self.sleep(0.1)
@@ -328,12 +334,14 @@ class CommissionDailyTask(BaseGameTask):
                 self.sleep(self.once_sleep_time)
                 continue
 
-            if self.ui_page_appear(page) and (result := self.detect_with_scroll(
-                detector=listing,
-                box=scroll_box,
-                scroll_count=10,
-                raise_if_not_found=False,
-            )):
+            if self.ui_page_appear(page) and (
+                result := self.detect_with_scroll(
+                    detector=listing,
+                    box=scroll_box,
+                    scroll_count=10,
+                    raise_if_not_found=False,
+                )
+            ):
                 self.click(result)
                 self.sleep(0.1)
                 continue
@@ -351,19 +359,25 @@ class CommissionDailyTask(BaseGameTask):
                 if enabled:
                     auto_confirmed = True
                 elif not auto_confirmed:
-                    self.send_key('f1')
+                    self.send_key("f1")
                 # 游戏在开箱动画中会自行关闭托管，此时只需等结算。
                 self.sleep(self.once_sleep_time)
                 continue
             if box := self.find_button(
-                self.box_of_screen(*COMMISSION_RETURN_BOX), frame=frame, thresholds=COMMISSION_RETURN_BUTTON,
+                self.box_of_screen(*COMMISSION_RETURN_BOX),
+                frame=frame,
+                thresholds=COMMISSION_RETURN_BUTTON,
             ):
                 self.click(box)
                 self.sleep(0.1)
                 continue
-            if not submitted and (claim := self.find_button(
-                self.box_of_screen(*CHEST_CLAIM_BOX), frame=frame, thresholds=CHEST_CLAIM_BUTTON,
-            )):
+            if not submitted and (
+                claim := self.find_button(
+                    self.box_of_screen(*CHEST_CLAIM_BOX),
+                    frame=frame,
+                    thresholds=CHEST_CLAIM_BUTTON,
+                )
+            ):
                 if action := self._chest_action(frame, claim, cost):
                     self.click(action)
                     submitted = action is claim

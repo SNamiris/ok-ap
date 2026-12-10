@@ -1,0 +1,18 @@
+{
+    "takeoff": {
+        "zh_CN": {"pattern": "起飞"},
+        "zh_TW": {"pattern": "起飛"},
+        "en_US": {"pattern": "(?i)take[ -]?off"},
+        "ja_JP": {"pattern": "離陸"},
+        "ko_KR": {"pattern": "이륙"},
+        "es_ES": {"pattern": "(?i)despeg"}
+    },
+    "altitude": {
+        "zh_CN": {"pattern": "提升高度|降低高度"},
+        "zh_TW": {"pattern": "提升高度|降低高度"},
+        "en_US": {"pattern": "(?i)ascend|descend|(?:increase|decrease) altitude"},
+        "ja_JP": {"pattern": "高度アップ|高度ダウン"},
+        "ko_KR": {"pattern": "고도 상승|고도 하강"},
+        "es_ES": {"pattern": "(?i)ascender|descender"}
+    }
+}

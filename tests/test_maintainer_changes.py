@@ -28,7 +28,7 @@ class StarLinkFallbackTest(unittest.TestCase):
 
     def test_listener_failed_allows_task_list_start(self):
         task = self._task(True)  # 快捷键开着
-        task._e_input = None     # 但监听启动失败
+        task._e_input = None  # 但监听启动失败
         self.assertTrue(task.is_armed(), "监听失败时应退回任务列表直接控制")
 
     def test_normal_shortcut_requires_e(self):

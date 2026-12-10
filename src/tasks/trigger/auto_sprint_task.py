@@ -12,10 +12,12 @@ import win32con
 import win32gui
 from ok import Handler, Logger, TriggerTask
 from pynput import keyboard
-from pynput.keyboard import Controller, Key, KeyCode
+from pynput.keyboard import Controller, Key
 
 from src.core.base_game_task import BaseGameTask
 from src.icons import Icons
+from src.interaction.game_interaction import keyboard_key
+from src.interaction.key_mapping import key_mapping
 from src.tasks.trigger.combat_disable_link import disable_combat_on_sprint, set_sprint_suppression
 
 logger = Logger.get_logger(__name__)
@@ -57,19 +59,18 @@ class _ShiftHold:
 
     def next_key(
         self, count: int, now: float, sprint_interval: float, switch_interval: float, after_switch: float
-    ) -> Key | KeyCode:
+    ) -> str:
         if count > 1 and self.switch_at <= self.sprint_at:
             slot = self.slot_index % count
             self.slot_index = slot + 1
             self.switch_at = now + switch_interval
             self.sprint_at = now + after_switch
-            # 游戏绑定的是键盘顶排数字键，使用虚拟键可兼容不同键盘布局。
-            return KeyCode.from_vk(ord("1") + slot)
+            return str(slot + 1)
         if count > 1:
             # 调度延迟时保留冲刺到下一次切人的间距，避免集中补发过期动作。
             self.switch_at += now - self.sprint_at
         self.sprint_at = now + sprint_interval
-        return Key.shift_l
+        return "shift"
 
 
 class _SprintInput:
@@ -170,12 +171,16 @@ class _SprintInput:
             count = self.task.char_count()
             now = monotonic()
             if now >= hold.next_at(count):
-                key = hold.next_key(
-                    count, now, self.task.interval_ms(SPRINT_GAP) / 1000,
-                    self.task.interval_ms(SWITCH_GAP) / 1000, self.task.sprint_after_switch(),
+                source = hold.next_key(
+                    count,
+                    now,
+                    self.task.interval_ms(SPRINT_GAP) / 1000,
+                    self.task.interval_ms(SWITCH_GAP) / 1000,
+                    self.task.sprint_after_switch(),
                 )
                 if not self._can_send(hold):
                     return
+                key = keyboard_key(key_mapping.resolve(source))
                 try:
                     self._keyboard.press(key)
                     hold.released.wait(KEY_DOWN_SECONDS)

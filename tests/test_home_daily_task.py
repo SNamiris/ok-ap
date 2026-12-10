@@ -1,6 +1,6 @@
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import ANY, Mock, call, patch
 
 import cv2
 import numpy as np
@@ -20,10 +20,21 @@ def _imread(path: Path) -> np.ndarray:
     return frame
 
 
+class TestHomeDailyHatch(unittest.TestCase):
+    def test_home_daily_runs_hatch_after_harvest(self):
+        task = Mock()
+        with patch("src.tasks.onetime.home_daily_task.DailyFeature") as feature:
+            feature.return_value.run.return_value = None
+            HomeDailyTask.run_home_daily(task)
+        task.claim.assert_called_once_with()
+        feature.return_value.run.assert_called_once_with()
+        self.assertLess(task.mock_calls.index(call.claim()), task.mock_calls.index(call.ui_ensure(ANY)))
+
+
 class TestHomeHarvest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.14 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
         cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         cls.popup = _imread(SCREENSHOTS / "screenshot_20261127_225433.png")
         cls.harvest = _imread(SCREENSHOTS / "screenshot_20260920_180007.png")
@@ -86,7 +97,7 @@ class TestHomeHarvest(unittest.TestCase):
     def test_harvest_medal_without_a_close_button_does_not_dismiss(self):
         frame = self.harvest.copy()
         cross = self.templates.get_box_by_name(frame, FeatureList.home_claim_cross)
-        frame[cross.y:cross.y + cross.height, cross.x:cross.x + cross.width] = 0
+        frame[cross.y : cross.y + cross.height, cross.x : cross.x + cross.width] = 0
         self.claim_frames(frame).click.assert_not_called()
 
     def test_harvest_result_still_uses_its_close_button(self):
@@ -97,7 +108,7 @@ class TestHomeHarvest(unittest.TestCase):
     def test_levelup_already_open_over_harvest_at_start(self):
         frame = self.popup.copy()
         cross = self.templates.get_box_by_name(frame, FeatureList.home_claim_cross)
-        region = np.s_[cross.y:cross.y + cross.height, cross.x:cross.x + cross.width]
+        region = np.s_[cross.y : cross.y + cross.height, cross.x : cross.x + cross.width]
         frame[region] = self.harvest[region]
         task = self.claim_frames(frame, self.harvest)
         task.ui_ensure.assert_not_called()
@@ -117,7 +128,7 @@ class TestHomeHarvest(unittest.TestCase):
         idle_home = self.home.copy()
         for name in (FeatureList.home_building_claim, FeatureList.home_ranch_claim):
             box = self.templates.get_box_by_name(idle_home, name)
-            idle_home[box.y:box.y + box.height, box.x:box.x + box.width] = 0
+            idle_home[box.y : box.y + box.height, box.x : box.x + box.width] = 0
         # The last frame would trigger a claim if the idle home had not finished.
         task = self.claim_frames(idle_home, idle_home, idle_home, self.home)
         task.click.assert_not_called()
@@ -196,7 +207,7 @@ class TestHomeHarvest(unittest.TestCase):
     def test_single_claim_spot_ignores_persisting_badge_and_finishes(self):
         ranch_only = self.home.copy()
         building = self.templates.get_box_by_name(ranch_only, FeatureList.home_building_claim)
-        ranch_only[building.y:building.y + building.height, building.x:building.x + building.width] = 0
+        ranch_only[building.y : building.y + building.height, building.x : building.x + building.width] = 0
         task = self.claim_frames(
             ranch_only,
             self.harvest,

@@ -15,7 +15,7 @@
   <p>
     <img src="https://img.shields.io/badge/platform-Windows-blue" alt="平台" />
     <img src="https://img.shields.io/badge/python-3.12-skyblue" alt="Python 版本" />
-    <img src="https://img.shields.io/badge/ok--script-3.0.14-orange" alt="ok-script 版本" />
+    <img src="https://img.shields.io/badge/ok--script-3.0.23-orange" alt="ok-script 版本" />
     <img src="https://img.shields.io/badge/license-AGPL--3.0-green" alt="许可证" />
   </p>
 
@@ -59,11 +59,15 @@ ok-script 自动化项目。ok-script 是一套
 在「战斗方案」选择自动战斗、委托每日和刷闪使用的方案，并查看所需角色和缺少的头像模板。默认方案由程序内置，每个自定义方案独占
 `user_data/combat/` 下的一个目录。请只选择可信方案。[战斗方案说明](docs/index.md#战斗方案)
 
-打开「创意工坊」或[工坊网站](https://ok-ap-workshop.longersausage.com)查找和分享路线、战斗方案。可按分享码安装，投稿和互动使用
+在「巡游管理」选择地图和起始传送点，点击地图或从游戏添加途径点，设置到点升降。
+运行时可查看位置、进度、预计完成时间和特殊奇波标记。
+每条巡游可通过 `meta.py` 自定义行为。[巡游说明](docs/index.md#地图巡游)
+
+打开「创意工坊」或[工坊网站](https://ok-ap-workshop.longersausage.com)查找和分享路线、巡游、战斗方案。可按分享码安装，投稿和互动使用
 GitHub 登录。作品包含可执行的
 Python 代码，安装后需查看源码并逐版本确认信任。[工坊使用说明](docs/workshop.md)
 
-`./user_data/` 保存角色模板、战斗方案、路线、工坊安装记录、账号覆盖和日常汇总。ok-script
+`./user_data/` 保存角色模板、战斗方案、路线、巡游、工坊安装记录、账号覆盖和报告。ok-script
 的任务参数和界面设置在
 `./configs/`，日志在 `./logs/`，诊断截图在 `./screenshots/`。
 
@@ -108,6 +112,10 @@ uv run python main.py
 # 运行 Debug 版本（输出更多识别信息，开发识别逻辑时用这个）
 uv run python main_debug.py
 ```
+
+在 Windows x64 上，双击 `start_cloud.cmd` 可打开官方云游戏。
+ok-script 使用专用 Edge 配置，从 WebRTC 串流读取后台画面。
+[云游戏接入与测试说明](cloud/README.md)
 
 ## 游戏画面 UID 遮挡（OLED）
 

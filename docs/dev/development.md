@@ -7,7 +7,7 @@
 Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `test_*.py`；
 类名保持 `PascalCase`。
 
-**框架版本锁定 `ok-script==3.0.14`**（`pyproject.toml` + `uv.lock` 为唯一来源）。
+**框架版本锁定 `ok-script==3.0.23`**（`pyproject.toml` + `uv.lock` 为唯一来源）。
 
 ### 目录职责
 
@@ -22,25 +22,27 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/core/detector/` | **识别层**：把四类识别源（模板 / YOLO / OCR / 按钮）归一成统一判据 `Hit` / `Detector`，供 Action 生命周期编排使用 |
 | `src/core/config_migration.py` | 配置键迁移工具（改键名时使用，防丢用户配置） |
 | `src/core/game_window.py` | 定位游戏窗口，手动截图时恢复窗口、确认前台焦点并获取新帧 |
-| `src/core/user_data.py` | 角色模板、战斗方案、路线及其调度配置、路线方案、账号覆盖和日常汇总的持久化路径 |
+| `src/core/user_data.py` | 角色模板、战斗方案、路线及其调度配置、路线方案、账号覆盖、按键映射和日常汇总的持久化路径 |
 | `src/core/local_meta.py` | 路线与战斗方案共用的静态名称读取、临时 Python 包加载和清理 |
 | `src/char/` | 角色身份、专属动作 `BaseChar.do_perform()` 和切入条件 |
 | `src/combat/` | `meta.py` 提供默认战斗方案，`registry.py` 管理本地方案、选择与元数据校验。`Combat` 校验实机队伍，管理战斗生命周期和切人。`CombatState` 保存全队状态，`BaseScheduler` 定义调度接口，`DefaultScheduler` 决定默认行动和轮换，`TeamManager` 与 `CharFactory` 识别和实例化队员 |
 | `src/image/team_portraits.py` | 客户区队伍槽位、出战标记和角色头像提取与匹配 |
 | `src/image/map_location.py`、`src/data/game_map.py` | 地形配准与箭头测向、地图目录、传送点及原图像素与世界 X/Z 的双向换算 |
+| `src/data/map_images.py` | 下载社区彩色地图、检查地形对齐并缓存，供巡游编辑器、报告和工坊封面使用 |
 | `src/image/combat_hud.py`、`src/image/element_marks.py` | 战斗与技能 HUD、首领架势状态、全队元素印记计数 |
 | `src/data/char_templates.py` | 本机角色头像与绑定索引 |
-| `src/interaction/` | 窗口与键鼠：`GameInteraction`（自定义后台输入）、`Mouse`、`ScreenPosition` |
+| `src/interaction/` | 窗口与键鼠：`GameInteraction`、`CloudInteraction`、`GameChildSessionInteraction`、`child_session_agent`（子会话独立 Agent 入口：单 STA 线程 WGC 捕获、无边框 1080p 窗口贴合、前台保活与 `SendInput` 相对鼠标）、`ChildSessionLogonGuard`（子会话登录启动项防护）、`Mouse`、`ScreenPosition`。各输入后端与自动冲刺共用 `key_mapping.py`，任务传入原始键名，由发送端映射一次 |
 | `src/image/` | 图像算法：`rotated_template`（旋转模板匹配）、`stability`（图像指纹）、`frame_processes`、`hsv_config`、`button_detector`（固定 Box 按钮检测，无 OCR）、`glow_target_detector`（可射击光圈，HSV+圆弧拟合）、`treasure_band_detector`（开锁颜色带，HSV+连通域）、`rhythm_detector`（音游音符及长条头尾）、`jenga_detector`（祖赞卡之梯的悬挂图腾与塔顶） |
 | `src/yolo/` | YOLO 模型注册（`models.py`）与 OpenVINO 推理 |
 | `src/tasks/onetime/` | 一次性任务 |
 | `src/tasks/home_orders/` | 家园订单看板、材料来源和制作队列的识别与导航，整单材料预留和多建筑排产 |
 | `src/route/` | 路线与运行方案存储、分段录制、导航回放、每条路线的配置加载与调度器（含刷闪） |
+| `src/patrol/` | 巡游计划存储、飞行调度、发现定位、进度快照和报告。复用路线的定位、转向、停稳和按键释放 |
 | `src/tasks/trigger/` | 触发式任务 |
 | `src/tasks/test/` | 调试/测试任务 |
 | `src/tasks/daily/` | 多步骤任务的编排（四态统计、失败标记、分账号轮次、汇总报告） |
 | `src/tasks/account/` | 账号作用域配置存储 |
-| `src/gui/` | 账号配置、角色管理、战斗方案、路线管理和创意工坊页。工坊的网络请求、打包和安装由后台线程处理，界面线程更新控件 |
+| `src/gui/` | 按键映射设置、账号配置、角色管理、战斗方案、路线管理和创意工坊页。工坊的网络请求、打包和安装由后台线程处理，界面线程更新控件 |
 | `src/workshop/` | [创意工坊](../workshop.md)的包校验、地图预览、HTTP 客户端与发布签名验证、安装事务、回退和运行时信任记录 |
 | `src/patches/` | 启动补丁。**是对框架内部实现的猴子补丁，升级 ok-script 前必须逐个复核** |
 | `src/data/feature_list.py` | 模板名枚举（**由标注自动生成**，代码里不要写裸字符串模板名） |
@@ -61,6 +63,18 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 启动流程在每次取帧前确认游戏在前台，失焦时恢复游戏窗口。取帧期间失焦会丢弃该帧并重试。
 WGC 等支持后台截图的方式可以在窗口被遮挡时识别登录页。窗口最小化时，启动流程会先恢复窗口。
 
+首次进入主界面时，导航等待主界面连续可见 1.5 秒，避免在每日登录弹窗出现前提前操作。
+两次取帧间隔达到 1.5 秒时重新计时，防止漏掉两帧之间的弹窗。
+小月卡通过卡框顶部的宝石识别。识别后点击底部一次，等待“获得”弹窗出现再关闭。
+动画自行结束时，导航也能直接识别“获得”弹窗。等待期间沿用导航的总超时。
+
+`src/patches/task_login_patch.py` 在执行器运行一次性任务前重置登录状态，并按任务的
+`should_ensure_main_on_start()` 自动执行 `ensure_main()` 完成登录、领取小月卡并回到主界面。
+多账户日常（先在登录页切号）与仅调试当前画面的测试任务可显式关闭该前置步骤；
+经 `DailyFeature` 调用的子任务不经过执行器入口，不会重复归位。
+仅启动游戏或仅运行触发任务时，执行器会在首次调度前检查是否刚拉起游戏或处于登录、加载、小月卡阶段，
+仅在这些状态下完成登录并返回主界面，避免在游戏内误触返回。
+
 任务可用 `self.is_loading_screen()` 判断当前画面是否正在加载。
 在 `self.loop()` 中调用 `self.is_loading_screen(frame)` 可复用本次取帧。
 识别依据是底部徽标两侧分段装饰线的轮廓。切换页面时，每次识别到加载画面都会清零未知页面计时，并等待下一帧。
@@ -76,7 +90,7 @@ pos = self.get_player_position()
 print(pos.area_id, pos.map_name, pos.x, pos.z, pos.heading_deg)
 
 arrival = self.teleport_to(100000, 1000001)  # 新芽山谷，狼嚎平原·星脉节点
-view = self.open_region_map(101000)          # 保持弗利斯城邦的区域地图打开
+view = self.open_region_map(101000)  # 保持弗利斯城邦的区域地图打开
 ```
 
 定位会从主界面按 M 打开玩家所在区域，配准可见地形，读取金色箭头，连续两帧一致后回到主界面。
@@ -113,7 +127,120 @@ view = self.open_region_map(101000)          # 保持弗利斯城邦的区域地
 `--verify-overlay tmp/map-preview` 可生成开发用坐标核对图。
 中、日文区域和点位名称的 OCR 对照保存在 `assets/lang/map_names.json`。
 
+### 彩色显示地图
+
+`src/data/map_images.py` 按区域选择社区地图，每次直接下载一张无标记的 WebP 全图。
+新增来源时，在 `_sources` 中按优先级提供图片地址，并核对整图范围、方向和主要地形。
+社区图的分辨率、配色、压缩质量和局部细节可以不同。
+
+下载和读取缓存时，先检查图片尺寸、宽高比和颜色。将彩色图和内置参考图缩到 192 × 192，
+比较灰度分布及去除平滑背景后的地形细节。两项空间相关系数分别达到 0.80 和 0.55 即可使用。
+通过后将原始 WebP 原子写入 `cache/maps/<区域 ID>.webp`。缓存损坏时重新下载。
+
+编辑器与调度器共享后台加载。报告和工坊封面只使用就绪的内存地图或本地缓存，不等待网络。
+定位始终使用随程序分发的灰度参考图，显示时按原图投影范围缩放社区图片。
+
 ## 用户数据与实机配队
+
+### 巡游调度器
+
+`RunPatrolTask` 从 `user_data/patrol/<目录>/` 加载一条巡游。编辑器只读数据，首次创建时复制
+`src/patrol/default_meta.py`。每次运行重新加载该目录的 `meta.py`，支持同包相对导入。
+工坊版本从已核对信任的同一份临时副本加载代码和数据。需要长期保存的结果写到作品目录外。
+
+`patrol.json` 使用版本 1，支持单起点和多子路线两种兼容格式。
+单起点格式在顶层声明整数地图 ID `area`、传送点 ID `waypoint`、
+可选 `start_height` 与 `points`；
+多子路线格式用非空 `subroutes` 数组替代顶层
+`area`/`waypoint`/`start_height`/`points`，
+每条子路线可从同一张或不同地图的传送点出发，
+独立配置可选 `name`、`area`、`waypoint`、`start_height`、`points` 和 `options`。
+起点取实际传送落点，可选的 `start_height` 是起飞后、第一段出发前的相对升降米数，
+缺省使用调度器的 `launch_height`。
+各点按数组顺序连接，`x` 和 `z` 是世界坐标，`height` 是停稳后的相对升降米数。
+起点和途径点均支持 −1000 到 1000 米，0 表示保持高度。
+全程、子路线和单点均可携带 `options` 对象。编辑、调序、合并和分享会保留这些参数。
+在「巡游管理」中可直接新增、导入、调序、重命名、删除子路线，或将多条巡游合并为一条新巡游。
+
+「巡游队列」按顺序执行一遍，每项独立加载调度器并输出报告。管理页单独启动时保留已配队列。
+巡游队列方案存放在 `user_data/configs/patrol_plans.json`。
+跨图巡游报告除总览 `map.png` 外，还会为每张地图单独输出 `map_<area_id>.png`。
+
+```json
+{
+  "version": 1,
+  "name": "悬停示例",
+  "area": 200000,
+  "waypoint": 2000001,
+  "start_height": 18,
+  "points": [{"x": 0, "z": 0, "height": 6, "options": {"wait": 2}}]
+}
+```
+
+```json
+{
+  "version": 1,
+  "name": "跨图巡游示例",
+  "options": {},
+  "subroutes": [
+    {
+      "name": "北线",
+      "area": 100000,
+      "waypoint": 1000003,
+      "start_height": 12,
+      "points": [{"x": 0, "z": 0, "height": 0, "options": {}}],
+      "options": {}
+    },
+    {
+      "name": "南线",
+      "area": 200000,
+      "waypoint": 2000001,
+      "points": [{"x": 10, "z": 20, "height": -4, "options": {}}],
+      "options": {}
+    }
+  ]
+}
+```
+
+请用编辑器选取实际可达的坐标。以下 `meta.py` 在有停留参数的点继续扫描，并记录发现。
+
+```python
+from src.patrol import PatrolScheduler
+
+
+class Survey(PatrolScheduler):
+    launch_height = 12
+    switch_interval = 1.5
+    ascent_speed = 8
+    descent_speed = 8
+    cruise_speed = 12
+
+    def on_point(self, index, point):
+        self.wait(point.options.get("wait", 0))
+
+    def on_discovery(self, discovery):
+        self.task.log_info(f"{discovery.source} {discovery.xz}", notify=True)
+
+
+META = {"name": "悬停巡游", "scheduler": Survey}
+```
+
+| 接口 | 约定 |
+| --- | --- |
+| `META["scheduler"]` | 类或工厂，接收 `(task, plan)`，每次返回新的 `PatrolScheduler` 子类实例 |
+| `self.task`、`self.plan` | 游戏任务和本次计划。任务提供取帧、输入、OCR、暂停感知的 `loop`。计划包含 `area`、`origin`、`points`、`options` 和包目录 `directory` |
+| `on_frame(frame)` | 每次定位成功且允许操作时调用。默认轮换 1、2、3，间隔由 `switch_interval` 控制。已有的 `plan.options["switch_interval"]` 优先。接近停靠点和升降时延后切人，避免切换动画干扰松键。覆盖可替换动作，调用 `super()` 可保留切人。移动中应快速返回 |
+| `on_point(index, point)` | 到点、停稳、升降后调用。索引从 0 开始。可调用 `wait(seconds)` 悬停并继续定位、识别和执行帧动作 |
+| `approach(point)` | 可单独替换水平导航。返回前确认已停稳。使用 `self.locator.locate(frame)` 会同步更新位置、发现和帧动作，`go_to_point` 继续处理升降、到点回调和进度 |
+| `detect(frame)`、`mark(xz, source)` | 前者产出坐标和来源，默认每 0.18 秒检查一次。可用 `yield from super().detect(frame)` 保留内置检测。后者主动登记发现并去重。`minimap` 表示估计目标，`sighting` 表示观察位置 |
+| `on_discovery(discovery)` | 新发现或位置细化时收到 `xz`、`source`、`segment` 和 `seconds`。报告段号从 1 开始，起飞阶段为 0 |
+| `run()` | 可接管顺序、重试或停止条件。调用 `go_to_start()` 传送起飞，`go_to_point(i)` 导航并执行到点动作，`change_height(m)` 原地升降。自定义顺序可覆盖 `remaining_seconds()`。保留 `execute()` 管理报告和异常 |
+
+升降按 `ascent_speed`、`descent_speed`（米/秒）估算，`cruise_speed` 是水平速度初值。
+`coast_seconds` 用于按实测速度提前松开方向键，默认预留 0.7 秒滑行。
+每次停稳后重新定位，偏差超过 2 米会再次接近。
+GUI 读取任务发布的 `Progress` 快照。地图、报告和工坊预览共用世界坐标投影。
+运行结束后可通过 `task.progress.report` 取得报告目录。
 
 ### 路线导航与类型扩展
 
@@ -289,14 +416,11 @@ META = {"name": "到点等待", "scheduler": WaitScheduler}
 
 刷闪从起始传送点出发，清完最后一点就返回。传送、导航或途径点动作遇到可恢复的异常时，调度器会记录原因、重置战斗状态，再次传送到起点，从第一段重跑当前路线。同一段连续失败也会重试。重跑要求游戏仍在前台且任务可继续执行。发现闪光时，任务会暂停并通知玩家。手动停止、执行器退出或游戏提示地图或传送点未解锁时，任务结束。
 
-闪光标记的蓝色左耳高于紫色右耳。
-`src/image/kibo_hunt.py` 按图标比例核对双耳、身体、底座和星芒。
-蓝色任务路标也带距离，同行奇波的翅膀叠在草地上时也可能出现类似的金色边缘。
-检查距离或金圈前，先确认标记中央有成片的蓝紫色。
-实机误报样本见 `tests/fixtures/kibo/` 下的 `quest_marker.png`、
-`companion_wing.png` 和 `rainbow_grass.png`。
+刷闪和巡游共用 `src/image/kibo_hunt.py` 的闪光图标 CNN。它分别检查原帧小地图和缩放后的野外画面，
+返回 960×540 坐标系中的右耳位置。巡游据此换算地图坐标，刷闪在命中后暂停，由玩家接手捕捉。
+距离文字、金圈和紫色连通域均不再作为前置条件。红色锁定星标仍由原有战斗逻辑识别。
 
-实机在距目标 101 米处出现过金圈与徽章底座连成一片的情况，见 `tests/fixtures/kibo/shiny_gold_ring.png`。当时任务凭徽章和距离文字暂停。现在遇到这种画面，若徽章形状、底座上方的色带和金圈外缘都吻合，也能直接暂停。边缘证据不足时仍会核对距离文字。暂停后由玩家接手捕捉。
+模型随 `assets/models/cnn/shiny.onnx` 发布。[训练、回放与标注约定](shiny.md)说明如何复核新样本和替换模型。
 
 #### 路线存储格式 V3
 
@@ -306,12 +430,19 @@ META = {"name": "到点等待", "scheduler": WaitScheduler}
 
 | 文件或行 | 固定格式 |
 |---|---|
-| `route.json` | 对象，字段为整数 `version`（固定为 3）、类型 ID `type`、名称 `name`、整数区域 ID `area`、整数传送点 ID `waypoint`、建路线时的坐标 `origin` 和路线参数 `options` |
+| 单起点 `route.json` | 对象，字段为整数 `version`（固定为 3）、类型 ID `type`、名称 `name`、整数区域 ID `area`、整数传送点 ID `waypoint`、建路线时的坐标 `origin` 和路线参数 `options`。分段直接放在根目录 `0001.jsonl` 起连续编号 |
+| 多子路线 `route.json` | 对象，字段为整数 `version`（固定为 3）、类型 ID `type`、名称 `name`、路线参数 `options` 和非空数组 `subroutes`。每项为 `{"id", "name", "area", "waypoint", "origin", "options"}`（`id` 为忽略大小写唯一的目录标识），对应分段位于 `subroutes/<id>/0001.jsonl` 起连续编号，根目录不得再放 `.jsonl` |
 | `0001.jsonl` 起连续编号的路段首行 | 对象，字段为实测起点 `start`、实测终点 `end` 和终点参数 `options` |
 | 路段后续各行 | 至少两条记录。前五项为 `[[x, z], flying, jump, scene, lift]`。骑乘和跳跃为布尔值，飞行参照为 Base64 字符串，飞行时必填，升降方向为整数 -1、0 或 1。飞行升降样本可追加第六项 `lift_seconds`，表示从本帧到下一次采样的按键持续秒数 |
 
-所有坐标均为世界坐标 `[x, z]`。两处 `options` 都必须是对象，无参数时写 `{}`。
+所有坐标均为世界坐标 `[x, z]`。各处 `options` 都必须是对象，无参数时写 `{}`。
 自定义字段放入相应的 `options`。切换类型只更新 `type`。
+在「路线管理」中可为路线新增、导入、调序、重命名、删除子路线，
+或将多条从任意传送点出发的路线合并为一条新路线；原单起点路线与工坊旧包保持直接兼容。
+调度器按子路线顺序传送并执行
+（`go_to_start(subroute)`、`begin_subroute(subroute, lap)`），
+`self.route.points` 与 `on_point(index, lap)` 沿用全局顺序索引；
+某条子路线触发重试时只重跑当前子路线。
 
 列表只读路段首行，录完第一段后以该段的 `start` 显示实际起点。回放时核对首尾记录与段头坐标、相邻路段的衔接距离。整条运行在移动前校验所有路段。重录时核对前后段衔接，完整写入后原子替换单段文件。
 
@@ -371,7 +502,12 @@ ok-script 维护安装根目录的 `configs/`（任务参数和界面设置）�
 或对应子类使用「战斗方案」选中的方案。
 检测到入战且队伍 HUD 就绪时读取所选方案，本场调度和收尾共用同一份实现。
 需要固定方案的调用方可直接传入字典 `Combat(self, META)`。
-内置判据识别委托倒计时或敌方血条，入战还需确认队伍 HUD。小怪血条需同时有浅红上沿和深红下沿。首领血条可通过顶部固定外框或金红色填充识别，残血时即使扣血闪光盖住红条也能维持战斗。刷闪还会检查锁定星标的红晕和白色尖角，避免涂山小玉的飞花、发饰和挥扇特效在清怪后反复刷新战斗状态。
+内置判据识别委托倒计时或敌方血条，入战还需确认队伍 HUD。
+小怪血条须在同一帧内同时有浅红上沿、深红下沿，以及左端附近上方的元素圆徽。
+红色填充很短时还会核对右侧相连的空血槽。入战和脱战检测均使用这套判据。
+首领血条可通过顶部固定外框或金红色填充识别，残血时即使扣血闪光盖住红条也能维持战斗。
+刷闪还会检查锁定星标的红晕和白色尖角，
+避免涂山小玉的飞花、发饰和挥扇特效在清怪后反复刷新战斗状态。
 战斗信号消失后，队伍槽位完整可见时等待 0.8 秒确认脱战。
 星决技演出遮住全部或部分槽位时，从最后一次战斗信号起最多等 6 秒。
 队伍恢复后重新计满 0.8 秒，期间再次看到战斗信号就继续本场战斗。
@@ -566,7 +702,7 @@ META = {
   为 WGC 保留 `SystemRelativeTime`，100 ns 单位转为
   与 `perf_counter` 一致的 QPC 秒数。时间戳在取帧锁内与返回画面配对，按调用线程保存，
   避免截图预览覆盖任务正在使用的观测时间；取帧失败时清除旧时间戳。
-  补丁针对锁定的 ok-script 3.0.13，升级时复核截图生命周期；
+  补丁针对锁定的 ok-script 3.0.23，升级时复核截图生命周期；
   其它截图方式使用截图耗时的中点估计，无法保证相同的时序精度。
 - 停用、暂停、失焦、退出、截图中断和异常均清理持键；清理直接调用交互层，避免框架
   `check_enabled()` 在停用后阻止 key-up。看门线程只负责终止输入，不截图也不按新键。
@@ -712,11 +848,11 @@ Good / Normal / Miss / Wrong 全部为 0，总完成度 99.86%；另用 WGC 实�
 ```python
 from src.image.treasure_band_detector import TreasureBandDetector
 
-detector = TreasureBandDetector()                 # 复用实例，不要逐帧新建
+detector = TreasureBandDetector()  # 复用实例，不要逐帧新建
 roi = self.box_of_screen(0.6797, 0.2324, 0.7021, 0.7778)
 
-bands = detector.find(frame, roi)                 # 命中，按 Y 升序
-results = detector.analyze(frame, roi)            # 全部连通域，含被过滤项与原因
+bands = detector.find(frame, roi)  # 命中，按 Y 升序
+results = detector.analyze(frame, roi)  # 全部连通域，含被过滤项与原因
 # 返回示例：[(286, 391), (552, 605), (672, 725)]
 detector.y_ranges(bands)
 TreasureBandDetector.hit_by_center_y(bands, 580)  # 钥匙 center_y 落在哪条带
@@ -782,19 +918,23 @@ WAIT_TREASURE ──宝箱、钥匙和条带可见──> CALIBRATING_BANDS ─�
 
 ```python
 box = self.box_of_screen(0.575, 0.61, 0.64, 0.64)
-if result := self.find_button(box):      # 默认 = 深灰底 + 亮色文字
-    self.click(result)                   # 结果可直接点击
+if result := self.find_button(box):  # 默认 = 深灰底 + 亮色文字
+    self.click(result)  # 结果可直接点击
 
 # 直接传颜色
 self.find_button(box, text_hsv=((0, 0, 170), (180, 100, 255)))
-self.find_button(box, text_hsv=((0, 0, 0), (180, 255, 90)),
-                      backdrop_hsv=((0, 0, 170), (180, 80, 255)))
+self.find_button(
+    box,
+    text_hsv=((0, 0, 0), (180, 255, 90)),
+    backdrop_hsv=((0, 0, 170), (180, 80, 255)),
+)
 
 # 或封装成语义常量复用
 from src.image.button_detector import ButtonThresholds
+
 SKIP_BUTTON = ButtonThresholds.for_button(
-    ((0, 0, 170), (180, 100, 255)),   # 文字：亮色
-    ((0, 0, 30), (180, 80, 110)),     # 底色：深灰
+    ((0, 0, 170), (180, 100, 255)),  # 文字：亮色
+    ((0, 0, 30), (180, 80, 110)),  # 底色：深灰
     name="skip_button",
 )
 self.find_button(box, thresholds=SKIP_BUTTON)
@@ -843,10 +983,12 @@ from src.data.feature_list import FeatureList
 
 # A≠C：看到宝箱图标 → 点击 → 等解锁界面出现
 self.wait_action_result(
-    condition=TemplateDetector(FeatureList.treasure_icon),   # A 前置条件
-    action=lambda hit: self.click(hit.box),                  # 主 Action
-    expect=TemplateDetector(FeatureList.unlock_ui),          # C 预期结果
-    time_out=5, expect_time_out=1.5, max_attempts=2,
+    condition=TemplateDetector(FeatureList.treasure_icon),  # A 前置条件
+    action=lambda hit: self.click(hit.box),  # 主 Action
+    expect=TemplateDetector(FeatureList.unlock_ui),  # C 预期结果
+    time_out=5,
+    expect_time_out=1.5,
+    max_attempts=2,
 )
 ```
 
@@ -956,11 +1098,11 @@ hit = self.wait_expectation(TemplateDetector(FeatureList.main_ui), time_out=2.0)
 ```python
 from src.image.glow_target_detector import GlowTargetDetector
 
-detector = GlowTargetDetector()                    # 复用实例，不要逐帧新建
+detector = GlowTargetDetector()  # 复用实例，不要逐帧新建
 roi = self.box_of_screen(0.4724, 0.4426, 0.5365, 0.5611)
 
-result = detector.analyze(frame, roi)              # 含残差 / 半径 / 厚度 / 未命中原因
-box = detector.find(frame, roi)                    # 命中的帧坐标 Box，可直接 click()
+result = detector.analyze(frame, roi)  # 含残差 / 半径 / 厚度 / 未命中原因
+box = detector.find(frame, roi)  # 命中的帧坐标 Box，可直接 click()
 ```
 
 两个容易踩的点：
@@ -1074,7 +1216,7 @@ python tools/task_i18n_helper.py scan --task src/tasks/onetime/daily_task.py
 
 ```bash
 # 重新生成 src/data/lang/_lang_typed.py 类型桩
-python tools/gen_lang_stubs.py
+uv run --locked python tools/gen_lang_stubs.py
 
 # 补全 assets/lang/*.json 缺失语言（--dry-run 可预览）
 python scripts/lang_fill_missing.py

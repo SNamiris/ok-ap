@@ -38,8 +38,9 @@ def install_screenshot_sidecar_patch():
             sidecar = sidecar_path_of(path)
             try:
                 boxes = serialize_boxes(snapshot, x_offset, y_offset)
-                sidecar.write_text(json.dumps(build_sidecar(path.name, boxes), ensure_ascii=False, indent=2),
-                                   encoding="utf-8")
+                sidecar.write_text(
+                    json.dumps(build_sidecar(path.name, boxes), ensure_ascii=False, indent=2), encoding="utf-8"
+                )
             except (OSError, TypeError, ValueError, AttributeError) as exc:
                 logger.warning(f"write box sidecar failed: {sidecar} ({exc})")
         return filename

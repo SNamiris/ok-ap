@@ -52,8 +52,7 @@ def _background():
     return np.full((FRAME_HEIGHT, FRAME_WIDTH, 3), BACKGROUND_BGR, dtype=np.uint8)
 
 
-def _arc(frame, color, center=ARC_CENTER, radius=ARC_RADIUS, width=5,
-         start=ARC_START, end=ARC_END):
+def _arc(frame, color, center=ARC_CENTER, radius=ARC_RADIUS, width=5, start=ARC_START, end=ARC_END):
     """画一段圆弧（可射击标识的样子）。"""
     cv2.ellipse(frame, center, (radius, radius), 0, start, end, color, thickness=width)
 
@@ -286,8 +285,10 @@ class TestGlowTargetDetector(unittest.TestCase):
         """拟合本身要准：给一段已知圆弧，还原出的圆心半径得对得上。"""
         pts = np.array(
             [
-                [ARC_CENTER[0] + ARC_RADIUS * math.cos(math.radians(a)),
-                 ARC_CENTER[1] + ARC_RADIUS * math.sin(math.radians(a))]
+                [
+                    ARC_CENTER[0] + ARC_RADIUS * math.cos(math.radians(a)),
+                    ARC_CENTER[1] + ARC_RADIUS * math.sin(math.radians(a)),
+                ]
                 for a in range(-60, 61, 5)
             ],
             dtype=np.float32,

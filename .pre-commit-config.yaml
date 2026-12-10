@@ -10,23 +10,30 @@
 #
 # 跳过本次：git commit --no-verify，或 SKIP=ruff git commit -m "..."
 #
-# 只对本次暂存的文件生效，不扫全仓库 —— 仓库现有 47 处 ANN401 违规、
-# 223 处 Markdown 违规、约 14 条 ty 诊断，全量拦会挡住所有提交。
+# 只对本次暂存的文件生效，不扫全仓库。
+# 全仓库的 ruff check / ANN401 / ty 现已清零，但保留「只查改动文件」而非全量扫描，
+# 避免一次无关的格式化改动就要求全仓库先清账。
 
 repos:
-  # ruff：与 CI 的 pr-test.yml 一致
+  # ruff：与 CI 的 pr-lint.yml、pr-test.yml 一致。
+  # rev 必须与 uv.lock 锁定的 ruff 版本相同（当前 0.16.7），
+  # 否则两个版本的格式化器对行尾 pragma 注释（# type: ignore、# noqa）的行宽计算不同，
+  # pre-commit 改写后的文件会被 CI 的 ruff format --check 判为未格式化。
+  # 升级 uv.lock 里的 ruff 时必须同步改这里的 rev。
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.16.7
     hooks:
       - id: ruff
         args: [--fix]
+      # 格式化：与 CI 的 ruff format --check 门禁对应，避免本地过、CI 挂。
+      - id: ruff-format
       # 函数参数不允许标注 Any。写具体类型，或在该行加 # noqa: ANN401 并说明原因。
       - id: ruff
         alias: ruff-ann401
         name: ruff (ANN401 禁 Any)
         args: [--select, ANN401]
 
-  # ty：阻断（pr-test.yml 里是 continue-on-error，仅提示）。
+  # ty：阻断，与 pr-lint.yml、pr-test.yml 一致。
   # ty 没有「禁止 Any」的规则，Any 在 ty 里是合法类型，禁 Any 靠上面的 ANN401。
   - repo: local
     hooks:

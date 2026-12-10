@@ -57,18 +57,30 @@ BOTTLE_PARTS = {
     ),
 }
 BOTTLE_MSGIDS = [
-    ["item_fbottle_glass_grass_1", "item_fbottle_glass_grass_2", "item_fbottle_glass_water", "item_fbottle_glass_xiranite"],
-    ["item_fbottle_glassenr_grass_1", "item_fbottle_glassenr_grass_2", "item_fbottle_glassenr_water", "item_fbottle_glassenr_xiranite"],
+    [
+        "item_fbottle_glass_grass_1",
+        "item_fbottle_glass_grass_2",
+        "item_fbottle_glass_water",
+        "item_fbottle_glass_xiranite",
+    ],
+    [
+        "item_fbottle_glassenr_grass_1",
+        "item_fbottle_glassenr_grass_2",
+        "item_fbottle_glassenr_water",
+        "item_fbottle_glassenr_xiranite",
+    ],
     ["item_fbottle_iron_grass_1", "item_fbottle_iron_grass_2", "item_fbottle_iron_water", "item_fbottle_iron_xiranite"],
-    ["item_fbottle_ironenr_grass_1", "item_fbottle_ironenr_grass_2", "item_fbottle_ironenr_water", "item_fbottle_ironenr_xiranite"],
+    [
+        "item_fbottle_ironenr_grass_1",
+        "item_fbottle_ironenr_grass_2",
+        "item_fbottle_ironenr_water",
+        "item_fbottle_ironenr_xiranite",
+    ],
 ]
 
 
 def load_catalogs() -> dict[str, polib.POFile]:
-    return {
-        path.parents[1].name: polib.pofile(str(path))
-        for path in I18N_ROOT.glob("*/LC_MESSAGES/ok.po")
-    }
+    return {path.parents[1].name: polib.pofile(str(path)) for path in I18N_ROOT.glob("*/LC_MESSAGES/ok.po")}
 
 
 def placeholders(text: str) -> set[str]:
@@ -85,11 +97,7 @@ def translation_candidates(
         if not entry.msgid or not HAN_RE.search(entry.msgid):
             continue
         english_text = english.get(entry.msgid, "")
-        copied_english = bool(
-            english_text
-            and entry.msgstr == english_text
-            and entry.msgstr != entry.msgid
-        )
+        copied_english = bool(english_text and entry.msgstr == english_text and entry.msgstr != entry.msgid)
         untranslated_source = locale != "ja_JP" and entry.msgstr == entry.msgid
         if copied_english or untranslated_source:
             candidates.append(entry)
@@ -181,10 +189,7 @@ def main() -> None:
 
     catalogs = load_catalogs()
     english = {entry.msgid: entry.msgstr for entry in catalogs["en_US"]}
-    candidates = {
-        locale: translation_candidates(locale, catalogs[locale], english)
-        for locale in TARGETS
-    }
+    candidates = {locale: translation_candidates(locale, catalogs[locale], english) for locale in TARGETS}
     print("translation candidates:", {locale: len(entries) for locale, entries in candidates.items()})
     if not args.apply:
         return
@@ -193,8 +198,7 @@ def main() -> None:
     if not args.local_only:
         with ThreadPoolExecutor(max_workers=len(TARGETS)) as executor:
             futures = {
-                executor.submit(translate_entries, locale, entries): locale
-                for locale, entries in candidates.items()
+                executor.submit(translate_entries, locale, entries): locale for locale, entries in candidates.items()
             }
             for future in as_completed(futures):
                 locale = futures[future]

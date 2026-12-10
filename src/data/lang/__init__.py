@@ -248,11 +248,7 @@ def build_matcher(node: object) -> LangValue:
 def _locale_from_obj(obj: object) -> str | None:
     """从执行器/对象中提取 locale 字符串，提取失败时返回 None。"""
     executor = getattr(obj, "executor", None)
-    locale_obj = (
-        getattr(executor, "locale", None)
-        if executor is not None
-        else getattr(obj, "locale", None)
-    )
+    locale_obj = getattr(executor, "locale", None) if executor is not None else getattr(obj, "locale", None)
     if locale_obj is None:
         return None
     if isinstance(locale_obj, Enum):

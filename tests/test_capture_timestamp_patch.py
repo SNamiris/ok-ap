@@ -41,6 +41,7 @@ class TestCaptureTimestampPatch(unittest.TestCase):
         )
         self.patches.enter_context(patch.object(WindowsGraphicsCaptureMethod, "frame_timestamp", None, create=True))
         self.method = _FakeWgcMethod.__new__(_FakeWgcMethod)
+        self.method._hwnd_window = None
         self.method.get_frame_lock = threading.RLock()
         self.method.exit_event = threading.Event()
         self.method.source = SimpleNamespace(SystemRelativeTime=1234567890, pixels=self.pixels)

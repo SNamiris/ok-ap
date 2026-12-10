@@ -33,7 +33,7 @@ def draw_button(frame, rect, face, ink, glyphs):
 class TestClaimShop(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.14 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
         cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
 
     def setUp(self):
@@ -42,12 +42,14 @@ class TestClaimShop(unittest.TestCase):
 
     def listing(self, icon_x=None, marker_x=None):
         frame = self.empty.copy()
-        for feature, x, y in ((FeatureList.shop_limited_tab_icon, icon_x, 131),
-                              (FeatureList.shop_click_2_check, marker_x, 166)):
+        for feature, x, y in (
+            (FeatureList.shop_limited_tab_icon, icon_x, 131),
+            (FeatureList.shop_click_2_check, marker_x, 166),
+        ):
             if x is not None:
                 patch = self.templates.get_feature_by_name(frame, feature).mat
                 height, width = patch.shape[:2]
-                frame[y:y + height, x:x + width] = patch[:, :, :3]
+                frame[y : y + height, x : x + width] = patch[:, :, :3]
         return frame
 
     def replay(self, scenes, click_results=None, after_escape=None):
@@ -92,11 +94,17 @@ class TestClaimShop(unittest.TestCase):
                 draw_button(listing, CARD, YELLOW, BROWN, glyphs)
                 draw_button(listing, CONFIRM, YELLOW, BROWN, glyphs)
                 draw_button(detail, CONFIRM, YELLOW, BROWN, glyphs)
-                task = self.replay([
-                    (SHOP, listing), (SHOP, listing), (SHOP, listing),
-                    (set(), detail), (set(), detail),
-                    ({FeatureList.claim_popup}, self.empty), (SHOP, self.shop),
-                ])
+                task = self.replay(
+                    [
+                        (SHOP, listing),
+                        (SHOP, listing),
+                        (SHOP, listing),
+                        (set(), detail),
+                        (set(), detail),
+                        ({FeatureList.claim_popup}, self.empty),
+                        (SHOP, self.shop),
+                    ]
+                )
                 self.assertEqual(task.click.call_count, 3)
                 card, confirm, reward = (call.args[0] for call in task.click.call_args_list)
                 for button, (left, top, right, bottom) in ((card, CARD), (confirm, CONFIRM)):
@@ -121,11 +129,13 @@ class TestClaimShop(unittest.TestCase):
     def test_late_reward_after_loading_is_closed_without_escape(self):
         scenes = self.free_claim_scenes()
         scenes.extend([({"loading"}, self.empty)] * 48)  # 加载 12 秒
-        scenes.extend([
-            ({FeatureList.claim_popup}, self.empty),
-            (set(), self.empty),  # 关闭动画
-            (SHOP, self.shop),
-        ])
+        scenes.extend(
+            [
+                ({FeatureList.claim_popup}, self.empty),
+                (set(), self.empty),  # 关闭动画
+                (SHOP, self.shop),
+            ]
+        )
         task = self.replay(scenes)
         self.assertEqual(task.click.call_count, 3)
         self.assertEqual(task.click.call_args.args[0].center(), task.safe_box.center())
@@ -139,7 +149,7 @@ class TestClaimShop(unittest.TestCase):
         for face, ink, glyphs in (
             ((49, 47, 47), (212, 243, 255), 4),  # 黑底金价、金边
             ((49, 49, 49), (100, 119, 130), 4),  # 灰色锁定
-            ((49, 47, 47), BROWN, 6),             # 字色和字形都符合，底色不符
+            ((49, 47, 47), BROWN, 6),  # 字色和字形都符合，底色不符
             (YELLOW, BROWN, 0),
         ):
             with self.subTest(face=face, ink=ink):

@@ -43,8 +43,9 @@ def _current(key, item):
 
 
 def _previous(state, item):
-    return next((i for i in reversed(range(len(item["history"])))
-                 if not store.revoked(state, item["history"][i])), None)
+    return next(
+        (i for i in reversed(range(len(item["history"]))) if not store.revoked(state, item["history"][i])), None
+    )
 
 
 def _row(state, key, item):
@@ -52,11 +53,20 @@ def _row(state, key, item):
     digest = _current(key, item)
     revoked = store.revoked(state, item)
     return {
-        "id": key, "origin": item.get("origin"), "work_id": item["work_id"], "version_id": item["version_id"],
+        "id": key,
+        "origin": item.get("origin"),
+        "work_id": item["work_id"],
+        "version_id": item["version_id"],
         "type": item["type"],
-        "version": item["manifest"]["version"], "name": item["manifest"]["name"], "manifest": item["manifest"],
-        "directory": path.name, "path": path, "sha256": item["sha256"], "modified": digest != item["digest"],
-        "trusted": bool(digest and digest == item.get("trusted_digest") and not revoked), "revoked": revoked,
+        "version": item["manifest"]["version"],
+        "name": item["manifest"]["name"],
+        "manifest": item["manifest"],
+        "directory": path.name,
+        "path": path,
+        "sha256": item["sha256"],
+        "modified": digest != item["digest"],
+        "trusted": bool(digest and digest == item.get("trusted_digest") and not revoked),
+        "revoked": revoked,
         "can_rollback": _previous(state, item) is not None,
     }
 
@@ -94,8 +104,12 @@ def _release_ids(release, details, size):
         return None, None
     # The network client verifies Ed25519. Bind the signed fields to the actual ZIP here too.
     manifest = details["manifest"]
-    expected = {"sha256": details["sha256"], "file_size": size, "type": manifest["type"],
-                "version": manifest["version"]}
+    expected = {
+        "sha256": details["sha256"],
+        "file_size": size,
+        "type": manifest["type"],
+        "version": manifest["version"],
+    }
     if any(release.get(key) != value for key, value in expected.items()):
         raise ValueError("Release does not match the package")
     ids = release.get("work_id"), release.get("version_id")
@@ -118,13 +132,27 @@ def install(data: bytes, release: dict | None = None, *, preserve=False) -> dict
     kind = manifest["type"]
     work_id, version_id = _release_ids(release, details, len(data))
     origin = release.get("origin") if release else None
-    item = {"origin": origin, "work_id": work_id, "version_id": version_id, "manifest": manifest, "type": kind,
-            "digest": store.digest(files), "sha256": details["sha256"], "history": []}
+    item = {
+        "origin": origin,
+        "work_id": work_id,
+        "version_id": version_id,
+        "manifest": manifest,
+        "type": kind,
+        "digest": store.digest(files),
+        "sha256": details["sha256"],
+        "history": [],
+    }
     with store.locked_state() as state:
         if store.revoked(state, item):
             raise store.error(store.REVOKED)
-        key = next((key for key, old in state["items"].items()
-                    if work_id is not None and old["work_id"] == work_id and old.get("origin") == origin), None)
+        key = next(
+            (
+                key
+                for key, old in state["items"].items()
+                if work_id is not None and old["work_id"] == work_id and old.get("origin") == origin
+            ),
+            None,
+        )
         expected = None
         if key is None:
             key = str(uuid4())
@@ -180,8 +208,11 @@ def uninstall(key: str, *, preserve=False) -> None:
 
 
 def _online_versions(state, origin):
-    return {(v["work_id"], v["version_id"]): v["sha256"] for v in _versions(state)
-            if v["work_id"] is not None and v.get("origin") == origin}
+    return {
+        (v["work_id"], v["version_id"]): v["sha256"]
+        for v in _versions(state)
+        if v["work_id"] is not None and v.get("origin") == origin
+    }
 
 
 def tracked_versions(origin: str | None = None) -> list[dict]:

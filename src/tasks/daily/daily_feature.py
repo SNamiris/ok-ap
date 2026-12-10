@@ -65,9 +65,7 @@ class DailyFeature:
         impl.current_account_id = getattr(self.host, "current_account_id", "")
         impl.current_user = getattr(self.host, "current_user", "")
         impl._account_override_provider = (
-            self.host._account_override_for
-            if hasattr(self.host, "_account_override_for")
-            else None
+            self.host._account_override_for if hasattr(self.host, "_account_override_for") else None
         )
         try:
             return getattr(impl, self.run_method)()

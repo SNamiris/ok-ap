@@ -101,9 +101,9 @@ from src.data.feature_list import FeatureList
 
 # A ≠ C：看到宝箱图标 → 点击 → 等解锁界面出现
 ok = self.wait_action_result(
-    condition=TemplateDetector(FeatureList.treasure_icon),   # A
-    action=lambda hit: self.click(hit.box),                  # Action
-    expect=TemplateDetector(FeatureList.unlock_ui),          # C
+    condition=TemplateDetector(FeatureList.treasure_icon),  # A
+    action=lambda hit: self.click(hit.box),  # Action
+    expect=TemplateDetector(FeatureList.unlock_ui),  # C
     time_out=5,
     expect_time_out=1.5,
     max_attempts=2,
@@ -129,11 +129,11 @@ if not ok:
 ```python
 @dataclass
 class Hit:
-    box: Box              # 可直接 click() 的目标框（唯一必需字段）
+    box: Box  # 可直接 click() 的目标框（唯一必需字段）
     confidence: float = 1.0
-    source: str = ""      # 识别源标识，见 SOURCE_* 常量
-    text: str = ""        # OCR 命中文本；非 OCR 源为空串
-    raw: object = None    # 原始结果对象，见下
+    source: str = ""  # 识别源标识，见 SOURCE_* 常量
+    text: str = ""  # OCR 命中文本；非 OCR 源为空串
+    raw: object = None  # 原始结果对象，见下
     metrics: dict = field(default_factory=dict)
 ```
 
@@ -151,7 +151,7 @@ class Hit:
 
 ```python
 hit = TemplateDetector(FeatureList.main_ui).detect(frame)
-if hit:                       # None 才是未命中
+if hit:  # None 才是未命中
     self.click(hit.box)
 ```
 
@@ -163,18 +163,18 @@ if hit:                       # None 才是未命中
 
 ```python
 TemplateDetector(
-    feature,                    # 必填。FeatureList 成员或字符串
-    box=None,                   # 搜索区域。None 时沿用 coco 标注位置 ±variance
+    feature,  # 必填。FeatureList 成员或字符串
+    box=None,  # 搜索区域。None 时沿用 coco 标注位置 ±variance
     horizontal_variance=0.0,
     vertical_variance=0.0,
-    threshold=0,                # 匹配阈值；0 = 框架默认
-    target_height=0,            # 目标缩放高度；0 = 不缩放
-    mask_function=None,         # 掩膜函数，如 make_hsv_isolator(...)
+    threshold=0,  # 匹配阈值；0 = 框架默认
+    target_height=0,  # 目标缩放高度；0 = 不缩放
+    mask_function=None,  # 掩膜函数，如 make_hsv_isolator(...)
     use_gray_scale=False,
     canny_lower=0,
     canny_higher=0,
-    name=None,                  # 判据名；缺省用特征名
-    use_find_one=False,         # True 走 find_one，False 走 find_feature
+    name=None,  # 判据名；缺省用特征名
+    use_find_one=False,  # True 走 find_one，False 走 find_feature
 )
 ```
 
@@ -198,12 +198,12 @@ TemplateDetector(
 
 ```python
 YoloDetector(
-    name,                       # 必填。目标名或名称列表
-    box=None,                   # 裁剪区域；同时作为 pick="center" 的中心基准
-    conf=0.7,                   # 置信度阈值
-    model_key=None,             # 指定模型键；None 时由框架按首个 name 解析
-    pick=PICK_MAX_CONF,         # 多候选选择策略
-    task_name=None,             # 判据名；缺省由 name 推导（多个用 _ 连接）
+    name,  # 必填。目标名或名称列表
+    box=None,  # 裁剪区域；同时作为 pick="center" 的中心基准
+    conf=0.7,  # 置信度阈值
+    model_key=None,  # 指定模型键；None 时由框架按首个 name 解析
+    pick=PICK_MAX_CONF,  # 多候选选择策略
+    task_name=None,  # 判据名；缺省由 name 推导（多个用 _ 连接）
 )
 ```
 
@@ -225,14 +225,17 @@ YoloDetector(
 
 ```python
 OcrDetector(
-    match,                      # 必填。文本 / 列表 / 正则 / 正则列表
-    box=None,                   # 识别区域；与 x/y/to_x/to_y 二选一
-    x=0, y=0, to_x=1, to_y=1,   # 相对区域坐标
-    threshold=0,                # OCR 置信度；0 = 框架默认
-    lib="default",              # OCR 引擎名
-    target_height=0,            # 识别前缩放高度
-    pick=PICK_FIRST,            # 多候选选择策略
-    name=None,                  # 判据名；缺省用 match 的可读形式
+    match,  # 必填。文本 / 列表 / 正则 / 正则列表
+    box=None,  # 识别区域；与 x/y/to_x/to_y 二选一
+    x=0,
+    y=0,
+    to_x=1,
+    to_y=1,  # 相对区域坐标
+    threshold=0,  # OCR 置信度；0 = 框架默认
+    lib="default",  # OCR 引擎名
+    target_height=0,  # 识别前缩放高度
+    pick=PICK_FIRST,  # 多候选选择策略
+    name=None,  # 判据名；缺省用 match 的可读形式
 )
 ```
 
@@ -246,14 +249,14 @@ OcrDetector(
 
 ```python
 OcrDetector("确认", box=self.box_of_screen(0.55, 0.58, 0.68, 0.66))
-OcrDetector("确认", x=0.55, y=0.58, to_x=0.68, to_y=0.66)     # 等价
+OcrDetector("确认", x=0.55, y=0.58, to_x=0.68, to_y=0.66)  # 等价
 ```
 
 命中时 `Hit.text` 带出识别到的文字：
 
 ```python
 hit = OcrDetector("确认", box=area).detect(frame)
-self.log_info(f"识别到「{hit.text}」")     # hit.raw 是整个 list[Box]
+self.log_info(f"识别到「{hit.text}」")  # hit.raw 是整个 list[Box]
 ```
 
 ⚠️ **`ocr()` 内部自带调试框**（`emit_draw_box("ocr"+name, ...)`），
@@ -265,11 +268,11 @@ self.log_info(f"识别到「{hit.text}」")     # hit.raw 是整个 list[Box]
 
 ```python
 ButtonDetectorAdapter(
-    box,                        # 必填。按钮区域，必须贴合按钮
-    thresholds=None,            # ButtonThresholds 完整阈值
-    text_hsv=None,              # 文字颜色区间
-    backdrop_hsv=None,          # 底色区间；传入即默认开启底色校验
-    require_backdrop=None,      # 显式指定是否校验底色
+    box,  # 必填。按钮区域，必须贴合按钮
+    thresholds=None,  # ButtonThresholds 完整阈值
+    text_hsv=None,  # 文字颜色区间
+    backdrop_hsv=None,  # 底色区间；传入即默认开启底色校验
+    require_backdrop=None,  # 显式指定是否校验底色
     name="button",
 )
 ```
@@ -284,8 +287,8 @@ ButtonDetectorAdapter(
 
 ```python
 PredicateDetector(
-    predicate,                  # 必填。frame -> Box | Hit | bool | None
-    box=None,                   # predicate 只返回布尔时，用它提供点击目标
+    predicate,  # 必填。frame -> Box | Hit | bool | None
+    box=None,  # predicate 只返回布尔时，用它提供点击目标
     name="predicate",
     source=SOURCE_PREDICATE,
 )
@@ -323,12 +326,15 @@ PredicateDetector(
 **`MultiBoxDetector` 可混用不同识别源**，按列表顺序回退，第一个命中即返回：
 
 ```python
-MultiBoxDetector([
-    TemplateDetector(FeatureList.treasure_icon),                # 先试模板
-    YoloDetector("chest", box=roi, conf=0.7),                    # 再试 YOLO
-    OcrDetector("开启", box=text_area),                          # 最后试 OCR
-    BlindPointDetector(900, 540),                                # 都搜不到时盲点一次
-], name="entry")
+MultiBoxDetector(
+    [
+        TemplateDetector(FeatureList.treasure_icon),  # 先试模板
+        YoloDetector("chest", box=roi, conf=0.7),  # 再试 YOLO
+        OcrDetector("开启", box=text_area),  # 最后试 OCR
+        BlindPointDetector(900, 540),  # 都搜不到时盲点一次
+    ],
+    name="entry",
+)
 ```
 
 ⚠️ **`InvertedDetector` 必须显式给 `box`**——点击目标无法从取反判据推出。
@@ -447,10 +453,16 @@ action(hit: Hit | None) -> bool | None  # 或 action() -> bool | None
 repeat_action(hit: Hit) -> None         # 或 repeat_action() -> None
 ```
 
-因为返回值不用，多语句回调写成 lambda 时用元组技巧：
+例如，识别到确认按钮后，回调先记录文字，再点击目标。
+`wait_action_result` 会忽略回调返回的元组。
 
 ```python
-action=lambda hit: (self.log_info(f"点击「{hit.text}」"), self.click(hit.box)),
+from src.core.detector import OcrDetector
+
+self.wait_action_result(
+    condition=OcrDetector(self.lang.example.confirm_button),
+    action=lambda hit: (self.log_info(f"点击「{hit.text}」"), self.click(hit.box)),
+)
 ```
 
 复杂逻辑建议定义独立方法，可读性更好：
@@ -505,7 +517,7 @@ gone = self.wait_expectation(
 self.wait_action_result(
     condition=TemplateDetector(FeatureList.skip_dialog),
     action=lambda hit: self.click(hit.box),
-    expect=None,                 # 点完即成功
+    expect=None,  # 点完即成功
     time_out=3,
 )
 ```
@@ -519,7 +531,7 @@ self.wait_action_result(
     expect=TemplateDetector(FeatureList.unlock_ui),
     time_out=5,
     expect_time_out=1.5,
-    max_attempts=2,              # 第一次没开成再点一次
+    max_attempts=2,  # 第一次没开成再点一次
 )
 ```
 
@@ -532,10 +544,10 @@ self.wait_action_result(
     action=lambda hit: self.click(hit.box),
     expect=InvertedDetector(
         TemplateDetector(FeatureList.confirm_button, box=box),
-        box=box,                 # 取反必须给 box
+        box=box,  # 取反必须给 box
     ),
     time_out=5,
-    expect_settle_time=0.3,      # 消失要稳定一点
+    expect_settle_time=0.3,  # 消失要稳定一点
 )
 ```
 
@@ -556,11 +568,11 @@ self.wait_action_result(
 progress = TemplateDetector(FeatureList.progress_bar, box=bar_box)
 
 self.wait_action_result(
-    condition=progress,                                      # A：进度条出现
-    action=lambda hit: self.click(hit.box, down_time=0.5),   # 开始长按
-    expect=InvertedDetector(progress, box=bar_box),          # C：进度条消失 = 完成
-    while_condition=progress,                                # B：进度条还在
-    repeat_action=lambda hit: self.send_key("space"),        # 附加动作
+    condition=progress,  # A：进度条出现
+    action=lambda hit: self.click(hit.box, down_time=0.5),  # 开始长按
+    expect=InvertedDetector(progress, box=bar_box),  # C：进度条消失 = 完成
+    while_condition=progress,  # B：进度条还在
+    repeat_action=lambda hit: self.send_key("space"),  # 附加动作
     repeat_interval=0.3,
     max_repeat=20,
     time_out=60,
@@ -570,20 +582,22 @@ self.wait_action_result(
 ### 7.6 多区域 / 多识别源回退
 
 ```python
-MultiBoxDetector([
-    TemplateDetector(FeatureList.entry_a),
-    TemplateDetector(FeatureList.entry_b, box=region_b),
-    OcrDetector("进入", box=text_area),
-])
+MultiBoxDetector(
+    [
+        TemplateDetector(FeatureList.entry_a),
+        TemplateDetector(FeatureList.entry_b, box=region_b),
+        OcrDetector("进入", box=text_area),
+    ]
+)
 ```
 
 ### 7.7 条件与预期用不同识别源
 
 ```python
 self.wait_action_result(
-    condition=OcrDetector("可领取", box=button_area),      # A：OCR 判断按钮文字
+    condition=OcrDetector("可领取", box=button_area),  # A：OCR 判断按钮文字
     action=lambda hit: self.click(hit.box),
-    expect=TemplateDetector(FeatureList.reward_icon),      # C：模板判断奖励图标
+    expect=TemplateDetector(FeatureList.reward_icon),  # C：模板判断奖励图标
     time_out=5,
 )
 ```

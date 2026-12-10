@@ -10,12 +10,13 @@
   - pattern 节点 -> re.Pattern[str]   （运行时是 re.Pattern，值显示在 docstring）
 
 用法:
-    python tools/gen_lang_stubs.py
+    uv run --locked python tools/gen_lang_stubs.py
 
 生成的 src/data/lang/_lang_typed.py 由本脚本自动维护，请勿手改。
 本脚本也会幂等地把 src/data/lang/__init__.py 里 LangAccessor 改为继承
 _LangAccessorTyped（仅类型提示，不改变运行时行为）。
 """
+
 from __future__ import annotations
 
 import json
@@ -67,12 +68,7 @@ def _is_valid_attr(name: str) -> bool:
 
 def _doc(s: str) -> str:
     """转义 docstring 文本，避免破坏三引号。"""
-    return (
-        s.replace("\\", "\\\\")
-        .replace('"""', '\\"\\"\\"')
-        .replace("\r", " ")
-        .replace("\n", " ")
-    )
+    return s.replace("\\", "\\\\").replace('"""', '\\"\\"\\"').replace("\r", " ").replace("\n", " ")
 
 
 def build_module_class(module_name: str, data: dict) -> tuple[str, int]:
@@ -96,8 +92,7 @@ def build_module_class(module_name: str, data: dict) -> tuple[str, int]:
         lines.append("")
         lines.append(f"    {key}: {ann}")
         lines.append(f'    """{_doc(value)}"""')
-    lines.append("")
-    return "\n".join(lines) + "\n", skipped
+    return "\n".join(lines), skipped
 
 
 def main() -> int:
@@ -123,8 +118,6 @@ def main() -> int:
         return 1
 
     parts = [
-        "# -*- coding: utf-8 -*-",
-        "# ruff: noqa: RUF002",
         '"""由 tools/gen_lang_stubs.py 自动生成，请勿手改。',
         "",
         "为 self.lang.<模块>.<key> 提供静态类型提示：",
@@ -134,33 +127,33 @@ def main() -> int:
         "string 节点 -> str（运行时按当前 UI 语言取值，docstring 显示基准值）；",
         "pattern 节点 -> re.Pattern[str]（docstring 显示文本）。",
         '"""',
+        "",
         "import re",
         "from typing import TYPE_CHECKING",
         "",
         "if TYPE_CHECKING:",
         "    from . import LangModule as _LangModuleBase",
+        "",
         "    _LangModuleBaseT = _LangModuleBase",
         "else:",
         "    _LangModuleBaseT = object",
-        "",
     ]
 
     for module_name, data in modules:
         block, skipped = build_module_class(module_name, data)
-        parts.append(block)
-        parts.append("")
+        parts.extend(["", "", block])
         if skipped:
             failed = True
 
-    parts.append("")
-    parts.append("class _LangAccessorTyped:")
+    parts.extend(["", "", "class _LangAccessorTyped:"])
     parts.append('    """self.lang 的类型化声明（仅类型提示，运行时由 __getattr__ 动态加载）"""')
+    parts.append("")
     for module_name, _ in modules:
         cls = pascal_case(module_name) + "Module"
         parts.append(f"    {module_name}: {cls}")
     parts.append("")
 
-    TYPED_OUT.write_text("\n".join(parts), encoding="utf-8")
+    TYPED_OUT.write_text("\n".join(parts), encoding="utf-8", newline="\n")
     print(f"[ok] 已生成 {TYPED_OUT.relative_to(REPO_ROOT)}（{len(modules)} 个模块）")
 
     # 幂等更新 __init__.py：LangAccessor 继承 _LangAccessorTyped
@@ -190,7 +183,7 @@ def main() -> int:
             print("[warn] 未在 __init__.py 中找到 class LangAccessor，请手动修改")
             failed = True
     if changed:
-        INIT_FILE.write_text(init_text, encoding="utf-8")
+        INIT_FILE.write_text(init_text, encoding="utf-8", newline="\n")
         print(f"[ok] 已更新 {INIT_FILE.relative_to(REPO_ROOT)}（LangAccessor 继承类型化基类）")
     else:
         print(f"[ok] {INIT_FILE.relative_to(REPO_ROOT)} 无需更新")

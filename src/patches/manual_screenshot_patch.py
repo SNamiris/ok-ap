@@ -1,4 +1,4 @@
-"""ok-script 3.0.14 的手动截图入口。保留框架的保存格式、截图处理器和完成通知。"""
+"""ok-script 3.0.23 的手动截图入口。保留框架的保存格式、截图处理器和完成通知。"""
 
 from collections.abc import Callable
 from functools import partial
@@ -36,9 +36,15 @@ def _capture_diagnostic(processor=None):
         if og.ok is None:
             return None
         shots = og.ok.screenshot
-        return shots.generate_screen_shot(frame, shots.ui_dict, shots.screenshot_folder,
-                                          screenshot_file_stem(type(method).__name__), True, None,
-                                          processor=processor)
+        return shots.generate_screen_shot(
+            frame,
+            shots.ui_dict,
+            shots.screenshot_folder,
+            screenshot_file_stem(type(method).__name__),
+            True,
+            None,
+            processor=processor,
+        )
     except Exception as exc:
         diagnostics.logger.error("capture failed", exc)
         alert_error(str(exc))
@@ -54,8 +60,9 @@ def _capture_template():
     folder = TemplateTab.ensure_template_folder()
     path = Path(folder) / f"{TemplateTab.get_next_image_name(folder)}.png"
     if not cv2.imwrite(str(path), frame):
-        raise RuntimeError(QCoreApplication.translate("TemplateTab", "Could not write screenshot to {path}")
-                           .format(path=path))
+        raise RuntimeError(
+            QCoreApplication.translate("TemplateTab", "Could not write screenshot to {path}").format(path=path)
+        )
     return str(path)
 
 

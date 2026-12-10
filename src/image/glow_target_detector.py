@@ -370,10 +370,7 @@ class GlowTargetDetector:
         t = self.thresholds
         own = candidate["mask"].astype(np.uint8)
 
-        counts = {
-            color: int(cv2.countNonZero(cv2.bitwise_and(mask, own)))
-            for color, mask in masks.items()
-        }
+        counts = {color: int(cv2.countNonZero(cv2.bitwise_and(mask, own))) for color, mask in masks.items()}
         color = max(counts, key=lambda item: counts[item])
         color_ratio = counts[color] / max(1, int(candidate["area"]))
 

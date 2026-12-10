@@ -25,8 +25,13 @@ def _slot_crop(frame: np.ndarray, index: int, left: int, top: int, size: int) ->
 
 
 def valid_frame(frame: np.ndarray | None) -> TypeGuard[np.ndarray]:
-    return (isinstance(frame, np.ndarray) and frame.ndim == 3 and frame.shape[2] in (3, 4)
-            and frame.dtype == np.uint8 and min(frame.shape[:2]) >= 90)
+    return (
+        isinstance(frame, np.ndarray)
+        and frame.ndim == 3
+        and frame.shape[2] in (3, 4)
+        and frame.dtype == np.uint8
+        and min(frame.shape[:2]) >= 90
+    )
 
 
 def read_team_hud(frame: np.ndarray | None) -> tuple[float, ...]:

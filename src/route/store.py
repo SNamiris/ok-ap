@@ -4,9 +4,11 @@ import base64
 import json
 import math
 import os
+import re
+import shutil
 from dataclasses import dataclass, field, replace
 from itertools import chain
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from tempfile import NamedTemporaryFile
 from threading import RLock
 from uuid import uuid4
@@ -20,6 +22,7 @@ from src.workshop import store as workshop
 POINT_RADIUS = 14.0
 ROUTE_VERSION = 3
 MAX_CYCLE_TIME_MS = 2_147_483_647
+SUBROUTES_DIR = "subroutes"
 DEFAULT_META = Path(__file__).with_name("default_meta.py")
 
 
@@ -35,21 +38,43 @@ def _type_id(value):
     return value
 
 
+def _subroute_id(value):
+    if (
+        not isinstance(value, str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", value)
+        or PureWindowsPath(value).is_reserved()
+    ):
+        raise ValueError(f"Invalid subroute id: {value!r}")
+    return value
+
+
+def _subroute_name(value):
+    if not isinstance(value, str):
+        raise ValueError("Invalid subroute name")
+    return value.strip()
+
+
 class DisconnectedSegment(ValueError):
     """A replacement would leave the following segment out of reach."""
 
 
 def _xz(values):
-    if (not isinstance(values, (list, tuple)) or len(values) != 2
-            or not all(type(v) in (int, float) and math.isfinite(v) for v in values)):
+    if (
+        not isinstance(values, (list, tuple))
+        or len(values) != 2
+        or not all(type(v) in (int, float) and math.isfinite(v) for v in values)
+    ):
         raise ValueError("Invalid world coordinates")
     return float(values[0]), float(values[1])
 
 
 def _origin(area, waypoint, values):
     origin = _xz(values)
-    if (waypoint.spawn_xz is None or waypoint.target_scene_id != area.scene_id
-            or math.dist(origin, waypoint.spawn_xz) > POINT_RADIUS):
+    if (
+        waypoint.spawn_xz is None
+        or waypoint.target_scene_id != area.scene_id
+        or math.dist(origin, waypoint.spawn_xz) > POINT_RADIUS
+    ):
         raise ValueError("Invalid route origin")
     return origin
 
@@ -71,8 +96,11 @@ class RoutePose:
         if self.flying and not self.scene:
             raise ValueError("Missing flight observation")
         if self.lift_seconds is not None and (
-                not self.flying or not self.lift or type(self.lift_seconds) not in (int, float)
-                or not 0 <= self.lift_seconds <= 4):
+            not self.flying
+            or not self.lift
+            or type(self.lift_seconds) not in (int, float)
+            or not 0 <= self.lift_seconds <= 4
+        ):
             raise ValueError("Invalid flight input duration")
 
     def dump(self):
@@ -84,8 +112,7 @@ class RoutePose:
 
     @classmethod
     def load(cls, row):
-        if (not isinstance(row, list) or len(row) not in (5, 6)
-                or (len(row) == 6 and type(row[5]) not in (int, float))):
+        if not isinstance(row, list) or len(row) not in (5, 6) or (len(row) == 6 and type(row[5]) not in (int, float)):
             raise ValueError("Expected five fields and an optional lift duration in route observation")
         xz, flying, jump, scene, lift, *duration = row
         if not isinstance(scene, str):
@@ -109,19 +136,15 @@ def _read_header(stream):
 
 
 @dataclass(frozen=True)
-class Route:
+class SubRoute:
     directory: Path
+    id: str
     name: str
     area_id: int
     waypoint_id: int
     origin: tuple[float, float]
-    type_id: str
     points: tuple[RoutePoint, ...] = ()
     options: dict = field(default_factory=dict)
-
-    @property
-    def meta_file(self) -> Path:
-        return self.directory / ROUTE_META_NAME
 
     def start(self, index):
         return self.points[index - 1].xz if index else self.origin
@@ -141,10 +164,125 @@ class Route:
         with (self.directory / f"{index + 1:04}.jsonl").open(encoding="utf-8") as stream:
             start, end = _read_header(stream)
             path = tuple(RoutePose.load(json.loads(line)) for line in stream)
-        if (len(path) < 2 or path[0].xz != start or path[-1].xz != end.xz
-                or end != self.points[index] or not self.can_start(index, start)):
+        if (
+            len(path) < 2
+            or path[0].xz != start
+            or path[-1].xz != end.xz
+            or end != self.points[index]
+            or not self.can_start(index, start)
+        ):
             raise ValueError(f"Invalid route segment {index + 1}")
         return path
+
+    def manifest_entry(self) -> dict:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "area": self.area_id,
+            "waypoint": self.waypoint_id,
+            "origin": self.origin,
+            "options": self.options,
+        }
+
+
+@dataclass(frozen=True)
+class Route:
+    directory: Path
+    name: str
+    area_id: int
+    waypoint_id: int
+    origin: tuple[float, float]
+    type_id: str
+    points: tuple[RoutePoint, ...] = ()
+    options: dict = field(default_factory=dict)
+    _subroutes: tuple[SubRoute, ...] | None = field(default=None, repr=False)
+
+    def __post_init__(self):
+        if self._subroutes is not None:
+            if not self._subroutes:
+                raise ValueError("Route needs at least one subroute")
+            first = self._subroutes[0]
+            object.__setattr__(self, "area_id", first.area_id)
+            object.__setattr__(self, "waypoint_id", first.waypoint_id)
+            object.__setattr__(self, "origin", first.origin)
+            object.__setattr__(self, "points", tuple(p for sub in self._subroutes for p in sub.points))
+
+    @classmethod
+    def of(cls, directory, name, type_id, subroutes, options=None):
+        subs = tuple(subroutes)
+        if not subs:
+            raise ValueError("Route needs at least one subroute")
+        first = subs[0]
+        return cls(
+            directory,
+            name,
+            first.area_id,
+            first.waypoint_id,
+            first.origin,
+            type_id,
+            (),
+            {} if options is None else options,
+            _subroutes=subs,
+        )
+
+    @property
+    def is_multi(self) -> bool:
+        return self._subroutes is not None
+
+    @property
+    def subroutes(self) -> tuple[SubRoute, ...]:
+        if self._subroutes is not None:
+            return self._subroutes
+        return (SubRoute(self.directory, "", "", self.area_id, self.waypoint_id, self.origin, self.points, {}),)
+
+    @property
+    def runnable(self) -> bool:
+        return bool(self.subroutes) and all(sub.points for sub in self.subroutes)
+
+    @property
+    def areas(self) -> tuple[int, ...]:
+        return tuple(dict.fromkeys(sub.area_id for sub in self.subroutes))
+
+    @property
+    def meta_file(self) -> Path:
+        return self.directory / ROUTE_META_NAME
+
+    def subroute_of(self, index: int) -> tuple[int, int]:
+        if index < 0:
+            raise IndexError(index)
+        offset = 0
+        for sub_index, sub in enumerate(self.subroutes):
+            if index < offset + len(sub.points):
+                return sub_index, index - offset
+            offset += len(sub.points)
+        raise IndexError(index)
+
+    def subroute_offset(self, subroute: int) -> int:
+        if not 0 <= subroute < len(self.subroutes):
+            raise IndexError(subroute)
+        return sum(len(sub.points) for sub in self.subroutes[:subroute])
+
+    def start(self, index, *, subroute: int | None = None):
+        if subroute is not None:
+            return self.subroutes[subroute].start(index)
+        if len(self.subroutes) == 1:
+            return self.subroutes[0].start(index)
+        sub_index, local_index = self.subroute_of(index)
+        return self.subroutes[sub_index].start(local_index)
+
+    def can_start(self, index, position, *, subroute: int | None = None):
+        if subroute is not None:
+            return self.subroutes[subroute].can_start(index, position)
+        if len(self.subroutes) == 1:
+            return self.subroutes[0].can_start(index, position)
+        sub_index, local_index = self.subroute_of(index)
+        return self.subroutes[sub_index].can_start(local_index, position)
+
+    def segment(self, index, *, subroute: int | None = None) -> tuple[RoutePose, ...]:
+        if subroute is not None:
+            return self.subroutes[subroute].segment(index)
+        sub_index, local_index = self.subroute_of(index)
+        return self.subroutes[sub_index].segment(local_index)
 
 
 def _write_lines(file, records):
@@ -161,9 +299,9 @@ def _write_lines(file, records):
             tmp.unlink(missing_ok=True)
 
 
-def _read_plans():
+def _read_plans(path):
     try:
-        plans = json.loads(ROUTE_PLANS_FILE.read_text(encoding="utf-8"))
+        plans = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
     if not isinstance(plans, dict) or any(not name.strip() or name != name.strip() for name in plans):
@@ -171,8 +309,8 @@ def _read_plans():
     return plans
 
 
-def route_plan_names():
-    return sorted(_read_plans(), key=str.casefold)
+def route_plan_names(*, path=None):
+    return sorted(_read_plans(path or ROUTE_PLANS_FILE), key=str.casefold)
 
 
 def _valid_route_key(key):
@@ -190,29 +328,34 @@ def _validate_plan(plan):
         raise ValueError("Invalid minimum route cycle time")
 
 
-def load_route_plan(name):
-    plan = _read_plans()[name]
+def load_route_plan(name, *, path=None, include_cycle_time=False):
+    plan = _read_plans(path or ROUTE_PLANS_FILE)[name]
     _validate_plan(plan)
-    return plan["queue"], plan["repeat"], plan.get("min_cycle_ms", 0)
+    if include_cycle_time:
+        return plan["queue"], plan["repeat"], plan.get("min_cycle_ms", 0)
+    return plan["queue"], plan["repeat"]
 
 
-def save_route_plan(name, queue, repeat, *, min_cycle_ms=0, overwrite=False):
+def save_route_plan(name, queue, repeat, *, overwrite=False, path=None, min_cycle_ms=None):
     """Return False when replacing an existing plan needs confirmation."""
     name = name.strip()
     if not name:
         raise ValueError("Missing route plan name")
-    plan = {"queue": queue, "repeat": repeat, "min_cycle_ms": min_cycle_ms}
+    plan = {"queue": queue, "repeat": repeat}
+    if min_cycle_ms is not None:
+        plan["min_cycle_ms"] = min_cycle_ms
     _validate_plan(plan)
-    ROUTE_PLANS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    lock = QLockFile(str(ROUTE_PLANS_FILE) + ".lock")
+    path = path or ROUTE_PLANS_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock = QLockFile(str(path) + ".lock")
     if not lock.tryLock(0):
         raise OSError(str(lock.error()))
     try:
-        plans = _read_plans()
+        plans = _read_plans(path)
         if name in plans and not overwrite:
             return False
         plans[name] = plan
-        _write_lines(ROUTE_PLANS_FILE, [plans])
+        _write_lines(path, [plans])
         return True
     finally:
         lock.unlock()
@@ -230,6 +373,54 @@ def _ensure_meta(folder):
             stream.write(contents)
     except FileExistsError:
         pass
+
+
+def _read_segment_headers(folder: Path, area, waypoint, origin):
+    points = []
+    if not folder.exists():
+        return origin, ()
+    if folder.is_symlink() or folder.is_junction() or not folder.is_dir():
+        raise ValueError(f"Invalid route segment directory: {folder}")
+    files = sorted(folder.glob("*.jsonl"), key=lambda p: int(p.stem))
+    for i, file in enumerate(files, 1):
+        if file.name != f"{i:04}.jsonl":
+            raise ValueError(f"Missing route segment {i}")
+        with file.open(encoding="utf-8") as stream:
+            start, end = _read_header(stream)
+        if i == 1:
+            origin = _origin(area, waypoint, start)
+        points.append(end)
+    return origin, tuple(points)
+
+
+def _next_subroute_id(folder: Path, used: set[str]) -> str:
+    existing = set(used)
+    root = folder / SUBROUTES_DIR
+    if root.is_dir():
+        existing.update(child.name.casefold() for child in root.iterdir())
+    numeric = [int(name) for name in existing if name.isdigit()]
+    candidate = max(numeric, default=0) + 1
+    while f"{candidate:04}".casefold() in existing:
+        candidate += 1
+    return f"{candidate:04}"
+
+
+def _copy_segments(src_dir: Path, dst_dir: Path, count: int) -> None:
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    for i in range(1, count + 1):
+        name = f"{i:04}.jsonl"
+        data = (src_dir / name).read_bytes()
+        workshop.atomic_write(dst_dir / name, data)
+
+
+def _multi_manifest(route: Route, entries: list[dict], *, name: str | None = None) -> dict:
+    return {
+        "version": ROUTE_VERSION,
+        "type": route.type_id,
+        "name": route.name if name is None else name,
+        "options": route.options,
+        "subroutes": entries,
+    }
 
 
 class RouteStore:
@@ -253,9 +444,20 @@ class RouteStore:
             folder.mkdir()
             try:
                 _ensure_meta(folder)
-                _write_lines(folder / "route.json", [{"version": ROUTE_VERSION, "type": type_id, "name": name.strip(),
-                                                      "area": area.id, "waypoint": waypoint.id,
-                                                      "origin": origin, "options": options}])
+                _write_lines(
+                    folder / "route.json",
+                    [
+                        {
+                            "version": ROUTE_VERSION,
+                            "type": type_id,
+                            "name": name.strip(),
+                            "area": area.id,
+                            "waypoint": waypoint.id,
+                            "origin": origin,
+                            "options": options,
+                        }
+                    ],
+                )
             except BaseException:
                 (folder / ROUTE_META_NAME).unlink(missing_ok=True)
                 folder.rmdir()
@@ -278,28 +480,61 @@ class RouteStore:
             version = data.get("version") if isinstance(data, dict) else None
             if type(version) is not int or version != ROUTE_VERSION:
                 raise ValueError(f"Unsupported route version {version!r} in {key}, expected {ROUTE_VERSION}")
-            if (data.keys() != {"version", "type", "name", "area", "waypoint", "origin", "options"}
-                    or not isinstance(data["name"], str) or not data["name"].strip()
-                    or type(data["area"]) is not int or type(data["waypoint"]) is not int):
+            if not isinstance(data.get("name"), str) or not data["name"].strip():
                 raise ValueError(f"Invalid route manifest in {key}")
-            type_id = _type_id(data["type"])
-            options = _options(data["options"])
+            type_id = _type_id(data.get("type"))
+            options = _options(data.get("options"))
+            if "subroutes" in data:
+                if data.keys() != {"version", "type", "name", "options", "subroutes"}:
+                    raise ValueError(f"Invalid route manifest in {key}")
+                raw_subs = data["subroutes"]
+                if not isinstance(raw_subs, list) or not raw_subs:
+                    raise ValueError(f"Invalid route subroutes in {key}")
+                if any(folder.glob("*.jsonl")):
+                    raise ValueError(f"Unexpected root segments in multi-subroute route {key}")
+                subs_root = folder / SUBROUTES_DIR
+                if subs_root.is_symlink() or subs_root.is_junction():
+                    raise ValueError(f"Invalid subroutes directory in {key}")
+                seen_ids = set()
+                subs = []
+                allowed = {"id", "name", "area", "waypoint", "origin", "options"}
+                required = {"id", "area", "waypoint", "origin"}
+                for entry in raw_subs:
+                    if (
+                        not isinstance(entry, dict)
+                        or not required <= set(entry) <= allowed
+                        or type(entry["area"]) is not int
+                        or type(entry["waypoint"]) is not int
+                    ):
+                        raise ValueError(f"Invalid subroute manifest in {key}")
+                    sub_id = _subroute_id(entry["id"])
+                    if sub_id.casefold() in seen_ids:
+                        raise ValueError(f"Duplicate subroute id {sub_id!r} in {key}")
+                    seen_ids.add(sub_id.casefold())
+                    sub_name = _subroute_name(entry.get("name", ""))
+                    sub_options = _options(entry.get("options", {}))
+                    area = map_catalog()[entry["area"]]
+                    waypoint = area.waypoint(entry["waypoint"])
+                    origin = _origin(area, waypoint, entry["origin"])
+                    sub_dir = subs_root / sub_id
+                    origin, points = _read_segment_headers(sub_dir, area, waypoint, origin)
+                    subs.append(SubRoute(sub_dir, sub_id, sub_name, area.id, waypoint.id, origin, points, sub_options))
+                _ensure_meta(folder)
+                return Route.of(folder, data["name"], type_id, subs, options)
+
+            if (
+                data.keys() != {"version", "type", "name", "area", "waypoint", "origin", "options"}
+                or type(data["area"]) is not int
+                or type(data["waypoint"]) is not int
+            ):
+                raise ValueError(f"Invalid route manifest in {key}")
             area = map_catalog()[data["area"]]
             waypoint = area.waypoint(data["waypoint"])
             origin = _origin(area, waypoint, data["origin"])
             # Read only headers in the editor. Playback validates observations and continuity.
-            points = []
-            files = sorted(folder.glob("*.jsonl"), key=lambda p: int(p.stem))
-            for i, file in enumerate(files, 1):
-                if file.name != f"{i:04}.jsonl":
-                    raise ValueError(f"Missing route segment {i}")
-                with file.open(encoding="utf-8") as stream:
-                    start, end = _read_header(stream)
-                if i == 1:
-                    origin = _origin(area, waypoint, start)
-                points.append(end)
+            origin, points = _read_segment_headers(folder, area, waypoint, origin)
             _ensure_meta(folder)
-            return Route(folder, data["name"], area.id, waypoint.id, origin, type_id, tuple(points), options)
+            return Route(folder, data["name"], area.id, waypoint.id, origin, type_id, points, options)
 
     def folders(self):
         with self._lock:
@@ -320,6 +555,219 @@ class RouteStore:
             _write_lines(manifest, [data])
             return replace(current, type_id=type_id)
 
+    def rename(self, route: Route, name: str) -> Route:
+        name = name.strip()
+        if not name:
+            raise ValueError("Missing route name")
+        with workshop.editing(route.directory), self._lock:
+            current = self.load(route.directory.name)
+            if current != route:
+                raise ValueError("Route changed while editing")
+            if current.name == name:
+                return current
+            manifest = current.directory / "route.json"
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data["name"] = name
+            _write_lines(manifest, [data])
+            return replace(current, name=name)
+
+    def _prepare_multi(self, current: Route) -> tuple[list[dict], list[Path], list[Path]]:
+        """Return (manifest entries, created dirs to clean on error, root jsonls to remove after commit)."""
+        if current.is_multi:
+            return [sub.manifest_entry() for sub in current.subroutes], [], []
+        first = current.subroutes[0]
+        first_id = _next_subroute_id(current.directory, set())
+        first_dir = current.directory / SUBROUTES_DIR / first_id
+        _copy_segments(current.directory, first_dir, len(first.points))
+        entry = {
+            "id": first_id,
+            "name": first.name,
+            "area": first.area_id,
+            "waypoint": first.waypoint_id,
+            "origin": first.origin,
+            "options": first.options,
+        }
+        old_files = [current.directory / f"{i:04}.jsonl" for i in range(1, len(first.points) + 1)]
+        return [entry], [first_dir], old_files
+
+    def add_subroute(self, route: Route, area, waypoint, origin, *, name: str = "", options=None) -> Route:
+        name = _subroute_name(name)
+        options = _options({} if options is None else options)
+        origin = _origin(area, waypoint, origin)
+        with workshop.editing(route.directory), self._lock:
+            current = self.load(route.directory.name)
+            if current != route:
+                raise ValueError("Route changed while editing")
+            created: list[Path] = []
+            try:
+                entries, created, old_files = self._prepare_multi(current)
+                used = {entry["id"].casefold() for entry in entries}
+                new_id = _next_subroute_id(current.directory, used)
+                new_dir = current.directory / SUBROUTES_DIR / new_id
+                new_dir.mkdir(parents=True, exist_ok=True)
+                created.append(new_dir)
+                entries.append(
+                    {
+                        "id": new_id,
+                        "name": name,
+                        "area": area.id,
+                        "waypoint": waypoint.id,
+                        "origin": origin,
+                        "options": options,
+                    }
+                )
+                _write_lines(current.directory / "route.json", [_multi_manifest(current, entries)])
+            except BaseException:
+                for path in reversed(created):
+                    shutil.rmtree(path, ignore_errors=True)
+                raise
+            for old in old_files:
+                old.unlink(missing_ok=True)
+            return self.load(current.directory.name)
+
+    def _validated_subroutes(self, source_keys):
+        if not source_keys:
+            raise ValueError("Select at least one route")
+        collected = []
+        for key in source_keys:
+            source = self.load(key)
+            if not source.runnable:
+                raise ValueError(f"Route {source.name!r} has an empty subroute")
+            for sub in source.subroutes:
+                for i in range(len(sub.points)):
+                    sub.segment(i)
+                collected.append((sub, sub.name or source.name, {**source.options, **sub.options}))
+        return collected
+
+    def import_subroutes(self, route: Route, source_keys) -> Route:
+        with workshop.editing(route.directory), self._lock:
+            current = self.load(route.directory.name)
+            if current != route:
+                raise ValueError("Route changed while editing")
+            collected = self._validated_subroutes(source_keys)
+            created: list[Path] = []
+            try:
+                entries, created, old_files = self._prepare_multi(current)
+                used = {entry["id"].casefold() for entry in entries}
+                for sub, sub_name, sub_options in collected:
+                    new_id = _next_subroute_id(current.directory, used)
+                    used.add(new_id.casefold())
+                    new_dir = current.directory / SUBROUTES_DIR / new_id
+                    _copy_segments(sub.directory, new_dir, len(sub.points))
+                    created.append(new_dir)
+                    entries.append(
+                        {
+                            "id": new_id,
+                            "name": sub_name,
+                            "area": sub.area_id,
+                            "waypoint": sub.waypoint_id,
+                            "origin": sub.origin,
+                            "options": sub_options,
+                        }
+                    )
+                _write_lines(current.directory / "route.json", [_multi_manifest(current, entries)])
+            except BaseException:
+                for path in reversed(created):
+                    shutil.rmtree(path, ignore_errors=True)
+                raise
+            for old in old_files:
+                old.unlink(missing_ok=True)
+            return self.load(current.directory.name)
+
+    def merge(self, name: str, source_keys, *, type_id: str, options=None) -> Route:
+        name = name.strip()
+        if not name:
+            raise ValueError("Missing route name")
+        type_id = _type_id(type_id)
+        options = _options({} if options is None else options)
+        with self._lock:
+            collected = self._validated_subroutes(source_keys)
+            key = str(uuid4())
+            folder = self.directory / key
+            self.directory.mkdir(parents=True, exist_ok=True)
+            folder.mkdir()
+            try:
+                _ensure_meta(folder)
+                entries = []
+                for index, (sub, sub_name, sub_options) in enumerate(collected, 1):
+                    sub_id = f"{index:04}"
+                    _copy_segments(sub.directory, folder / SUBROUTES_DIR / sub_id, len(sub.points))
+                    entries.append(
+                        {
+                            "id": sub_id,
+                            "name": sub_name,
+                            "area": sub.area_id,
+                            "waypoint": sub.waypoint_id,
+                            "origin": sub.origin,
+                            "options": sub_options,
+                        }
+                    )
+                _write_lines(
+                    folder / "route.json",
+                    [
+                        {
+                            "version": ROUTE_VERSION,
+                            "type": type_id,
+                            "name": name,
+                            "options": options,
+                            "subroutes": entries,
+                        }
+                    ],
+                )
+            except BaseException:
+                shutil.rmtree(folder, ignore_errors=True)
+                raise
+            return self.load(key)
+
+    def rename_subroute(self, route: Route, subroute: int, name: str) -> Route:
+        name = _subroute_name(name)
+        with workshop.editing(route.directory), self._lock:
+            current = self.load(route.directory.name)
+            if current != route or not 0 <= subroute < len(current.subroutes):
+                raise ValueError("Route changed while editing")
+            if current.subroutes[subroute].name == name:
+                return current
+            created: list[Path] = []
+            try:
+                entries, created, old_files = self._prepare_multi(current)
+                entries[subroute]["name"] = name
+                _write_lines(current.directory / "route.json", [_multi_manifest(current, entries)])
+            except BaseException:
+                for path in reversed(created):
+                    shutil.rmtree(path, ignore_errors=True)
+                raise
+            for old in old_files:
+                old.unlink(missing_ok=True)
+            return self.load(current.directory.name)
+
+    def reorder_subroutes(self, route: Route, order) -> Route:
+        order = list(order)
+        with workshop.editing(route.directory), self._lock:
+            current = self.load(route.directory.name)
+            if current != route:
+                raise ValueError("Route changed while editing")
+            if sorted(order) != list(range(len(current.subroutes))):
+                raise ValueError("Invalid subroute order")
+            if order == list(range(len(current.subroutes))):
+                return current
+            entries = [current.subroutes[i].manifest_entry() for i in order]
+            _write_lines(current.directory / "route.json", [_multi_manifest(current, entries)])
+            return self.load(current.directory.name)
+
+    def remove_subroute(self, route: Route, subroute: int) -> Route:
+        with workshop.editing(route.directory), self._lock:
+            current = self.load(route.directory.name)
+            if current != route or not 0 <= subroute < len(current.subroutes):
+                raise ValueError("Route changed while editing")
+            if len(current.subroutes) <= 1:
+                raise ValueError("Cannot remove the only subroute")
+            removed = current.subroutes[subroute]
+            entries = [sub.manifest_entry() for i, sub in enumerate(current.subroutes) if i != subroute]
+            _write_lines(current.directory / "route.json", [_multi_manifest(current, entries)])
+            if removed.id:
+                shutil.rmtree(removed.directory, ignore_errors=True)
+            return self.load(current.directory.name)
+
     def delete(self, key):
         with self._lock:
             root = self.directory.resolve(strict=True)
@@ -333,28 +781,38 @@ class RouteStore:
             if not directory.moveToTrash():
                 raise OSError(directory.errorString())
 
-    def save_segment(self, route, index, path, *, options=None):
+    def save_segment(self, route, index, path, *, options=None, subroute: int = 0):
         with workshop.editing(route.directory), self._lock:
             current = self.load(route.directory.name)
-            if current != route or not 0 <= index <= len(current.points):
+            if current != route or not 0 <= subroute < len(current.subroutes):
+                raise ValueError("Route changed during recording")
+            sub = current.subroutes[subroute]
+            if not 0 <= index <= len(sub.points):
                 raise ValueError("Route changed during recording")
             if len(path) < 2:
                 raise ValueError("Missing route observations")
             start, end = _xz(path[0].xz), _xz(path[-1].xz)
-            if not current.can_start(index, start):
+            if not sub.can_start(index, start):
                 raise ValueError("Recording does not connect to the route origin")
-            if index + 1 < len(current.points):
-                with (current.directory / f"{index + 2:04}.jsonl").open(encoding="utf-8") as stream:
+            if index + 1 < len(sub.points):
+                with (sub.directory / f"{index + 2:04}.jsonl").open(encoding="utf-8") as stream:
                     following, _ = _read_header(stream)
                 if math.dist(end, following) > POINT_RADIUS:
                     raise DisconnectedSegment("Recording does not connect to the next segment")
             if options is None:
-                options = current.points[index].options if index < len(current.points) else {}
+                options = sub.points[index].options if index < len(sub.points) else {}
             point = RoutePoint(end, _options(options))
-            _write_lines(current.directory / f"{index + 1:04}.jsonl",
-                         chain([{"start": start, "end": end, "options": options}], (p.dump() for p in path)))
-            points = (*current.points[:index], point, *current.points[index + 1:])
-            return replace(current, origin=start if index == 0 else current.origin, points=points)
+            sub.directory.mkdir(parents=True, exist_ok=True)
+            _write_lines(
+                sub.directory / f"{index + 1:04}.jsonl",
+                chain([{"start": start, "end": end, "options": options}], (p.dump() for p in path)),
+            )
+            points = (*sub.points[:index], point, *sub.points[index + 1 :])
+            if not current.is_multi:
+                return replace(current, origin=start if index == 0 else current.origin, points=points)
+            updated_sub = replace(sub, origin=start if index == 0 else sub.origin, points=points)
+            subroutes = (*current.subroutes[:subroute], updated_sub, *current.subroutes[subroute + 1 :])
+            return Route.of(current.directory, current.name, current.type_id, subroutes, current.options)
 
 
 route_store = RouteStore()

@@ -43,10 +43,12 @@ class CombatTab(CustomTab):
         settings = QVBoxLayout()
         settings.setSpacing(8)
         settings.addLayout(header)
-        settings.addWidget(Label(self.tr("自动战斗、委托每日和刷闪共用此方案，切换后从下一场战斗生效。"),
-                                 "secondary", word_wrap=True))
-        settings.addWidget(Label(self.tr("查看所选方案和入战时会执行其 meta.py，请只选择可信方案。"),
-                                 "secondary", word_wrap=True))
+        settings.addWidget(
+            Label(self.tr("自动战斗、委托每日和刷闪共用此方案，切换后从下一场战斗生效。"), "secondary", word_wrap=True)
+        )
+        settings.addWidget(
+            Label(self.tr("查看所选方案和入战时会执行其 meta.py，请只选择可信方案。"), "secondary", word_wrap=True)
+        )
         self.addLayout(settings)
         self.error = Label(word_wrap=True)
         self.error.setTextFormat(Qt.TextFormat.PlainText)
@@ -58,8 +60,7 @@ class CombatTab(CustomTab):
         self.characters = QVBoxLayout()
         self.characters.setSpacing(8)
         requirements.addLayout(self.characters)
-        self.warning = Label(self.tr("缺少可用的头像模板。请在「角色管理」中截图并绑定对应角色。"),
-                             word_wrap=True)
+        self.warning = Label(self.tr("缺少可用的头像模板。请在「角色管理」中截图并绑定对应角色。"), word_wrap=True)
         self.warning.hide()
         requirements.addWidget(self.warning)
         self.addLayout(requirements)
@@ -84,7 +85,7 @@ class CombatTab(CustomTab):
         try:
             registry.COMBAT_DIR.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
-            self._error(f'{self.tr("无法打开方案目录。")} {exc}')
+            self._error(f"{self.tr('无法打开方案目录。')} {exc}")
             return
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(registry.COMBAT_DIR.resolve()))):
             self._error(self.tr("无法打开方案目录。"))
@@ -165,11 +166,13 @@ class CombatTab(CustomTab):
             for index, image in enumerate(images):
                 preview = Label()
                 preview.setFixedSize(48, 48)
-                preview.setPixmap(portrait_pixmap(image).scaled(
-                    preview.size(),
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation,
-                ))
+                preview.setPixmap(
+                    portrait_pixmap(image).scaled(
+                        preview.size(),
+                        Qt.AspectRatioMode.KeepAspectRatio,
+                        Qt.TransformationMode.SmoothTransformation,
+                    )
+                )
                 previews.addWidget(preview, index // 4, index % 4)
             row.addLayout(previews)
             status = self.tr("已绑定头像模板")

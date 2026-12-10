@@ -47,7 +47,7 @@ class InstalledDialog(WorkshopDialog):
         self.row = row
         self.uid = row["id"]
         self.status.setText(page.local_status(row))
-        self.body.addWidget(plain(f'{row["name"]}   {row["version"]}', "subtitle"))
+        self.body.addWidget(plain(f"{row['name']}   {row['version']}", "subtitle"))
         self.body.addWidget(plain(str(row["path"]), "secondary"))
         actions = QHBoxLayout()
         actions.addWidget(button(self.tr("打开目录"), self._folder))
@@ -61,8 +61,13 @@ class InstalledDialog(WorkshopDialog):
             latest = page.updates.get(row["work_id"])
             self.body.addWidget(button(self.tr("作品详情"), self._online))
             if page.has_update(row):
-                self.body.addWidget(button(self.tr("更新") + "  " + latest["version"],
-                                           lambda: page.download(row["work_id"], latest["id"], self), primary=True))
+                self.body.addWidget(
+                    button(
+                        self.tr("更新") + "  " + latest["version"],
+                        lambda: page.download(row["work_id"], latest["id"], self),
+                        primary=True,
+                    )
+                )
         self.body.addStretch()
         actions = QHBoxLayout()
         if row["can_rollback"]:
@@ -73,7 +78,7 @@ class InstalledDialog(WorkshopDialog):
         self.body.addLayout(actions)
 
     def _online(self):
-        self.jobs.run(lambda: self.client.get(f'/works/{self.row["work_id"]}'), self._details)
+        self.jobs.run(lambda: self.client.get(f"/works/{self.row['work_id']}"), self._details)
 
     def _details(self, work):
         self.accept()
@@ -83,7 +88,9 @@ class InstalledDialog(WorkshopDialog):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(self.row["path"]).resolve())))
 
     def _inspect(self):
-        self.jobs.run(lambda: installer.inspect_installed(self.uid), lambda info: SourceDialog(self.page, info).open_over(self))
+        self.jobs.run(
+            lambda: installer.inspect_installed(self.uid), lambda info: SourceDialog(self.page, info).open_over(self)
+        )
 
     def _review(self):
         def show(info):
@@ -133,8 +140,11 @@ class WorkshopTab(CustomTab):
         self.page_number = 1
         self.jobs = Jobs(self, self.error)
         self.status_names = {
-            "pending": self.tr("待审核"), "published": self.tr("已发布"), "rejected": self.tr("未通过"),
-            "revoked": self.tr("已撤销"), "disabled": self.tr("已下架"),
+            "pending": self.tr("待审核"),
+            "published": self.tr("已发布"),
+            "rejected": self.tr("未通过"),
+            "revoked": self.tr("已撤销"),
+            "disabled": self.tr("已下架"),
         }
         self.notice = plain("", "secondary")
         self.notice.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -155,17 +165,25 @@ class WorkshopTab(CustomTab):
         self.addLayout(header)
         filters = QHBoxLayout()
         self.scope = ComboBox()
-        for key, label in (("all", self.tr("浏览作品")), ("installed", self.tr("已安装")),
-                           ("mine", self.tr("我的投稿")), ("favorites", self.tr("我的收藏")),
-                           ("subscriptions", self.tr("我的订阅"))):
+        for key, label in (
+            ("all", self.tr("浏览作品")),
+            ("installed", self.tr("已安装")),
+            ("mine", self.tr("我的投稿")),
+            ("favorites", self.tr("我的收藏")),
+            ("subscriptions", self.tr("我的订阅")),
+        ):
             self.scope.addItem(label, key)
         self.kind = ComboBox()
         self.kind.addItem(self.tr("全部类型"), "")
-        for key in ("route", "combat"):
+        for key in ("route", "patrol", "combat"):
             self.kind.addItem(self.kind_name(key), key)
         self.sort = ComboBox()
-        for key, label in (("updated", self.tr("最近更新")), ("downloads", self.tr("下载最多")),
-                           ("likes", self.tr("点赞最多")), ("rating", self.tr("评分最高"))):
+        for key, label in (
+            ("updated", self.tr("最近更新")),
+            ("downloads", self.tr("下载最多")),
+            ("likes", self.tr("点赞最多")),
+            ("rating", self.tr("评分最高")),
+        ):
             self.sort.addItem(label, key)
         for selector in (self.scope, self.kind, self.sort):
             selector.currentIndexChanged.connect(self._reset)
@@ -216,6 +234,8 @@ class WorkshopTab(CustomTab):
         self.verticalScrollBar().rangeChanged.connect(self._schedule_covers)
 
     def kind_name(self, kind):
+        if kind == "patrol":
+            return self.tr("巡游")
         return self.tr("路线") if kind == "route" else self.tr("战斗方案")
 
     def showEvent(self, event):
@@ -259,12 +279,15 @@ class WorkshopTab(CustomTab):
 
     def set_user(self, user):
         self.user = user if user and user.get("login") else None
-        self.login.setText(self.tr("退出登录") + "  @" + self.user["login"] if self.user else self.tr("使用 GitHub 登录"))
+        self.login.setText(
+            self.tr("退出登录") + "  @" + self.user["login"] if self.user else self.tr("使用 GitHub 登录")
+        )
 
     def _login(self):
         if not self.user:
             LoginDialog(self).open()
         elif confirm(self, self.tr("退出登录"), "@" + self.user["login"]):
+
             def clear(error=None):
                 self.set_user(None)
                 self.show_scope("all")
@@ -348,8 +371,13 @@ class WorkshopTab(CustomTab):
         page_num = self.page_number
         page_limit = self.page_size
         params = {
-            "scope": self.scope.currentData(), "type": kind_filter, "sort": self.sort.currentData(),
-            "q": query_text, "tag": tag_text, "page": page_num, "limit": page_limit,
+            "scope": self.scope.currentData(),
+            "type": kind_filter,
+            "sort": self.sort.currentData(),
+            "q": query_text,
+            "tag": tag_text,
+            "page": page_num,
+            "limit": page_limit,
         }
         client = self.client
 
@@ -359,13 +387,18 @@ class WorkshopTab(CustomTab):
                     return {"items": [], "total": 0, "viewer": None}
                 return client.catalog(**{k: v for k, v in params.items() if v})
             query = query_text.casefold()
-            rows = [row for row in installer.installed()
-                    if (not kind_filter or kind_filter == row["type"])
-                    and (not tag_text or tag_text in row["manifest"].get("tags", []))
-                    and query in " ".join((row["name"], row["directory"], f'AP-{row["work_id"]}',
-                                           *row["manifest"].get("tags", []))).casefold()]
+            rows = [
+                row
+                for row in installer.installed()
+                if (not kind_filter or kind_filter == row["type"])
+                and (not tag_text or tag_text in row["manifest"].get("tags", []))
+                and query
+                in " ".join(
+                    (row["name"], row["directory"], f"AP-{row['work_id']}", *row["manifest"].get("tags", []))
+                ).casefold()
+            ]
             start = (page_num - 1) * page_limit
-            return {"items": rows[start:start + page_limit], "total": len(rows)}
+            return {"items": rows[start : start + page_limit], "total": len(rows)}
 
         def render(result):
             if self.generation != generation:
@@ -392,9 +425,16 @@ class WorkshopTab(CustomTab):
 
     def has_update(self, row):
         latest = self.updates.get(row["work_id"])
-        if self.client is None or row["origin"] != self.client.origin or not latest or latest["id"] == row["version_id"]:
+        if (
+            self.client is None
+            or row["origin"] != self.client.origin
+            or not latest
+            or latest["id"] == row["version_id"]
+        ):
             return False
-        return row["revoked"] or tuple(map(int, latest["version"].split("."))) > tuple(map(int, row["version"].split(".")))
+        return row["revoked"] or tuple(map(int, latest["version"].split("."))) > tuple(
+            map(int, row["version"].split("."))
+        )
 
     def local_status(self, row):
         state = self.tr("已信任") if row["trusted"] else self.tr("未信任")
@@ -417,28 +457,36 @@ class WorkshopTab(CustomTab):
             row.addWidget(cover)
             self.pending_covers.append((item["cover_url"], cover))
         text = QVBoxLayout()
-        text.addWidget(plain(f'{item["name"]}   {item["version"]}', "strong"))
+        text.addWidget(plain(f"{item['name']}   {item['version']}", "strong"))
         category = self.kind_name(item["type"])
         if local:
             text.addWidget(plain(category + "  ·  " + self.local_status(item), "secondary"))
-            source = f'{item["origin"]}  ·  AP-{item["work_id"]}' if item["work_id"] else item["directory"]
+            source = f"{item['origin']}  ·  AP-{item['work_id']}" if item["work_id"] else item["directory"]
             text.addWidget(plain(source, "secondary"))
             action = button(self.tr("管理"), lambda: InstalledDialog(self, item).open())
         else:
             status = self.status_names.get(item["status"], item["status"])
-            text.addWidget(plain(f'{category}  ·  @{item["author"]}  ·  AP-{item["id"]}  ·  {status}', "secondary"))
+            text.addWidget(plain(f"{category}  ·  @{item['author']}  ·  AP-{item['id']}  ·  {status}", "secondary"))
             tags = "  ".join("#" + tag for tag in item["tags"])
-            text.addWidget(plain(f'↓ {item["downloads"]}     ♥ {item["likes"]}     ★ {item["rating"] or "–"}'
-                                 f' ({item["ratings"]})     {tags}', "secondary"))
+            text.addWidget(
+                plain(
+                    f"↓ {item['downloads']}     ♥ {item['likes']}     ★ {item['rating'] or '–'}"
+                    f" ({item['ratings']})     {tags}",
+                    "secondary",
+                )
+            )
             action = button(self.tr("作品详情"), lambda: DetailDialog(self, item).open())
         row.addLayout(text, 1)
         row.addWidget(action)
         self.cards.addWidget(card)
 
     def confirm_change(self, parent, title, row, *, remove=False):
-        message = f'{row["name"]}   {row["version"]}\n'
+        message = f"{row['name']}   {row['version']}\n"
         if remove:
-            message += self.tr("将删除本地文件。若正在使用此战斗方案，将恢复内置方案。")
+            if row.get("type") == "combat":
+                message += self.tr("将删除本地文件。若正在使用此战斗方案，将恢复内置方案。")
+            else:
+                message += self.tr("将删除本地文件。")
         else:
             message += self.tr("将替换当前文件。安装后需重新查看源码并信任。")
         if row["modified"]:
@@ -453,7 +501,7 @@ class WorkshopTab(CustomTab):
         def ready(result):
             data, info = result
             manifest = info["manifest"]
-            message = f'{manifest["name"]}   {manifest["version"]}\nSHA-256   {info["sha256"]}\n'
+            message = f"{manifest['name']}   {manifest['version']}\nSHA-256   {info['sha256']}\n"
             if confirm(self, self.tr("导入 ZIP"), message + self.tr("离线包将独立安装，无法同步更新和撤销状态。")):
                 self._install(lambda: installer.install(data), self)
 

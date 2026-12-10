@@ -28,7 +28,10 @@ class TestProfessionActions(unittest.TestCase):
         ):
             with self.subTest(role=role):
                 combat, char = self.make_role(role)
-                with patch.object(char, "cast_skill", return_value=True), patch.object(char, "_combo_attacks", return_value=True):
+                with (
+                    patch.object(char, "cast_skill", return_value=True),
+                    patch.object(char, "_combo_attacks", return_value=True),
+                ):
                     char.perform()
                 self.assertTrue(combat.state.timers.is_active(("team", buff)))
                 self.assertGreaterEqual(char.last_perform_end, 0)
@@ -36,7 +39,10 @@ class TestProfessionActions(unittest.TestCase):
 
     def test_interrupted_break_attempt_does_not_record_completion(self):
         combat, char = self.make_role(RoleBreak)
-        with patch.object(char, "cast_skill", return_value=False), patch.object(char, "_combo_attacks", return_value=False):
+        with (
+            patch.object(char, "cast_skill", return_value=False),
+            patch.object(char, "_combo_attacks", return_value=False),
+        ):
             char.perform()
             self.assertIs(char._role_result, PerformResult.RETRY)
         self.assertLess(char.last_perform_end, 0)

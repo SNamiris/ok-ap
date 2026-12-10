@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 from ok import og
 from ok.device.capture import CAPTURE_BUSY_WAIT
+from ok.device.capture_methods import hwnd_window as ok_hwnd_window
 from ok.device.capture_methods.hwnd_window import HwndWindow
 
 from src.core import game_window
@@ -26,6 +27,7 @@ class TestManualScreenshot(unittest.TestCase):
         self.pixels = np.full((32, 32, 3), 40, np.uint8)
         self.window = HwndWindow.__new__(HwndWindow)
         self.window.hwnd = self.window.top_hwnd = 73
+        self.window.hwnds = []
         self.update_window_size = Mock()
         self.window.do_update_window_size = self.update_window_size
         self.method = Mock()
@@ -33,11 +35,15 @@ class TestManualScreenshot(unittest.TestCase):
         self.device = SimpleNamespace(capture_method=self.method, hwnd_window=self.window, config={})
         self.enterContext(patch.object(game_window.win32gui, "GetForegroundWindow", side_effect=lambda: self.front))
         self.enterContext(patch.object(game_window.win32gui, "IsWindow", side_effect=lambda hwnd: hwnd == 73))
+        self.enterContext(patch.object(game_window.win32gui, "IsWindowVisible", side_effect=lambda hwnd: hwnd == 73))
         self.enterContext(patch.object(game_window.win32gui, "IsIconic", side_effect=lambda _: self.minimized))
         self.enterContext(patch.object(game_window.win32gui, "ShowWindow", side_effect=self.restore))
         self.enterContext(patch.object(game_window.win32gui, "BringWindowToTop"))
-        self.activate = self.enterContext(patch.object(game_window.win32gui, "SetForegroundWindow",
-                                                       side_effect=self.set_foreground))
+        self.enterContext(patch.object(game_window.win32gui, "SetWindowPos"))
+        self.enterContext(patch.object(ok_hwnd_window.win32api, "keybd_event"))
+        self.activate = self.enterContext(
+            patch.object(game_window.win32gui, "SetForegroundWindow", side_effect=self.set_foreground)
+        )
         self.fallback = self.enterContext(patch.object(game_window, "active_and_send_mouse_delta", return_value=False))
 
     def restore(self, hwnd, mode):
@@ -68,9 +74,11 @@ class TestManualScreenshot(unittest.TestCase):
         self.device.config["selected_hwnd"] = 73
         self.fallback.side_effect = lambda *a, **kw: self.restore(73, 9)
         self.update_window_size.side_effect = lambda: setattr(self.window, "hwnd", 73)
-        with (patch.object(self.window, "bring_to_front", return_value=False),
-              patch.object(game_window, "find_game_hwnd", return_value=73) as find,
-              patch.object(game_window.time, "sleep", side_effect=lambda _: self.set_foreground(73))):
+        with (
+            patch.object(self.window, "bring_to_front", return_value=False),
+            patch.object(game_window, "find_game_hwnd", return_value=73) as find,
+            patch.object(game_window.time, "sleep", side_effect=lambda _: self.set_foreground(73)),
+        ):
             self.assertIs(game_window.capture_manual_frame(self.device), self.pixels)
         find.assert_called_once_with({"exe": ["game.exe"], "hwnd_class": "UnityWndClass"}, timeout=0, preferred_hwnd=73)
         self.assertEqual(self.events, ["restore", "foreground", "capture"])
@@ -78,9 +86,11 @@ class TestManualScreenshot(unittest.TestCase):
     def test_focus_fallback_preserves_the_size_of_a_visible_window(self):
         self.minimized = False
         self.fallback.side_effect = active_and_send_mouse_delta
-        with (patch.object(self.window, "bring_to_front", return_value=False),
-              patch.object(game_window.win32gui, "IsWindowVisible", return_value=True),
-              patch.object(game_window.win32gui, "ShowWindow") as show):
+        with (
+            patch.object(self.window, "bring_to_front", return_value=False),
+            patch.object(game_window.win32gui, "IsWindowVisible", return_value=True),
+            patch.object(game_window.win32gui, "ShowWindow") as show,
+        ):
             self.assertIs(game_window.capture_manual_frame(self.device), self.pixels)
         show.assert_called_once_with(73, 5)  # SW_SHOW preserves a maximized game.
 
@@ -89,13 +99,18 @@ class TestManualScreenshot(unittest.TestCase):
             for handle in (12, 73, 99):
                 callback(handle, data)
 
-        with (patch.object(game_window.win32gui, "EnumWindows", side_effect=enumerate_windows),
-              patch.object(game_window.win32gui, "IsWindowVisible", return_value=True),
-              patch.object(game_window.win32gui, "GetClassName", return_value="UnityWndClass"),
-              patch.object(game_window.win32gui, "GetWindowRect", return_value=(0, 0, 1920, 1080)),
-              patch.object(game_window.win32process, "GetWindowThreadProcessId", side_effect=lambda hwnd: (1, hwnd)),
-              patch.object(game_window.psutil, "Process", side_effect=lambda pid: SimpleNamespace(
-                  name=lambda: "other.exe" if pid == 99 else "game.exe"))):
+        with (
+            patch.object(game_window.win32gui, "EnumWindows", side_effect=enumerate_windows),
+            patch.object(game_window.win32gui, "IsWindowVisible", return_value=True),
+            patch.object(game_window.win32gui, "GetClassName", return_value="UnityWndClass"),
+            patch.object(game_window.win32gui, "GetWindowRect", return_value=(0, 0, 1920, 1080)),
+            patch.object(game_window.win32process, "GetWindowThreadProcessId", side_effect=lambda hwnd: (1, hwnd)),
+            patch.object(
+                game_window.psutil,
+                "Process",
+                side_effect=lambda pid: SimpleNamespace(name=lambda: "other.exe" if pid == 99 else "game.exe"),
+            ),
+        ):
             settings = {"exe": "game.exe", "hwnd_class": "UnityWndClass"}
             self.assertEqual(game_window.find_game_hwnd(settings, timeout=0, preferred_hwnd=73), 73)
             self.assertEqual(game_window.find_game_hwnd(settings, timeout=0, preferred_hwnd=99), 12)
@@ -141,9 +156,17 @@ class TestManualScreenshot(unittest.TestCase):
         executor = Mock(paused=False)
         executor.get_all_tasks.return_value = [task]
         processor = Mock(side_effect=lambda frame: frame + 1)
-        self.enterContext(patch.multiple(og, device_manager=self.device, ok=SimpleNamespace(screenshot=shots),
-                                         executor=executor, app=SimpleNamespace(tr=str),
-                                         config={"screenshot_processor": processor}, global_config=None))
+        self.enterContext(
+            patch.multiple(
+                og,
+                device_manager=self.device,
+                ok=SimpleNamespace(screenshot=shots),
+                executor=executor,
+                app=SimpleNamespace(tr=str),
+                config={"screenshot_processor": processor},
+                global_config=None,
+            )
+        )
         ready = threading.Event()
         paths = []
 

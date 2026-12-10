@@ -94,11 +94,23 @@ def migrate_minigame_config() -> None:
     games = {
         "祖赞卡之梯": ("AutoJenga", ("_input_lead_ms", "_fall_time_ms", "_drift_time_ms")),
         "音游": ("AutoRhythm", ("输入延迟 (ms)",)),
-        "宝箱开锁": ("TreasureUnlock", (
-            "_校准稳定帧数", "_校准位置容差", "_校准超时(秒)", "_消失确认时长(秒)",
-            "_消失确认超时(秒)", "_条带存在阈值", "_完成确认时长(秒)", "_点击重试上限",
-            "_钥匙丢失超时(秒)", "_单次运行时长上限(秒)", "_检测间隔(秒)", "画调试框",
-        )),
+        "宝箱开锁": (
+            "TreasureUnlock",
+            (
+                "_校准稳定帧数",
+                "_校准位置容差",
+                "_校准超时(秒)",
+                "_消失确认时长(秒)",
+                "_消失确认超时(秒)",
+                "_条带存在阈值",
+                "_完成确认时长(秒)",
+                "_点击重试上限",
+                "_钥匙丢失超时(秒)",
+                "_单次运行时长上限(秒)",
+                "_检测间隔(秒)",
+                "画调试框",
+            ),
+        ),
     }
     merged = current.copy()
     for option, (name, settings) in games.items():
@@ -211,6 +223,13 @@ def migrate_config_values(task_class_name: str, value_migrations: dict) -> None:
 
 
 # ── 通用转换辅助函数 ──────────────────────────────────────
+
+
+def single_route_to_queue(config, key):
+    value = config.get(key)
+    if isinstance(value, str):
+        return [value] if value else []
+    return _NO_MIGRATION
 
 
 def merge_bool_options(option_keys: dict):

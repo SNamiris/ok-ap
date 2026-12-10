@@ -81,10 +81,7 @@ def _load_fix_map(fix_dir: Path | None = None) -> dict[str, str]:
     if not fix_dir.is_dir():
         return {}
 
-    fix_files = sorted(
-        p for p in fix_dir.iterdir()
-        if p.is_file() and p.suffix.lower() in (".json", ".json5")
-    )
+    fix_files = sorted(p for p in fix_dir.iterdir() if p.is_file() and p.suffix.lower() in (".json", ".json5"))
     if not fix_files:
         return {}
 
@@ -216,9 +213,7 @@ def _apply_confusion_to_str(text: str, char_confusion: dict[str, tuple[str, ...]
     return variants
 
 
-def _apply_confusion_to_regex(
-    pattern: re.Pattern, char_confusion: dict[str, tuple[str, ...]]
-) -> re.Pattern:
+def _apply_confusion_to_regex(pattern: re.Pattern, char_confusion: dict[str, tuple[str, ...]]) -> re.Pattern:
     """对 regex pattern 应用字符混淆。
 
     安全规则:
@@ -244,9 +239,7 @@ def _apply_confusion_to_regex(
         if typ == "LITERAL":
             if val in char_confusion:
                 confused_chars = "".join(
-                    confused
-                    for confused in char_confusion[val]
-                    if confused not in _REGEX_METACHARS
+                    confused for confused in char_confusion[val] if confused not in _REGEX_METACHARS
                 )
                 if confused_chars:
                     result_parts.append(f"[{confused_chars}{val}]")
@@ -270,9 +263,7 @@ def _apply_confusion_to_regex(
                 new_inner.append(c)
                 if c in char_confusion:
                     confused_chars = "".join(
-                        confused
-                        for confused in char_confusion[c]
-                        if confused not in _REGEX_METACHARS
+                        confused for confused in char_confusion[c] if confused not in _REGEX_METACHARS
                     )
                     if confused_chars:
                         new_inner.append(confused_chars)

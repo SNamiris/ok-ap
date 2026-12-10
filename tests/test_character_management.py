@@ -75,7 +75,8 @@ class TestCharacterManagement(unittest.TestCase):
     def test_three_slots_restart_resize_swap_and_real_combat_entry(self):
         modules = self.folder.parent / "char_modules"
         modules.mkdir()
-        (modules / "portrait_fixture.py").write_text(dedent("""\
+        (modules / "portrait_fixture.py").write_text(
+            dedent("""\
             from abc import ABC, abstractmethod
             from src.char.base_char import BaseChar
             from src.char.starborn import Starborn
@@ -93,7 +94,9 @@ class TestCharacterManagement(unittest.TestCase):
                 pass
 
             Alias = PortraitFixture
-            """), encoding="utf-8")
+            """),
+            encoding="utf-8",
+        )
         self.enterContext(patch.object(char, "__path__", [*char.__path__, str(modules)]))
         self.enterContext(patch.object(char, "portrait_fixture", create=True))
         self.addCleanup(sys.modules.pop, "src.char.portrait_fixture", None)
@@ -106,14 +109,18 @@ class TestCharacterManagement(unittest.TestCase):
         old_slots = self.manager.observe(old_frame, capture=True)
         self.assertEqual([slot.char_name for slot in old_slots], ["BaseChar"] * 3)
         self.assertEqual([slot.confidence for slot in old_slots], [0.0] * 3)
-        self.assertEqual(json.loads(self.store.index.read_bytes()), {slot.template_id: "BaseChar" for slot in old_slots})
+        self.assertEqual(
+            json.loads(self.store.index.read_bytes()), {slot.template_id: "BaseChar" for slot in old_slots}
+        )
         for slot, name in zip(old_slots, ("Starborn", "PortraitFixture", "PortraitFixture"), strict=True):
             assert slot.template_id is not None
             self.manager.bind(slot.template_id, name)
             self.assertEqual(UUID(slot.template_id).version, 4)
             self.assertTrue((self.folder / f"{slot.template_id}.png").is_file())
-        self.assertEqual(json.loads(self.store.index.read_text(encoding="utf-8")),
-                         {slot.template_id: slot.char_name for slot in self.manager.current_team})
+        self.assertEqual(
+            json.loads(self.store.index.read_text(encoding="utf-8")),
+            {slot.template_id: slot.char_name for slot in self.manager.current_team},
+        )
 
         manager = TeamManager(CharTemplateStore(self.folder))
         fixture_spec = manager.factory.get_spec("PortraitFixture")
@@ -203,19 +210,23 @@ class TestCharacterManagement(unittest.TestCase):
         old_bindings = dict(zip(typed_keys, (None, "unknown", "BaseChara"), strict=True))
         self.store.index.write_text(json.dumps(old_bindings), encoding="utf-8")
         manager = TeamManager(CharTemplateStore(self.folder))
-        self.assertEqual([(t.uuid, t.char_name) for t in manager.store.templates()],
-                         [(key, "BaseChar") for key in typed_keys])
+        self.assertEqual(
+            [(t.uuid, t.char_name) for t in manager.store.templates()], [(key, "BaseChar") for key in typed_keys]
+        )
         team = manager.observe(self.frame, capture=True)
-        self.assertEqual([(slot.template_id, slot.char_name, slot.confidence) for slot in team],
-                         [(key, "BaseChar", 0) for key in typed_keys])
+        self.assertEqual(
+            [(slot.template_id, slot.char_name, slot.confidence) for slot in team],
+            [(key, "BaseChar", 0) for key in typed_keys],
+        )
         self.assertEqual(json.loads(self.store.index.read_bytes()), old_bindings)
         manager.bind(typed_keys[0], None)
         self.assertEqual(json.loads(self.store.index.read_bytes()), dict.fromkeys(typed_keys, "BaseChar"))
 
     def test_recapture_missing_images_multiple_appearances_and_partial_party(self):
         slots = self.manager.observe(self.frame, capture=True)
-        self.assertEqual([s.template_id for s in self.manager.observe(self.frame, capture=True)],
-                         [s.template_id for s in slots])
+        self.assertEqual(
+            [s.template_id for s in self.manager.observe(self.frame, capture=True)], [s.template_id for s in slots]
+        )
         for slot in slots[:2]:
             assert slot.template_id is not None
             self.manager.bind(slot.template_id, "Starborn")
@@ -253,21 +264,28 @@ class TestCharacterManagement(unittest.TestCase):
         self.enterContext(patch.object(registry, "COMBAT_DIR", directory))
         custom = directory / "自定义"
         custom.mkdir(parents=True)
-        (custom / "rotation.py").write_text(dedent("""\
+        (custom / "rotation.py").write_text(
+            dedent("""\
             from src.char.starborn import Starborn
             class Opening(Starborn):
                 pass
-        """), encoding="utf-8")
-        (custom / "meta.py").write_text(dedent("""\
+        """),
+            encoding="utf-8",
+        )
+        (custom / "meta.py").write_text(
+            dedent("""\
             from .rotation import Opening
             from src.combat import DefaultScheduler
             META = {"name": "首发", "scheduler": DefaultScheduler, "chars": (None, Opening, None)}
-        """), encoding="utf-8")
+        """),
+            encoding="utf-8",
+        )
         broken = directory / "broken"
         broken.mkdir()
         (broken / "meta.py").write_text(
             'from pathlib import Path\nPath(__file__).with_suffix(".ran").touch()\nraise ValueError("bad plan")',
-            encoding="utf-8")
+            encoding="utf-8",
+        )
         tab = CombatTab(self.manager)
         self.addCleanup(app.sendPostedEvents, tab, QEvent.Type.DeferredDelete)
         self.addCleanup(tab.deleteLater)
@@ -281,11 +299,11 @@ class TestCharacterManagement(unittest.TestCase):
         self.assertEqual(registry.selected_plan(), custom.name)
         self.assertEqual(tab.characters.count(), 1)
         self.assertTrue(tab.warning.isVisible())
-        key, = self.store.add([(np.zeros((56, 56, 3), dtype=np.uint8), None)])
+        (key,) = self.store.add([(np.zeros((56, 56, 3), dtype=np.uint8), None)])
         tab.refresh()
         self.assertTrue(tab.warning.isVisible())
         self.manager.bind(key, "Starborn")
-        other, = self.store.add([(np.full((56, 56, 3), 180, dtype=np.uint8), "Starborn")])
+        (other,) = self.store.add([(np.full((56, 56, 3), 180, dtype=np.uint8), "Starborn")])
         tab.hide()
         tab.show()
         self.assertFalse(tab.warning.isVisible())

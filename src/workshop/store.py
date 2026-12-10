@@ -13,10 +13,10 @@ from uuid import UUID, uuid4
 
 from PySide6.QtCore import QLockFile
 
-from src.core.user_data import COMBAT_DIR, ROUTE_DIR, WORKSHOP_DIR
+from src.core.user_data import COMBAT_DIR, PATROL_DIR, ROUTE_DIR, WORKSHOP_DIR
 from src.workshop.package import MARKER, folder_files, require_plain, write_files
 
-ROOTS = {"combat": COMBAT_DIR, "route": ROUTE_DIR}
+ROOTS = {"combat": COMBAT_DIR, "route": ROUTE_DIR, "patrol": PATROL_DIR}
 STATE = WORKSHOP_DIR / "installed.json"
 JOURNAL = WORKSHOP_DIR / "transaction.json"
 BACKUPS = WORKSHOP_DIR / "backups"
@@ -197,7 +197,7 @@ def _recover(state: dict) -> None:
         if tx["preserve"] and old.exists():
             BACKUPS.mkdir(exist_ok=True)
             require_plain(BACKUPS)
-            old.rename(BACKUPS / f'{target.name}-{tx["id"]}')
+            old.rename(BACKUPS / f"{target.name}-{tx['id']}")
     elif old.exists() or not tx["had_target"]:
         if target.exists():
             require_plain(target)
@@ -217,8 +217,14 @@ def replace(state: dict, key: str, kind: str, files: dict[str, bytes] | None, *,
     require_plain(target.parent)
     if target.exists():
         require_plain(target)
-    tx = {"id": str(uuid4()), "key": key, "type": kind, "remove": files is None,
-          "had_target": target.exists(), "preserve": expected is None}
+    tx = {
+        "id": str(uuid4()),
+        "key": key,
+        "type": kind,
+        "remove": files is None,
+        "had_target": target.exists(),
+        "preserve": expected is None,
+    }
     staging = WORKSHOP_DIR / tx["id"]
     staging.mkdir()
     try:

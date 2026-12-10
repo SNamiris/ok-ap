@@ -15,7 +15,7 @@
   <p>
     <img src="https://img.shields.io/badge/platform-Windows-blue" alt="Platform" />
     <img src="https://img.shields.io/badge/python-3.12-skyblue" alt="Python version" />
-    <img src="https://img.shields.io/badge/ok--script-3.0.14-orange" alt="ok-script version" />
+    <img src="https://img.shields.io/badge/ok--script-3.0.23-orange" alt="ok-script version" />
     <img src="https://img.shields.io/badge/license-AGPL--3.0-green" alt="License" />
   </p>
 
@@ -145,6 +145,10 @@ uv run python main_debug.py
 ```
 
 <!-- rumdl-enable MD013 -->
+
+On Windows x64, `start_cloud.cmd` opens the official cloud lobby in a dedicated
+Edge profile. It uses ok-script’s browser backend for WebRTC capture.
+[Cloud setup and diagnostics (Chinese)](cloud/README.md)
 
 ## ⌨️ Command-line Arguments
 

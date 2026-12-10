@@ -9,7 +9,6 @@ from src.tasks.account import account_scope_store as store
 
 
 class TestAccountScopeStore(unittest.TestCase):
-
     def setUp(self):
         self._tmpdir = tempfile.mkdtemp()
         self._store_path = str(Path(self._tmpdir) / "account_scoped_overrides.json")
@@ -20,6 +19,7 @@ class TestAccountScopeStore(unittest.TestCase):
     def tearDown(self):
         self._patcher.stop()
         import shutil
+
         shutil.rmtree(self._tmpdir, ignore_errors=True)
 
     def _write_store(self, data):
@@ -78,11 +78,13 @@ class TestAccountScopeStore(unittest.TestCase):
         store.set_account_task_overrides(key, "TestTask", {"items": ["first", "second"]})
         expected = store.load_overrides(force=True)
         task = MappingProxyType(expected["accounts"][key]["TestTask"])
-        data = MappingProxyType({
-            "account_list_text": expected["account_list_text"],
-            "account_registry": MappingProxyType({key: MappingProxyType(expected["account_registry"][key])}),
-            "accounts": MappingProxyType({key: MappingProxyType({"TestTask": task})}),
-        })
+        data = MappingProxyType(
+            {
+                "account_list_text": expected["account_list_text"],
+                "account_registry": MappingProxyType({key: MappingProxyType(expected["account_registry"][key])}),
+                "accounts": MappingProxyType({key: MappingProxyType({"TestTask": task})}),
+            }
+        )
 
         self.assertEqual(store.save_overrides(data), expected)
         self.assertEqual(store.load_overrides(force=True), expected)

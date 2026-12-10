@@ -11,8 +11,11 @@ from uuid import uuid4
 def literal_fields(node):
     if not isinstance(node, ast.Dict):
         return {}
-    return {key.value: value for key, value in zip(node.keys, node.values, strict=True)
-            if isinstance(key, ast.Constant) and isinstance(key.value, str)}
+    return {
+        key.value: value
+        for key, value in zip(node.keys, node.values, strict=True)
+        if isinstance(key, ast.Constant) and isinstance(key.value, str)
+    }
 
 
 def meta_label(fields, fallback):
@@ -35,19 +38,30 @@ def meta_fields(path: Path) -> dict:
         for target in targets:
             if isinstance(target, ast.Name) and target.id == "META":
                 entries = literal_fields(statement.value)
-            elif (isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name)
-                  and target.value.id == "META" and isinstance(target.slice, ast.Constant)
-                  and isinstance(target.slice.value, str)):
+            elif (
+                isinstance(target, ast.Subscript)
+                and isinstance(target.value, ast.Name)
+                and target.value.id == "META"
+                and isinstance(target.slice, ast.Constant)
+                and isinstance(target.slice.value, str)
+            ):
                 entries[target.slice.value] = statement.value
     return entries
 
 
 @contextmanager
 def local_meta(path: Path):
+    with local_package(path) as (meta, _):
+        yield meta
+
+
+@contextmanager
+def local_package(path: Path):
+    """Read companion data from the same reviewed snapshot as the running Python package."""
     from src.workshop.store import execution_path
 
     with execution_path(path) as source, _load(source.resolve()) as meta:
-        yield meta
+        yield meta, source.parent
 
 
 @contextmanager

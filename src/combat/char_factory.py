@@ -55,8 +55,9 @@ class CharFactory:
                 raise ValueError(f"Reserved or duplicate Char name: {name!r} in {cls.__module__}")
             self._entries[name] = CharSpec(name, _display_msgid(cls), cls, {})
 
-    def register(self, name: str, cls: type[BaseChar], *, display_msgid: str | None = None,
-                 **kwargs: object) -> CharSpec:
+    def register(
+        self, name: str, cls: type[BaseChar], *, display_msgid: str | None = None, **kwargs: object
+    ) -> CharSpec:
         """为已发现的专属类配置显示名或构造参数。"""
         previous = self.get_spec(name) if isinstance(name, str) else None
         if previous is None or previous.cls is not cls:
@@ -92,13 +93,26 @@ class CharFactory:
             return _display_msgid(BaseChar)
         return name
 
-    def create(self, combat: Combat, index: int, name: str | None, confidence: float,
-               previous: BaseChar | None = None, *, behavior: type[BaseChar] | None = None) -> BaseChar:
+    def create(
+        self,
+        combat: Combat,
+        index: int,
+        name: str | None,
+        confidence: float,
+        previous: BaseChar | None = None,
+        *,
+        behavior: type[BaseChar] | None = None,
+    ) -> BaseChar:
         spec = self.get_spec(name)
         cls = behavior or (spec.cls if spec else self.default_char_cls)
         key = name if name and (spec or behavior) else BASE_CHAR_NAME
         score = confidence if key != BASE_CHAR_NAME else 0.0
-        if type(previous) is cls and previous.combat is combat and previous.index == index and previous.char_name == key:
+        if (
+            type(previous) is cls
+            and previous.combat is combat
+            and previous.index == index
+            and previous.char_name == key
+        ):
             previous.confidence = score
             return previous
         return cls(combat, index, char_name=key, confidence=score, **(spec.kwargs if spec else {}))

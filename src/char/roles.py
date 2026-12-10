@@ -148,10 +148,14 @@ class RoleBurst(_RoleChar):
     POST_HEAVY_ATTACKS = 4
 
     def get_switch_priority(self, current_char: BaseChar | None = None) -> int:
-        if (self.state.boss.broken
-                and (not self._has_openers() or self._openers_acted())
-                and (self.last_perform_end < 0
-                     or self.combat.time_elapsed_accounting_for_freeze(self.last_perform_end) >= 4.0)):
+        if (
+            self.state.boss.broken
+            and (not self._has_openers() or self._openers_acted())
+            and (
+                self.last_perform_end < 0
+                or self.combat.time_elapsed_accounting_for_freeze(self.last_perform_end) >= 4.0
+            )
+        ):
             return SwitchPriority.HIGH + 20
         if self.combat.allies_acted_since(self, self.last_perform_end):
             return SwitchPriority.HIGH

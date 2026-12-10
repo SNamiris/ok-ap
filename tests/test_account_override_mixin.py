@@ -4,7 +4,6 @@ from src.core.account_override_mixin import AccountOverrideMixin
 
 
 class TestAccountOverrideMixin(unittest.TestCase):
-
     def test_coerce_bool_from_string_true(self):
         result = AccountOverrideMixin._coerce_override_value(True, "true")
         self.assertTrue(result)

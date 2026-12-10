@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "A ready-to-use template for building game automation tools on ok-script"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "ok-script[default,qt,ocr]==3.0.14",
+    "ok-script[default,qt,ocr]==3.0.23",
     "onnxocr-ppocrv6[openvino]",
     "opencv-python==4.12.0.88",
     "numpy>=2.0.0",
@@ -18,13 +18,16 @@ dependencies = [
 ]
 
 [dependency-groups]
+train = ["torch==2.11.0", "onnx==1.18.0"]
 dev = [
     "packaging",
     "polib",
     "pycryptodome>=3.20,<4",
     "pypinyin>=0.55,<1",
     "PyYAML>=6.0,<7",
-    "ruff>=0.16,<1",
+    # 精确 pin：.pre-commit-config.yaml 的 ruff-format rev 必须与此处一致，
+    # 否则本地 hook 与 CI 的 ruff format --check 结果会分歧。升级时两处同步改。
+    "ruff==0.16.7",
     "ty>=1.2.0",
     "pre-commit>=4,<5",
     "types-pywin32>=312.0.0.20261202",

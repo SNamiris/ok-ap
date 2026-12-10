@@ -20,12 +20,12 @@ def loading_screen_visible(frame: np.ndarray | None) -> bool:
     edges = (local_contrast_map(band) > 10).astype(np.uint8)
     components = cv2.connectedComponentsWithStats(edges)[2][1:]
     spans = [
-        (x, x + width) for x, y, width, height, _ in components
+        (x, x + width)
+        for x, y, width, height, _ in components
         if width >= 220 and height <= 24 and abs(y + height / 2 - band.shape[0] / 2) <= 8
     ]
     # 允许扫光暂时遮住一段。其余三段仍须分布在徽标两侧、各自落在预期位置。
     matches = sum(
-        any(abs(x - left) <= 12 and abs(end - right) <= 12 for x, end in spans)
-        for left, right in _LINE_SPANS
+        any(abs(x - left) <= 12 and abs(end - right) <= 12 for x, end in spans) for left, right in _LINE_SPANS
     )
     return matches >= 3

@@ -9,6 +9,7 @@
 """
 
 import unittest
+from typing import Any, cast
 
 from ok import Box
 
@@ -40,9 +41,9 @@ class FakeTask(BaseGameTask):
 
     def __init__(self):
         self.now = 0.0
-        self.frames = []            # 依次返回的帧；耗尽后重复最后一帧
+        self.frames = []  # 依次返回的帧；耗尽后重复最后一帧
         self.frame_index = 0
-        self.calls = []             # 记录 (方法名, 参数)
+        self.calls = []  # 记录 (方法名, 参数)
         self.logs = []
 
         self.find_feature_result = None
@@ -53,8 +54,24 @@ class FakeTask(BaseGameTask):
 
     # ── 框架交互 stub ──
 
-    def scroll(self, x, y, count):
+    def loop(
+        self,
+        time_out: float = 10.0,
+        yield_frame: bool = True,
+        raise_if_time_out: bool | Exception | type[Exception] = True,
+    ):
+        return BaseGameTask.loop(cast(Any, self), time_out, yield_frame, raise_if_time_out)
+
+    def detect_with_scroll(self, *args, **kwargs):
+        return BaseGameTask.detect_with_scroll(cast(Any, self), *args, **kwargs)
+
+    def _detect_with_scroll(self, *args, **kwargs):
+        return BaseGameTask._detect_with_scroll(cast(Any, self), *args, **kwargs)
+
+    def scroll(self, x, y, count, after_sleep=0):
         self.calls.append(("scroll", (x, y, count)))
+        if after_sleep:
+            self.sleep(after_sleep)
 
     def next_frame(self):
         if not self.frames:
@@ -70,8 +87,9 @@ class FakeTask(BaseGameTask):
     def sleep(self, timeout):
         self.now += timeout
 
-    def wait_until(self, condition, time_out=0, pre_action=None, post_action=None,
-                   settle_time=-1, raise_if_not_found=False):
+    def wait_until(
+        self, condition, time_out=0, pre_action=None, post_action=None, settle_time=-1, raise_if_not_found=False
+    ):
         """简化 settle：条件成立后需连续两次成立（对应 settle_time > 0）。"""
         result = condition()
         if not result:
@@ -122,6 +140,7 @@ def box(x, y, w=10, h=10, conf=1.0, name=None):
 
 
 # ── 识别层 ──────────────────────────────────────────────────
+
 
 class TestHit(unittest.TestCase):
     def test_truthy_and_fields(self):
@@ -305,7 +324,7 @@ class TestOcrDetector(unittest.TestCase):
     def test_invalid_pick_rejected(self):
         """非法 pick 应在构造时立刻报错，而不是等到运行时静默取错候选。"""
         with self.assertRaises(ValueError):
-            OcrDetector("x", pick="last")   # 曾有 docstring 误写 PICK_LAST，实际不存在
+            OcrDetector("x", pick="last")  # 曾有 docstring 误写 PICK_LAST，实际不存在
 
     def test_topmost_pick(self):
         from src.core.detector.ocr_detector import PICK_TOPMOST
@@ -364,13 +383,15 @@ class TestCombinators(unittest.TestCase):
         hit = combo.detect(object())
         assert hit is not None
         self.assertEqual(hit.box.x, 5)
-        self.assertEqual(hits, [None, 5])          # 命中即停，第三项未执行
+        self.assertEqual(hits, [None, 5])  # 命中即停，第三项未执行
 
     def test_multibox_all_miss(self):
-        combo = MultiBoxDetector([
-            PredicateDetector(lambda f: None, name="a"),
-            PredicateDetector(lambda f: None, name="b"),
-        ])
+        combo = MultiBoxDetector(
+            [
+                PredicateDetector(lambda f: None, name="a"),
+                PredicateDetector(lambda f: None, name="b"),
+            ]
+        )
         self.task._resolve_detector(combo)
         self.assertIsNone(combo.detect(object()))
 
@@ -432,6 +453,7 @@ class TestCombinators(unittest.TestCase):
 
 
 # ── 生命周期 ────────────────────────────────────────────────
+
 
 def _always(value):
     """构造一个恒返回 value 的判据。"""
@@ -548,8 +570,8 @@ class TestWaitActionResult(unittest.TestCase):
 
     def test_a_differs_from_c(self):
         """核心能力：A 与 C 可用不同判据。"""
-        condition = _always(box(1, 1))          # A：元素在左上
-        expect = _always(box(500, 500))         # C：但期待右下出现结果
+        condition = _always(box(1, 1))  # A：元素在左上
+        expect = _always(box(500, 500))  # C：但期待右下出现结果
         result = self.task.wait_action_result(
             action=self._record("main"),
             condition=condition,
@@ -770,12 +792,104 @@ class TestWaitActionResult(unittest.TestCase):
 
     def test_zero_arg_action_raising_type_error_not_wrapped(self):
         """0 参数动作内部抛出 TypeError 时，不应被转为 'takes 0 positional arguments but 1 was given'。"""
+
         def bad_action():
             return 1 + "a"  # ty: ignore[unsupported-operator]  刻意触发 TypeError 验证不被误包装
 
         with self.assertRaises(TypeError) as ctx:
             self.task.wait_action_result(action=bad_action)
         self.assertIn("unsupported operand type", str(ctx.exception))
+
+
+class TestScrollDelay(unittest.TestCase):
+    def test_scroll_waits_after_operation(self):
+        from unittest.mock import patch
+
+        calls = []
+
+        class MockBaseTask:
+            def scroll(self, x, y, count):
+                calls.append(("scroll", x, y, count))
+
+        class Task(FrameworkOverrideMixin, MockBaseTask):
+            def get_game_hwnd(self):
+                return 1
+
+            def sleep(self, timeout):
+                calls.append(("sleep", timeout))
+
+        def run_at_window(_hwnd, func, _x, _y, _wait, *args):
+            func(*args)
+
+        with patch("src.core.base_mixin.framework_override_mixin.run_at_window_pos", side_effect=run_at_window):
+            Task().scroll(10, 20, -3, after_sleep=0.42)
+        self.assertEqual(calls, [("scroll", 10, 20, -3), ("sleep", 0.42)])
+
+    def test_scroll_relative_coordinates_route_once_through_run_at_window_pos(self):
+        from unittest.mock import patch
+
+        calls = []
+
+        class MockBaseTask:
+            width = 1920
+            height = 1080
+
+            def scroll(self, x, y, count):
+                calls.append(("scroll", x, y, count))
+
+            def scroll_relative(self, x, y, count):
+                self.scroll(int(self.width * x), int(self.height * y), count)
+
+        class Task(FrameworkOverrideMixin, MockBaseTask):
+            def get_game_hwnd(self):
+                return 1
+
+            def sleep(self, timeout):
+                calls.append(("sleep", timeout))
+
+        run_count = 0
+
+        def run_at_window(_hwnd, func, x, y, _wait, *args):
+            nonlocal run_count
+            run_count += 1
+            calls.append(("pos", x, y))
+            func(*args)
+
+        with patch("src.core.base_mixin.framework_override_mixin.run_at_window_pos", side_effect=run_at_window):
+            Task().scroll(0.5, 0.25, -4, after_sleep=0.2)
+            Task().scroll_relative(0.5, 0.25, 2, after_sleep=0.1)
+        self.assertEqual(run_count, 2)
+        self.assertEqual(
+            calls,
+            [
+                ("pos", 960, 270),
+                ("scroll", 960, 270, -4),
+                ("sleep", 0.2),
+                ("pos", 960, 270),
+                ("scroll", 960, 270, 2),
+                ("sleep", 0.1),
+            ],
+        )
+
+    def test_find_one_forwards_box_coordinate_arguments(self):
+        received = {}
+
+        class MockBaseTask:
+            def find_one(self, feature_name=None, *args, **kwargs):
+                received["feature_name"] = feature_name
+                received["kwargs"] = kwargs
+                return "ok"
+
+        class Task(FrameworkOverrideMixin, MockBaseTask):
+            pass
+
+        result = Task().find_one(feature_name="btn", x=0.1, y=0.2, to_x=0.8, to_y=0.9, width=0.5, height=0.4)
+        self.assertEqual(result, "ok")
+        self.assertEqual(received["feature_name"], "btn")
+        self.assertEqual(
+            received["kwargs"],
+            {"x": 0.1, "y": 0.2, "to_x": 0.8, "to_y": 0.9, "width": 0.5, "height": 0.4},
+        )
 
 
 class TestFrameworkOverrideClick(unittest.TestCase):

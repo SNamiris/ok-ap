@@ -52,8 +52,7 @@ def _make_frame(glow_color=None, solid=False):
     if solid:
         cv2.circle(frame, ARC_CENTER, ARC_RADIUS, glow_color, thickness=-1)
     else:
-        cv2.ellipse(frame, ARC_CENTER, (ARC_RADIUS, ARC_RADIUS), 0, -60, 60,
-                    glow_color, thickness=5)
+        cv2.ellipse(frame, ARC_CENTER, (ARC_RADIUS, ARC_RADIUS), 0, -60, 60, glow_color, thickness=5)
     return frame
 
 
@@ -246,8 +245,7 @@ class TestStarLinkAssistTask(unittest.TestCase):
     def test_roi_matches_configured_region(self):
         harness = TaskHarness()
         self.assertEqual(
-            (harness.task._roi().x, harness.task._roi().y,
-             harness.task._roi().width, harness.task._roi().height),
+            (harness.task._roi().x, harness.task._roi().y, harness.task._roi().width, harness.task._roi().height),
             (ROI.x, ROI.y, ROI.width, ROI.height),
         )
 

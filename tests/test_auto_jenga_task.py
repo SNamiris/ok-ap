@@ -1531,9 +1531,7 @@ class TestJengaPrediction(unittest.TestCase):
         self.assertLessEqual(first["landing_error"], first["landing_margin"])
         # Compare the forecast with actual later receiver positions from the
         # original no-input trace, independently of the current harmonic fit.
-        later = np.asarray(
-            [[row["t"] - row["age"], row["obs"]["tower"]["x"]] for row in rows if row["obs"]]
-        )
+        later = np.asarray([[row["t"] - row["age"], row["obs"]["tower"]["x"]] for row in rows if row["obs"]])
         release = first["now"] + first["delay"] + 0.045
         for flight_jitter in (-first["flight_uncertainty"], 0, first["flight_uncertainty"]):
             contact = release + first["flight_time"] + flight_jitter
@@ -1571,7 +1569,9 @@ class TestJengaPrediction(unittest.TestCase):
                 obs = None
                 if parts:
                     held = JengaPiece(**parts["held"])
-                    held = replace(held, top=held.bottom - 144, kind="") if incomplete else replace(held, confidence=0.74)
+                    held = (
+                        replace(held, top=held.bottom - 144, kind="") if incomplete else replace(held, confidence=0.74)
+                    )
                     obs = JengaObservation(held, JengaPiece(**parts["tower"]), JengaPiece(**parts["bird"]))
                 self.assertFalse(player.update(obs, row["t"] - row["age"], row["t"]))
 
@@ -2140,7 +2140,6 @@ class TestJengaTask(unittest.TestCase):
                 task.run()
                 self.assertEqual(player.update.call_count, before + 1)
                 task.executor.interaction.send_key_down.assert_not_called()
-
 
     @patch("src.tasks.trigger.auto_jenga_task.JengaPlayer")
     @patch("src.tasks.trigger.auto_jenga_task.time.perf_counter")

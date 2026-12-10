@@ -171,7 +171,11 @@ class ClaimDailyTask(BaseGameTask):
 
     def _find_shop_limited_tab(self, frame, bar: Box) -> tuple[Box | None, bool]:
         tab = self.find_one(
-            FeatureList.shop_limited_tab_icon, box=bar, frame=frame, use_gray_scale=True, threshold=0.73,
+            FeatureList.shop_limited_tab_icon,
+            box=bar,
+            frame=frame,
+            use_gray_scale=True,
+            threshold=0.73,
         )
         if not tab:
             return None, False
@@ -188,7 +192,9 @@ class ClaimDailyTask(BaseGameTask):
                 if not self.find_one(FeatureList.shop_check, frame=frame):
                     continue
                 if not self.find_one(
-                    FeatureList.shop_click_1_check, box=self.box_of_screen(0.05, 0.93, 0.5, 0.99), frame=frame,
+                    FeatureList.shop_click_1_check,
+                    box=self.box_of_screen(0.05, 0.93, 0.5, 0.99),
+                    frame=frame,
                 ):
                     self.click(self.box_of_screen(0.3625, 0.9435, 0.3802, 0.9685))
                     self.sleep(0.3)
@@ -207,8 +213,7 @@ class ClaimDailyTask(BaseGameTask):
                 if last_scroll_hash is not None and hamming_distance(strip_hash, last_scroll_hash) <= 1:
                     break
                 last_scroll_hash = strip_hash
-                self.scroll(*bar.center(), scroll_count)
-                self.sleep(0.3)
+                self.scroll(*bar.center(), scroll_count, after_sleep=0.3)
         return False
 
     def claim_shop(self):
@@ -280,7 +285,9 @@ class ClaimDailyTask(BaseGameTask):
     def claim_active(self):
         self.ui_ensure(page_active)
         for _ in self.loop():
-            if not self.find_one(FeatureList.active_daily_check, mask_function=make_hsv_isolator(HSVRange.WHITE, invert=True)):
+            if not self.find_one(
+                FeatureList.active_daily_check, mask_function=make_hsv_isolator(HSVRange.WHITE, invert=True)
+            ):
                 self.click(self.box_of_screen(0.4104, 0.0296, 0.4500, 0.0537))
                 self.sleep(0.1)
             else:
@@ -298,7 +305,7 @@ class ClaimDailyTask(BaseGameTask):
             if box := self.find_one(
                 FeatureList.active_daily_exclamation_mark,
                 mask_function=active_exclamation_mark_mask,
-                box=self.box_of_screen(0.4224, 0.8843, 0.8802, 0.9148)
+                box=self.box_of_screen(0.4224, 0.8843, 0.8802, 0.9148),
             ):
                 self.click(box)
                 self.sleep(0.1)
@@ -318,7 +325,9 @@ class ClaimDailyTask(BaseGameTask):
                 stable_time = self.active_time()
 
         for _ in self.loop():
-            if not self.find_one(FeatureList.active_weekly_check, mask_function=make_hsv_isolator(HSVRange.WHITE, invert=True)):
+            if not self.find_one(
+                FeatureList.active_weekly_check, mask_function=make_hsv_isolator(HSVRange.WHITE, invert=True)
+            ):
                 self.click(self.box_of_screen(0.5500, 0.0315, 0.5891, 0.0537))
                 self.sleep(0.1)
             else:
@@ -336,7 +345,7 @@ class ClaimDailyTask(BaseGameTask):
             if box := self.find_one(
                 FeatureList.active_weekly_exclamation_mark,
                 mask_function=active_exclamation_mark_mask,
-                box=self.box_of_screen(0.4224, 0.8843, 0.8802, 0.9148)
+                box=self.box_of_screen(0.4224, 0.8843, 0.8802, 0.9148),
             ):
                 self.click(box)
                 self.sleep(0.1)

@@ -10,6 +10,8 @@ def install_startup_patches():
 
     from src.patches.capture_timestamp_patch import install_capture_timestamp_patch
     from src.patches.cascade_dropdown_patch import install_cascade_dropdown_patch
+    from src.patches.child_session_patch import install_child_session_patch
+    from src.patches.key_mapping_settings_patch import install_key_mapping_settings_patch
     from src.patches.manual_screenshot_patch import install_manual_screenshot_patch
     from src.patches.no_frame_task_patch import install_no_frame_task_patch
     from src.patches.ocr_text_fix_patch import install_ocr_text_fix_patch
@@ -17,10 +19,12 @@ def install_startup_patches():
     from src.patches.screenshot_sidecar_patch import install_screenshot_sidecar_patch
     from src.patches.start_login_page_patch import install_start_login_page_patch
     from src.patches.task_config_lock_patch import install_task_config_lock_patch
-    from src.patches.win32_gdi_point_patch import install_win32_gdi_point_patch
+    from src.patches.task_login_patch import install_task_login_patch
 
     install_cascade_dropdown_patch()
     install_capture_timestamp_patch()
+    install_child_session_patch()
+    install_key_mapping_settings_patch()
     install_manual_screenshot_patch()
     install_no_frame_task_patch()
     install_ocr_text_fix_patch()
@@ -28,5 +32,5 @@ def install_startup_patches():
     install_screenshot_sidecar_patch()
     install_start_login_page_patch()
     install_task_config_lock_patch()
-    install_win32_gdi_point_patch()
+    install_task_login_patch()
     _PATCH_INSTALLED = True

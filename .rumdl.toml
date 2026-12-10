@@ -1,3 +1,8 @@
+# 与 mkdocs.yml 中的 tools/mkdocs_github_slugify.py 保持一致。
+# 显式指定 GitHub 规则，避免检测到 MkDocs 后按默认规则丢弃中文锚点。
+[MD051]
+anchor-style = "github"
+
 # GitHub 首页用 HTML 居中显示 160px 图标、标题和徽章。
 # 标题是 <h1>，源码运行入口也保留了自定义锚点。仅根目录的两个 README 使用此布局。
 [per-file-ignores]

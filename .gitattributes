@@ -3,6 +3,7 @@
 *.png -text
 *.bin -text
 *.bat text eol=crlf
+start_cloud.cmd text eol=crlf
 *.txt text eol=lf
 *.sh text eol=lf
 *.js text eol=lf

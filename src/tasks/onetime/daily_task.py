@@ -60,22 +60,34 @@ class DailyTask(AccountMixin, BaseGameTask):
 
     def _init_default_config(self):
         """注册日常任务的配置项。"""
-        self.default_config.update({
-            "家园每日": True,
-            "委托每日": False,
-            "每日收菜": False,
-            "生成汇总文件": True,
-            "自动打开汇总文件": False,
-        })
-        self.config_description.update({
-            "家园每日": "执行家园每日：收菜、做饭、喂饭",
-            "委托每日": "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）",
-            "每日收菜": "执行每日收菜：邮件、惊喜盒子、日常/周常活跃、大月卡",
-            "生成汇总文件": self.tr("任务结束后将执行情况写入 {folder}").format(folder=REPORTS_DIR.as_posix() + "/"),
-            "自动打开汇总文件": "生成汇总后自动用系统默认程序打开它",
-        })
+        self.default_config.update(
+            {
+                "家园每日": True,
+                "委托每日": False,
+                "每日收菜": False,
+                "生成汇总文件": True,
+                "自动打开汇总文件": False,
+            }
+        )
+        self.config_description.update(
+            {
+                "家园每日": "执行家园每日：收菜、做饭、喂饭",
+                "委托每日": "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）",
+                "每日收菜": "执行每日收菜：邮件、惊喜盒子、日常/周常活跃、大月卡",
+                "生成汇总文件": self.tr("任务结束后将执行情况写入 {folder}").format(
+                    folder=REPORTS_DIR.as_posix() + "/"
+                ),
+                "自动打开汇总文件": "生成汇总后自动用系统默认程序打开它",
+            }
+        )
 
     # ── 任务清单 ──────────────────────────────────────────
+
+    def should_ensure_main_on_start(self) -> bool:
+        """多账户需先在登录页切号；有启用子任务时由 DailyTaskRunner 归位并记入汇总。"""
+        if self.config.get("多账户模式", False):
+            return False
+        return not any(self.config.get(key, False) for key, _ in self.build_task_plan())
 
     def build_task_plan(self):
         """声明日常任务执行清单。
@@ -111,9 +123,7 @@ class DailyTask(AccountMixin, BaseGameTask):
                 self.log_info("无可用汇总信息，跳过生成汇总文件")
                 return True
 
-            summary_path = create_task_summary_report(
-                self, REPORTS_DIR, self.daily_runner.final_summary
-            )
+            summary_path = create_task_summary_report(self, REPORTS_DIR, self.daily_runner.final_summary)
             if self.config.get("自动打开汇总文件", False):
                 open_local_path_with_default_app(summary_path)
                 self.log_info(f"日常执行情况汇总已创建并打开: {summary_path}")

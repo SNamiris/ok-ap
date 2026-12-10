@@ -10,6 +10,7 @@ import win32process
 from ok.device.capture import CAPTURE_BUSY_WAIT
 from ok.task.exceptions import CaptureException
 
+from src.interaction.child_session import child_session_window_id, is_child_session_window
 from src.interaction.mouse import active_and_send_mouse_delta
 
 
@@ -20,6 +21,11 @@ class ManualCaptureError(RuntimeError):
 def _is_capture_window_foreground(window) -> bool:
     if window is None:
         return False
+    if is_child_session_window(window):
+        info_fn = getattr(window, "info", None)
+        info = info_fn() if callable(info_fn) else {}
+        iconic = isinstance(info, dict) and bool(info.get("iconic"))
+        return bool(window.exists and window.is_foreground() and not iconic)
     try:
         hwnd = win32gui.GetForegroundWindow()
         return bool(hwnd and hwnd in (window.hwnd, window.top_hwnd) and not win32gui.IsIconic(hwnd))
@@ -30,6 +36,20 @@ def _is_capture_window_foreground(window) -> bool:
 def _focus_capture_window(window, device) -> bool:
     if window is None:
         return False
+    if is_child_session_window(window):
+        window.do_update_window_size()
+        if not window.exists:
+            return False
+        if _is_capture_window_foreground(window):
+            return True
+        if not window.bring_to_front():
+            return False
+        for _ in range(5):
+            window.do_update_window_size()
+            if _is_capture_window_foreground(window):
+                return True
+            time.sleep(0.02)
+        return _is_capture_window_foreground(window)
     if _is_capture_window_foreground(window):
         return True
     window.bring_to_front()
@@ -37,8 +57,10 @@ def _focus_capture_window(window, device) -> bool:
         hwnd = window.top_hwnd or window.hwnd
         if not hwnd or not win32gui.IsWindow(hwnd):
             # 最小化时框架可能暂时没有客户区。按进程和窗口类重新核对已选 HWND。
-            settings = {"exe": window.exe_names or device.config.get("selected_exe") or (),
-                        "hwnd_class": window.hwnd_class or ()}
+            settings = {
+                "exe": window.exe_names or device.config.get("selected_exe") or (),
+                "hwnd_class": window.hwnd_class or (),
+            }
             hwnd = find_game_hwnd(settings, timeout=0, preferred_hwnd=device.config.get("selected_hwnd"))
         if hwnd:
             active_and_send_mouse_delta(hwnd, only_activate=True)
@@ -63,10 +85,28 @@ def foreground_capture_window(device, method):
         focused = False
     if not focused or device.capture_method is not method or device.hwnd_window is not window:
         raise ManualCaptureError("无法将游戏窗口置于前台，已取消截图。")
+    if is_child_session_window(window):
+        remote_hwnd = child_session_window_id(window)
+        if not remote_hwnd:
+            raise ManualCaptureError("无法将游戏窗口置于前台，已取消截图。")
+        yield method
+        window.do_update_window_size()
+        if (
+            device.capture_method is not method
+            or device.hwnd_window is not window
+            or child_session_window_id(window) != remote_hwnd
+            or not _is_capture_window_foreground(window)
+        ):
+            raise ManualCaptureError("截图时游戏窗口已失去焦点，请重试。")
+        return
     hwnd = window.hwnd
     yield method
-    if (device.capture_method is not method or device.hwnd_window is not window
-            or window.hwnd != hwnd or not _is_capture_window_foreground(window)):
+    if (
+        device.capture_method is not method
+        or device.hwnd_window is not window
+        or window.hwnd != hwnd
+        or not _is_capture_window_foreground(window)
+    ):
         raise ManualCaptureError("截图时游戏窗口已失去焦点，请重试。")
 
 
@@ -87,8 +127,13 @@ def matches_window_sample(previous: tuple[int | None, np.ndarray] | None, hwnd: 
     return previous is not None and previous[0] == hwnd and np.array_equal(previous[1], pixels)
 
 
-def find_game_hwnd(window_config: Mapping[str, object], timeout: float = 10.0, interval: float = 0.2,
-                   *, preferred_hwnd: int | None = None) -> int:
+def find_game_hwnd(
+    window_config: Mapping[str, object],
+    timeout: float = 10.0,
+    interval: float = 0.2,
+    *,
+    preferred_hwnd: int | None = None,
+) -> int:
     """Find the visible top-level game window matching the configured features."""
     exe_config = window_config.get("exe", ())
     if isinstance(exe_config, str):

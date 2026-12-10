@@ -11,6 +11,7 @@ from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import QStandardItemModel
 from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 
+from src.core.user_data import PATROL_PLANS_FILE
 from src.route import store
 
 
@@ -19,10 +20,11 @@ def _tr(text: str) -> str:
 
 
 class _RouteChoice(ComboBox):
-    def __init__(self, provider):
+    def __init__(self, provider, patrol):
         super().__init__()
+        self.empty_message = "请先在巡游管理中添加途径点。" if patrol else "请先在路线管理中录制路线，再选择路线。"
         self.provider = provider
-        self.setPlaceholderText(_tr("选择路线"))
+        self.setPlaceholderText(_tr("请选择巡游路线") if patrol else _tr("选择路线"))
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.setMinimumWidth(80)
 
@@ -45,7 +47,7 @@ class _RouteChoice(ComboBox):
                     if item is not None:
                         item.setEnabled(False)
             if not choices:
-                self.addItem(_tr("请先在路线管理中录制路线，再选择路线。"))
+                self.addItem(_tr(self.empty_message))
                 if isinstance(model, QStandardItemModel):
                     item = model.item(self.count() - 1)
                     if item is not None:
@@ -60,8 +62,9 @@ class _QueueRow(QWidget):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(Label(str(index + 1), "secondary"))
-        self.combo = _RouteChoice(editor.provider)
-        self.combo.setAccessibleName(f"{_tr('路线')} {index + 1}")
+        self.combo = _RouteChoice(editor.provider, editor.patrol)
+        label = _tr("巡游") if editor.patrol else _tr("路线")
+        self.combo.setAccessibleName(f"{label} {index + 1}")
         self.combo.currentIndexChanged.connect(lambda: editor._select(index, self))
         layout.addWidget(self.combo, 1)
 
@@ -79,11 +82,13 @@ class _QueueRow(QWidget):
 
 
 class RouteQueueEditor(ConfigEditor):
-    def __init__(self, description, config, key, provider, repeat_key, cycle_time_key):
+    def __init__(self, description, config, key, provider, repeat_key, *, patrol=False, cycle_time_key=None):
         super().__init__(description, config, key)
         self.provider = provider
         self.repeat_key = repeat_key
         self.cycle_time_key = cycle_time_key
+        self.patrol = patrol
+        self.plans_file = PATROL_PLANS_FILE if self.patrol else store.ROUTE_PLANS_FILE
         # Use the full width below the title so long route names can be elided.
         root_layout = self.layout()
         first_item = root_layout.itemAt(0) if root_layout is not None else None
@@ -118,8 +123,12 @@ class RouteQueueEditor(ConfigEditor):
 
     def _plan_name(self, names, saving):
         title = self.save_button.text() if saving else self.load_button.text()
-        prompt = (_tr("输入新方案名称，或选择要覆盖的方案。") if saving
-                  else _tr("读取后将替换当前路线队列和循环设置。"))
+        if saving:
+            prompt = _tr("输入新方案名称，或选择要覆盖的方案。")
+        elif self.patrol:
+            prompt = _tr("读取后将替换当前巡游队列。")
+        else:
+            prompt = _tr("读取后将替换当前路线队列和循环设置。")
         dialog = Dialog(self, title, prompt, ok_text=title, cancel_text=_tr("取消"))
         choice = ComboBox(names)
         choice.setAccessibleName(_tr("方案名称"))
@@ -141,12 +150,17 @@ class RouteQueueEditor(ConfigEditor):
         if saving:
             for position, key in enumerate(self._values(), 1):
                 if not key:
-                    self._show_message(_tr("请为队列第 {number} 项选择路线。").format(number=position))
+                    text = (
+                        _tr("请为队列第 {number} 项选择巡游。")
+                        if self.patrol
+                        else _tr("请为队列第 {number} 项选择路线。")
+                    )
+                    self._show_message(text.format(number=position))
                     return
         try:
-            names = store.route_plan_names()
+            names = store.route_plan_names(path=self.plans_file)
             if not saving and not names:
-                self._show_message(_tr("尚未保存路线方案。"))
+                self._show_message(_tr("尚未保存巡游方案。") if self.patrol else _tr("尚未保存路线方案。"))
                 return
             name = self._plan_name(names, saving)
             if not name:
@@ -156,40 +170,51 @@ class RouteQueueEditor(ConfigEditor):
             else:
                 self._load_plan(name)
         except ValueError:
-            self._show_message(_tr("路线方案格式有误，请检查 {path}。").format(path=store.ROUTE_PLANS_FILE))
+            self._show_message(_tr("路线方案格式有误，请检查 {path}。").format(path=self.plans_file))
         except (OSError, KeyError) as exc:
             self._show_message(_tr("无法访问路线方案。{error}").format(error=exc))
 
     def _save_plan(self, name):
         queue = self._values()
-        repeat = self.config.get(self.repeat_key, False)
-        min_cycle_ms = self.config.get(self.cycle_time_key, 0)
-        if not store.save_route_plan(name, queue, repeat, min_cycle_ms=min_cycle_ms):
-            dialog = Dialog(self, _tr("保存方案"), _tr("覆盖已有方案「{name}」？").format(name=name),
-                            ok_text=_tr("覆盖"), cancel_text=_tr("取消"), danger=True)
+        repeat = self.config.get(self.repeat_key, False) if self.repeat_key else False
+        min_cycle_ms = self.config.get(self.cycle_time_key, 0) if self.cycle_time_key else None
+        if not store.save_route_plan(name, queue, repeat, path=self.plans_file, min_cycle_ms=min_cycle_ms):
+            dialog = Dialog(
+                self,
+                _tr("保存方案"),
+                _tr("覆盖已有方案「{name}」？").format(name=name),
+                ok_text=_tr("覆盖"),
+                cancel_text=_tr("取消"),
+                danger=True,
+            )
             dialog.message_label.setTextFormat(Qt.TextFormat.PlainText)
             try:
                 if not dialog.exec():
                     return
             finally:
                 dialog.deleteLater()
-            store.save_route_plan(name, queue, repeat, min_cycle_ms=min_cycle_ms, overwrite=True)
+            store.save_route_plan(name, queue, repeat, overwrite=True, path=self.plans_file, min_cycle_ms=min_cycle_ms)
         self._show_message(_tr("已保存方案「{name}」。").format(name=name))
 
     def _load_plan(self, name):
-        queue, repeat, min_cycle_ms = store.load_route_plan(name)
-        values = {self.key: queue, self.repeat_key: repeat, self.cycle_time_key: min_cycle_ms}
-        # Persist the complete plan before notifying the form's editors.
-        self.config.update(values)
+        if self.cycle_time_key:
+            queue, repeat, min_cycle_ms = store.load_route_plan(name, path=self.plans_file, include_cycle_time=True)
+            changes = {self.key: queue, self.cycle_time_key: min_cycle_ms}
+        else:
+            queue, repeat = store.load_route_plan(name, path=self.plans_file)
+            changes = {self.key: queue}
+        if self.repeat_key:
+            changes[self.repeat_key] = repeat
+        self.config.update(changes)
         if isinstance(self.config, Config):
             self.config.save_file()
         self.update_value()
         parent = self.parentWidget()
         if parent is not None:
             for editor in parent.findChildren(ConfigEditor):
-                if editor is not self and editor.config is self.config and editor.key in values:
+                if editor is not self and editor.config is self.config and editor.key in changes:
                     editor.update_value()
-                    editor.value_changed.emit(values[editor.key])
+                    editor.value_changed.emit(changes[editor.key])
         self.value_changed.emit(queue)
         self._show_message(_tr("已读取方案「{name}」。").format(name=name))
 

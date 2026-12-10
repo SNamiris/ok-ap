@@ -1,6 +1,6 @@
 """保留 WGC 帧的 QPC 时间戳，供音游预测补偿截图和识别耗时。
 
-ok-script 3.0.13 在 convert_dx_frame 后只保留像素。SystemRelativeTime 是
+ok-script 3.0.23 在 convert_dx_frame 后只保留像素。SystemRelativeTime 是
 100ns 单位的 QPC 时间，与 time.perf_counter 使用同一时间轴。升级框架时复核。
 """
 

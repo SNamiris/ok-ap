@@ -841,6 +841,7 @@ def extract_map_reference(
     cell_info: str,
 ) -> tuple[Image.Image, tuple[int, int], list[int] | None]:
     """Decode a single tile at a time. Only the reduced luminance atlas is assembled."""
+
     def read_texture(path: str) -> Image.Image:
         asset = minimap_assets.get(path)
         if asset is None:
@@ -1138,9 +1139,7 @@ def collect_target_areas(
             offset_z=map_offset[1],
             rotation_deg=float(row.get("mapRotation", 0.0)),
         )
-        teleports = extract_scene_teleports(
-            archive, lang, scene_id, city_type, proj, include_hidden=include_hidden
-        )
+        teleports = extract_scene_teleports(archive, lang, scene_id, city_type, proj, include_hidden=include_hidden)
 
         # In default mode, keep overworld/city/home big maps (tiled or containing teleports)
         if not include_all_areas and area_ids is None and not cell_info and not teleports:
@@ -1371,9 +1370,7 @@ def extract_maps(
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="从《蓝色星原：旅谣》游戏文件提取定位用灰度底图与传送点坐标。"
-    )
+    parser = argparse.ArgumentParser(description="从《蓝色星原：旅谣》游戏文件提取定位用灰度底图与传送点坐标。")
     parser.add_argument(
         "--game-dir",
         type=Path,

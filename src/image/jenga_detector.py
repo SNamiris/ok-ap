@@ -515,7 +515,9 @@ class JengaDetector:
                 and height is not None
                 and abs(piece.x - self._tower_last.x) <= 60
                 and abs(piece.top - self._tower_last.top) <= 60
-                and 0.70 * height * self.pixels_per_unit <= piece.bottom - piece.top <= 1.25 * height * self.pixels_per_unit
+                and 0.70 * height * self.pixels_per_unit
+                <= piece.bottom - piece.top
+                <= 1.25 * height * self.pixels_per_unit
                 and np.mean(abs(self._piece_template(detail, piece)) > 5) >= 0.55
             ):
                 return 0.46

@@ -75,7 +75,7 @@ class DetailDialog(WorkshopDialog):
         super().__init__(page, page.tr("作品详情"), 770)
         self.resize(770, 640)
         self.work = work
-        self.base = f'/works/{work["id"]}'
+        self.base = f"/works/{work['id']}"
         self.comment_page = 1
         self.comments_generation = 0
         self.reactions = {}
@@ -84,8 +84,9 @@ class DetailDialog(WorkshopDialog):
         header = QHBoxLayout()
         header.addWidget(plain(work["name"], "subtitle"), 1)
         header.addWidget(button(self.tr("复制分享码"), self._copy))
-        header.addWidget(button(self.tr("打开网页"), lambda: QDesktopServices.openUrl(
-            QUrl(self.client.origin + f'/w/{work["id"]}'))))
+        header.addWidget(
+            button(self.tr("打开网页"), lambda: QDesktopServices.openUrl(QUrl(self.client.origin + f"/w/{work['id']}")))
+        )
         self.body.addLayout(header)
         self.stats = plain("", "secondary")
         self.body.addWidget(self.stats)
@@ -150,7 +151,7 @@ class DetailDialog(WorkshopDialog):
         self.jobs.run(lambda: self.client.get(self.base + "/versions"), self._versions)
 
     def _copy(self):
-        code = f'AP-{self.work["id"]}'
+        code = f"AP-{self.work['id']}"
         QApplication.clipboard().setText(code)
         self.status.setText(self.tr("已复制分享码 {code}").format(code=code))
 
@@ -159,7 +160,7 @@ class DetailDialog(WorkshopDialog):
             self.version.clear()
             for version in result["items"]:
                 status = self.page.status_names.get(version["status"], version["status"])
-                self.version.addItem(f'{version["version"]}   ·   {status}   ·   {version["created_at"][:10]}', version)
+                self.version.addItem(f"{version['version']}   ·   {status}   ·   {version['created_at'][:10]}", version)
                 if version["id"] == self.work["version_id"]:
                     self.version.setCurrentIndex(self.version.count() - 1)
         self._version_changed()
@@ -169,23 +170,66 @@ class DetailDialog(WorkshopDialog):
         if not version:
             return
         manifest = version["manifest"]
-        fields = [manifest["name"], "   ".join("#" + tag for tag in manifest.get("tags", [])),
-                  manifest.get("description", "")]
+        fields = [
+            manifest["name"],
+            "   ".join("#" + tag for tag in manifest.get("tags", [])),
+            manifest.get("description", ""),
+        ]
         chars = manifest.get("requires", {}).get("characters", [])
         route = manifest.get("route")
         if isinstance(route, dict) and "waypoint_name" in route:
-            fields.append(f'{route.get("area_name", "")}  ·  {route["waypoint_name"]}')
-            fields.append(self.tr("{segments} 段，约 {distance} 米").format(
-                segments=route.get("segments", "–"), distance=route.get("length_m", "–")))
-            if route.get("flying"):
-                fields.append(self.tr("包含飞行路段"))
+            subroutes = route.get("subroutes")
+            if isinstance(subroutes, list) and len(subroutes) > 1:
+                fields.append(
+                    f"{route.get('area_name', '')}  ·  " + self.tr("{count} 条子路线").format(count=len(subroutes))
+                )
+                fields.append(
+                    self.tr("{segments} 段，约 {distance} 米").format(
+                        segments=route.get("segments", "–"), distance=route.get("length_m", "–")
+                    )
+                )
+                if route.get("flying"):
+                    fields.append(self.tr("包含飞行路段"))
+                lines = []
+                for idx, sub in enumerate(subroutes, 1):
+                    if not isinstance(sub, dict):
+                        continue
+                    title = sub.get("name") or sub.get("waypoint_name") or ""
+                    area_name = sub.get("area_name") or ""
+                    wp_name = sub.get("waypoint_name") or ""
+                    header = f"{idx}. {title}" if title else f"{idx}."
+                    loc = (
+                        f"{area_name} · {wp_name}"
+                        if area_name and wp_name and wp_name != title
+                        else (area_name or wp_name)
+                    )
+                    if loc:
+                        header += f"（{loc}）"
+                    lines.append(
+                        header
+                        + "  "
+                        + self.tr("{segments} 段，约 {distance} 米").format(
+                            segments=sub.get("segments", "–"), distance=sub.get("length_m", "–")
+                        )
+                    )
+                if lines:
+                    fields.append(self.tr("子路线列表") + "\n" + "\n".join(lines))
+            else:
+                fields.append(f"{route.get('area_name', '')}  ·  {route['waypoint_name']}")
+                fields.append(
+                    self.tr("{segments} 段，约 {distance} 米").format(
+                        segments=route.get("segments", "–"), distance=route.get("length_m", "–")
+                    )
+                )
+                if route.get("flying"):
+                    fields.append(self.tr("包含飞行路段"))
         if chars:
             fields.append(self.tr("所需角色") + "   " + ", ".join(chars))
         if manifest.get("changelog"):
             fields.append(self.tr("更新说明") + "\n" + manifest["changelog"])
         if version.get("reason"):
             fields.append(self.tr("审核说明") + "\n" + version["reason"])
-        fields.append(f'{version["file_size"] / 1024:.1f} KiB\nSHA-256   {version["sha256"]}')
+        fields.append(f"{version['file_size'] / 1024:.1f} KiB\nSHA-256   {version['sha256']}")
         self.description.setPlainText("\n\n".join(field for field in fields if field))
         url = version.get("cover_url")
         self.cover.clear()
@@ -212,11 +256,14 @@ class DetailDialog(WorkshopDialog):
     def _save(self):
         version = self.version.currentData()
         work_id = self.work["id"]
-        path, _ = QFileDialog.getSaveFileName(self, self.tr("下载 ZIP"),
-                                               f'AP-{work_id}-{version["version"]}.zip', "ZIP (*.zip)")
+        path, _ = QFileDialog.getSaveFileName(
+            self, self.tr("下载 ZIP"), f"AP-{work_id}-{version['version']}.zip", "ZIP (*.zip)"
+        )
         if path:
-            self.jobs.run(lambda: save_zip(path, self.client.download(work_id, version["id"])[0]),
-                          lambda _: self.status.setText(self.tr("已导出到 {path}").format(path=path)))
+            self.jobs.run(
+                lambda: save_zip(path, self.client.download(work_id, version["id"])[0]),
+                lambda _: self.status.setText(self.tr("已导出到 {path}").format(path=path)),
+            )
 
     def _install(self):
         self.page.download(self.work["id"], self.version.currentData()["id"], self)
@@ -252,9 +299,11 @@ class DetailDialog(WorkshopDialog):
 
     def _update_actions(self):
         work = self.work
-        self.stats.setText(f'{self.page.kind_name(work["type"])}  ·  @{work["author"]}  ·  AP-{work["id"]}'
-                           f'  ·  ↓ {work["downloads"]}   ♥ {work["likes"]}   ★ {work["rating"] or "–"}'
-                           f' ({work["ratings"]})')
+        self.stats.setText(
+            f"{self.page.kind_name(work['type'])}  ·  @{work['author']}  ·  AP-{work['id']}"
+            f"  ·  ↓ {work['downloads']}   ♥ {work['likes']}   ★ {work['rating'] or '–'}"
+            f" ({work['ratings']})"
+        )
         self.reactions["liked"].setText(self.tr("取消点赞") if self.work["liked"] else self.tr("点赞"))
         self.reactions["favorited"].setText(self.tr("取消收藏") if self.work["favorited"] else self.tr("收藏"))
         self.reactions["subscribed"].setText(self.tr("取消订阅") if self.work["subscribed"] else self.tr("订阅"))
@@ -277,8 +326,11 @@ class DetailDialog(WorkshopDialog):
 
     def _rate(self, score):
         if score and self._authenticated():
-            self.jobs.run(lambda: self.client.post(self.base + "/rating", {"rating": score}), self._rated,
-                          lambda error: (self._update_actions(), self.error(error)))
+            self.jobs.run(
+                lambda: self.client.post(self.base + "/rating", {"rating": score}),
+                self._rated,
+                lambda error: (self._update_actions(), self.error(error)),
+            )
         else:
             self._update_actions()
 
@@ -327,7 +379,9 @@ class DetailDialog(WorkshopDialog):
 
     def _selection(self, item):
         user = self.page.user
-        self.delete.setEnabled(bool(item and user and (user["admin"] or user["id"] == item.data(Qt.ItemDataRole.UserRole)["author_id"])))
+        self.delete.setEnabled(
+            bool(item and user and (user["admin"] or user["id"] == item.data(Qt.ItemDataRole.UserRole)["author_id"]))
+        )
 
     def _move_comments(self, delta):
         self.comment_page += delta
@@ -345,7 +399,7 @@ class DetailDialog(WorkshopDialog):
                 return
             self.comments.clear()
             for comment in result["items"]:
-                item = QListWidgetItem(f'@{comment["author"]}   ·   {comment["created_at"][:10]}\n{comment["body"]}')
+                item = QListWidgetItem(f"@{comment['author']}   ·   {comment['created_at'][:10]}\n{comment['body']}")
                 item.setData(Qt.ItemDataRole.UserRole, comment)
                 self.comments.addItem(item)
             self.older.setEnabled(page * result["limit"] < result["total"])
@@ -355,6 +409,7 @@ class DetailDialog(WorkshopDialog):
     def _post_comment(self):
         text = self.comment.text().strip()
         if text and self._authenticated():
+
             def posted(_):
                 self.comment.clear()
                 self.comment_page = 1
@@ -381,5 +436,7 @@ class DetailDialog(WorkshopDialog):
             body = {"reason": reason.strip()}
             if comment_id:
                 body["comment_id"] = comment_id
-            self.jobs.run(lambda: self.client.post(self.base + "/report", body),
-                          lambda _: self.status.setText(self.tr("已提交举报。")))
+            self.jobs.run(
+                lambda: self.client.post(self.base + "/report", body),
+                lambda _: self.status.setText(self.tr("已提交举报。")),
+            )

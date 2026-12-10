@@ -38,6 +38,7 @@ class RecordingControl:
 
 
 class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
+    route_config_key: str
     # Only new-route capture has no directory yet.
     new_route_types = META
 
@@ -46,7 +47,12 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
         self._control = None
         self.scheduler: BaseScheduler | None = None
         self.running_route_key = None
+        self.single_route_key = None
         self._next_inspection = 0.0
+
+    def _configured_queue(self):
+        raw = self.config.get(self.route_config_key, ())
+        return tuple(raw) if isinstance(raw, (list, tuple)) else ()
 
     def active_time(self):
         # An editor job can run while the ordinary task scheduler is paused.
@@ -116,8 +122,9 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
                     scheduler = stack.enter_context(route_scheduler(route))
                     instance = self._create_scheduler(route, scheduler)
                 except Exception as exc:
-                    raise RouteNavigationError(self.tr("无法加载 {path}。请检查路线配置。{error}").format(
-                        path=route.meta_file, error=exc)) from exc
+                    raise RouteNavigationError(
+                        self.tr("无法加载 {path}。请检查路线配置。{error}").format(path=route.meta_file, error=exc)
+                    ) from exc
             else:
                 if route is not None and managed(route.directory):
                     stack.enter_context(execution_path(route.meta_file))
@@ -139,9 +146,12 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
         # A stale map-title box can otherwise be read as a second map and send Esc on the HUD.
         app = og.app
         overlay = getattr(app, "overlay_window", None)
-        hide_boxes = (app is not None and overlay is not None
-                      and isinstance(self.executor.method, ForegroundBitBltCaptureMethod)
-                      and app.ok_config.get("use_overlay", False))
+        hide_boxes = (
+            app is not None
+            and overlay is not None
+            and isinstance(self.executor.method, ForegroundBitBltCaptureMethod)
+            and app.ok_config.get("use_overlay", False)
+        )
         self._control = control
         self.scheduler = instance
         self._next_inspection = 0.0
@@ -170,8 +180,12 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
         frame = self._manual_frame()
         # The atlas also lists fast-travel destinations at bosses and other landmarks.
         # Use the arrival position of every local teleport, independent of its map icon.
-        nodes = [(area, point, point.spawn_xz) for area in map_catalog().values() for point in area.waypoints
-                 if point.spawn_xz is not None and point.target_scene_id == area.scene_id]
+        nodes = [
+            (area, point, point.spawn_xz)
+            for area in map_catalog().values()
+            for point in area.waypoints
+            if point.spawn_xz is not None and point.target_scene_id == area.scene_id
+        ]
         # The player is standing at a known teleport. Verify the local terrain on two
         # fresh frames before falling back to the regional map.
         candidates = []
@@ -184,8 +198,11 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
                 candidates.append((locator, point, spawn_xz))
         if candidates:
             confirmation = self._manual_frame()
-            matches = [(locator.area, point, here) for locator, point, spawn_xz in candidates
-                       if (here := locator.locate(confirmation)) and math.dist(here, spawn_xz) <= POINT_RADIUS]
+            matches = [
+                (locator.area, point, here)
+                for locator, point, spawn_xz in candidates
+                if (here := locator.locate(confirmation)) and math.dist(here, spawn_xz) <= POINT_RADIUS
+            ]
             if len(matches) == 1:
                 return matches[0]
 
@@ -193,23 +210,40 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
             position = self.get_player_position()
         except MapUnavailableError as exc:
             raise RouteNavigationError(self.tr("无法读取当前位置。请返回游戏主界面，站到起始传送点旁后重试。")) from exc
-        nearby = [(area, point) for area, point, spawn_xz in nodes if area.id == position.area_id
-                  and math.dist((position.x, position.z), spawn_xz) <= POINT_RADIUS]
+        nearby = [
+            (area, point)
+            for area, point, spawn_xz in nodes
+            if area.id == position.area_id and math.dist((position.x, position.z), spawn_xz) <= POINT_RADIUS
+        ]
         if len(nearby) != 1:
             raise RouteNavigationError(self.tr("请站到一个已解锁的传送点旁，再新建路线。"))
         area, point = nearby[0]
         return area, point, (position.x, position.z)
 
-    def edit_segment(self, route, index, control, report, store=route_store):
+    def add_subroute(self, route: Route, *, name: str = "", store=route_store, control=None):
         with self.watching(route.type_id, route, control=control):
-            path = self._record_motion(route, index, control, report)
+            area, point, origin = self._find_origin()
+            if control:
+                control.check()
+            return store.add_subroute(route, area, point, origin, name=name)
+
+    def edit_segment(self, route, index, control, report, store=route_store, *, subroute: int = 0):
+        with self.watching(route.type_id, route, control=control):
+            target = route.subroutes[subroute] if isinstance(route, Route) and (subroute or route.is_multi) else route
+            path = self._record_motion(target, index, control, report)
             control.check()
+            if subroute:
+                return store.save_segment(route, index, path, subroute=subroute)
             return store.save_segment(route, index, path)
 
-    def preview_segment(self, route, index, *, control=None):
+    def preview_segment(self, route, index, *, control=None, subroute: int = 0):
         with self.watching(route.type_id, route, control=control):
             self._manual_frame()
-            self.replay_segment(route, index, route.segment(index))
+            if isinstance(route, Route) and (subroute or route.is_multi):
+                global_index = route.subroute_offset(subroute) + index
+                self.replay_segment(route, global_index, route.segment(index, subroute=subroute))
+            else:
+                self.replay_segment(route, index, route.segment(index))
 
     def run_route(self, route: Route, *, scheduler=None):
         """Use this route's meta.py, or supply a class/factory for this run only."""

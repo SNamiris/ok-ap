@@ -193,19 +193,31 @@ class TreasureBandDetector:
             px, py = x + bx, y + by
 
             if area < t.min_area:
-                results.append(BandDetection(False, failed="area", width=bw, height=bh, area=area, aspect=aspect, x=px, y=py))
+                results.append(
+                    BandDetection(False, failed="area", width=bw, height=bh, area=area, aspect=aspect, x=px, y=py)
+                )
                 continue
             if bw > t.max_width:
-                results.append(BandDetection(False, failed="too_wide", width=bw, height=bh, area=area, aspect=aspect, x=px, y=py))
+                results.append(
+                    BandDetection(False, failed="too_wide", width=bw, height=bh, area=area, aspect=aspect, x=px, y=py)
+                )
                 continue
             if bh < t.min_height:
-                results.append(BandDetection(False, failed="too_short", width=bw, height=bh, area=area, aspect=aspect, x=px, y=py))
+                results.append(
+                    BandDetection(False, failed="too_short", width=bw, height=bh, area=area, aspect=aspect, x=px, y=py)
+                )
                 continue
             if aspect < t.min_aspect:
-                results.append(BandDetection(False, failed="not_vertical", width=bw, height=bh, area=area, aspect=aspect, x=px, y=py))
+                results.append(
+                    BandDetection(
+                        False, failed="not_vertical", width=bw, height=bh, area=area, aspect=aspect, x=px, y=py
+                    )
+                )
                 continue
             if bx <= t.edge_margin or bx + bw >= roi_w - t.edge_margin:
-                results.append(BandDetection(False, failed="on_edge", width=bw, height=bh, area=area, aspect=aspect, x=px, y=py))
+                results.append(
+                    BandDetection(False, failed="on_edge", width=bw, height=bh, area=area, aspect=aspect, x=px, y=py)
+                )
                 continue
 
             results.append(

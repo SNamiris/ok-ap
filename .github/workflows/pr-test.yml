@@ -94,6 +94,20 @@ jobs:
             exit 1
           }
 
+      - name: Format check
+        if: steps.changed.outputs.py != '0'
+        shell: pwsh
+        run: |
+          $fail = 0
+          foreach ($file in (Get-Content py-files.txt)) {
+            uv run --locked --no-sync ruff format --check $file
+            if ($LASTEXITCODE -ne 0) { $fail = 1 }
+          }
+          if ($fail -ne 0) {
+            Write-Output "::error::ruff format 未通过。自动修复：uv run --locked --no-sync ruff format <文件>"
+            exit 1
+          }
+
       - name: Type check
         if: steps.changed.outputs.py != '0'
         shell: pwsh

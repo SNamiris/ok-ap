@@ -45,7 +45,7 @@ class TestMapLocation(unittest.TestCase):
         task.loop.return_value = [edge, centered, centered]
         with patch("src.core.base_mixin.map_mixin.locate_map_view", return_value=view):
             position = MapMixin._read_map_position(task)
-        task.click_relative.assert_called_once_with(button[0]/1920, button[1]/1080, after_sleep=0.45)
+        task.click_relative.assert_called_once_with(button[0] / 1920, button[1] / 1080, after_sleep=0.45)
         expected = map_catalog()[100000].waypoint(1000001).spawn_xz
         assert expected is not None
         self.assertLess(math.dist((position.x, position.z), expected), 0.25)

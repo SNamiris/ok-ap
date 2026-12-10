@@ -97,18 +97,13 @@ msgid "跳剧情"
 msgstr "Skip Dialog"
 
 msgid "跳过剧情触发式任务：自动点击跳过对话框和确认按钮。"
-msgstr ""
-"Skip dialog trigger task: automatically click skip dialog and confirm "
-"buttons."
+msgstr "Skip dialog trigger task: automatically click skip dialog and confirm buttons."
 
 msgid "辅助星结"
 msgstr "Star Link Assist"
 
 msgid "星结辅助触发式任务：缔结星结时，光标指向目标出现可射击光圈，自动点击屏幕准心完成射击。"
-msgstr ""
-"Star Link assist trigger task: while bonding a Star Link, automatically "
-"clicks the screen crosshair to fire when the shootable ring appears over the"
-" target."
+msgstr "Star Link assist trigger task: while bonding a Star Link, automatically clicks the screen crosshair to fire when the shootable ring appears over the target."
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "宝箱开锁"
@@ -155,16 +150,13 @@ msgid "每日收菜"
 msgstr "Daily Claim"
 
 msgid "执行每日收菜：邮件、惊喜盒子、日常/周常活跃、大月卡"
-msgstr ""
-"Run daily claim: mail, surprise box, daily/weekly activity, monthly card"
+msgstr "Run daily claim: mail, surprise box, daily/weekly activity, monthly card"
 
 msgid "委托每日"
 msgstr "Commission Daily"
 
 msgid "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）"
-msgstr ""
-"Run commission daily: spend power to farm the selected daily commission "
-"(auto-combat must be unlocked first)"
+msgstr "Run commission daily: spend power to farm the selected daily commission (auto-combat must be unlocked first)"
 
 #: src/tasks/trigger/auto_rhythm_task.py
 msgid "输入延迟 (ms)"
@@ -184,9 +176,7 @@ msgstr "Party size"
 
 #: src/tasks/trigger/auto_sprint_task.py
 msgid "1 人时只冲刺，2–3 人时按队伍顺序切人冲刺。"
-msgstr ""
-"With one character, keep sprinting. With two or three, switch characters in "
-"party order while sprinting."
+msgstr "With one character, keep sprinting. With two or three, switch characters in party order while sprinting."
 
 #: src/tasks/trigger/auto_pickup_task.py
 msgid "自动收集"
@@ -1167,3 +1157,391 @@ msgstr "Yellow Flash Parry Key"
 #: src/tasks/trigger/auto_combat_task.py
 msgid "游戏改键时填写对应键名。鼠标键用 mouse_left、mouse_right 或 mouse_middle。"
 msgstr "Enter the key name if rebound in game. Use mouse_left, mouse_right, or mouse_middle for mouse buttons."
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止"
+msgstr "Stopped"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止的任务列表"
+msgstr "Stopped tasks"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "当前中止的任务"
+msgstr "Task stopped"
+
+#: src/tasks/daily/daily_summary.py
+msgid "中断时的任务:"
+msgstr "Task at interruption:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}"
+msgstr "Planned tasks: {total} | Succeeded: {success} | Failed: {failed} | Stopped: {aborted} | Skipped: {skipped} | Unprocessed: {pending}"
+
+#: src/tasks/daily/daily_summary.py
+msgid "已中止任务:"
+msgstr "Stopped tasks:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "未处理任务:"
+msgstr "Unprocessed tasks:"
+
+#: src/gui/key_mapping_settings.py
+msgid "按键映射"
+msgstr "Key mapping"
+
+#: src/gui/key_mapping_settings.py
+msgid "添加映射后，依次按下程序默认键和游戏中的实际键。例如将 F 改为 G，就先按 F，再按 G。点击已有按键可重新录入，修改自动保存。请避开启动和停止等全局快捷键。"
+msgstr "Add a mapping, then press the default key followed by the key you use in the game. For example, press F then G to send G in place of F. Click either key to change it. Changes save automatically. Avoid global shortcuts such as Start/Stop."
+
+#: src/gui/key_mapping_settings.py
+msgid "程序按键"
+msgstr "Default key"
+
+#: src/gui/key_mapping_settings.py
+msgid "实际按键"
+msgstr "Key sent to game"
+
+#: src/gui/key_mapping_settings.py
+msgid "添加映射"
+msgstr "Add mapping"
+
+#: src/gui/key_mapping_settings.py
+msgid "请按键"
+msgstr "Press a key"
+
+#: src/gui/key_mapping_settings.py
+msgid "无法保存按键映射。"
+msgstr "Could not save the key mapping."
+
+#: src/gui/key_mapping_settings.py
+msgid "暂不支持这个键，请按其他键。"
+msgstr "This key is unsupported. Press another key."
+
+#: src/gui/key_mapping_settings.py
+msgid "这个程序按键已有映射，请修改对应行。"
+msgstr "This default key is already mapped. Edit its existing row."
+
+#: src/gui/key_mapping_settings.py
+msgid "请按不同的键。要恢复默认按键，请删除这一行。"
+msgstr "Press a different key. Delete this row to restore the default."
+
+#: src/gui/patrol_tab.py
+msgid "巡游管理"
+msgstr "Patrol manager"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "巡游路线"
+msgstr "Patrol route"
+
+#: src/gui/workshop_tab.py
+msgid "巡游"
+msgstr "Patrol"
+
+#: src/gui/patrol_tab.py
+msgid "新建巡游"
+msgstr "New patrol"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "运行巡游"
+msgstr "Run patrol"
+
+#: src/gui/patrol_tab.py
+msgid "停止巡游"
+msgstr "Stop patrol"
+
+#: src/gui/patrol_tab.py
+msgid "全图"
+msgstr "Full map"
+
+#: src/gui/patrol_tab.py
+msgid "查看路线"
+msgstr "Fit route"
+
+#: src/gui/patrol_tab.py
+msgid "从游戏添加途径点"
+msgstr "Add player position"
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "巡游报告"
+msgstr "Patrol reports"
+
+#: src/gui/patrol_tab.py
+msgid "重命名"
+msgstr "Rename"
+
+#: src/gui/patrol_tab.py
+msgid "删除巡游"
+msgstr "Delete patrol"
+
+#: src/gui/patrol_tab.py
+msgid "地图"
+msgstr "Map"
+
+#: src/gui/patrol_tab.py
+msgid "起始传送点"
+msgstr "Starting teleport"
+
+#: src/gui/patrol_tab.py
+msgid "打开巡游目录"
+msgstr "Open patrol folder"
+
+#: src/gui/patrol_tab.py
+msgid "到点升降（米）"
+msgstr "Height change (m)"
+
+#: src/gui/patrol_tab.py
+msgid "正数上升，负数下降。高度按坐骑速度估算，可在 meta.py 校准。"
+msgstr "Positive values climb and negative values descend. Height is estimated from mount speeds set in meta.py."
+
+#: src/gui/patrol_tab.py
+msgid "正在读取游戏位置…"
+msgstr "Reading player position…"
+
+#: src/gui/patrol_tab.py
+msgid "绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处"
+msgstr "Green completed · Orange current · Dashed pending · Blue player · Yellow star minimap estimate · Pink star sighting"
+
+#: src/gui/patrol_tab.py
+msgid "正在传送"
+msgstr "Teleporting"
+
+#: src/gui/patrol_tab.py
+msgid "巡游中"
+msgstr "Patrolling"
+
+#: src/gui/patrol_tab.py
+msgid "已完成"
+msgstr "Completed"
+
+#: src/gui/patrol_tab.py
+msgid "已停止"
+msgstr "Stopped"
+
+#: src/gui/patrol_tab.py
+msgid "失败"
+msgstr "Failed"
+
+#: src/gui/patrol_tab.py
+msgid "{count} 个途径点 · {distance:.0f} 米"
+msgstr "{count} waypoints · {distance:.0f} m"
+
+#: src/gui/patrol_tab.py
+msgid "点击地图追加途径点，拖动平移，滚轮缩放。修改自动保存。"
+msgstr "Click to append a waypoint, drag to pan and scroll to zoom. Edits save automatically."
+
+#: src/gui/patrol_tab.py
+msgid "选择地图和传送点，再新建巡游。绿色圆点是可选起点。"
+msgstr "Choose a map and teleport, then create a patrol. Green dots mark available starts."
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "特殊奇波"
+msgstr "Special Kibo"
+
+#: src/gui/patrol_tab.py
+msgid "第 {number} 段"
+msgstr "Segment {number}"
+
+#: src/gui/patrol_tab.py
+msgid "预计完成 {time}"
+msgstr "Estimated finish {time}"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "请先选择巡游路线。"
+msgstr "Select a patrol route first."
+
+#: src/tasks/onetime/run_patrol_task.py src/patrol/scheduler.py
+msgid "地图与巡游路线不符。"
+msgstr "The current map does not match the patrol route."
+
+#: src/patrol/scheduler.py
+msgid "停稳后偏离巡游途径点。"
+msgstr "The mount stopped outside the waypoint radius."
+
+#: src/patrol/scheduler.py
+msgid "升降时无法确认原地位置。"
+msgstr "Could not confirm the horizontal position during the height change."
+
+#: src/gui/route_queue_editor.py
+msgid "请先在巡游管理中添加途径点。"
+msgstr "Add waypoints in the patrol manager first."
+
+#: src/gui/route_queue_editor.py
+msgid "请选择巡游路线"
+msgstr "Select a patrol route"
+
+#: src/gui/workshop_tab.py
+msgid "将删除本地文件。"
+msgstr "Local files will be deleted."
+
+#: src/gui/workshop_dialogs.py
+msgid "可选。路线和巡游默认生成地图预览。"
+msgstr "Optional. Routes and patrols get a map preview by default."
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "巡游队列"
+msgstr "Patrol queue"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。"
+msgstr "Run the patrol queue once in order. You can add the same patrol more than once. Edit routes and track progress in the patrol manager."
+
+#: src/tasks/onetime/run_patrol_task.py src/gui/route_queue_editor.py
+msgid "请为队列第 {number} 项选择巡游。"
+msgstr "Select a patrol for queue item {number}."
+
+#: src/gui/route_queue_editor.py
+msgid "读取后将替换当前巡游队列。"
+msgstr "Loading a preset replaces the current patrol queue."
+
+#: src/gui/route_queue_editor.py
+msgid "尚未保存巡游方案。"
+msgstr "No patrol presets saved yet."
+
+#: src/gui/patrol_tab.py
+msgid "起点升降（米）"
+msgstr "Start height change (m)"
+
+#: src/gui/patrol_tab.py
+msgid "留空使用 meta.py 的起点升降，默认上升 12 米。"
+msgstr "Leave blank to use the starting height change in meta.py. The default is a 12 m climb."
+
+#: src/gui/patrol_tab.py
+msgid "起点升降请输入 −1000 到 1000 之间的米数，或留空。"
+msgstr "Enter a starting height change between −1000 and 1000 m, or leave it blank."
+
+#: src/gui/patrol_tab.py
+msgid "将巡游「{name}」及其配置移到回收站？"
+msgstr "Move the patrol “{name}” and its settings to the Recycle Bin?"
+
+msgid "新增子路线"
+msgstr "Add sub-route"
+
+msgid "请先在游戏中站到新子路线的起始传送点旁。"
+msgstr "Stand beside the new sub-route's starting waypoint in game first."
+
+msgid "子路线名称"
+msgstr "Sub-route name"
+
+msgid "可选，留空使用传送点名称"
+msgstr "Optional; leave blank to use waypoint name"
+
+msgid "添加"
+msgstr "Add"
+
+msgid "合并路线"
+msgstr "Merge routes"
+
+msgid "子路线"
+msgstr "Sub-route"
+
+msgid "导入"
+msgstr "Import"
+
+msgid "从已有路线导入子路线到当前路线"
+msgstr "Import sub-routes from existing routes into the current route"
+
+msgid "上移子路线"
+msgstr "Move sub-route up"
+
+msgid "下移子路线"
+msgstr "Move sub-route down"
+
+msgid "按顺序添加两条以上路线，复制其路段合并为一条新路线。原路线保持不变。"
+msgstr "Add two or more routes in order to copy and merge their segments into a new route. Original routes remain unchanged."
+
+msgid "导入子路线"
+msgstr "Import sub-routes"
+
+msgid "按顺序选择要复制到当前路线的已有路线。原路线保持不变。"
+msgstr "Select existing routes in order to copy into the current route. Original routes remain unchanged."
+
+msgid "重命名子路线"
+msgstr "Rename sub-route"
+
+msgid "留空使用传送点名称。"
+msgstr "Leave blank to use the waypoint name."
+
+msgid "删除子路线"
+msgstr "Delete sub-route"
+
+msgid "添加子路线"
+msgstr "Add sub-route"
+
+msgid "站在当前子路线的起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。"
+msgstr "Stand at the current sub-route's starting waypoint or previous point and click 'Record next segment'. Your position on save becomes the new destination."
+
+msgid "请先准备至少两条可运行的路线。"
+msgstr "Prepare at least two runnable routes first."
+
+msgid "没有可导入的路线。"
+msgstr "No routes available to import."
+
+msgid "从路线中移除子路线「{name}」及其 {count} 个路段？"
+msgstr "Remove sub-route “{name}” and its {count} segment(s) from this route?"
+
+msgid "{count} 条子路线 · 共 {points} 段"
+msgstr "{count} sub-routes · {points} segments total"
+
+msgid "已合并为路线「{name}」。"
+msgstr "Merged into route “{name}”."
+
+msgid "已导入 {count} 条子路线。"
+msgstr "Imported {count} sub-route(s)."
+
+msgid "已删除子路线「{name}」。"
+msgstr "Deleted sub-route “{name}”."
+
+msgid "子路线已添加，可点击「录制下一段」。"
+msgstr "Sub-route added. Click 'Record next segment' to begin."
+
+msgid "{count} 条子路线 · {points} 段"
+msgstr "{count} sub-routes · {points} segments"
+
+msgid "{points} 段"
+msgstr "{points} segments"
+
+msgid "合并巡游"
+msgstr "Merge patrols"
+
+msgid "从已有巡游导入子路线到当前巡游"
+msgstr "Import sub-routes from existing patrols into the current patrol"
+
+msgid "子路线名称（可选，留空使用传送点名称）"
+msgstr "Sub-route name (optional; leave blank to use waypoint name)"
+
+msgid "按顺序添加两条以上巡游，复制其途径点合并为一条新巡游。原巡游保持不变。"
+msgstr "Add two or more patrols in order to copy and merge their waypoints into a new patrol. Original patrols remain unchanged."
+
+msgid "按顺序选择要复制到当前巡游的已有巡游。原巡游保持不变。"
+msgstr "Select existing patrols in order to copy into the current patrol. Original patrols remain unchanged."
+
+msgid "请先准备至少两条可运行的巡游路线。"
+msgstr "Prepare at least two runnable patrols first."
+
+msgid "没有可导入的巡游路线。"
+msgstr "No patrols available to import."
+
+msgid "从巡游中移除子路线「{name}」及其 {count} 个途径点？"
+msgstr "Remove sub-route “{name}” and its {count} waypoint(s) from this patrol?"
+
+msgid "本子路线 {sub_count} 点 · 共 {count} 点 · {distance:.0f} 米"
+msgstr "{sub_count} pts here · {count} total · {distance:.0f} m"
+
+msgid "子路线 {current}/{total}"
+msgstr "Sub-route {current}/{total}"
+
+msgid "{count} 条子路线 · {points} 点"
+msgstr "{count} sub-routes · {points} points"
+
+msgid "{points} 点"
+msgstr "{points} points"
+
+msgid "{count} 条子路线"
+msgstr "{count} sub-routes"
+
+msgid "子路线列表"
+msgstr "Sub-routes"
+
+msgid "请先为每条子路线录制至少一个途径点。"
+msgstr "Record at least one waypoint for every sub-route first."

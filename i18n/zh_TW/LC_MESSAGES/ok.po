@@ -1157,3 +1157,391 @@ msgstr "黃光彈反鍵"
 #: src/tasks/trigger/auto_combat_task.py
 msgid "游戏改键时填写对应键名。鼠标键用 mouse_left、mouse_right 或 mouse_middle。"
 msgstr "遊戲改鍵時填寫對應鍵名。滑鼠鍵用 mouse_left、mouse_right 或 mouse_middle。"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止"
+msgstr "已中止"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止的任务列表"
+msgstr "已中止的任務清單"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "当前中止的任务"
+msgstr "目前中止的任務"
+
+#: src/tasks/daily/daily_summary.py
+msgid "中断时的任务:"
+msgstr "中斷時的任務:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}"
+msgstr "清單任務總數: {total} | 成功: {success} | 失敗: {failed} | 已中止: {aborted} | 略過: {skipped} | 未處理: {pending}"
+
+#: src/tasks/daily/daily_summary.py
+msgid "已中止任务:"
+msgstr "已中止任務:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "未处理任务:"
+msgstr "未處理任務:"
+
+#: src/gui/key_mapping_settings.py
+msgid "按键映射"
+msgstr "按鍵對應"
+
+#: src/gui/key_mapping_settings.py
+msgid "添加映射后，依次按下程序默认键和游戏中的实际键。例如将 F 改为 G，就先按 F，再按 G。点击已有按键可重新录入，修改自动保存。请避开启动和停止等全局快捷键。"
+msgstr "新增對應後，依序按下程式預設鍵和遊戲中的實際按鍵。例如要將 F 改為 G，就先按 F，再按 G。點選已有的按鍵可重新設定，變更會自動儲存。請避開啟動和停止等全域快速鍵。"
+
+#: src/gui/key_mapping_settings.py
+msgid "程序按键"
+msgstr "程式按鍵"
+
+#: src/gui/key_mapping_settings.py
+msgid "实际按键"
+msgstr "實際按鍵"
+
+#: src/gui/key_mapping_settings.py
+msgid "添加映射"
+msgstr "新增對應"
+
+#: src/gui/key_mapping_settings.py
+msgid "请按键"
+msgstr "請按鍵"
+
+#: src/gui/key_mapping_settings.py
+msgid "无法保存按键映射。"
+msgstr "無法儲存按鍵對應。"
+
+#: src/gui/key_mapping_settings.py
+msgid "暂不支持这个键，请按其他键。"
+msgstr "暫不支援這個鍵，請按其他鍵。"
+
+#: src/gui/key_mapping_settings.py
+msgid "这个程序按键已有映射，请修改对应行。"
+msgstr "這個程式按鍵已有對應，請修改該列。"
+
+#: src/gui/key_mapping_settings.py
+msgid "请按不同的键。要恢复默认按键，请删除这一行。"
+msgstr "請按不同的鍵。若要還原預設按鍵，請刪除這一列。"
+
+#: src/gui/patrol_tab.py
+msgid "巡游管理"
+msgstr "巡遊管理"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "巡游路线"
+msgstr "巡遊路線"
+
+#: src/gui/workshop_tab.py
+msgid "巡游"
+msgstr "巡遊"
+
+#: src/gui/patrol_tab.py
+msgid "新建巡游"
+msgstr "新增巡遊"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "运行巡游"
+msgstr "執行巡遊"
+
+#: src/gui/patrol_tab.py
+msgid "停止巡游"
+msgstr "停止巡遊"
+
+#: src/gui/patrol_tab.py
+msgid "全图"
+msgstr "全圖"
+
+#: src/gui/patrol_tab.py
+msgid "查看路线"
+msgstr "檢視路線"
+
+#: src/gui/patrol_tab.py
+msgid "从游戏添加途径点"
+msgstr "從遊戲新增途徑點"
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "巡游报告"
+msgstr "巡遊報告"
+
+#: src/gui/patrol_tab.py
+msgid "重命名"
+msgstr "重新命名"
+
+#: src/gui/patrol_tab.py
+msgid "删除巡游"
+msgstr "刪除巡遊"
+
+#: src/gui/patrol_tab.py
+msgid "地图"
+msgstr "地圖"
+
+#: src/gui/patrol_tab.py
+msgid "起始传送点"
+msgstr "起始傳送點"
+
+#: src/gui/patrol_tab.py
+msgid "打开巡游目录"
+msgstr "開啟巡遊目錄"
+
+#: src/gui/patrol_tab.py
+msgid "到点升降（米）"
+msgstr "到點升降（公尺）"
+
+#: src/gui/patrol_tab.py
+msgid "正数上升，负数下降。高度按坐骑速度估算，可在 meta.py 校准。"
+msgstr "正數上升，負數下降。高度依坐騎速度估算，可在 meta.py 校準。"
+
+#: src/gui/patrol_tab.py
+msgid "正在读取游戏位置…"
+msgstr "正在讀取遊戲位置…"
+
+#: src/gui/patrol_tab.py
+msgid "绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处"
+msgstr "綠色已完成 · 橘色目前路段 · 虛線待巡遊 · 藍點為玩家 · 黃星為小地圖定位 · 粉星為視野發現處"
+
+#: src/gui/patrol_tab.py
+msgid "正在传送"
+msgstr "正在傳送"
+
+#: src/gui/patrol_tab.py
+msgid "巡游中"
+msgstr "巡遊中"
+
+#: src/gui/patrol_tab.py
+msgid "已完成"
+msgstr "已完成"
+
+#: src/gui/patrol_tab.py
+msgid "已停止"
+msgstr "已停止"
+
+#: src/gui/patrol_tab.py
+msgid "失败"
+msgstr "失敗"
+
+#: src/gui/patrol_tab.py
+msgid "{count} 个途径点 · {distance:.0f} 米"
+msgstr "{count} 個途徑點 · {distance:.0f} 公尺"
+
+#: src/gui/patrol_tab.py
+msgid "点击地图追加途径点，拖动平移，滚轮缩放。修改自动保存。"
+msgstr "點擊地圖新增途徑點，拖曳平移，滾輪縮放。修改自動儲存。"
+
+#: src/gui/patrol_tab.py
+msgid "选择地图和传送点，再新建巡游。绿色圆点是可选起点。"
+msgstr "選擇地圖和傳送點，再新增巡遊。綠色圓點是可選起點。"
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "特殊奇波"
+msgstr "特殊奇波"
+
+#: src/gui/patrol_tab.py
+msgid "第 {number} 段"
+msgstr "第 {number} 段"
+
+#: src/gui/patrol_tab.py
+msgid "预计完成 {time}"
+msgstr "預計完成 {time}"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "请先选择巡游路线。"
+msgstr "請先選擇巡遊路線。"
+
+#: src/tasks/onetime/run_patrol_task.py src/patrol/scheduler.py
+msgid "地图与巡游路线不符。"
+msgstr "地圖與巡遊路線不符。"
+
+#: src/patrol/scheduler.py
+msgid "停稳后偏离巡游途径点。"
+msgstr "停穩後偏離巡遊途徑點。"
+
+#: src/patrol/scheduler.py
+msgid "升降时无法确认原地位置。"
+msgstr "升降時無法確認原地位置。"
+
+#: src/gui/route_queue_editor.py
+msgid "请先在巡游管理中添加途径点。"
+msgstr "請先在巡遊管理中新增途徑點。"
+
+#: src/gui/route_queue_editor.py
+msgid "请选择巡游路线"
+msgstr "請選擇巡遊路線"
+
+#: src/gui/workshop_tab.py
+msgid "将删除本地文件。"
+msgstr "將刪除本機檔案。"
+
+#: src/gui/workshop_dialogs.py
+msgid "可选。路线和巡游默认生成地图预览。"
+msgstr "選填。路線和巡遊預設產生地圖預覽。"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "巡游队列"
+msgstr "巡遊佇列"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。"
+msgstr "依佇列順序巡遊一遍，同一條巡遊可重複加入。可在巡遊管理中編輯路線和查看進度。"
+
+#: src/tasks/onetime/run_patrol_task.py src/gui/route_queue_editor.py
+msgid "请为队列第 {number} 项选择巡游。"
+msgstr "請為佇列第 {number} 項選擇巡遊。"
+
+#: src/gui/route_queue_editor.py
+msgid "读取后将替换当前巡游队列。"
+msgstr "讀取後將取代目前的巡遊佇列。"
+
+#: src/gui/route_queue_editor.py
+msgid "尚未保存巡游方案。"
+msgstr "尚未儲存巡遊方案。"
+
+#: src/gui/patrol_tab.py
+msgid "起点升降（米）"
+msgstr "起點升降（公尺）"
+
+#: src/gui/patrol_tab.py
+msgid "留空使用 meta.py 的起点升降，默认上升 12 米。"
+msgstr "留空使用 meta.py 的起點升降，預設上升 12 公尺。"
+
+#: src/gui/patrol_tab.py
+msgid "起点升降请输入 −1000 到 1000 之间的米数，或留空。"
+msgstr "起點升降請輸入 −1000 到 1000 之間的公尺數，或留空。"
+
+#: src/gui/patrol_tab.py
+msgid "将巡游「{name}」及其配置移到回收站？"
+msgstr "將巡遊「{name}」及其設定移到資源回收筒？"
+
+msgid "新增子路线"
+msgstr "新增子路線"
+
+msgid "请先在游戏中站到新子路线的起始传送点旁。"
+msgstr "請先在遊戲中站到新子路線的起始傳送點旁。"
+
+msgid "子路线名称"
+msgstr "子路線名稱"
+
+msgid "可选，留空使用传送点名称"
+msgstr "可選，留空使用傳送點名稱"
+
+msgid "添加"
+msgstr "新增"
+
+msgid "合并路线"
+msgstr "合併路線"
+
+msgid "子路线"
+msgstr "子路線"
+
+msgid "导入"
+msgstr "匯入"
+
+msgid "从已有路线导入子路线到当前路线"
+msgstr "從已有路線匯入子路線到目前路線"
+
+msgid "上移子路线"
+msgstr "上移子路線"
+
+msgid "下移子路线"
+msgstr "下移子路線"
+
+msgid "按顺序添加两条以上路线，复制其路段合并为一条新路线。原路线保持不变。"
+msgstr "依序新增兩條以上路線，複製其路段合併為一條新路線。原路線保持不變。"
+
+msgid "导入子路线"
+msgstr "匯入子路線"
+
+msgid "按顺序选择要复制到当前路线的已有路线。原路线保持不变。"
+msgstr "依序選擇要複製到目前路線的已有路線。原路線保持不變。"
+
+msgid "重命名子路线"
+msgstr "重新命名子路線"
+
+msgid "留空使用传送点名称。"
+msgstr "留空使用傳送點名稱。"
+
+msgid "删除子路线"
+msgstr "刪除子路線"
+
+msgid "添加子路线"
+msgstr "新增子路線"
+
+msgid "站在当前子路线的起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。"
+msgstr "站在目前子路線的起始傳送點或上一點，點擊「錄製下一段」。儲存時的角色座標就是新終點。"
+
+msgid "请先准备至少两条可运行的路线。"
+msgstr "請先準備至少兩條可運行的路線。"
+
+msgid "没有可导入的路线。"
+msgstr "沒有可匯入的路線。"
+
+msgid "从路线中移除子路线「{name}」及其 {count} 个路段？"
+msgstr "從路線中移除子路線「{name}」及其 {count} 個路段？"
+
+msgid "{count} 条子路线 · 共 {points} 段"
+msgstr "{count} 條子路線 · 共 {points} 段"
+
+msgid "已合并为路线「{name}」。"
+msgstr "已合併為路線「{name}」。"
+
+msgid "已导入 {count} 条子路线。"
+msgstr "已匯入 {count} 條子路線。"
+
+msgid "已删除子路线「{name}」。"
+msgstr "已刪除子路線「{name}」。"
+
+msgid "子路线已添加，可点击「录制下一段」。"
+msgstr "子路線已新增，可點擊「錄製下一段」。"
+
+msgid "{count} 条子路线 · {points} 段"
+msgstr "{count} 條子路線 · {points} 段"
+
+msgid "{points} 段"
+msgstr "{points} 段"
+
+msgid "合并巡游"
+msgstr "合併巡遊"
+
+msgid "从已有巡游导入子路线到当前巡游"
+msgstr "從已有巡遊匯入子路線到目前巡遊"
+
+msgid "子路线名称（可选，留空使用传送点名称）"
+msgstr "子路線名稱（可選，留空使用傳送點名稱）"
+
+msgid "按顺序添加两条以上巡游，复制其途径点合并为一条新巡游。原巡游保持不变。"
+msgstr "依序新增兩條以上巡遊，複製其途徑點合併為一條新巡遊。原巡遊保持不變。"
+
+msgid "按顺序选择要复制到当前巡游的已有巡游。原巡游保持不变。"
+msgstr "依序選擇要複製到目前巡遊的已有巡遊。原巡遊保持不變。"
+
+msgid "请先准备至少两条可运行的巡游路线。"
+msgstr "請先準備至少兩條可運行的巡遊路線。"
+
+msgid "没有可导入的巡游路线。"
+msgstr "沒有可匯入的巡遊路線。"
+
+msgid "从巡游中移除子路线「{name}」及其 {count} 个途径点？"
+msgstr "從巡遊中移除子路線「{name}」及其 {count} 個途徑點？"
+
+msgid "本子路线 {sub_count} 点 · 共 {count} 点 · {distance:.0f} 米"
+msgstr "本子路線 {sub_count} 點 · 共 {count} 點 · {distance:.0f} 公尺"
+
+msgid "子路线 {current}/{total}"
+msgstr "子路線 {current}/{total}"
+
+msgid "{count} 条子路线 · {points} 点"
+msgstr "{count} 條子路線 · {points} 點"
+
+msgid "{points} 点"
+msgstr "{points} 點"
+
+msgid "{count} 条子路线"
+msgstr "{count} 條子路線"
+
+msgid "子路线列表"
+msgstr "子路線清單"
+
+msgid "请先为每条子路线录制至少一个途径点。"
+msgstr "請先為每條子路線錄製至少一個途徑點。"

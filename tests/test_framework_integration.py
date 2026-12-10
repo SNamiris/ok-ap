@@ -11,6 +11,7 @@ from ok.core import start_controller
 from ok.device.DeviceManager import DeviceManager
 from ok.ui.qt.tasks import config_form
 from ok.ui.qt.tasks.tasks_page import TaskDetail
+from ok.util import win32_window as ok_win32_window
 from ok.util import window as ok_window
 from ok.util.config import Config
 from PySide6.QtCore import QEvent, Qt
@@ -86,7 +87,8 @@ class TestFrameworkIntegration(unittest.TestCase):
     def test_running_collection_blacklists_can_be_viewed_and_edited_only_when_unlocked(self):
         app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
         with (
-            TemporaryDirectory() as folder, patch.object(Config, "config_folder", folder),
+            TemporaryDirectory() as folder,
+            patch.object(Config, "config_folder", folder),
             patch.object(config_form, "config_editor", config_form.config_editor),
             patch.object(cascade_dropdown_patch, "_PATCH_INSTALLED", False),
             patch.object(TaskDetail, "refresh", TaskDetail.refresh),
@@ -176,6 +178,7 @@ class TestFrameworkIntegration(unittest.TestCase):
                 exe = Path(directory, exe_name)
                 exe.touch()
                 device_manager = Mock()
+                device_manager.uses_child_session.return_value = False
                 device_manager.get_preferred_device.return_value = {"device": "windows", "connected": False}
                 device_manager.get_exe_path.return_value = str(exe)
                 global_config = Mock()
@@ -196,8 +199,9 @@ class TestFrameworkIntegration(unittest.TestCase):
                             with self.subTest(exe_name=exe_name, dx11=dx11):
                                 global_config.get_config.return_value = {"Launch with DX11": dx11}
                                 self.assertTrue(controller.start_device())
-                                launch.assert_called_with(str(exe), "open", prefix + "-start=azurpromilia_launcher",
-                                                          directory, 5)
+                                launch.assert_called_with(
+                                    str(exe), "open", prefix + "-start=azurpromilia_launcher", directory, 5
+                                )
 
     def test_find_game_hwnd_matches_cn_and_jp_clients(self):
         windows_by_case = (
@@ -250,19 +254,19 @@ class TestFrameworkIntegration(unittest.TestCase):
                 callback(hwnd, results)
 
         with (
-            patch.object(ok_window.win32gui, "EnumWindows", side_effect=enum_windows),
-            patch.object(ok_window.win32gui, "IsWindow", return_value=True),
-            patch.object(ok_window.win32gui, "IsWindowEnabled", return_value=True),
-            patch.object(ok_window.win32gui, "IsWindowVisible", return_value=True),
-            patch.object(ok_window.win32gui, "GetClassName", side_effect=lambda h: fake_windows[h][0]),
-            patch.object(ok_window.win32gui, "GetWindowText", side_effect=lambda h: fake_windows[h][1]),
+            patch.object(ok_win32_window.win32gui, "EnumWindows", side_effect=enum_windows),
+            patch.object(ok_win32_window.win32gui, "IsWindow", return_value=True),
+            patch.object(ok_win32_window.win32gui, "IsWindowEnabled", return_value=True),
+            patch.object(ok_win32_window.win32gui, "IsWindowVisible", return_value=True),
+            patch.object(ok_win32_window.win32gui, "GetClassName", side_effect=lambda h: fake_windows[h][0]),
+            patch.object(ok_win32_window.win32gui, "GetWindowText", side_effect=lambda h: fake_windows[h][1]),
             patch.object(
-                ok_window,
+                ok_win32_window,
                 "get_exe_by_hwnd",
                 side_effect=lambda h: fake_windows[h][2:5],
             ),
             patch.object(
-                ok_window,
+                ok_win32_window,
                 "get_window_bounds",
                 return_value=(0, 0, 1936, 1119, 1920, 1080, 1.0),
             ),
@@ -360,7 +364,10 @@ class TestFrameworkIntegration(unittest.TestCase):
             self.assertEqual(editor.button.text(), "夏露露村")
             self.assertEqual(task.config[key], "100000/1000100")
             position = SimpleNamespace(map_name="夏露露村", x=-19.91, z=-56.41, heading_deg=106)
-            with patch.object(task, "teleport_to", return_value=position) as travel, patch.object(task, "log_info") as log:
+            with (
+                patch.object(task, "teleport_to", return_value=position) as travel,
+                patch.object(task, "log_info") as log,
+            ):
                 task.run()
                 travel.assert_called_once_with(100000, 1000100)
                 message = log.call_args.args[0]
@@ -383,3 +390,30 @@ class TestFrameworkIntegration(unittest.TestCase):
             self.assertIs(error.exception.__cause__, lock)
             travel.assert_called_once_with(101000, 1010007)
             success.assert_not_called()
+
+    def test_win32_gdi_uses_isolated_dll_handles_without_polluting_global_windll(self):
+        import ctypes
+        import ctypes.wintypes as wintypes
+
+        from ok.ui.overlay import win32_gdi
+
+        self.assertIsNot(win32_gdi.user32, ctypes.windll.user32)
+        self.assertIsNot(win32_gdi.gdi32, ctypes.windll.gdi32)
+        point = wintypes.POINT()
+        ctypes.windll.user32.GetCursorPos(ctypes.byref(point))
+        gdi_point = win32_gdi.POINT()
+        win32_gdi.user32.GetCursorPos(ctypes.byref(gdi_point))
+
+    def test_dev_entrypoint_uses_framework_disable_pyappify_env(self):
+        import main as app_main
+
+        fake_ok = Mock()
+        with (
+            patch.dict(os.environ, {}, clear=False),
+            patch("pyappify.pyappify_version", "", create=True),
+            patch.object(app_main, "OK", return_value=fake_ok),
+        ):
+            os.environ.pop("OK_DISABLE_PYAPPIFY", None)
+            app_main.main(debug=False)
+            self.assertEqual(os.environ.get("OK_DISABLE_PYAPPIFY"), "1")
+            fake_ok.start.assert_called_once_with()

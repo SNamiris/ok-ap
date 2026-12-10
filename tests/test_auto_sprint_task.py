@@ -51,6 +51,7 @@ class ManualHandler:
 
 class TestAutoSprintTask(unittest.TestCase):
     def setUp(self):
+        self.mapping = self.enterContext(patch.object(sprint.key_mapping, "_bindings", {}))
         self.handler = ManualHandler()
         self.handler_factory = self.enterContext(patch.object(sprint, "Handler", return_value=self.handler))
         self.enterContext(patch.object(sprint, "monotonic", side_effect=lambda: self.handler.now))
@@ -75,7 +76,17 @@ class TestAutoSprintTask(unittest.TestCase):
         return [args[0] for args, _ in self.keys.press.call_args_list]
 
     def test_settings_show_party_size_and_intervals_with_bounds_and_default(self):
-        self.assertEqual(self.task.default_config, {"_enabled": False, COUNT: 2, sprint.SPRINT_GAP: 150, sprint.SWITCH_GAP: 1000, sprint.SPRINT_AFTER_SWITCH_KEY: 250, sprint.DISABLE_COMBAT_ON_HOLD: False})
+        self.assertEqual(
+            self.task.default_config,
+            {
+                "_enabled": False,
+                COUNT: 2,
+                sprint.SPRINT_GAP: 150,
+                sprint.SWITCH_GAP: 1000,
+                sprint.SPRINT_AFTER_SWITCH_KEY: 250,
+                sprint.DISABLE_COMBAT_ON_HOLD: False,
+            },
+        )
         self.assertFalse(self.task.needs_frame)
         app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
         values = InMemoryConfig(self.task.default_config, self.task.default_config)
@@ -85,7 +96,13 @@ class TestAutoSprintTask(unittest.TestCase):
             )
             self.assertEqual(
                 list(form.config_widget_by_key),
-                [COUNT, sprint.SPRINT_GAP, sprint.SWITCH_GAP, sprint.SPRINT_AFTER_SWITCH_KEY, sprint.DISABLE_COMBAT_ON_HOLD],
+                [
+                    COUNT,
+                    sprint.SPRINT_GAP,
+                    sprint.SWITCH_GAP,
+                    sprint.SPRINT_AFTER_SWITCH_KEY,
+                    sprint.DISABLE_COMBAT_ON_HOLD,
+                ],
             )
             for key, default, saved in (
                 (sprint.SPRINT_GAP, 150, 350),
@@ -116,8 +133,12 @@ class TestAutoSprintTask(unittest.TestCase):
         self.assertEqual(self.task.sprint_after_switch(), 2.0)
 
     def test_saved_counts_and_enabled_flag_survive_upgrade(self):
-        with tempfile.TemporaryDirectory() as folder, patch.object(Config, "config_folder", folder), patch(
-            "src.core.config_migration.get_relative_path", return_value=str(Path(folder) / "AutoSprintTask.json")
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(Config, "config_folder", folder),
+            patch(
+                "src.core.config_migration.get_relative_path", return_value=str(Path(folder) / "AutoSprintTask.json")
+            ),
         ):
             path = Path(folder) / "AutoSprintTask.json"
             for saved, expected in ((1, 1), (2, 2), (3, 3), (4, 3), (0, 1), (True, 2), ("bad", 2)):
@@ -127,11 +148,25 @@ class TestAutoSprintTask(unittest.TestCase):
                     )
                     self.task.load_config()
                     self.assertEqual(self.task.char_count(), expected)
-                    self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"_enabled": True, COUNT: expected, sprint.SPRINT_GAP: 150, sprint.SWITCH_GAP: 1000, sprint.SPRINT_AFTER_SWITCH_KEY: 250, sprint.DISABLE_COMBAT_ON_HOLD: False})
+                    self.assertEqual(
+                        json.loads(path.read_text(encoding="utf-8")),
+                        {
+                            "_enabled": True,
+                            COUNT: expected,
+                            sprint.SPRINT_GAP: 150,
+                            sprint.SWITCH_GAP: 1000,
+                            sprint.SPRINT_AFTER_SWITCH_KEY: 250,
+                            sprint.DISABLE_COMBAT_ON_HOLD: False,
+                        },
+                    )
 
     def test_legacy_sprint_interval_preserved(self):
-        with tempfile.TemporaryDirectory() as folder, patch.object(Config, "config_folder", folder), patch(
-            "src.core.config_migration.get_relative_path", return_value=str(Path(folder) / "AutoSprintTask.json")
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(Config, "config_folder", folder),
+            patch(
+                "src.core.config_migration.get_relative_path", return_value=str(Path(folder) / "AutoSprintTask.json")
+            ),
         ):
             path = Path(folder) / "AutoSprintTask.json"
             path.write_text(json.dumps({"冲刺间隔 (ms)": 100, COUNT: 2}), encoding="utf-8")
@@ -167,6 +202,22 @@ class TestAutoSprintTask(unittest.TestCase):
         self.handler.advance_to(1)
         self.assertFalse(self.keys.mock_calls)
         self.listeners.return_value.suppress_event.assert_not_called()
+
+    def test_only_generated_sprints_and_switches_are_remapped(self):
+        self.mapping.update({"shift": "space", "1": "f2"})
+        self.task.enable()
+        self.key(DOWN)
+        self.handler.advance_to(0.75)
+        self.assertEqual(
+            self.keys.mock_calls,
+            [
+                call.release(Key.shift_l),
+                call.press(Key.f2),
+                call.release(Key.f2),
+                call.press(Key.space),
+                call.release(Key.space),
+            ],
+        )
 
     def test_configured_three_slots_rotate_with_sprints_between_switches(self):
         self.task.config.update({COUNT: 3, sprint.SPRINT_GAP: 200, sprint.SWITCH_GAP: 700})

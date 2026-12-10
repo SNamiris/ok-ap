@@ -32,16 +32,23 @@ def _valid_name(name: str) -> None:
     if len(name) > 240:
         raise ValueError("Package paths are limited to 240 characters")
     for part in name.split("/"):
-        if (not part or len(part) > 255 or part.startswith(".") or part.endswith((" ", "."))
-                or part.casefold() == "__pycache__" or re.search(r'[\\<>:"|?*\x00-\x1f]', part)
-                or PureWindowsPath(part).is_reserved()):
+        if (
+            not part
+            or len(part) > 255
+            or part.startswith(".")
+            or part.endswith((" ", "."))
+            or part.casefold() == "__pycache__"
+            or re.search(r'[\\<>:"|?*\x00-\x1f]', part)
+            or PureWindowsPath(part).is_reserved()
+        ):
             raise ValueError(f"Invalid package path: {name!r}")
 
 
 def require_plain(path: Path) -> None:
     info = path.lstat()
-    if (getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
-            or not (stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode))):
+    if getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT or not (
+        stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode)
+    ):
         raise ValueError(f"Links and special files are unsupported: {path}")
 
 
@@ -115,8 +122,12 @@ def _unpack(data: bytes) -> dict[str, bytes]:
                         raise ValueError(f"Conflicting ZIP path: {name}")
                 mode = stat.S_IFMT(entry.external_attr >> 16)
                 expected = stat.S_IFDIR if entry.is_dir() else stat.S_IFREG
-                if (mode not in (0, expected) or entry.external_attr & stat.FILE_ATTRIBUTE_REPARSE_POINT
-                        or entry.flag_bits & 1 or entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)):
+                if (
+                    mode not in (0, expected)
+                    or entry.external_attr & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                    or entry.flag_bits & 1
+                    or entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
+                ):
                     raise ValueError(f"Unsupported ZIP entry: {name}")
                 if entry.is_dir():
                     if entry.file_size:
@@ -142,14 +153,18 @@ def _manifest(data: bytes) -> dict:
     if len(data) > 65536:
         raise ValueError("manifest.json exceeds 64 KiB")
     doc = json.loads(data.decode("utf-8"))
-    if (not isinstance(doc, dict) or any(type(doc.get(key)) is not int or doc[key] != 1
-                                        for key in ("schema_version", "api_version"))
-            or doc.get("type") not in ("route", "combat")):
+    if (
+        not isinstance(doc, dict)
+        or any(type(doc.get(key)) is not int or doc[key] != 1 for key in ("schema_version", "api_version"))
+        or doc.get("type") not in ("route", "combat", "patrol")
+    ):
         raise ValueError("Unsupported manifest type, schema_version or api_version")
     if not _string(doc.get("name"), 80, required=True):
         raise ValueError("Invalid manifest name")
     version = doc.get("version")
-    if not isinstance(version, str) or not re.fullmatch(r"(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}", version):
+    if not isinstance(version, str) or not re.fullmatch(
+        r"(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}", version
+    ):
         raise ValueError("Expected a version such as 1.0.0")
     if not _string(doc.get("description", ""), 4000) or not _string(doc.get("changelog", ""), 2000):
         raise ValueError("Invalid description or changelog")
@@ -158,9 +173,11 @@ def _manifest(data: bytes) -> dict:
         raise ValueError("Invalid tags")
     requires = doc.get("requires", {})
     chars = requires.get("characters", []) if isinstance(requires, dict) else None
-    if (not isinstance(chars, list) or len(chars) > 3
-            or not all(isinstance(char, str) and re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]{0,99}", char)
-                       for char in chars)):
+    if (
+        not isinstance(chars, list)
+        or len(chars) > 3
+        or not all(isinstance(char, str) and re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]{0,99}", char) for char in chars)
+    ):
         raise ValueError("Invalid requires.characters")
     return doc
 
@@ -200,7 +217,7 @@ def _route(files, *, draw_cover=False):
         return route_summary(directory, draw_cover=draw_cover)
 
 
-def _check_meta(source: str, route_type: str | None) -> None:
+def _check_meta(source: str, route_type: str | None, *, patrol=False) -> None:
     """Check a final literal declaration. Factories and computed metadata resolve at runtime."""
     tree = ast.parse(source)
     if not tree.body or ("META" not in source and "import *" not in source):
@@ -233,19 +250,24 @@ def _check_meta(source: str, route_type: str | None) -> None:
             return
     if "scheduler" not in fields or isinstance(fields["scheduler"], ast.Constant):
         raise ValueError("META needs a scheduler")
-    if route_type is None:
+    if route_type is None and not patrol:
         chars = fields.get("chars")
-        if chars is None or (isinstance(chars, (ast.List, ast.Tuple)) and len(chars.elts) != 3
-                             and not any(isinstance(entry, ast.Starred) for entry in chars.elts)):
+        if chars is None or (
+            isinstance(chars, (ast.List, ast.Tuple))
+            and len(chars.elts) != 3
+            and not any(isinstance(entry, ast.Starred) for entry in chars.elts)
+        ):
             raise ValueError("Combat META needs three character slots")
 
 
 def inspect_files(files: dict[str, bytes]) -> dict:
     if "manifest.json" not in files or "meta.py" not in files:
         raise ValueError("Both manifest.json and meta.py are required")
-    if any(len(files.get(name, b"")) > 1024 * 1024 for name in ("meta.py", "route.json")):
-        raise ValueError("meta.py and route.json are limited to 1 MiB each")
     manifest = _manifest(files["manifest.json"])
+    plan_file = "patrol.json" if manifest["type"] == "patrol" else "route.json"
+    for name in ("meta.py", plan_file):
+        if len(files.get(name, b"")) > 1024 * 1024:
+            raise ValueError(f"{name} is limited to 1 MiB")
     sources = {name: _source(name, data) for name, data in files.items() if name.lower().endswith(".py")}
     covers = [name for name in COVERS if name in files]
     if len(covers) > 1 or (covers and _cover_format(files[covers[0]]) != covers[0]):
@@ -253,12 +275,21 @@ def inspect_files(files: dict[str, bytes]) -> dict:
     if manifest["type"] == "route":
         summary, _ = _route(files)
         _check_meta(sources["meta.py"], summary["type"])
+    elif manifest["type"] == "patrol":
+        from src.workshop.preview import patrol_summary
+
+        patrol_summary(files)
+        _check_meta(sources["meta.py"], None, patrol=True)
     elif "route.json" in files:
         raise ValueError("Combat packages cannot include route.json")
     else:
         _check_meta(sources["meta.py"], None)
-    return {"manifest": manifest, "files": sorted(files), "sources": sources,
-            "cover": files[covers[0]] if covers else None}
+    return {
+        "manifest": manifest,
+        "files": sorted(files),
+        "sources": sources,
+        "cover": files[covers[0]] if covers else None,
+    }
 
 
 def read_package(data: bytes) -> tuple[dict, dict[str, bytes]]:
@@ -288,7 +319,7 @@ def _characters(directory: Path, entries) -> list[str]:
                     if (imported.asname or imported.name) != name:
                         continue
                     if node.level and node.module:
-                        base = module.split("/")[:-node.level]
+                        base = module.split("/")[: -node.level]
                         source = "/".join([*base, *node.module.split(".")]) + ".py"
                         return resolve(source, imported.name)
                     return imported.name
@@ -311,12 +342,19 @@ def suggest_manifest(directory: Path, kind: str) -> dict:
     fields = meta_fields(directory / "meta.py")
     name = meta_label(fields, directory.name)
     characters = []
-    if kind == "route":
-        name = json.loads((directory / "route.json").read_text(encoding="utf-8"))["name"]
+    if kind in ("route", "patrol"):
+        name = json.loads((directory / f"{kind}.json").read_text(encoding="utf-8"))["name"]
     elif isinstance(chars := fields.get("chars"), (ast.List, ast.Tuple)):
         characters = _characters(directory, chars.elts)
-    manifest = {"type": kind, "name": name, "version": "1.0.0", "tags": [], "description": "",
-                "requires": {"characters": characters}, "changelog": ""}
+    manifest = {
+        "type": kind,
+        "name": name,
+        "version": "1.0.0",
+        "tags": [],
+        "description": "",
+        "requires": {"characters": characters},
+        "changelog": "",
+    }
     existing = directory / "manifest.json"
     if existing.is_file():
         manifest.update(_manifest(existing.read_bytes()))
@@ -326,9 +364,12 @@ def suggest_manifest(directory: Path, kind: str) -> dict:
 def build_package(directory: Path, manifest: dict, cover: bytes | None = None) -> bytes:
     files = folder_files(directory, exporting=True)
     manifest = {"schema_version": 1, "api_version": 1, **manifest}
-    if manifest.get("type") == "route":
+    if manifest.get("type") in ("route", "patrol"):
+        from src.workshop.preview import patrol_summary
+
         generate = cover is None and not any(name in files for name in COVERS)
-        manifest["route"], generated = _route(files, draw_cover=generate)
+        summarize = patrol_summary if manifest["type"] == "patrol" else _route
+        manifest["route"], generated = summarize(files, draw_cover=generate)
         if generate:
             cover = generated
     if cover is not None:

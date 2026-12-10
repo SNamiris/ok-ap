@@ -74,20 +74,22 @@ class TreasureUnlockGameplayMixin(_MinigameBase):
     FINISHED = "FINISHED"
 
     def _init_treasure(self):
-        self.default_config.update({
-            "_校准稳定帧数": 5,
-            "_校准位置容差": 3,
-            "_校准超时(秒)": 8.0,
-            "_消失确认时长(秒)": 0.35,
-            "_消失确认超时(秒)": 3.0,
-            "_条带存在阈值": 0.15,
-            "_完成确认时长(秒)": 2.5,
-            "_点击重试上限": 3,
-            "_钥匙丢失超时(秒)": 3.0,
-            "_单次运行时长上限(秒)": 25.0,
-            "_检测间隔(秒)": 0.08,
-            "画调试框": True,
-        })
+        self.default_config.update(
+            {
+                "_校准稳定帧数": 5,
+                "_校准位置容差": 3,
+                "_校准超时(秒)": 8.0,
+                "_消失确认时长(秒)": 0.35,
+                "_消失确认超时(秒)": 3.0,
+                "_条带存在阈值": 0.15,
+                "_完成确认时长(秒)": 2.5,
+                "_点击重试上限": 3,
+                "_钥匙丢失超时(秒)": 3.0,
+                "_单次运行时长上限(秒)": 25.0,
+                "_检测间隔(秒)": 0.08,
+                "画调试框": True,
+            }
+        )
 
         self._state = self.WAIT_TREASURE
         self._calibrated_bands: list[Box] = []
@@ -352,16 +354,12 @@ class TreasureUnlockGameplayMixin(_MinigameBase):
 
     def _roi(self) -> Box:
         if self._roi_cache is None:
-            self._roi_cache = self.box_of_screen(
-                BAND_X, BAND_Y, BAND_TO_X, BAND_TO_Y, name="treasure_roi"
-            )
+            self._roi_cache = self.box_of_screen(BAND_X, BAND_Y, BAND_TO_X, BAND_TO_Y, name="treasure_roi")
         return self._roi_cache
 
     def _key_box(self) -> Box:
         if self._key_box_cache is None:
-            self._key_box_cache = self.box_of_screen(
-                KEY_X, KEY_Y, KEY_TO_X, KEY_TO_Y, name="treasure_key_zone"
-            )
+            self._key_box_cache = self.box_of_screen(KEY_X, KEY_Y, KEY_TO_X, KEY_TO_Y, name="treasure_key_zone")
         return self._key_box_cache
 
     def _detector(self) -> TreasureBandDetector:

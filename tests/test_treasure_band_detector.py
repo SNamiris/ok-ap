@@ -137,8 +137,7 @@ class TestTreasureBandDetector(unittest.TestCase):
 
     def test_lower_v_threshold_drops_bands(self):
         """V 下限抬高到 250 后，V≈225 的颜色带全部落空。"""
-        detector = TreasureBandDetector(DEFAULT_BAND_THRESHOLDS.with_(
-            lower=(0, 0, 250), upper=(180, 80, 255)))
+        detector = TreasureBandDetector(DEFAULT_BAND_THRESHOLDS.with_(lower=(0, 0, 250), upper=(180, 80, 255)))
         self.assertEqual(detector.find(self.frame, ROI_BOX), [])
 
     def test_accepts_bgra_and_gray_frames(self):

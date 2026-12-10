@@ -137,8 +137,14 @@ class BaseChar:
             raise ValueError(f"Unknown skill: {key}")
         if frame is not None:
             visible, index, count = self.combat.team_manager.team_state(frame)
-            return (self.state.active and visible and 0 <= index < count == len(self.combat.chars)
-                    and index == self.index and self.combat.chars[index] is self and skill_ready(frame, key))
+            return (
+                self.state.active
+                and visible
+                and 0 <= index < count == len(self.combat.chars)
+                and index == self.index
+                and self.combat.chars[index] is self
+                and skill_ready(frame, key)
+            )
         for frame in self.action_frames(1.0):
             return skill_ready(frame, key)
         return False
@@ -211,8 +217,12 @@ class BaseChar:
             interaction.mouse_down(key="left")
             for frame in self.task.loop(time_out=duration, raise_if_time_out=False):
                 self.check_combat()
-                if (self.task.executor.interaction is not interaction or not self.state.active
-                        or self.combat.update_state(frame) is not self or self.combat.handle_frame_action()):
+                if (
+                    self.task.executor.interaction is not interaction
+                    or not self.state.active
+                    or self.combat.update_state(frame) is not self
+                    or self.combat.handle_frame_action()
+                ):
                     return False
         finally:
             interaction.mouse_up(key="left")

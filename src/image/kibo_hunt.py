@@ -1,5 +1,8 @@
 """野外闪光标记与锁定星标。识别坐标以 960×540 为基准。"""
 
+from functools import cache
+from pathlib import Path
+
 import cv2
 import numpy as np
 
@@ -39,16 +42,16 @@ def has_kibo_target_lock(frame):
     field = view[:465, 108:850]
     white = _in_range(field, (189, 205, 245), (255, 255, 255))
     # Flying targets can reach the top edge. Exclude the flanking HUD icons there.
-    white[:48, :215-108] = 0
-    white[:48, 605-108:] = 0
+    white[:48, : 215 - 108] = 0
+    white[:48, 605 - 108 :] = 0
     _, _, stats, centers = cv2.connectedComponentsWithStats(white)
     for (_, _, w, h, area), (cx, cy) in zip(stats[1:], centers[1:], strict=True):
         if not (3 <= w <= 10 and 3 <= h <= 10 and 7 <= area <= 42):
             continue
         x, y = round(cx) + 108, round(cy)
-        patch = view[max(y-11, 0):y+12, x-11:x+12]
+        patch = view[max(y - 11, 0) : y + 12, x - 11 : x + 12]
         if y < 11:
-            patch = cv2.copyMakeBorder(patch, 11-y, 0, 0, 0, cv2.BORDER_REPLICATE)
+            patch = cv2.copyMakeBorder(patch, 11 - y, 0, 0, 0, cv2.BORDER_REPLICATE)
         b, g, r = patch.astype(np.int16).transpose(2, 0, 1)
         # A blue-purple body can tint the halo while its red light still peaks at the star.
         red = r - np.maximum((b + g) // 2, g)
@@ -60,103 +63,96 @@ def has_kibo_target_lock(frame):
     return False
 
 
-def _compact_badge_body(hsv, x, y, scale):
-    """Both ears and the body form a bounded blue-purple silhouette above the base."""
-    # Quest markers and companion wings can mimic both ears against grass.
-    # A real badge has a solid violet centre even under the discovery halo.
-    cx, cy = x - round(4 * scale), y + round(2 * scale)
-    r = max(1, round(3 * scale))
-    centre = hsv[cy-r:cy+r+1, cx-r:cx+r+1]
-    violet = _in_range(centre, (110, 16, 145), (155, 255, 255))
-    if np.count_nonzero(violet) < 0.60 * violet.size:
-        return False
-    radius = round(22 * scale)
-    left, top = max(0, x-radius), max(0, y-radius)
-    crop = hsv[top:y+radius+1, left:x+radius+1]
-    cool = _in_range(crop, (94, 16, 145), (169, 255, 255))
-    for bx, by, width, height, area in cv2.connectedComponentsWithStats(cool)[2][1:]:
-        dx, dy = bx + left - x, by + top - y
-        if (-18*scale <= dx <= -5*scale and -12*scale <= dy <= -scale
-                and -scale <= dx+width <= 9*scale and 5*scale <= dy+height <= 17*scale
-                and area >= 0.42 * width * height):
-            return True
-    return False
+# Both HUD sizes use the right ear as the patrol projection anchor.
+_MODEL = Path(__file__).resolve().parents[2] / "assets" / "models" / "cnn" / "shiny.onnx"
+_STRIDE = 4
+# Conservative raw logits calibrated on validation for clearly visible badges.
+# Every candidate peak must pass multi-scale, multi-phase verification (no direct bypass).
+_MAP_CANDIDATE = 1.00
+_MAP_MEDIAN = 1.80
+_FIELD_CANDIDATE = 1.20
+_FIELD_MEDIAN = 2.00
 
 
-def special_kibo_markers(view):
-    """检测野外和小地图上共用的稀有标记：蓝紫双耳、蓝色身体、金色底座和右上星芒。"""
-    hsv = cv2.cvtColor(view, cv2.COLOR_BGR2HSV)
-    purple = _in_range(hsv, (128, 18, 150), (167, 163, 255))
-    blue = _in_range(hsv, (99, 17, 166), (128, 174, 255))
-    gold = _in_range(hsv, (11, 24, 145), (46, 177, 255))
-    pale = _in_range(hsv, (0, 0, 193), (179, 57, 255))
-    for x0, y0, x1, y1, scales in ((21, 11, 119, 111, (0.55, 0.70)),
-                                    (14, 12, 947, 519, (0.85, 1.0, 1.18))):
-        components = cv2.connectedComponentsWithStats(purple[y0:y1, x0:x1])
-        for (_, _, w, h, area), (cx, cy) in zip(components[2][1:], components[3][1:], strict=True):
-            if not (2 <= w <= 13 and 2 <= h <= 16 and 4 <= area <= 100):
-                continue
-            for scale in scales:
-                # 以右耳为锚点按同一缩放采样，容许游戏发光动画和不同背景透过图标。
-                x, y = x0 + cx, y0 + cy
-                r = max(1, round(2 * scale))
+@cache
+def _badge_model():
+    from openvino import Core
 
-                def ink(mask, dx, dy, x=x, y=y, scale=scale, r=r):
-                    px, py = round(x + dx * scale), round(y + dy * scale)
-                    return mask[py-r:py+r+1, px-r:px+r+1].mean() / 255
-
-                # The left ear rises above the purple one. Lit grass can mimic the
-                # body, glint and amber base without a blue tip in this position.
-                if (ink(blue, -5, -1) > 0.40 and ink(blue, -8, -5) > 0.24
-                        and ink(blue, -4, 6) > 0.36
-                        and ink(gold, -4, 12) > 0.38
-                        and ink(pale, -4, 3) > 0.22
-                        and ink(gold, 4, -4) > 0.10
-                        and _compact_badge_body(hsv, round(x), round(y), scale)):
-                    yield round(x), round(y)
-                    break
+    return Core().compile_model(
+        str(_MODEL),
+        "CPU",
+        {"PERFORMANCE_HINT": "LATENCY", "INFERENCE_NUM_THREADS": 3, "INFERENCE_PRECISION_HINT": "f32"},
+    )
 
 
-def _badge_ring(view, x, y):
-    ring = cv2.cvtColor(view[y-27:y+28, x-27:x+28], cv2.COLOR_BGR2HSV)
-    gold = _in_range(ring, (8, 12, 142), (46, 204, 255))
-    angles = np.arange(24) * (2 * np.pi / 24)
-    radii = np.arange(14, 27)[:, None]
-    rows = np.rint(27 + radii * np.sin(angles)).astype(int)
-    cols = np.rint(27 + radii * np.cos(angles)).astype(int)
-    return gold[rows, cols] != 0
+def _heatmap(image):
+    blob = cv2.dnn.blobFromImage(image, scalefactor=1 / 127.5, mean=(127.5,) * 3)
+    # Each caller owns its inference request and shares the compiled graph.
+    return _badge_model().infer_new_request(blob)[0][0, 0]
 
 
-def shiny_badge_rim(view, x, y):
-    """Check the lower-left glint and the cool seam above the badge's amber base."""
-    scale = 0.65 if x < 119 and y < 111 else 1.0
-    glint = view[y+round(7*scale):y+round(15*scale), max(0, x-round(17*scale)):x-round(9*scale)]
-    if not glint.size:
-        return False
-    gold = _in_range(cv2.cvtColor(glint, cv2.COLOR_BGR2HSV), (8, 18, 145), (46, 188, 255))
-    if np.count_nonzero(gold) < 0.15 * gold.size:
-        return False
-    body = view[y-round(6*scale):y+round(9*scale), x-round(14*scale):x+1]
-    blue = _in_range(cv2.cvtColor(body, cv2.COLOR_BGR2HSV), (97, 22, 175), (149, 195, 255))
-    if np.count_nonzero(blue) < 0.20 * blue.size:
-        return False
-    patch = view[y:y+21, x-11:x+2]
-    hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
-    hue, sat, val = cv2.split(hsv)
-    cool = (hue >= 69) & (hue <= 118) & (sat >= 12) & (val >= 205)
-    amber = (hue >= 8) & (hue <= 38) & (sat >= 40) & (val >= 165)
-    cool_rows = cool.sum(axis=1)
-    amber_rows = amber.sum(axis=1)
-    has_seam = False
-    for row in range(5, len(patch)-3):
-        if amber_rows[row] >= 4 and max(cool_rows[row-4:row]) >= 4:
-            has_seam = True
-            if min(amber_rows[row+2:min(row+7, len(patch))]) <= 2:
-                return True
-    # The discovery halo can merge with the base. From the right ear, shift
-    # to the badge centre and check that the gold ends outside a common radius.
-    cx, cy = x - 3, y + 2
-    if has_seam and 27 <= cx < view.shape[1] - 27 and 27 <= cy < view.shape[0] - 27:
-        ring = _badge_ring(view, cx, cy)
-        return bool(np.any((ring[:-6] & ~ring[6:]).sum(axis=1) >= 18))
-    return False
+def _verification_score(image, x, y):
+    # The stride-four grid can give a single high response to an edge. Recheck
+    # nearby sampling phases and sizes in one tiled pass through the same CNN.
+    tiles = []
+    for scale in (0.88, 1.0, 1.14):
+        row = []
+        for dx, dy in ((0, 0), (2, 1), (1, 3)):
+            transform = np.array([[scale, 0, 32 + dx - x * scale], [0, scale, 32 + dy - y * scale]], dtype=np.float32)
+            row.append(cv2.warpAffine(image, transform, (64, 64), borderMode=cv2.BORDER_REPLICATE))
+        tiles.append(np.hstack(row))
+    logits = _heatmap(np.vstack(tiles))
+    # Each 64 px tile produces a 16 x 16 grid. Center cells 7..9 (px 28..36) keep
+    # the full 55 x 55 px receptive field (radius 27 px) inside their own tile.
+    peaks = logits.reshape(3, 16, 3, 16)[:, 7:10, :, 7:10].max(axis=(1, 3))
+    return float(np.median(peaks))
+
+
+def _badge_peaks(image, *, minimap):
+    logits = _heatmap(image)
+    threshold = _MAP_CANDIDATE if minimap else _FIELD_CANDIDATE
+    median = _MAP_MEDIAN if minimap else _FIELD_MEDIAN
+    maxima = cv2.dilate(logits, np.ones((3, 3), np.uint8))
+    rows, cols = np.nonzero((logits >= threshold) & (logits == maxima))
+    accepted = []
+    for i in np.argsort(-logits[rows, cols]):
+        x, y = int(cols[i]), int(rows[i])
+        if _verification_score(image, x * _STRIDE, y * _STRIDE) < median:
+            continue
+        # Refine the four-pixel grid before projecting a map marker to world coordinates.
+        left, top = max(x - 1, 0), max(y - 1, 0)
+        weights = np.exp(logits[top : y + 2, left : x + 2] - logits[y, x])
+        mass = cv2.moments(weights)
+        px = _STRIDE * (left + mass["m10"] / mass["m00"])
+        py = _STRIDE * (top + mass["m01"] / mass["m00"])
+        # A bright halo can produce a second peak on the other side of the same badge.
+        if all((px - u) ** 2 + (py - v) ** 2 > 12**2 for u, v in accepted):
+            accepted.append((px, py))
+            yield px, py
+
+
+def _on_minimap(x, y):
+    # The right ear sits slightly above and to the right of the badge center.
+    # Allow the rim, but exclude nearby HUD buttons outside the circular map.
+    return (x - 2.6 - 72.5) ** 2 + (y + 1.3 - 61.5) ** 2 <= 47**2
+
+
+def special_kibo_markers(frame):
+    """Yield shiny right ears, minimap first, in 960 x 540 coordinates."""
+    if frame is None or not frame.size:
+        return
+    height, width = frame.shape[:2]
+    # Read the minimap before downsampling the field to preserve small ear edges.
+    corner = frame[: max(1, round(height * 116 / 540)), : max(1, round(width * 128 / 960)), :3]
+    minimap = cv2.resize(corner, (256, 232), interpolation=cv2.INTER_LINEAR)
+    for x, y in _badge_peaks(minimap, minimap=True):
+        if _on_minimap(x / 2, y / 2):
+            yield round(x / 2), round(y / 2)
+    for x, y in _badge_peaks(hunt_view(frame), minimap=False):
+        if not _on_minimap(x, y):
+            yield round(x), round(y)
+
+
+def confirmed_markers(frame, map_hud=None, map_text=None):
+    """Accept the callbacks used by older route meta.py files without invoking OCR."""
+    yield from special_kibo_markers(frame)

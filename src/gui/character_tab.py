@@ -75,11 +75,13 @@ class SlotCard(Card):
         if slot.portrait is None:
             self.preview.setText(self.placeholder)
         else:
-            self.preview.setPixmap(portrait_pixmap(slot.portrait).scaled(
-                self.preview.size(),
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            ))
+            self.preview.setPixmap(
+                portrait_pixmap(slot.portrait).scaled(
+                    self.preview.size(),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
         self.name_label.setText(self.page.display_name(slot.char_name))
         self.confidence_label.setText(self.page.tr("置信度 {score}").format(score=f"{slot.confidence:.0%}"))
         self.edit_button.setEnabled(slot.template_id is not None)

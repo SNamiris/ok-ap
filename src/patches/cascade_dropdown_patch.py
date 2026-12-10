@@ -60,9 +60,16 @@ def install_cascade_dropdown_patch():
     @wraps(original)
     def config_editor(config_type, config_desc, config, key, value, task):
         spec = (config_type or {}).get(key)
-        if isinstance(spec, dict) and spec.get("type") == "route_queue":
-            return RouteQueueEditor(config_desc, config, key, spec["options_provider"],
-                                    spec["repeat_key"], spec["cycle_time_key"])
+        if isinstance(spec, dict) and spec.get("type") in ("route_queue", "patrol_queue"):
+            return RouteQueueEditor(
+                config_desc,
+                config,
+                key,
+                spec["options_provider"],
+                spec.get("repeat_key"),
+                patrol=spec["type"] == "patrol_queue",
+                cycle_time_key=spec.get("cycle_time_key"),
+            )
         if isinstance(spec, dict) and spec.get("type") == "drop_down" and spec.get("option_groups"):
             return GroupedDropDownEditor(config_desc, config, key, spec["option_groups"], spec.get("option_labels"))
         if isinstance(spec, dict) and spec.get("type") == "text_edit" and spec.get("collapsible"):

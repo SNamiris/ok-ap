@@ -97,18 +97,13 @@ msgid "跳剧情"
 msgstr "Saltar diálogo"
 
 msgid "跳过剧情触发式任务：自动点击跳过对话框和确认按钮。"
-msgstr ""
-"Tarea de activación para saltar diálogos: hace clic automáticamente en los "
-"botones de saltar diálogo y confirmar."
+msgstr "Tarea de activación para saltar diálogos: hace clic automáticamente en los botones de saltar diálogo y confirmar."
 
 msgid "辅助星结"
 msgstr "Asistencia de Vínculo Estelar"
 
 msgid "星结辅助触发式任务：缔结星结时，光标指向目标出现可射击光圈，自动点击屏幕准心完成射击。"
-msgstr ""
-"Tarea de activación de asistencia de Vínculo Estelar: al forjar un Vínculo "
-"Estelar, hace clic automáticamente en la mira para disparar cuando aparece "
-"el anillo de disparo sobre el objetivo."
+msgstr "Tarea de activación de asistencia de Vínculo Estelar: al forjar un Vínculo Estelar, hace clic automáticamente en la mira para disparar cuando aparece el anillo de disparo sobre el objetivo."
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "宝箱开锁"
@@ -155,17 +150,13 @@ msgid "每日收菜"
 msgstr "Recompensa diaria"
 
 msgid "执行每日收菜：邮件、惊喜盒子、日常/周常活跃、大月卡"
-msgstr ""
-"Ejecutar la recompensa diaria: correo, caja sorpresa, actividad "
-"diaria/semanal, tarjeta mensual"
+msgstr "Ejecutar la recompensa diaria: correo, caja sorpresa, actividad diaria/semanal, tarjeta mensual"
 
 msgid "委托每日"
 msgstr "Encargo diario"
 
 msgid "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）"
-msgstr ""
-"Ejecutar el encargo diario: gasta vigor para repetir el encargo diario "
-"seleccionado (requiere desbloquear antes el combate automático)"
+msgstr "Ejecutar el encargo diario: gasta vigor para repetir el encargo diario seleccionado (requiere desbloquear antes el combate automático)"
 
 #: src/tasks/trigger/auto_rhythm_task.py
 msgid "输入延迟 (ms)"
@@ -177,9 +168,7 @@ msgstr "Esprint automático"
 
 #: src/tasks/trigger/auto_sprint_task.py
 msgid "按住 Shift 半秒后自动冲刺，松开即停止。"
-msgstr ""
-"Mantén pulsada la tecla Mayús durante medio segundo para empezar a "
-"esprintar. Suéltala para parar."
+msgstr "Mantén pulsada la tecla Mayús durante medio segundo para empezar a esprintar. Suéltala para parar."
 
 #: src/tasks/trigger/auto_sprint_task.py
 msgid "快速奔跑角色数量"
@@ -187,9 +176,7 @@ msgstr "Tamaño del grupo"
 
 #: src/tasks/trigger/auto_sprint_task.py
 msgid "1 人时只冲刺，2–3 人时按队伍顺序切人冲刺。"
-msgstr ""
-"Con un personaje, el esprint se repite. Con dos o tres, los personajes se "
-"turnan para esprintar en el orden del grupo."
+msgstr "Con un personaje, el esprint se repite. Con dos o tres, los personajes se turnan para esprintar en el orden del grupo."
 
 #: src/tasks/trigger/auto_pickup_task.py
 msgid "自动收集"
@@ -1170,3 +1157,391 @@ msgstr "Tecla de contraataque (destello amarillo)"
 #: src/tasks/trigger/auto_combat_task.py
 msgid "游戏改键时填写对应键名。鼠标键用 mouse_left、mouse_right 或 mouse_middle。"
 msgstr "Si reasignaste teclas en el juego, indica el nombre de la tecla. Para el ratón usa mouse_left, mouse_right o mouse_middle."
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止"
+msgstr "Interrumpido"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "已中止的任务列表"
+msgstr "Tareas interrumpidas"
+
+#: src/tasks/daily/daily_task_runner.py
+msgid "当前中止的任务"
+msgstr "Tarea interrumpida"
+
+#: src/tasks/daily/daily_summary.py
+msgid "中断时的任务:"
+msgstr "Tarea en el momento de la interrupción:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}"
+msgstr "Tareas previstas: {total} | Completadas: {success} | Fallidas: {failed} | Interrumpidas: {aborted} | Omitidas: {skipped} | Sin procesar: {pending}"
+
+#: src/tasks/daily/daily_summary.py
+msgid "已中止任务:"
+msgstr "Tareas interrumpidas:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "未处理任务:"
+msgstr "Tareas sin procesar:"
+
+#: src/gui/key_mapping_settings.py
+msgid "按键映射"
+msgstr "Asignación de teclas"
+
+#: src/gui/key_mapping_settings.py
+msgid "添加映射后，依次按下程序默认键和游戏中的实际键。例如将 F 改为 G，就先按 F，再按 G。点击已有按键可重新录入，修改自动保存。请避开启动和停止等全局快捷键。"
+msgstr "Añade una asignación y pulsa primero la tecla predeterminada del programa y luego la que usas en el juego. Por ejemplo, pulsa F y después G para enviar G en lugar de F. Haz clic en una tecla para cambiarla. Los cambios se guardan automáticamente. Evita los atajos globales como Iniciar/Detener."
+
+#: src/gui/key_mapping_settings.py
+msgid "程序按键"
+msgstr "Tecla predeterminada"
+
+#: src/gui/key_mapping_settings.py
+msgid "实际按键"
+msgstr "Tecla del juego"
+
+#: src/gui/key_mapping_settings.py
+msgid "添加映射"
+msgstr "Añadir asignación"
+
+#: src/gui/key_mapping_settings.py
+msgid "请按键"
+msgstr "Pulsa una tecla"
+
+#: src/gui/key_mapping_settings.py
+msgid "无法保存按键映射。"
+msgstr "No se pudo guardar la asignación de teclas."
+
+#: src/gui/key_mapping_settings.py
+msgid "暂不支持这个键，请按其他键。"
+msgstr "Esta tecla no es compatible. Pulsa otra."
+
+#: src/gui/key_mapping_settings.py
+msgid "这个程序按键已有映射，请修改对应行。"
+msgstr "Esta tecla ya tiene una asignación. Modifica la fila correspondiente."
+
+#: src/gui/key_mapping_settings.py
+msgid "请按不同的键。要恢复默认按键，请删除这一行。"
+msgstr "Pulsa otra tecla. Elimina esta fila para restaurar la tecla predeterminada."
+
+#: src/gui/patrol_tab.py
+msgid "巡游管理"
+msgstr "Gestor de patrullas"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "巡游路线"
+msgstr "Ruta de patrulla"
+
+#: src/gui/workshop_tab.py
+msgid "巡游"
+msgstr "Patrulla"
+
+#: src/gui/patrol_tab.py
+msgid "新建巡游"
+msgstr "Nueva patrulla"
+
+#: src/gui/patrol_tab.py src/tasks/onetime/run_patrol_task.py
+msgid "运行巡游"
+msgstr "Iniciar patrulla"
+
+#: src/gui/patrol_tab.py
+msgid "停止巡游"
+msgstr "Detener patrulla"
+
+#: src/gui/patrol_tab.py
+msgid "全图"
+msgstr "Mapa completo"
+
+#: src/gui/patrol_tab.py
+msgid "查看路线"
+msgstr "Ajustar a la ruta"
+
+#: src/gui/patrol_tab.py
+msgid "从游戏添加途径点"
+msgstr "Añadir posición del jugador"
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "巡游报告"
+msgstr "Informes de patrulla"
+
+#: src/gui/patrol_tab.py
+msgid "重命名"
+msgstr "Cambiar nombre"
+
+#: src/gui/patrol_tab.py
+msgid "删除巡游"
+msgstr "Eliminar patrulla"
+
+#: src/gui/patrol_tab.py
+msgid "地图"
+msgstr "Mapa"
+
+#: src/gui/patrol_tab.py
+msgid "起始传送点"
+msgstr "Teletransporte inicial"
+
+#: src/gui/patrol_tab.py
+msgid "打开巡游目录"
+msgstr "Abrir carpeta de patrulla"
+
+#: src/gui/patrol_tab.py
+msgid "到点升降（米）"
+msgstr "Cambio de altura (m)"
+
+#: src/gui/patrol_tab.py
+msgid "正数上升，负数下降。高度按坐骑速度估算，可在 meta.py 校准。"
+msgstr "Los valores positivos indican ascenso y los negativos, descenso. Ajusta la velocidad de la montura en meta.py para estimar la altura."
+
+#: src/gui/patrol_tab.py
+msgid "正在读取游戏位置…"
+msgstr "Leyendo la posición del jugador…"
+
+#: src/gui/patrol_tab.py
+msgid "绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处"
+msgstr "Verde completado · Naranja actual · Discontinuo pendiente · Azul jugador · Estrella amarilla posición estimada · Estrella rosa avistamiento"
+
+#: src/gui/patrol_tab.py
+msgid "正在传送"
+msgstr "Teletransportando"
+
+#: src/gui/patrol_tab.py
+msgid "巡游中"
+msgstr "Patrullando"
+
+#: src/gui/patrol_tab.py
+msgid "已完成"
+msgstr "Completada"
+
+#: src/gui/patrol_tab.py
+msgid "已停止"
+msgstr "Detenida"
+
+#: src/gui/patrol_tab.py
+msgid "失败"
+msgstr "Error"
+
+#: src/gui/patrol_tab.py
+msgid "{count} 个途径点 · {distance:.0f} 米"
+msgstr "{count} puntos · {distance:.0f} m"
+
+#: src/gui/patrol_tab.py
+msgid "点击地图追加途径点，拖动平移，滚轮缩放。修改自动保存。"
+msgstr "Haz clic para añadir un punto, arrastra para mover el mapa y usa la rueda para acercar o alejar. Los cambios se guardan automáticamente."
+
+#: src/gui/patrol_tab.py
+msgid "选择地图和传送点，再新建巡游。绿色圆点是可选起点。"
+msgstr "Elige mapa y teletransporte y crea una patrulla. Los puntos verdes indican posibles salidas."
+
+#: src/gui/patrol_tab.py src/patrol/scheduler.py
+msgid "特殊奇波"
+msgstr "Kibo especiales"
+
+#: src/gui/patrol_tab.py
+msgid "第 {number} 段"
+msgstr "Tramo {number}"
+
+#: src/gui/patrol_tab.py
+msgid "预计完成 {time}"
+msgstr "Fin previsto {time}"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "请先选择巡游路线。"
+msgstr "Selecciona primero una ruta de patrulla."
+
+#: src/tasks/onetime/run_patrol_task.py src/patrol/scheduler.py
+msgid "地图与巡游路线不符。"
+msgstr "El mapa actual no coincide con la ruta de patrulla."
+
+#: src/patrol/scheduler.py
+msgid "停稳后偏离巡游途径点。"
+msgstr "La montura se detuvo fuera del radio del punto."
+
+#: src/patrol/scheduler.py
+msgid "升降时无法确认原地位置。"
+msgstr "No se pudo confirmar la posición horizontal al cambiar de altura."
+
+#: src/gui/route_queue_editor.py
+msgid "请先在巡游管理中添加途径点。"
+msgstr "Añade puntos en el gestor de patrullas."
+
+#: src/gui/route_queue_editor.py
+msgid "请选择巡游路线"
+msgstr "Selecciona una ruta de patrulla"
+
+#: src/gui/workshop_tab.py
+msgid "将删除本地文件。"
+msgstr "Se eliminarán los archivos locales."
+
+#: src/gui/workshop_dialogs.py
+msgid "可选。路线和巡游默认生成地图预览。"
+msgstr "Opcional. Las rutas y patrullas generan una vista previa del mapa de forma predeterminada."
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "巡游队列"
+msgstr "Cola de patrullas"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。"
+msgstr "Ejecuta la cola de patrullas una vez en orden. Puedes añadir la misma patrulla varias veces. Edita las rutas y consulta el progreso en el gestor de patrullas."
+
+#: src/tasks/onetime/run_patrol_task.py src/gui/route_queue_editor.py
+msgid "请为队列第 {number} 项选择巡游。"
+msgstr "Selecciona una patrulla para la posición {number} de la cola."
+
+#: src/gui/route_queue_editor.py
+msgid "读取后将替换当前巡游队列。"
+msgstr "Al cargar el plan se reemplazará la cola de patrullas actual."
+
+#: src/gui/route_queue_editor.py
+msgid "尚未保存巡游方案。"
+msgstr "Aún no hay planes de patrulla guardados."
+
+#: src/gui/patrol_tab.py
+msgid "起点升降（米）"
+msgstr "Cambio de altura inicial (m)"
+
+#: src/gui/patrol_tab.py
+msgid "留空使用 meta.py 的起点升降，默认上升 12 米。"
+msgstr "Deja el campo vacío para usar el ajuste de meta.py. Por defecto se ascienden 12 m."
+
+#: src/gui/patrol_tab.py
+msgid "起点升降请输入 −1000 到 1000 之间的米数，或留空。"
+msgstr "Introduce un cambio de altura inicial entre −1000 y 1000 m o deja el campo vacío."
+
+#: src/gui/patrol_tab.py
+msgid "将巡游「{name}」及其配置移到回收站？"
+msgstr "¿Mover la patrulla «{name}» y su configuración a la papelera?"
+
+msgid "新增子路线"
+msgstr "Añadir subruta"
+
+msgid "请先在游戏中站到新子路线的起始传送点旁。"
+msgstr "Sitúate primero junto al punto de teletransporte inicial de la nueva subruta en el juego."
+
+msgid "子路线名称"
+msgstr "Nombre de subruta"
+
+msgid "可选，留空使用传送点名称"
+msgstr "Opcional; déjalo vacío para usar el nombre del punto"
+
+msgid "添加"
+msgstr "Añadir"
+
+msgid "合并路线"
+msgstr "Combinar rutas"
+
+msgid "子路线"
+msgstr "Subruta"
+
+msgid "导入"
+msgstr "Importar"
+
+msgid "从已有路线导入子路线到当前路线"
+msgstr "Importar subrutas desde rutas existentes a la ruta actual"
+
+msgid "上移子路线"
+msgstr "Subir subruta"
+
+msgid "下移子路线"
+msgstr "Bajar subruta"
+
+msgid "按顺序添加两条以上路线，复制其路段合并为一条新路线。原路线保持不变。"
+msgstr "Añade dos o más rutas en orden para copiar y combinar sus tramos en una nueva ruta. Las rutas originales no cambian."
+
+msgid "导入子路线"
+msgstr "Importar subrutas"
+
+msgid "按顺序选择要复制到当前路线的已有路线。原路线保持不变。"
+msgstr "Selecciona en orden las rutas existentes que quieras copiar a la ruta actual. Las originales no cambian."
+
+msgid "重命名子路线"
+msgstr "Renombrar subruta"
+
+msgid "留空使用传送点名称。"
+msgstr "Deja el campo vacío para usar el nombre del punto de teletransporte."
+
+msgid "删除子路线"
+msgstr "Eliminar subruta"
+
+msgid "添加子路线"
+msgstr "Añadir subruta"
+
+msgid "站在当前子路线的起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。"
+msgstr "Sitúate en el punto de teletransporte inicial de la subruta actual o en el punto anterior y pulsa «Grabar siguiente tramo». Tu posición al guardar será el nuevo destino."
+
+msgid "请先准备至少两条可运行的路线。"
+msgstr "Prepara primero al menos dos rutas ejecutables."
+
+msgid "没有可导入的路线。"
+msgstr "No hay rutas disponibles para importar."
+
+msgid "从路线中移除子路线「{name}」及其 {count} 个路段？"
+msgstr "¿Eliminar la subruta «{name}» y sus {count} tramos de esta ruta?"
+
+msgid "{count} 条子路线 · 共 {points} 段"
+msgstr "{count} subrutas · {points} tramos en total"
+
+msgid "已合并为路线「{name}」。"
+msgstr "Combinada en la ruta «{name}»."
+
+msgid "已导入 {count} 条子路线。"
+msgstr "Se importaron {count} subrutas."
+
+msgid "已删除子路线「{name}」。"
+msgstr "Se eliminó la subruta «{name}»."
+
+msgid "子路线已添加，可点击「录制下一段」。"
+msgstr "Subruta añadida. Pulsa «Grabar siguiente tramo» para empezar."
+
+msgid "{count} 条子路线 · {points} 段"
+msgstr "{count} subrutas · {points} tramos"
+
+msgid "{points} 段"
+msgstr "{points} tramos"
+
+msgid "合并巡游"
+msgstr "Combinar patrullas"
+
+msgid "从已有巡游导入子路线到当前巡游"
+msgstr "Importar subrutas desde patrullas existentes a la patrulla actual"
+
+msgid "子路线名称（可选，留空使用传送点名称）"
+msgstr "Nombre de subruta (opcional; vacío usa el nombre del punto)"
+
+msgid "按顺序添加两条以上巡游，复制其途径点合并为一条新巡游。原巡游保持不变。"
+msgstr "Añade dos o más patrullas en orden para copiar y combinar sus puntos en una nueva patrulla. Las originales no cambian."
+
+msgid "按顺序选择要复制到当前巡游的已有巡游。原巡游保持不变。"
+msgstr "Selecciona en orden las patrullas existentes que quieras copiar a la patrulla actual. Las originales no cambian."
+
+msgid "请先准备至少两条可运行的巡游路线。"
+msgstr "Prepara primero al menos dos patrullas ejecutables."
+
+msgid "没有可导入的巡游路线。"
+msgstr "No hay patrullas disponibles para importar."
+
+msgid "从巡游中移除子路线「{name}」及其 {count} 个途径点？"
+msgstr "¿Eliminar la subruta «{name}» y sus {count} puntos de esta patrulla?"
+
+msgid "本子路线 {sub_count} 点 · 共 {count} 点 · {distance:.0f} 米"
+msgstr "{sub_count} pts aquí · {count} en total · {distance:.0f} m"
+
+msgid "子路线 {current}/{total}"
+msgstr "Subruta {current}/{total}"
+
+msgid "{count} 条子路线 · {points} 点"
+msgstr "{count} subrutas · {points} puntos"
+
+msgid "{points} 点"
+msgstr "{points} puntos"
+
+msgid "{count} 条子路线"
+msgstr "{count} subrutas"
+
+msgid "子路线列表"
+msgstr "Subrutas"
+
+msgid "请先为每条子路线录制至少一个途径点。"
+msgstr "Graba primero al menos un punto de ruta para cada subruta."

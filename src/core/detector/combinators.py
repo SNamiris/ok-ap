@@ -30,9 +30,7 @@ class MultiBoxDetector:
         if not detectors:
             raise ValueError("MultiBoxDetector 至少需要一个判据")
         self._detectors = list(detectors)
-        self._name = name or "|".join(
-            str(getattr(d, "name", d)) for d in self._detectors
-        )
+        self._name = name or "|".join(str(getattr(d, "name", d)) for d in self._detectors)
 
     @property
     def name(self) -> str:
