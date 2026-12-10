@@ -11,6 +11,8 @@ from ok.feature.FeatureSet import FeatureSet
 from src.config import config
 from src.data.lang import SUPPORTED_LOCALES, get_lang_accessor
 from src.image import seed_shop as shop
+from src.tasks.daily.daily_task_runner import DailyTaskRunner
+from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.seed_shop_task import SEEDS, SeedShopTask
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,10 +82,40 @@ class SeedShopTests(unittest.TestCase):
         self.assertTrue(t.should_ensure_main_on_start())
 
     def test_translated_options(self):
+        daily = DailyTask(self.task.executor, Mock())
         for locale in SUPPORTED_LOCALES:
             catalog = polib.mofile(str(ROOT / "i18n" / locale / "LC_MESSAGES/ok.mo"))
-            for key in (self.task.name, self.task.description, *SEEDS):
+            for key in (self.task.name, self.task.description, daily.config_description[self.task.name], *SEEDS):
                 self.assertTrue(catalog.find(key).msgstr, (locale, key))
+
+    def test_daily_purchase_is_opt_in_and_reuses_standalone_selection(self):
+        seed_task = self.task
+        seed_task.config["红茄种子"] = True
+        seed_task.executor.onetime_tasks = [seed_task]
+        seed_task.run = Mock()
+        daily = DailyTask(seed_task.executor, Mock())
+        daily.config = {"家园每日": False, "自动买种子": daily.default_config["自动买种子"]}
+        daily.ensure_main = Mock()
+        daily.log_info = Mock()
+        daily.tr = lambda message: message
+
+        plan = daily.build_task_plan()
+        seed_item = plan[-1]
+        self.assertEqual(seed_item[0], "自动买种子")
+        runner = DailyTaskRunner(daily, plan)
+        runner.execute_task(*seed_item)
+        self.assertEqual(runner.task_status["skipped"], ["自动买种子"])
+        seed_task.run.assert_not_called()
+        daily.ensure_main.assert_not_called()
+
+        daily.config["自动买种子"] = True
+        self.assertFalse(daily.should_ensure_main_on_start())
+        runner = DailyTaskRunner(daily, plan)
+        runner.execute_task(*seed_item)
+        daily.ensure_main.assert_called_once_with(time_out=90)
+        seed_task.run.assert_called_once_with()
+        self.assertEqual(seed_task._requested(), ["红茄种子"])
+        self.assertEqual(runner.task_status["success"], ["自动买种子"])
 
     def test_enter_or_reenter_before_moving(self):
         t = self.task

@@ -20,6 +20,7 @@ from src.tasks.daily.daily_task_runner import DailyTaskRunner
 from src.tasks.onetime.claim_daily_task import ClaimDailyTask
 from src.tasks.onetime.commission_daily_task import CommissionDailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
+from src.tasks.onetime.seed_shop_task import SeedShopTask
 
 
 class DailyTask(AccountMixin, BaseGameTask):
@@ -57,6 +58,7 @@ class DailyTask(AccountMixin, BaseGameTask):
         self.claim_daily = DailyFeature(self, ClaimDailyTask, switch_key="每日收菜")
         # 委托每日子任务：消耗体力刷选定的每日委托
         self.commission_daily = DailyFeature(self, CommissionDailyTask, switch_key="委托每日")
+        self.seed_shop = DailyFeature(self, SeedShopTask, switch_key="自动买种子")
 
     def _init_default_config(self):
         """注册日常任务的配置项。"""
@@ -65,6 +67,7 @@ class DailyTask(AccountMixin, BaseGameTask):
                 "家园每日": True,
                 "委托每日": False,
                 "每日收菜": False,
+                "自动买种子": False,
                 "生成汇总文件": True,
                 "自动打开汇总文件": False,
             }
@@ -74,6 +77,7 @@ class DailyTask(AccountMixin, BaseGameTask):
                 "家园每日": "执行家园每日：收菜、做饭、喂饭",
                 "委托每日": "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）",
                 "每日收菜": "执行每日收菜：邮件、惊喜盒子、日常/周常活跃、大月卡",
+                "自动买种子": "购买在「自动买种子」任务中勾选的种子。",
                 "生成汇总文件": self.tr("任务结束后将执行情况写入 {folder}").format(
                     folder=REPORTS_DIR.as_posix() + "/"
                 ),
@@ -99,8 +103,9 @@ class DailyTask(AccountMixin, BaseGameTask):
             self.home_daily.plan_item(),
             # 委托每日在前：战斗会推进日常/周常活跃与大月卡任务进度
             self.commission_daily.plan_item(),
-            # 每日收菜殿后：把委托战斗产生的活跃度、任务进度一并领走
+            # 委托结束后再领取活跃度和任务进度
             self.claim_daily.plan_item(),
+            self.seed_shop.plan_item(),
         ]
 
     # ── 主执行入口 ────────────────────────────────────────
