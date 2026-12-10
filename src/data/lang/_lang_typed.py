@@ -116,64 +116,64 @@ class HomeModule(_LangModuleBaseT):
     """小份波波饼$"""
 
     seed_shop: re.Pattern[str]
-    """^\\s*栗栗花小[铺鋪舖]\\s*$"""
+    """^\\s*栗栗花小铺\\s*$"""
 
     seed_product: re.Pattern[str]
-    """[种種]子"""
+    """种子"""
 
     seed_shop_batch: re.Pattern[str]
-    """^\\s*批量[购購][买買]\\s*$"""
+    """^\\s*批量购买\\s*$"""
 
     seed_shop_buy_all: re.Pattern[str]
-    """^\\s*全部[购購][买買]\\s*$"""
+    """^\\s*全部购买\\s*$"""
 
     seed_shop_batch_on: re.Pattern[str]
-    """^\\s*[开開][启啟]\\s*$"""
+    """^\\s*开启\\s*$"""
 
     seed_shop_batch_off: re.Pattern[str]
-    """^\\s*[关關][闭閉]\\s*$"""
+    """^\\s*关闭\\s*$"""
 
     seed_shop_stock: re.Pattern[str]
-    """^\\s*(?:本日|永久)限[购購]\\s*[：:]?\\s*[0-9０-９]+\\s*$"""
+    """^\\s*(?:本日|永久)限购\\s*[：:]?\\s*[0-9０-９]+\\s*$"""
 
     seed_shop_sold_out: re.Pattern[str]
     """^\\s*(?:已)?售罄\\s*$"""
 
     egg_hatch_name: re.Pattern[str]
-    """^[\\s]*(?:(?:普通|稀有)的(?:恩[赞讚]|[丰豐]壤)|健康的恩[赞讚])奇波蛋[\\s]*$"""
+    """^[\\s]*(?:(?:普通|稀有)的(?:恩赞|丰壤)|健康的恩赞)奇波蛋[\\s]*$"""
 
     egg_hatch_list: re.Pattern[str]
-    """^\\s*(?:(?:普通|稀有)的(?:恩[赞讚]|[丰豐]壤)|健康的恩[赞讚])(?:奇(?:波(?:蛋)?)?)?(?:\\.{2,}|…+|。{2,})?\\s*$"""
+    """^\\s*(?:(?:普通|稀有)的(?:恩赞|丰壤)|健康的恩赞)(?:奇(?:波(?:蛋)?)?)?(?:\\.{2,}|…+|。{2,})?\\s*$"""
 
     egg_hatch_plain_desc: re.Pattern[str]
-    """^\\s*(?:可以孵化出未知奇波的蛋[。.]?\\s*$|栗栗花找到的蛋\\s*[,，]\\s*能[够夠]孵化出(?:未知奇|[拥擁]有更))"""
+    """^\\s*(?:可以孵化出未知奇波的蛋[。.]?\\s*$|栗栗花找到的蛋\\s*[,，]\\s*能够孵化出(?:未知奇|拥有更))"""
 
     egg_hatch_aptitude: re.Pattern[str]
-    """^\\s*[资資][质質]\\s*$"""
+    """^\\s*资质\\s*$"""
 
     egg_hatch_aptitude_desc: re.Pattern[str]
-    """^\\s*孵化出[资資][质質]更[强強]的[个個][体體][。.]?\\s*$"""
+    """^\\s*孵化出资质更强的个体[。.]?\\s*$"""
 
     egg_hatch_healthy_name: re.Pattern[str]
-    """^\\s*健康的恩[赞讚]奇波蛋\\s*$"""
+    """^\\s*健康的恩赞奇波蛋\\s*$"""
 
     egg_hatch_special: re.Pattern[str]
-    """[闪閃]光|星彩"""
+    """闪光|星彩"""
 
     egg_hatch_start: re.Pattern[str]
-    """^\\s*[开開]始孵化\\s*$"""
+    """^\\s*开始孵化\\s*$"""
 
     egg_hatch_cancel: re.Pattern[str]
     """^\\s*取消孵化\\s*$"""
 
     egg_hatch_confirm: re.Pattern[str]
-    """是否[确確][认認]孵化\\s*[？?]?\\s*$"""
+    """是否确认孵化\\s*[？?]?\\s*$"""
 
     egg_hatch_stop: re.Pattern[str]
     """^\\s*曦光之蛋\\s*$"""
 
     egg_hatch_pillar: re.Pattern[str]
-    """孵化[桩樁柱]"""
+    """孵化[桩柱]"""
 
 
 class HomeOrderModule(_LangModuleBaseT):
