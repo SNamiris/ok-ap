@@ -58,6 +58,7 @@ def _angle(value):
 
 
 DIRECTIONS = (("w",), ("w", "d"), ("d",), ("s", "d"), ("s",), ("s", "a"), ("a",), ("w", "a"))
+GROUND_SPRINT_TARGET_DISTANCE = 3.0
 
 # Median interval between HUD observations in an untimed V3 flight recording.
 UNTIMED_LIFT_SECONDS = 0.25
@@ -92,6 +93,19 @@ class RouteKeys:
             for key in keys:
                 if key in wanted and key not in self.held and self.interaction.send_key_down(key, activate=False) is not False:
                     self.held.add(key)
+
+    def tap_sprint(self):
+        """Tap sprint while W is held, without waiting for another capture."""
+        with self.lock:
+            if "w" not in self.held or not self.can_move():
+                return False
+            if self.interaction.send_key_down("lshift", activate=False) is False:
+                return False
+            try:
+                time.sleep(0.02)
+            finally:
+                self.interaction.send_key_up("lshift")
+        return True
 
     def _watch(self):
         # A paused task or a blocked capture cannot reach its next frame/finally.
@@ -595,7 +609,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
             keys.set()
 
     def _follow_line(self, locator, poses, keys, flight=None, *, after_transition=False,
-                     align_departure=False, stop_at_end=False, dismount_at=None):
+                     align_departure=False, stop_at_end=False, dismount_at=None, allow_sprint=False):
         land_at_release = False
         if flight and dismount_at is not None and not poses[-1].lift:
             incoming = np.subtract(poses[-1].xz, poses[-2].xz)
@@ -617,6 +631,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
         course = None
         best = -math.inf
         released_lock = False
+        sprinted = False
         last_turn = now - 0.12
         steering = RouteSteering(flight is not None)
         braking = False
@@ -709,7 +724,8 @@ class RouteNavigationMixin(_RouteNavigationBase):
             along = (line.progress - line.lengths[line.edge]) / edge_length if edge_length else 1.
             projection = a + along * (b-a)
             cross_track = math.dist(here, projection)
-            if cross_track > max(4., 0.65*lookahead):
+            off_track = cross_track > max(4., 0.65*lookahead)
+            if off_track:
                 # Rejoin this edge before advancing around the next obstacle or bend.
                 target = projection + (target-projection) * 0.25
             progress = line.progress - cross_track
@@ -842,6 +858,11 @@ class RouteNavigationMixin(_RouteNavigationBase):
             keys.set(*wanted)
             if not self._can_drive():
                 continue
+            if allow_sprint and flight is None:
+                if math.dist(here, target) <= GROUND_SPRINT_TARGET_DISTANCE:
+                    sprinted = False
+                elif not sprinted and wanted == ["w"] and on_course and not off_track and not self.has_target_lock(frame):
+                    sprinted = keys.tap_sprint()
             if dt >= 0.045 or pitch:
                 dx = 0
                 if heading is not None and not translating and not braking and "w" in wanted:
@@ -1030,7 +1051,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
                         locator, poses[begin:], keys, flight,
                         after_transition=bool(start and begin == 0), align_departure=not flight or begin > 0,
                         stop_at_end=bool(flight and (release is None or math.dist(release, poses[-1].xz) <= 1.15)),
-                        dismount_at=release)
+                        dismount_at=release, allow_sprint=flight is None)
                 keys.set()
                 if flight and end == len(path) and begin < len(poses)-1:
                     self._settle_flight(locator, poses[-1], keys, flight)

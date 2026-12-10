@@ -1299,6 +1299,43 @@ class TestMovementObservations(unittest.TestCase):
         device.send_key_down.assert_called_once_with("w", activate=False)
         device.send_key_up.assert_called_once_with("w")
 
+    def test_ground_sprint_taps_once_until_the_lookahead_target_gets_close(self):
+        task, keys = Mock(), Mock()
+        task._can_drive.return_value = True
+        task.has_target_lock.side_effect = lambda frame: frame == (0, 0)
+        task.loop.return_value = [(0, 0), (0, 2), (0, 4), (0, 5), (0, 8), (2, 8), (4, 8), (8, 8)]
+        task.active_time.side_effect = iter(np.arange(0, 3, 0.09))
+        locator = Mock(position=(0, 0))
+        locator.area.projection.rotation_deg = 0
+        locator.locate.side_effect = lambda frame, **_: frame
+        poses = [RoutePose(point, False) for point in ((0, 0), (0, 8), (8, 8))]
+        sprint_positions = []
+
+        def tap():
+            self.assertEqual(keys.set.call_args, call("w"))
+            sprint_positions.append(locator.locate.call_args.args[0])
+            return True
+
+        keys.tap_sprint.side_effect = tap
+        with patch("src.route.navigation.minimap_heading", side_effect=lambda frame, **_: 90 if frame[1] == 8 else 0):
+            BaseRouteTask._follow_line(task, locator, poses, keys, allow_sprint=True)
+
+        # Skip the locked start; the lookahead is exactly 3 m at (0, 5), re-arming the tap.
+        self.assertEqual(sprint_positions, [(0, 2), (0, 8)])
+
+    def test_ground_replay_enables_sprint_only_for_the_recorded_path(self):
+        task = Mock()
+        poses = [RoutePose((0, z), False) for z in (0, 20)]
+        task._resting_position.side_effect = [(0, 15), poses[-1].xz]
+        with patch("src.route.navigation.RouteKeys"):
+            BaseRouteTask.replay_segment(task, Mock(), 0, poses, locator=Mock(position=poses[0].xz))
+
+        recorded_path, correction = task._follow_line.call_args_list
+        self.assertEqual(recorded_path.args[1], poses)
+        self.assertTrue(recorded_path.kwargs["allow_sprint"])
+        self.assertEqual([point.xz for point in correction.args[1]], [(0, 15), (0, 20)])
+        self.assertFalse(correction.kwargs.get("allow_sprint", False))
+
     def test_flight_clears_a_stall_and_dismounts_on_the_recorded_course(self):
         task, flight, keys = Mock(), Mock(), Mock()
         poses = [RoutePose((0, z), True) for z in range(0, 31, 2)]
@@ -1310,7 +1347,8 @@ class TestMovementObservations(unittest.TestCase):
         locator.locate.side_effect = lambda frame, **_: frame
         with patch("src.route.navigation.minimap_heading", return_value=0):
             self.assertTrue(BaseRouteTask._follow_line(task, locator, poses, keys, flight,
-                                                        dismount_at=(0, 31)))
+                                                        dismount_at=(0, 31), allow_sprint=True))
+        keys.tap_sprint.assert_not_called()
         commands = keys.set.call_args_list
         stalled = commands[5:36]
         self.assertEqual(stalled[0], call("w", "space"))
@@ -1645,6 +1683,30 @@ class TestMovementObservations(unittest.TestCase):
             keys.set("w")
             raise RoutePause("found", None)
         self.assertEqual([c.args[0] for c in device.send_key_up.call_args_list], ["space", "w", "w"])
+
+    def test_sprint_tap_requires_forward_and_focus_and_releases_shift(self):
+        device, can_move = Mock(), Mock(return_value=True)
+        keys = RouteKeys(device, can_move)
+        self.assertFalse(keys.tap_sprint())
+        keys.set("w")
+        can_move.return_value = False
+        self.assertFalse(keys.tap_sprint())
+        device.send_key_down.assert_called_once_with("w", activate=False)
+
+        can_move.return_value = True
+        with patch("src.route.navigation.time.sleep") as sleep:
+            self.assertTrue(keys.tap_sprint())
+            sleep.assert_called_once_with(0.02)
+        with (
+            patch("src.route.navigation.time.sleep", side_effect=RuntimeError("interrupted")),
+            self.assertRaisesRegex(RuntimeError, "interrupted"),
+        ):
+            keys.tap_sprint()
+        self.assertEqual(device.send_key_down.call_args_list, [
+            call("w", activate=False), call("lshift", activate=False), call("lshift", activate=False),
+        ])
+        self.assertEqual(device.send_key_up.call_args_list, [call("lshift"), call("lshift")])
+        self.assertEqual(keys.held, {"w"})
 
     def test_minimap_fixes_world_position_across_resolutions_and_rejects_hidden_map(self):
         mini = cv2.imread(str(FIXTURES / "map/forest_node_minimap.png"))
