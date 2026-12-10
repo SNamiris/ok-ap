@@ -1,6 +1,7 @@
 """Teach and repeat measured movement, including camera-pitched flight and dismounts."""
 
 import math
+import random
 import time
 from bisect import bisect_right
 from collections import deque
@@ -68,6 +69,8 @@ def _angle(value):
 
 DIRECTIONS = (("w",), ("w", "d"), ("d",), ("s", "d"), ("s",), ("s", "a"), ("a",), ("w", "a"))
 GROUND_SPRINT_TARGET_DISTANCE = 3.0
+GROUND_SPRINT_INTERVAL_SECONDS = (0.45, 0.55)
+GROUND_SPRINT_PRESS_SECONDS = 0.08
 
 # Median interval between HUD observations in an untimed V3 flight recording.
 UNTIMED_LIFT_SECONDS = 0.25
@@ -757,7 +760,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
         course = None
         best = -math.inf
         released_lock = False
-        sprinted = False
+        next_sprint_at = now
         last_turn = now - 0.12
         steering = RouteSteering(flight is not None)
         braking = False
@@ -1015,13 +1018,18 @@ class RouteNavigationMixin(_RouteNavigationBase):
             keys.set(*wanted)
             if not self._can_drive():
                 continue
-            if allow_sprint and flight is None:
-                if math.dist(here, target) <= GROUND_SPRINT_TARGET_DISTANCE:
-                    sprinted = False
-                elif (
-                    not sprinted and wanted == ["w"] and on_course and not off_track and not self.has_target_lock(frame)
-                ):
-                    sprinted = keys.tap("lshift", while_held="w")
+            if (
+                allow_sprint
+                and flight is None
+                and now >= next_sprint_at
+                and wanted == ["w"]
+                and on_course
+                and not off_track
+                and math.dist(here, target) > GROUND_SPRINT_TARGET_DISTANCE
+                and not self.has_target_lock(frame)
+                and keys.tap("lshift", while_held="w", down_time=GROUND_SPRINT_PRESS_SECONDS)
+            ):
+                next_sprint_at = now + random.uniform(*GROUND_SPRINT_INTERVAL_SECONDS)
             if dt >= 0.045 or pitch:
                 dx = 0
                 if heading is not None and not translating and not braking and "w" in wanted:

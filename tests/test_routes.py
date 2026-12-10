@@ -1370,20 +1370,21 @@ class TestMovementObservations(unittest.TestCase):
         device.send_key_down.assert_called_once_with("w", activate=False)
         device.send_key_up.assert_called_once_with("w")
 
-    def test_ground_sprint_taps_once_until_the_lookahead_target_gets_close(self):
+    def test_ground_sprint_skips_locked_start_and_close_lookahead(self):
         task, keys = Mock(), Mock()
         task._can_drive.return_value = True
         task.has_target_lock.side_effect = lambda frame: frame == (0, 0)
         task.loop.return_value = [(0, 0), (0, 2), (0, 4), (0, 5), (0, 8), (2, 8), (4, 8), (8, 8)]
-        task.active_time.side_effect = iter(np.arange(0, 3, 0.09))
+        task.active_time.side_effect = iter(np.arange(0, 4, 0.35))
         locator = Mock(position=(0, 0))
         locator.area.projection.rotation_deg = 0
         locator.locate.side_effect = lambda frame, **_: frame
         poses = [RoutePose(point, False) for point in ((0, 0), (0, 8), (8, 8))]
         sprint_positions = []
 
-        def tap(key, *, while_held):
+        def tap(key, *, while_held, down_time):
             self.assertEqual((key, while_held), ("lshift", "w"))
+            self.assertEqual(down_time, 0.08)
             self.assertEqual(keys.set.call_args, call("w"))
             sprint_positions.append(locator.locate.call_args.args[0])
             return True
@@ -1392,8 +1393,49 @@ class TestMovementObservations(unittest.TestCase):
         with patch("src.route.navigation.minimap_heading", side_effect=lambda frame, **_: 90 if frame[1] == 8 else 0):
             BaseRouteTask._follow_line(task, locator, poses, keys, allow_sprint=True)
 
-        # Skip the locked start and re-arm when the lookahead is within 3 m.
-        self.assertEqual(sprint_positions, [(0, 2), (0, 8)])
+        self.assertEqual(sprint_positions, [(0, 2), (2, 8)])
+
+    def test_ground_sprint_repeats_on_a_long_straight_with_forward_held(self):
+        task = Mock()
+        task._can_drive.return_value = True
+        task.has_target_lock.return_value = False
+        task.loop.return_value = [(0, z) for z in (0, 1, 2, 2, 2, 2, *range(3, 18))]
+        task.active_time.side_effect = iter(np.arange(0, 9, 0.25))
+        locator = Mock(position=(0, 0))
+        locator.area.projection.rotation_deg = 0
+        locator.locate.side_effect = lambda frame, **_: frame
+        poses = [RoutePose((0, z), False) for z in (0, 17)]
+
+        device = Mock(spec=BaseInteraction)
+        pressed = set()
+        sprint_positions = []
+
+        def press(key, *, activate):
+            if key == "lshift":
+                self.assertIn("w", pressed)
+                sprint_positions.append(locator.locate.call_args.args[0])
+            pressed.add(key)
+            return True
+
+        def release(key):
+            if key == "lshift":
+                self.assertIn("w", pressed)
+            pressed.remove(key)
+
+        device.send_key_down.side_effect = press
+        device.send_key_up.side_effect = release
+        keys = RouteKeys(device, task._can_drive)
+        with (
+            patch("src.route.navigation.minimap_heading", return_value=0),
+            patch("src.route.navigation.time.sleep"),
+            patch("src.route.navigation.random.uniform", side_effect=[0.45, 0.55] * 4) as interval,
+        ):
+            BaseRouteTask._follow_line(task, locator, poses, keys, allow_sprint=True)
+        keys.set()
+
+        self.assertEqual(sprint_positions, [(0, z) for z in (0, 2, 2, 4, 7, 9, 12)])
+        self.assertEqual(interval.call_args_list, [call(0.45, 0.55)] * len(sprint_positions))
+        self.assertFalse(pressed)
 
     def test_ground_replay_enables_sprint_only_for_the_recorded_path(self):
         task = Mock()
