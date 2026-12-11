@@ -3,31 +3,113 @@ from unittest.mock import MagicMock, call, patch
 
 from ok.feature.Box import Box
 
+from src.data.feature_list import FeatureList
 from src.tasks.onetime.home_building_task import HomeBuildingTask
-from src.tasks.onetime.home_hatch_task import HomeHatchTask, _EggSlot
+from src.tasks.onetime.home_hatch_task import HomeHatchTask, _EggSlot, _HatchClaimInterrupted
 
 
 class HomeHatchTaskTest(unittest.TestCase):
+    def _claim_task(self, windows, *, pillars=(), claims=None, results=()):
+        task = HomeHatchTask(MagicMock(), MagicMock())
+        task.box_of_screen = MagicMock(side_effect=lambda *region: region)
+        task.loop = MagicMock(side_effect=windows)
+        task.click = MagicMock()
+        task.ensure_main = MagicMock()
+        task._start_initial_eggs = MagicMock()
+        matches = {
+            FeatureList.tutorial_close: dict.fromkeys(pillars, True),
+            FeatureList.home_hatch_collect: claims or {},
+            FeatureList.home_hatch_result: dict.fromkeys(results, True),
+        }
+        task.find_one = MagicMock(side_effect=lambda feature, *, frame, **_: matches[feature].get(frame))
+        return task
+
     def test_claim_is_bounded_and_closes_result_before_next_claim(self):
-        task = MagicMock()
-        task.MAX_CLAIMS = 4
-        task._start_eggs = False
-        task.wait_click_feature.side_effect = [True, True, False]
-        HomeHatchTask.process_building(task)
-        self.assertEqual(task.wait_click_feature.call_count, 3)
-        self.assertEqual(task.wait_feature.call_count, 4)
-        result_waits = task.wait_feature.call_args_list[::2]
-        task.wait_click_feature.side_effect = None
-        result_waits[0].kwargs["post_action"]()
-        task.wait_click_feature.assert_called_with(
-            "home_hatch_collect", box=task.box_of_screen.return_value, time_out=1, raise_if_not_found=False
+        task = self._claim_task(
+            [
+                ["ready one"],
+                ["animation", "retry one", "result"],
+                ["result", "transition", "ready two"],
+                ["ready two"],
+                ["result"],
+                ["empty"],
+                ["empty"],
+            ],
+            pillars=("ready one", "retry one", "ready two", "empty"),
+            claims={"ready one": "claim one", "retry one": "retry claim one", "ready two": "claim two"},
+            results=("result",),
         )
-        close_waits = task.wait_feature.call_args_list[1::2]
-        self.assertTrue(all(entry.args[0] == "tutorial_close" for entry in close_waits))
-        for entry in close_waits:
-            entry.kwargs["pre_action"]()
-        self.assertEqual(task.click.call_args_list, [call(0.5, 0.93, after_sleep=1)] * 2)
+
+        task.process_building()
+
+        self.assertEqual(
+            task.click.call_args_list,
+            [
+                call("claim one", after_sleep=1),
+                call("retry claim one", after_sleep=1),
+                call(0.5, 0.93, after_sleep=1),
+                call(0.5, 0.93, after_sleep=1),
+                call("claim two", after_sleep=1),
+                call(0.5, 0.93, after_sleep=1),
+            ],
+        )
+        task.ensure_main.assert_not_called()
         task._start_initial_eggs.assert_not_called()
+
+    def test_crisis_after_claim_returns_to_main_before_rescanning(self):
+        task = self._claim_task(
+            [["ready one"], ["crisis"], ["ready two"], ["result"], ["empty"], ["empty"]],
+            pillars=("ready one", "ready two", "empty"),
+            claims={"ready one": "claim one", "crisis": "false match", "ready two": "claim two"},
+            results=("result",),
+        )
+        events = MagicMock()
+        events.attach_mock(task.ensure_main, "ensure_main")
+        events.attach_mock(task.click, "click")
+        events.attach_mock(task._start_initial_eggs, "start_eggs")
+        with patch.object(HomeBuildingTask, "run", side_effect=task.process_building) as scan:
+            events.attach_mock(scan, "scan")
+            task.run_with_egg_hatching()
+
+        self.assertEqual(
+            events.mock_calls,
+            [
+                call.scan(),
+                call.click("claim one", after_sleep=1),
+                call.ensure_main(),
+                call.scan(),
+                call.click("claim two", after_sleep=1),
+                call.click(0.5, 0.93, after_sleep=1),
+                call.start_eggs(),
+            ],
+        )
+        self.assertFalse(task._start_eggs)
+
+    def test_unknown_page_after_closing_result_restarts_without_another_click(self):
+        task = self._claim_task(
+            [["ready"], ["result"], ["unknown"], ["empty"]],
+            pillars=("ready", "empty"),
+            claims={"ready": "claim"},
+            results=("result",),
+        )
+        with patch.object(HomeBuildingTask, "run", side_effect=task.process_building) as scan:
+            task.run()
+
+        self.assertEqual(scan.call_count, 2)
+        task.ensure_main.assert_called_once_with()
+        self.assertEqual(task.click.call_args_list, [call("claim", after_sleep=1), call(0.5, 0.93, after_sleep=1)])
+
+    def test_repeated_unknown_page_stops_after_restart_limit(self):
+        task = self._claim_task([["unknown"]] * 3, claims={"unknown": "false match"})
+        with (
+            patch.object(HomeBuildingTask, "run", side_effect=task.process_building) as scan,
+            self.assertRaises(_HatchClaimInterrupted),
+        ):
+            task.run()
+
+        self.assertEqual(scan.call_count, 3)
+        self.assertEqual(task.ensure_main.call_count, 3)
+        task.click.assert_not_called()
 
     def test_scan_collects_matches_across_frames_once_per_column(self):
         task = MagicMock()
@@ -106,14 +188,16 @@ class HomeHatchTaskTest(unittest.TestCase):
         task._visit_building.assert_not_called()
 
     def test_claim_stops_after_four(self):
-        task = MagicMock()
-        task.MAX_CLAIMS = 4
+        task = self._claim_task(
+            [["ready"], ["result"], ["ready"]] * 4,
+            pillars=("ready",),
+            claims={"ready": "claim"},
+            results=("result",),
+        )
         task._start_eggs = True
-        task.wait_click_feature.return_value = True
-        HomeHatchTask.process_building(task)
-        self.assertEqual(task.wait_click_feature.call_count, 4)
-        self.assertEqual(task.wait_feature.call_count, 8)
-        self.assertEqual(task.mock_calls[-1], call._start_initial_eggs())
+        task.process_building()
+        self.assertEqual(task.click.call_args_list, [call("claim", after_sleep=1), call(0.5, 0.93, after_sleep=1)] * 4)
+        task._start_initial_eggs.assert_called_once_with()
 
     def test_read_current_slot_name_and_stop_egg(self):
         task = MagicMock()

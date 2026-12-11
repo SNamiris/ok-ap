@@ -36,18 +36,23 @@ def _egg_label(text: str) -> str:
     return "".join(normalize("NFKC", text).split()).rstrip(".。")
 
 
+class _HatchClaimInterrupted(RuntimeError):
+    """领取过程中未能回到预期界面。"""
+
+
 class HomeHatchTask(HomeBuildingTask):
     """处理孵化柱中已完成的孵化。
 
     孵化柱处理流程：
     ├─ 确认已进入孵化柱页面
-    └─ 领取已完成的孵化，最多 4 次
-       ├─ 搜索并点击领取，等待结果
-       │  └─ 结果未出现时，重新尝试领取
-       └─ 关闭结果页面，等待返回孵化柱页面
+    ├─ 领取已完成的孵化，最多 4 次
+    │  ├─ 搜索并点击领取，等待结果
+    │  └─ 关闭结果页面，等待返回孵化柱页面
+    └─ 领取中断时返回主界面，重新扫描孵化柱
     """
 
     MAX_CLAIMS = 4
+    MAX_CLAIM_RESTARTS = 2
     MAX_BUILDINGS = 3
     building_feature = FeatureList.home_hatch_station
     _start_eggs = False
@@ -59,6 +64,17 @@ class HomeHatchTask(HomeBuildingTask):
         self.description = "领取已孵化的奇波"
         self.icon = Icons.Task
 
+    def run(self) -> None:
+        for attempt in range(self.MAX_CLAIM_RESTARTS + 1):
+            try:
+                super().run()
+                return
+            except _HatchClaimInterrupted as exc:
+                self.logger.warning(f"孵化领取：{exc}，返回主界面")
+                self.ensure_main()
+                if attempt == self.MAX_CLAIM_RESTARTS:
+                    raise
+
     def run_with_egg_hatching(self) -> None:
         self._start_eggs = True
         try:
@@ -66,16 +82,13 @@ class HomeHatchTask(HomeBuildingTask):
         finally:
             self._start_eggs = False
 
-    def is_building_open(self) -> bool:
-        """判断是否进入孵化柱详情页。
-
-        Returns:
-            bool: 已进入详情页时为 True。
-        """
+    def is_building_open(self, frame=None) -> bool:
+        """通过蛋列表右下角识别孵化柱详情页。"""
         return bool(
             self.find_one(
                 FeatureList.tutorial_close,
                 box=self.box_of_screen(0.63, 0.79, 0.69, 0.89),
+                frame=frame,
             )
         )
 
@@ -84,38 +97,52 @@ class HomeHatchTask(HomeBuildingTask):
         claim_area = self.box_of_screen(0.18, 0.49, 0.25, 0.90)
         claimed = 0
         for _ in range(self.MAX_CLAIMS):
-            if not self.wait_click_feature(
-                FeatureList.home_hatch_collect,
-                box=claim_area,
-                time_out=2,
-                raise_if_not_found=False,
-                after_sleep=1,
-            ):
+            claim = self._find_hatch_claim(claim_area)
+            if not claim:
                 break
+            self.click(claim, after_sleep=1)
             self.logger.info(f"孵化领取：已点击第 {claimed + 1} 次领取，等待结果")
-            # 领取点击可能未生效；结果页未出现时重新识别并点击，保证流程稳定。
-            self.wait_feature(
-                FeatureList.home_hatch_result,
-                time_out=10,
-                raise_if_not_found=True,
-                post_action=lambda: self.wait_click_feature(
-                    FeatureList.home_hatch_collect,
-                    box=claim_area,
-                    time_out=1,
-                    raise_if_not_found=False,
-                ),
-            )
-            self.wait_feature(
-                FeatureList.tutorial_close,
-                box=self.box_of_screen(0.63, 0.79, 0.69, 0.89),
-                time_out=10,
-                raise_if_not_found=True,
-                pre_action=lambda: self.click(0.5, 0.93, after_sleep=1),
-            )
+            self._wait_and_close_hatch_result(claim_area)
             claimed += 1
         self.logger.info(f"孵化领取：本柱完成 {claimed} 次领取")
         if self._start_eggs:
             self._start_initial_eggs()
+
+    def _find_hatch_claim(self, claim_area):
+        pillar_open = False
+        for frame in self.loop(2, raise_if_time_out=False):
+            if frame is None:
+                continue
+            pillar_open = self.is_building_open(frame)
+            if pillar_open and (claim := self.find_one(FeatureList.home_hatch_collect, box=claim_area, frame=frame)):
+                return claim
+        if not pillar_open:
+            raise _HatchClaimInterrupted("查找领取按钮时未识别到孵化柱")
+        return None
+
+    def _wait_and_close_hatch_result(self, claim_area) -> None:
+        for frame in self.loop(10, raise_if_time_out=False):
+            if frame is None:
+                continue
+            if self.find_one(FeatureList.home_hatch_result, frame=frame):
+                self.click(0.5, 0.93, after_sleep=1)
+                break
+            # 左侧可能被危机讨伐入口占用，只在孵化柱详情页补点领取。
+            if self.is_building_open(frame) and (
+                claim := self.find_one(FeatureList.home_hatch_collect, box=claim_area, frame=frame)
+            ):
+                self.click(claim, after_sleep=1)
+        else:
+            raise _HatchClaimInterrupted("点击领取后未识别到孵化结果")
+
+        for frame in self.loop(10, raise_if_time_out=False):
+            if frame is None:
+                continue
+            if self.is_building_open(frame):
+                return
+            if self.find_one(FeatureList.home_hatch_result, frame=frame):
+                self.click(0.5, 0.93, after_sleep=1)
+        raise _HatchClaimInterrupted("关闭孵化结果后未识别到孵化柱")
 
     def _egg_box(self, region):
         x, y, right, bottom = region
