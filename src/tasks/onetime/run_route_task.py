@@ -3,12 +3,25 @@
 import math
 from time import monotonic
 
+from ok import TaskDisabledException
+
+from src.combat import CombatTeamError
 from src.core.config_migration import single_route_to_queue
+from src.image.challenge_failure import revive_button
+from src.image.combat_hud import party_member_downed
 from src.route.base_scheduler import RoutePause
-from src.route.navigation import RouteNavigationError
+from src.route.navigation import RouteNavigationError, party_and_minimap_visible
 from src.route.registry import route_labels
 from src.route.store import MAX_CYCLE_TIME_MS, route_store
 from src.route.task import BaseRouteTask
+
+
+class _RouteChallengeFailed(TaskDisabledException):
+    """Unwind route and combat input before clicking the revive button."""
+
+    def __init__(self, button):
+        super().__init__()
+        self.button = button
 
 
 class RunRouteTask(BaseRouteTask):
@@ -17,9 +30,12 @@ class RunRouteTask(BaseRouteTask):
     route_config_key = "路线队列"
     repeat_config_key = "循环运行"
     cycle_time_config_key = "最短循环时间 (ms)"
+    _revive_timeout = 30
+    _wait_for_wipe_timeout = 60
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self._checking_route_start = False
         self.name = self.tr("运行路线")
         self.description = self.tr("按队列顺序运行已录制的路线，同一条路线可以多次添加。")
         self.support_schedule_task = True
@@ -53,6 +69,86 @@ class RunRouteTask(BaseRouteTask):
             except (OSError, ValueError, KeyError, SyntaxError) as exc:
                 self.logger.warning(f"Cannot load route {key}: {exc}")
         return choices
+
+    def _inspect_frame(self, frame):
+        running = self.running_route_key is not None and self.scheduler is not None
+        if (self._checking_route_start or running) and (button := revive_button(frame)) is not None:
+            raise _RouteChallengeFailed(button)
+        super()._inspect_frame(frame)
+
+    def _ensure_main(self, esc, time_out=30.0):
+        # The executor runs this before starting the queue, including editor launches.
+        if self.running_route_key is not None:
+            return super()._ensure_main(esc, time_out=time_out)
+        started = self.active_time()
+        self._checking_route_start = True
+        try:
+            return super()._ensure_main(esc, time_out=time_out)
+        except _RouteChallengeFailed as failure:
+            button = failure.button
+        finally:
+            self._checking_route_start = False
+        remaining = time_out - (self.active_time() - started)
+        if remaining <= 0:
+            raise RouteNavigationError(self.tr("未能完成复苏，请检查游戏画面。"))
+        self._revive(button, time_out=min(remaining, self._revive_timeout))
+        self._logged_in = True
+        return True
+
+    def _wait_for_revive_button(self, time_out):
+        for frame in self.loop(time_out=time_out, raise_if_time_out=False):
+            if (button := revive_button(frame)) is not None:
+                return button
+            self.sleep(0.2)
+        return None
+
+    def _revive(self, button, *, time_out):
+        self.executor.check_enabled()
+        self.logger.info("Challenge failed; clicking Revive")
+        if self.click(*button, name="Revive", after_sleep=0) is not False:
+            hud_since = None
+            for frame in self.loop(time_out=time_out, raise_if_time_out=False):
+                if (
+                    frame is not None
+                    and not self.is_loading_screen(frame)
+                    and revive_button(frame) is None
+                    and (self._map_hud(frame) or party_and_minimap_visible(frame))
+                ):
+                    now = self.active_time()
+                    if hud_since is None:
+                        hud_since = now
+                    elif now - hud_since >= 0.35:
+                        return
+                else:
+                    hud_since = None
+                self.sleep(0.12)
+        raise RouteNavigationError(self.tr("未能完成复苏，请检查游戏画面。"))
+
+    def _run_route(self, route, *, scheduler=None):
+        for attempt in range(2):
+            try:
+                return super()._run_route(route, scheduler=scheduler)
+            except _RouteChallengeFailed:
+                button = self._wait_for_revive_button(5)
+                if button is None:
+                    raise RouteNavigationError(self.tr("未能完成复苏，请检查游戏画面。")) from None
+            except CombatTeamError:
+                # A downed portrait can fail validation before the rest of the party falls.
+                # Keep the original error if this is a setup issue or no failure page follows.
+                frame = self.frame
+                if revive_button(frame) is not None:
+                    button = self._wait_for_revive_button(5)
+                elif party_member_downed(frame):
+                    self.logger.warning(f"Party member down on route {route.name}; waiting for the failure screen")
+                    button = self._wait_for_revive_button(self._wait_for_wipe_timeout)
+                else:
+                    raise
+                if button is None:
+                    raise
+            if attempt:
+                raise RouteNavigationError(self.tr("复苏重跑后再次挑战失败，已停止路线。"))
+            self._revive(button, time_out=self._revive_timeout)
+            self.logger.info(f"Revive complete; restarting route {route.name} from the start")
 
     def _minimum_cycle_time(self) -> int:
         value = self.config.get(self.cycle_time_config_key, 0)

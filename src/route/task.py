@@ -232,10 +232,14 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
 
     def run_route(self, route: Route, *, scheduler=None):
         """Use this route's meta.py, or supply a class/factory for this run only."""
+        previous_key = self.running_route_key
+        self.running_route_key = route.directory.name
+        try:
+            self._run_route(route, scheduler=scheduler)
+        finally:
+            self.running_route_key = previous_key
+
+    def _run_route(self, route: Route, *, scheduler=None):
         with self.watching(route.type_id, route, scheduler=scheduler) as instance:
-            self.running_route_key = route.directory.name
-            try:
-                cast(TaskEventBus, communicate).task.emit(self)
-                instance.execute()
-            finally:
-                self.running_route_key = None
+            cast(TaskEventBus, communicate).task.emit(self)
+            instance.execute()

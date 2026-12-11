@@ -720,6 +720,12 @@ msgstr "Could not confirm the mount state."
 msgid "无法确认本途径点已清空。"
 msgstr "Could not confirm that this waypoint was clear."
 
+msgid "未能完成复苏，请检查游戏画面。"
+msgstr "Could not complete revival. Check the game screen."
+
+msgid "复苏重跑后再次挑战失败，已停止路线。"
+msgstr "The challenge failed again on the route retry after revival. The route has stopped."
+
 msgid "请先录制至少一个途径点。"
 msgstr "Record at least one waypoint first."
 

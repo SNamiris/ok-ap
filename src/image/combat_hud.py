@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from src.image.team_portraits import valid_frame
+from src.image.team_portraits import read_team_hud, slot_portrait, valid_frame
 
 BOSS_BAR_WIDTH = 610
 # HSV 色相区间及最低亮度。实机木徽也有黄绿色。暖色徽与水徽在同色背景上用更亮的圆底再分割一次。
@@ -37,6 +37,31 @@ def hud_crop(frame, left, top, right, bottom):
     if region.shape[:2] == size[::-1]:
         return region
     return cv2.resize(region, size, interpolation=cv2.INTER_LINEAR)
+
+
+def party_member_downed(frame) -> bool:
+    """Check for a dim portrait with both empty bars beside a living party member."""
+    if not valid_frame(frame):
+        return False
+    slots = [index for index, contrast in enumerate(read_team_hud(frame)) if contrast]
+    if len(slots) < 2:
+        return False
+    health = [hud_crop(frame, 1689, 264 + i * 85, 1756, 267 + i * 85) for i in slots]
+    if not any(bar.max() > 140 for bar in health):
+        return False
+    for index, hp in zip(slots, health, strict=True):
+        if hp.max() > 58:
+            continue
+        offset = index * 85
+        energy = hud_crop(frame, 1729, 271 + offset, 1760, 274 + offset)
+        if energy.max() > 56 or np.percentile(slot_portrait(frame, index)[5:50, 5:50], 90) > 135:
+            continue
+        above = hud_crop(frame, 1689, 258 + offset, 1756, 262 + offset)
+        below = hud_crop(frame, 1729, 276 + offset, 1760, 279 + offset)
+        # Require the two dark tracks to be distinct from the surrounding scene.
+        if np.median(above) - np.median(hp) >= 8 and np.median(below) - np.median(energy) >= 8:
+            return True
+    return False
 
 
 def _has_challenge_timer(frame):

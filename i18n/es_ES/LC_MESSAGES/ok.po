@@ -720,6 +720,12 @@ msgstr "No se pudo confirmar el estado de la montura."
 msgid "无法确认本途径点已清空。"
 msgstr "No se pudo confirmar que este punto estuviera despejado."
 
+msgid "未能完成复苏，请检查游戏画面。"
+msgstr "No se pudo completar la reanimación. Revisa la pantalla del juego."
+
+msgid "复苏重跑后再次挑战失败，已停止路线。"
+msgstr "El desafío volvió a fallar al repetir la ruta tras revivir. Se ha detenido la ruta."
+
 msgid "请先录制至少一个途径点。"
 msgstr "Primero graba al menos un punto de ruta."
 

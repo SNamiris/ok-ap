@@ -29,6 +29,7 @@ from PySide6.QtCore import QEvent, QPoint, QTimer
 from PySide6.QtWidgets import QApplication
 
 from src.combat import META as COMBAT_META
+from src.combat import CombatTeamError
 from src.combat.combat_state import CombatState
 from src.core.base_mixin.map_mixin import MapLocalizationError, MapLockedError, MapUnavailableError, WaypointLockedError
 from src.core.config_migration import migrate_config_file_keys
@@ -457,6 +458,100 @@ META = {"name": "观察", "scheduler": lambda task, route: Observer(task, route)
                 self.assertIsNone(task.scheduler)
                 self.assertIsNone(task.running_route_key)
                 task.executor.sleep.assert_not_called()
+
+    def test_challenge_failure_revives_and_restarts_only_the_current_queue_entry(self):
+        first = self.store.save_segment(self.route, 0, self.segment)
+        second = self.store.create("南线", self.area, self.waypoint, self.start, type_id="walk")
+        second.meta_file.write_text(TWO_TYPES, encoding="utf-8")
+        second = self.store.save_segment(second, 0, self.segment)
+        task = RunRouteTask(Mock(), SimpleNamespace(tr=str))
+        task.config = {task.route_config_key: [first.directory.name, second.directory.name, first.directory.name]}
+        task.teleport_to = Mock()
+        failed, loading, field = object(), object(), object()
+        task.executor.next_frame.side_effect = [failed, failed, loading, field, field, field, field]
+        task.is_loading_screen = Mock(side_effect=lambda frame: frame is loading)
+        task._map_hud = Mock(side_effect=lambda frame: frame in (loading, field))
+        clock = SimpleNamespace(now=0.0)
+        task.active_time = lambda: clock.now
+        task.sleep = Mock(side_effect=lambda seconds: setattr(clock, "now", clock.now + seconds))
+        visits = []
+
+        def replay(route, *_):
+            visits.append((route, task.scheduler))
+            if len(visits) == 2:
+                task.next_frame()
+
+        def click(*args, **kwargs):
+            self.assertIsNone(task.scheduler)
+            self.assertEqual(task.running_route_key, second.directory.name)
+            return True
+
+        task.replay_segment = Mock(side_effect=replay)
+        task.click = Mock(side_effect=click)
+        with (
+            patch("src.tasks.onetime.run_route_task.route_store", self.store),
+            patch(
+                "src.tasks.onetime.run_route_task.revive_button",
+                side_effect=lambda frame: (945, 800) if frame is failed else None,
+            ),
+            patch.object(ShinyScheduler, "_clear_site", return_value=False),
+        ):
+            task.run()
+
+        self.assertEqual([route for route, _ in visits], [first, second, second, first])
+        self.assertIsNot(visits[1][1], visits[2][1])
+        self.assertEqual(task.teleport_to.call_count, 4)
+        self.assertEqual(task.executor.next_frame.call_count, 7)
+        task.click.assert_called_once_with(945, 800, name="Revive", after_sleep=0)
+        self.assertIsNone(task.running_route_key)
+
+    def test_team_error_waits_for_failure_only_with_a_downed_party_member(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        for downed, button in ((False, None), (True, None), (True, (945, 800))):
+            with self.subTest(downed=downed, button=button):
+                task = RunRouteTask(Mock(), SimpleNamespace(tr=str))
+                task.teleport_to = Mock()
+                task.replay_segment = Mock()
+                task._wait_for_revive_button = Mock(return_value=button)
+                task._revive = Mock()
+                error = CombatTeamError("队伍里没有米砂")
+                with (
+                    patch.object(ShinyScheduler, "_clear_site", side_effect=[error, False]),
+                    patch("src.tasks.onetime.run_route_task.party_member_downed", return_value=downed),
+                ):
+                    if button is None:
+                        with self.assertRaises(CombatTeamError) as caught:
+                            task.run_route(route)
+                        self.assertIs(caught.exception, error)
+                        task._revive.assert_not_called()
+                    else:
+                        task.run_route(route)
+                        task._revive.assert_called_once_with(button, time_out=30)
+                        self.assertEqual(task.teleport_to.call_count, 2)
+                if downed:
+                    task._wait_for_revive_button.assert_called_once_with(60)
+                else:
+                    task._wait_for_revive_button.assert_not_called()
+
+    def test_start_on_failure_and_stop_if_the_restarted_route_fails_again(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        task = RunRouteTask(Mock(), SimpleNamespace(tr=str))
+        task.active_time = Mock(return_value=0.0)
+        task._revive = Mock()
+        task.teleport_to = Mock()
+        task.replay_segment = Mock(side_effect=lambda *_: task.next_frame())
+        button = (945, 800)
+        with patch("src.tasks.onetime.run_route_task.revive_button", return_value=button):
+            self.assertTrue(task._ensure_main(esc=True, time_out=20))
+            task._revive.assert_called_once_with(button, time_out=20)
+            task._revive.reset_mock()
+            with self.assertRaisesRegex(RouteNavigationError, "复苏重跑后再次挑战失败"):
+                task.run_route(route)
+
+        task._revive.assert_called_once_with(button, time_out=30)
+        self.assertEqual(task.teleport_to.call_count, 2)
+        self.assertIsNone(task.scheduler)
+        self.assertIsNone(task.running_route_key)
 
     def test_minimum_cycle_time_waits_for_the_whole_queue_and_skips_overdue_cycles(self):
         route = self.store.save_segment(self.route, 0, self.segment)
