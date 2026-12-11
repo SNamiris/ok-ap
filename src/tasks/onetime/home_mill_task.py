@@ -21,10 +21,10 @@ _RECIPE_GRID = (0.24, 0.14, 0.63, 0.82)
 # 与家园订单共用的生产界面。只读标题行，排除上方类别和下方库存。
 _DETAIL_TITLE = (0.655, 0.186, 0.765, 0.225)
 _INGREDIENT = (0.676, 0.334)
+_INGREDIENT_STATUS = (0.645, 0.363, 0.706, 0.388)
 _INGREDIENT_COUNT = (0.633, 0.342, 0.716, 0.432)
 _QUANTITY_MAX = (0.866, 0.770)
 _QUANTITY_MIN = (0.665, 0.770)
-_QUANTITY = (0.730, 0.747, 0.797, 0.789)
 _START_BUTTON = (0.766, 0.839)
 _PICKER_COUNTS = (0.28, 0.422, 0.72, 0.485)
 _PICKER_CONFIRM = (0.729, 0.694)
@@ -63,11 +63,13 @@ class MillQueueUnconfirmedError(RuntimeError):
     """The last mill action could not be verified against the production queue."""
 
 
-def _amounts(text: str, *, unit_cost: int | None = None) -> tuple[float, int] | None:
-    """选料弹窗可能只显示库存，此时用配方单份用量补充分母。队列始终要求完整分数。"""
+def _idle_positions(queue: tuple[Slot, ...]) -> set[int]:
+    return {index for index, state in enumerate(queue) if state is Slot.IDLE}
+
+
+def _amounts(text: str) -> tuple[float, int] | None:
+    """Parse a progress or material fraction."""
     text = normalize(text).replace("⁄", "/").replace("∕", "/")
-    if unit_cost is not None and "/" not in text:
-        text = f"{text}/{unit_cost}"
     match = re.fullmatch(r"(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?([km万萬]?)/(\d{1,3}(?:,\d{3})+|\d+)", text)
     if not match:
         return None
@@ -77,6 +79,25 @@ def _amounts(text: str, *, unit_cost: int | None = None) -> tuple[float, int] | 
         return None
     scale = {"": 1, "k": 1000, "m": 1000000, "万": 10000, "萬": 10000}[unit]
     return float(whole.replace(",", "") + (decimal or "")) * scale, total
+
+
+def _material_stock_rank(text: str, unit_cost: int | None) -> int | None:
+    if amounts := _amounts(text):
+        owned, required = amounts
+        return 0 if owned >= required else None
+    if stock := _amounts(f"{text}/1"):
+        owned, _ = stock
+        if owned == 0:
+            return None
+        if unit_cost is not None:
+            return 0 if owned >= unit_cost else None
+        return 1
+    return 2
+
+
+def _stock_label_near(word: Box, x: int, y: int, width: int, height: int) -> bool:
+    word_x, word_y = word.center()
+    return abs(word_x - x) <= 0.031 * width and abs(word_y - y) <= 0.025 * height
 
 
 def _join_words(words: list[Box]) -> list[Box]:
@@ -101,6 +122,32 @@ def _join_words(words: list[Box]) -> list[Box]:
         else:
             lines.append(word)
     return lines
+
+
+def _material_choices(frame: np.ndarray) -> list[tuple[int, int]]:
+    """Find quality choices by the dark bar along the bottom of each card."""
+    height, width = frame.shape[:2]
+    left, right = round(0.28 * width), round(0.72 * width)
+    strip = frame[round(0.442 * height) : round(0.447 * height), left:right, :3]
+    gray = cv2.cvtColor(strip, cv2.COLOR_BGR2GRAY)
+    dark = (gray < 135).mean(axis=0) >= 0.5
+    edges = np.flatnonzero(np.diff(dark, prepend=False, append=False))
+    return [
+        (left + (start + end) // 2, round(0.454 * height))
+        for start, end in edges.reshape(-1, 2).tolist()
+        if 0.05 * width <= end - start <= 0.071 * width
+    ]
+
+
+def _material_insufficient(frame: np.ndarray) -> bool:
+    """In the recipe details, the game highlights insufficient ingredients in red."""
+    height, width = frame.shape[:2]
+    left, top, right, bottom = (
+        round(v * axis) for v, axis in zip(_INGREDIENT_STATUS, (width, height) * 2, strict=True)
+    )
+    region = frame[top:bottom, left:right, :3].astype(np.int16)
+    blue, green, red = cv2.split(region)
+    return bool(((red > 140) & (red - green > 55) & (red - blue > 45)).mean() >= 0.005)
 
 
 class HomeMillTask(HomeBuildingTask):
@@ -129,7 +176,7 @@ class HomeMillTask(HomeBuildingTask):
         self.config_description = {label: produce_note for label, _ in PRODUCTS}
         self.config_description.update(
             {
-                "优先高品质食材": "配方原料可替换时，从左往右（低品质→高品质）挑哪一端。",
+                "优先高品质食材": "当前品质无法开工时，换料重试优先挑高品质。关闭时优先挑低品质。",
                 "先执行家园每日收菜": "开始生产前先跑一次「家园每日」的收菜，保证原料入账。",
                 "生产数量取最大": "点「MAX」按现有原料尽量排满；关闭时每次只排 1 个（同一种产物可能占多格），"
                 "方便把多种产物都排上去。",
@@ -318,17 +365,45 @@ class HomeMillTask(HomeBuildingTask):
             return None
         return tuple(next(iter(states)) for states in rows)
 
-    def _wait_queue(self, accept_idle=None):
+    def _wait_queue(self, accept_idle=None, *, recipe=None):
         enlarge = False
         for frame in self.loop(5, raise_if_time_out=False):
-            if self._in_mill(frame):
+            if self._in_mill(frame) and (
+                recipe is None or (not self._in_picker(frame) and self._detail_matches(frame, recipe))
+            ):
                 queue = self._queue(frame, enlarge=enlarge)
                 if queue is not None and (accept_idle is None or accept_idle(queue.count(Slot.IDLE))):
                     return queue
                 enlarge = queue is None and not enlarge
             self.sleep(0.15)
-        # 点击结果不明时不能重发，避免重复消耗原料。
-        raise MillQueueUnconfirmedError(self.tr("磨坊操作未确认，请检查游戏画面和生产队列。"))
+        raise self._queue_error()
+
+    def _queue_error(self) -> MillQueueUnconfirmedError:
+        return MillQueueUnconfirmedError(self.tr("磨坊操作未确认，请检查游戏画面和生产队列。"))
+
+    def _start_production(self, key, before: set[int]) -> int | None:
+        self._tap(*_START_BUTTON)
+        unchanged = 0
+        enlarge = False
+        for frame in self.loop(5, raise_if_time_out=False):
+            queue = None
+            if self._in_mill(frame) and not self._in_picker(frame) and self._detail_matches(frame, key):
+                queue = self._queue(frame, enlarge=enlarge)
+                enlarge = enlarge or queue is None
+            if queue is None:
+                unchanged = 0
+            else:
+                idle = _idle_positions(queue)
+                if idle < before:
+                    return len(idle)
+                if idle != before:
+                    raise self._queue_error()
+                unchanged += 1
+            self.sleep(0.15)
+        # 等完整反馈窗口结束，只有末段连续确认空位没变才换料重试。
+        if unchanged >= 2:
+            return None
+        raise self._queue_error()
 
     def _collect(self):
         queue = self._wait_queue()
@@ -347,10 +422,11 @@ class HomeMillTask(HomeBuildingTask):
             offset = self._product_offset
             for step in range(len(keys)):
                 index = (offset + step) % len(keys)
-                if not self.produce_recipe(keys[index], free):
+                remaining = self.produce_recipe(keys[index], free)
+                if remaining is None:
                     continue
                 self._product_offset = (index + 1) % len(keys)
-                free -= 1
+                free = remaining
                 started += 1
                 self.total_started += 1
                 self.info_set(self.tr("已排产"), self.total_started)
@@ -360,46 +436,28 @@ class HomeMillTask(HomeBuildingTask):
                 break
         return started
 
-    def produce_recipe(self, key: str, free: int, *, use_max: bool | None = None) -> bool:
-        """Queue one recipe in the open mill. Return False when its ingredients are insufficient."""
+    def produce_recipe(self, key: str, free: int, *, use_max: bool | None = None) -> int | None:
+        """Try the current quality first and return the confirmed idle slots on success."""
         card = self._find_recipe(key)
         if card is None:
-            return False
+            return None
         if not self._select_recipe(card, key):
             raise self._recipe_error(key)
-        self._tap(*_QUANTITY_MIN)
-        self.sleep(0.25)
-        _, unit_cost = self._unit_ingredient(key)
-        if not self._pick_material(key, unit_cost):
-            return False
-        owned, cost = self._unit_ingredient(key)
-        if cost != unit_cost:
-            raise self._recipe_error(key)
-        if owned < cost:
-            return False
         if use_max is None:
             use_max = self.config.get("生产数量取最大", True)
-        if use_max:
-            self._tap(*_QUANTITY_MAX)
-            self.sleep(0.3)
-        enlarge = False
-        for frame in self.loop(3, raise_if_time_out=False):
-            if self._in_mill(frame) and self._detail_matches(frame, key):
-                if self._batch_matches(frame, unit_cost, use_max, enlarge=enlarge):
-                    queue = self._queue(frame, enlarge=enlarge)
-                    if queue is not None and queue.count(Slot.IDLE) == free:
-                        break
-                enlarge = not enlarge
-            self.sleep(0.15)
-        else:
-            raise self._recipe_error(key)
-        self._tap(*_START_BUTTON)
-        self._wait_queue(lambda count: count == free - 1)
-        return True
+        self._set_recipe_amount(use_max)
+        before = _idle_positions(self._wait_queue(lambda count: count == free, recipe=key))
+        if (remaining := self._start_production(key, before)) is not None:
+            return remaining
+        return self._retry_materials(key, before, use_max)
+
+    def _set_recipe_amount(self, use_max: bool) -> None:
+        self._tap(*(_QUANTITY_MAX if use_max else _QUANTITY_MIN))
+        self.sleep(0.3)
 
     def _recipe_error(self, key):
         return RuntimeError(
-            self.tr("无法确认磨坊配方或原料数量（{product}）。").format(product=self.tr(PRODUCT_LABELS[key]))
+            self.tr("无法确认磨坊配方或原料品质（{product}）。").format(product=self.tr(PRODUCT_LABELS[key]))
         )
 
     def _select_recipe(self, card, key):
@@ -415,43 +473,6 @@ class HomeMillTask(HomeBuildingTask):
     def _detail_matches(self, frame, key):
         # 详情可能带品质前缀。只匹配标题末尾，防止西语 sal 命中 salsa de tomate。
         return any(self._matches(key, word.name, suffix=True) for word in self._words(frame, _DETAIL_TITLE))
-
-    def _quantity(self, frame, *, enlarge=False):
-        words = self._words(frame, _QUANTITY, enlarge=enlarge)
-        value = normalize(words[0].name) if len(words) == 1 else ""
-        return int(value) if value.isdecimal() else None
-
-    def _unit_ingredient(self, key):
-        # 点击 MIN 或切换品质后，等数量和原料栏都可读再计算可用库存。
-        enlarge = False
-        for frame in self.loop(3, raise_if_time_out=False):
-            if self._in_mill(frame) and self._detail_matches(frame, key):
-                if self._quantity(frame, enlarge=enlarge) == 1 and (
-                    amounts := self._ingredient_amounts(frame, enlarge=enlarge)
-                ):
-                    return amounts
-                enlarge = not enlarge
-            self.sleep(0.15)
-        raise self._recipe_error(key)
-
-    def _batch_matches(self, frame, unit_cost, use_max, *, enlarge=False):
-        quantity = self._quantity(frame, enlarge=enlarge)
-        amounts = self._ingredient_amounts(frame, enlarge=enlarge)
-        if not quantity or not amounts:
-            return False
-        owned, required = amounts
-        if required != quantity * unit_cost or owned < required:
-            return False
-        # MAX 有游戏上限。库存够做多份时，数量仍为 1 说明还不能确认切换成功。
-        if use_max:
-            return quantity > 1 or owned < 2 * unit_cost
-        return quantity == 1
-
-    def _ingredient_amounts(self, frame, *, enlarge=False):
-        for word in self._words(frame, _INGREDIENT_COUNT, enlarge=enlarge):
-            if amounts := _amounts(word.name):
-                return amounts
-        return None
 
     def _card_level(self, frame, word):
         """卡片标题上方那块底色的平均亮度；取不到返回 None。"""
@@ -512,40 +533,21 @@ class HomeMillTask(HomeBuildingTask):
             self.sleep(0.15)
         raise self._recipe_error(key)
 
-    def _pick_material(self, key, unit_cost):
+    def _open_material_picker(self, key) -> tuple[np.ndarray | None, list[tuple[int, int]]]:
         self._tap(*_INGREDIENT)
         for frame in self.loop(2, raise_if_time_out=False):
             if self._in_picker(frame):
-                break
+                choices = _material_choices(frame)
+                if any(self._slot_selected(frame, x, y) for x, y in choices):
+                    return frame, choices
             # 盐等固定原料打开物品详情。未识别到任何弹窗时不能默认选料成功。
-            if frame is not None and is_detail(frame):
+            elif frame is not None and is_detail(frame):
                 self.send_key("esc", after_sleep=0.4)
-                return True
+                return None, []
             self.sleep(0.15)
-        else:
-            raise self._recipe_error(key)
+        raise self._recipe_error(key)
 
-        # 不同配方的选项数和起点不同。按实际库存文字定位，跳过库存不足的品质。
-        enlarge = False
-        for frame in self.loop(2, raise_if_time_out=False):
-            if not self._in_picker(frame):
-                continue
-            slots = [
-                (word.center(), amounts)
-                for word in self._words(frame, _PICKER_COUNTS, enlarge=enlarge)
-                if (amounts := _amounts(word.name, unit_cost=unit_cost))
-            ]
-            if slots:
-                break
-            enlarge = not enlarge
-            self.sleep(0.15)
-        else:
-            raise self._recipe_error(key)
-        available = [center for center, (owned, cost) in slots if owned >= cost]
-        if not available:
-            self._close_picker()
-            return False
-        x, y = max(available) if self.config.get("优先高品质食材", False) else min(available)
+    def _confirm_material_choice(self, key, x: int, y: int) -> np.ndarray | None:
         self._tap(x, y - round(0.05 * self.height))
         for frame in self.loop(2, raise_if_time_out=False):
             if self._in_picker(frame) and self._slot_selected(frame, x, y):
@@ -554,11 +556,87 @@ class HomeMillTask(HomeBuildingTask):
         else:
             raise self._recipe_error(key)
         self._tap(*_PICKER_CONFIRM)
-        for frame in self.loop(3, raise_if_time_out=False):
-            if self._in_mill(frame) and not self._in_picker(frame):
-                return True
-            self.sleep(0.15)
+        self.sleep(0.2)
+        if (frame := self._wait_material_recipe(key)) is not None:
+            return frame
+
+        # 「使用」未生效时仍可试其他品质。此处没有点击生产或消耗原料。
+        frame = self.next_frame()
+        if self._in_picker(frame) and self._slot_selected(frame, x, y):
+            self._close_picker()
+            return None
         raise self._recipe_error(key)
+
+    def _wait_material_recipe(self, key) -> np.ndarray | None:
+        for frame in self.loop(3, raise_if_time_out=False):
+            if self._in_mill(frame) and not self._in_picker(frame) and self._detail_matches(frame, key):
+                return frame
+            self.sleep(0.15)
+        return None
+
+    def _rank_material_choices(self, frame, choices, unit_cost: int | None) -> list[int] | None:
+        selected = [index for index, (x, y) in enumerate(choices) if self._slot_selected(frame, x, y)]
+        if len(selected) != 1:
+            return None
+
+        height, width = frame.shape[:2]
+        words = self._words(frame, _PICKER_COUNTS)
+        count = len(choices)
+        indices = range(count - 1, -1, -1) if self.config.get("优先高品质食材", False) else range(count)
+        ranked = []
+        for index in indices:
+            if index == selected[0]:
+                continue
+            x, y = choices[index]
+            nearby = {word.name for word in words if _stock_label_near(word, x, y, width, height)}
+            rank = _material_stock_rank(nearby.pop(), unit_cost) if len(nearby) == 1 else 2
+            if rank is not None:
+                ranked.append((rank, index))
+        ranked.sort(key=lambda choice: choice[0])
+        return [index for _, index in ranked]
+
+    def _retry_materials(self, key, before: set[int], use_max: bool) -> int | None:
+        if (remaining := self._late_production(key, before)) is not None:
+            return remaining
+        self._set_recipe_amount(False)
+        frame = self._wait_material_recipe(key)
+        if frame is None:
+            raise self._recipe_error(key)
+        costs = {amounts[1] for word in self._words(frame, _INGREDIENT_COUNT) if (amounts := _amounts(word.name))}
+        unit_cost = costs.pop() if len(costs) == 1 else None
+        frame, choices = self._open_material_picker(key)
+        if frame is None:
+            return self._late_production(key, before)
+        order = self._rank_material_choices(frame, choices, unit_cost)
+        if not order:
+            self._close_picker()
+            if order is None:
+                raise self._recipe_error(key)
+
+        original_count = len(choices)
+        for attempt, index in enumerate(order):
+            if attempt:
+                _, choices = self._open_material_picker(key)
+                if len(choices) != original_count:
+                    raise self._recipe_error(key)
+            frame = self._confirm_material_choice(key, *choices[index])
+            if frame is None or _material_insufficient(frame):
+                continue
+            self._set_recipe_amount(use_max)
+            if (remaining := self._late_production(key, before)) is not None:
+                return remaining
+            if (remaining := self._start_production(key, before)) is not None:
+                return remaining
+        return self._late_production(key, before)
+
+    def _late_production(self, key, before: set[int]) -> int | None:
+        # A delayed reply from the previous click may arrive during material selection.
+        idle = _idle_positions(self._wait_queue(recipe=key))
+        if idle < before:
+            return len(idle)
+        if idle != before:
+            raise self._queue_error()
+        return None
 
     @staticmethod
     def _slot_selected(frame, x, y):

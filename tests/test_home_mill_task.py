@@ -130,7 +130,7 @@ class MillScreenTests(unittest.TestCase):
             self.assertFalse(self.task._in_mill(frame))
             self.assertEqual(self.task._queue(frame), EMPTY)
 
-    def test_ocr_isolates_title_from_category_and_stock_and_reads_abbreviated_cost(self):
+    def test_ocr_isolates_title_from_category_and_stock(self):
         source = fixture("home_orders/ja_furnace.jpg", 60, 149)
         for size in ((1280, 720), (1920, 1080), (2560, 1440)):
             with self.subTest(size=size):
@@ -138,8 +138,6 @@ class MillScreenTests(unittest.TestCase):
                 self.assertEqual(
                     [word.name for word in self.task._words(frame, mill._DETAIL_TITLE)], ["風銅インゴット"]
                 )
-                self.assertEqual(self.task._ingredient_amounts(frame), (10100, 3))
-                self.assertEqual(self.task._quantity(frame), 1)
                 self.assertEqual(self.task._queue(frame), EMPTY)
 
     def test_japanese_mill_cards_detail_and_mixed_queue(self):
@@ -154,50 +152,82 @@ class MillScreenTests(unittest.TestCase):
                 self.assertFalse(task._card_dimmed(frame, matches[0]))
         self.assertTrue(task._detail_matches(frame, "product_tomato_sauce"))
         self.assertEqual(task._queue(frame), (Slot.READY, Slot.READY, Slot.BUSY, Slot.IDLE))
-        self.assertEqual(task._quantity(frame), 1)
-        self.assertEqual(task._ingredient_amounts(frame), (2100, 3))
+        self.assertFalse(mill._material_insufficient(frame))
 
     def test_completion_banner_without_progress_fraction(self):
         frame = fixture("home_mill/ja_just_finished.jpg", 280, 535)
         words = self.task._words(frame, mill._QUEUE_BOX)
         self.assertTrue(any(self.task._matches("crafted", word.name) for word in words))
 
-    def test_mill_picker_reads_plain_stock_and_skips_insufficient_quality(self):
+    def test_material_choices_find_real_cards_in_different_layouts_and_resolutions(self):
+        for filename, expected in (
+            ("home_mill/ja_picker.jpg", (658, 805, 953, 1101, 1248)),
+            ("home_orders/ja_material_choice.jpg", (878, 1026)),
+        ):
+            source = fixture(filename, 300, 246)
+            for width in (1280, 1920, 3840):
+                with self.subTest(filename=filename, width=width):
+                    frame = cv2.resize(source, (width, width * 9 // 16))
+                    slots = mill._material_choices(frame)
+                    self.assertEqual(len(slots), len(expected))
+                    for (x, _), center in zip(slots, expected, strict=True):
+                        self.assertAlmostEqual(x * 1920 / width, center, delta=5)
+
+    def test_real_picker_stock_is_associated_with_its_own_quality(self):
         frame = fixture("home_mill/ja_picker.jpg", 300, 246)
         task = self.task
-        self.assertTrue(task._in_picker(frame))
-        closed = fixture("home_mill/ja_mill.jpg", 176, 144)
-        task.loop = Mock(side_effect=[[frame], [frame], [frame], [closed]])
-        self.assertTrue(task._pick_material("product_wheat_flour", 3))
-        self.assertAlmostEqual(task.click.call_args_list[1].args[0], 658, delta=4)
-        self.assertEqual(task.click.call_args_list[-1], call(*mill._PICKER_CONFIRM))
-        task.click.reset_mock()
         task.config["优先高品质食材"] = True
-        task.loop.side_effect = [[frame], [frame], [frame]]
-        # 最右侧仅有 16 个。需要 20 个时应选择倒数第二格，未高亮则不能确认。
-        with self.assertRaises(RuntimeError):
-            task._pick_material("product_wheat_flour", 20)
-        self.assertAlmostEqual(task.click.call_args_list[1].args[0], 1100, delta=4)
-        self.assertNotIn(call(*mill._PICKER_CONFIRM), task.click.call_args_list)
+        # 第一张已选中，第四、第五档的库存低于单份用量。
+        self.assertEqual(task._rank_material_choices(frame, mill._material_choices(frame), 100), [2, 1])
 
-    def test_picker_uses_real_stock_positions_and_confirms_only_the_highlighted_slot(self):
-        frame = fixture("home_orders/ja_material_choice.jpg", 300, 246)
+    def test_red_material_warning_ignores_the_red_ingredient_icon(self):
+        frame = fixture("home_mill/ja_mill.jpg", 176, 144)
+        self.assertFalse(mill._material_insufficient(frame))
+        frame[389:418, 1264:1331] = 230
+        cv2.putText(frame, "1", (1280, 412), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (65, 75, 230), 2)
+        self.assertTrue(mill._material_insufficient(frame))
+
+    def test_picker_confirms_only_the_highlighted_slot(self):
+        picker = fixture("home_orders/ja_material_choice.jpg", 300, 246)
+        closed = fixture("home_mill/ja_mill.jpg", 176, 144)
         task = self.task
-        self.assertTrue(task._in_picker(frame))
-        closed = cv2.imread(str(ROOT / "ok_templates/screenshot_20261127_222930.png"))
-        task._in_mill = Mock(side_effect=lambda f: f is closed)
-        task.loop = Mock(side_effect=[[frame], [frame], [frame], [closed]])
-        self.assertTrue(task._pick_material("product_wheat_flour", 3))
-        self.assertAlmostEqual(task.click.call_args_list[1].args[0], 878, delta=4)
+        self.assertTrue(task._in_picker(picker))
+        current = picker
+
+        def click(*coordinates):
+            nonlocal current
+            if coordinates == mill._PICKER_CONFIRM:
+                current = closed
+
+        task.click.side_effect = click
+        task.next_frame = Mock(side_effect=lambda: current)
+        task.loop = Mock(side_effect=lambda *args, **kwargs: iter((current,)))
+        task._detail_matches = Mock(return_value=True)
+        task.ocr = Mock(side_effect=AssertionError("确认所选品质时不需要识别库存"))
+        left, right = mill._material_choices(picker)
+        self.assertIs(task._confirm_material_choice("product_wheat_flour", *left), closed)
+        self.assertAlmostEqual(task.click.call_args_list[0].args[0], 878, delta=4)
         self.assertEqual(task.click.call_args_list[-1], call(*mill._PICKER_CONFIRM))
         task.click.reset_mock()
-        task.config["优先高品质食材"] = True
-        task.loop = Mock(return_value=[frame])
+        current = picker
         # 画面仍选中左边，不能替用户确认错误品质。
         with self.assertRaises(RuntimeError):
-            task._pick_material("product_wheat_flour", 3)
-        self.assertAlmostEqual(task.click.call_args_list[1].args[0], 1026, delta=4)
+            task._confirm_material_choice("product_wheat_flour", *right)
+        self.assertAlmostEqual(task.click.call_args_list[0].args[0], 1026, delta=4)
         self.assertNotIn(call(*mill._PICKER_CONFIRM), task.click.call_args_list)
+
+    def test_picker_closes_unchanged_highlighted_quality_after_unaccepted_confirm(self):
+        picker = fixture("home_mill/ja_picker.jpg", 300, 246)
+        x, y = mill._material_choices(picker)[0]
+        task = self.task
+        task.loop = Mock(return_value=[picker])
+        task.next_frame = Mock(return_value=picker)
+        task._wait_material_recipe = Mock(return_value=None)
+        task._close_picker = Mock()
+
+        self.assertIsNone(task._confirm_material_choice("product_wheat_flour", x, y))
+        task._close_picker.assert_called_once_with()
+        self.assertEqual(task.click.call_args_list, [call(x, y - 54), call(*mill._PICKER_CONFIRM)])
 
 
 class MillProductionTests(unittest.TestCase):
@@ -283,89 +313,224 @@ class MillProductionTests(unittest.TestCase):
         self.assertEqual(task._collect(), EMPTY)
         task.click.assert_called_once_with(0.132, 0.553)
 
-    def test_material_counts_and_unreadable_stock(self):
+    def test_queue_progress_parser_requires_a_complete_fraction(self):
         self.assertEqual(mill._amounts("１２，３４５ ／ １，０００"), (12345, 1000))
         self.assertEqual(mill._amounts("1.5萬/2"), (15000, 2))
-        self.assertEqual(mill._amounts("1.5K", unit_cost=3), (1500, 3))
-        self.assertEqual(mill._amounts("2/5", unit_cost=3), (2, 5))
         for invalid in ("", "23", "0/0", "1,2/3", "3/"):
             self.assertIsNone(mill._amounts(invalid))
+
+    def test_gray_product_does_not_start_or_open_the_picker(self):
         task = self.task
-        task._find_recipe = Mock(return_value=Box(510, 250, 22, 22))
-        task._select_recipe = Mock(return_value=True)
-        task._pick_material = Mock(return_value=True)
-        task._detail_matches = Mock(return_value=True)
-        task._quantity = Mock(return_value=1)
-        with self.assertRaises(RuntimeError):
-            task.produce_recipe("product_salt", 4)
-        task.ocr.return_value = [Box(1260, 390, 40, 22, name="0/1")]
-        self.assertFalse(task.produce_recipe("product_salt", 4))
-        self.assertNotIn(call(*mill._START_BUTTON), task.click.call_args_list)
+        task._find_recipe = Mock(return_value=None)
+        self.assertIsNone(task.produce_recipe("product_salt", 4))
+        task.click.assert_not_called()
 
     def test_unconfirmed_start_is_not_repeated_or_counted(self):
         task = self.task
         task.config["生产数量取最大"] = False
         task._find_recipe = Mock(return_value=Box(510, 250, 22, 22))
         task._select_recipe = Mock(return_value=True)
-        task._pick_material = Mock(return_value=True)
+        task._retry_materials = Mock()
         task._detail_matches = Mock(return_value=True)
-        task._ingredient_amounts = Mock(return_value=(20, 1))
-        task._quantity = Mock(return_value=1)
         task._queue = Mock(side_effect=[EMPTY, None])
         with self.assertRaises(mill.MillQueueUnconfirmedError):
             task._produce(["product_salt"], 4)
         self.assertEqual(task.click.call_args_list.count(call(*mill._START_BUTTON)), 1)
         self.assertEqual(task.total_started, 0)
+        task._retry_materials.assert_not_called()
 
-    def test_single_unit_start_needs_quantity_one_and_new_occupied_row(self):
+    def test_single_unit_start_requires_a_verified_free_slot_without_reading_quantity(self):
         task = self.task
         task.config["生产数量取最大"] = False
         task._find_recipe = Mock(return_value=Box(510, 250, 22, 22))
         task._select_recipe = Mock(return_value=True)
-        task._pick_material = Mock(return_value=True)
+        task._retry_materials = Mock()
         task._detail_matches = Mock(return_value=True)
-        task._ingredient_amounts = Mock(return_value=(20, 1))
-        task._queue = Mock(side_effect=[EMPTY, (Slot.BUSY, *EMPTY[1:])])
-        task.ocr.return_value = [Box(1450, 820, 20, 22, name="10")]
-        with self.assertRaises(RuntimeError):
+        occupied = (Slot.BUSY, *EMPTY[1:])
+        task._queue = Mock(return_value=occupied)
+        with self.assertRaises(mill.MillQueueUnconfirmedError):
             task.produce_recipe("product_salt", 4)
         self.assertNotIn(call(*mill._START_BUTTON), task.click.call_args_list)
-        task.ocr.return_value = [Box(1450, 820, 20, 22, name="1")]
-        self.assertTrue(task.produce_recipe("product_salt", 4))
-        self.assertNotIn(call(*mill._QUANTITY_MAX), task.click.call_args_list)
-        self.assertEqual(task.click.call_args_list[-1], call(*mill._START_BUTTON))
+        task.click.reset_mock()
+        task._queue.side_effect = [EMPTY, occupied]
+        self.assertEqual(task.produce_recipe("product_salt", 4), 3)
+        self.assertEqual(task.click.call_args_list, [call(*mill._QUANTITY_MIN), call(*mill._START_BUTTON)])
+        task.ocr.assert_not_called()
+        task._retry_materials.assert_not_called()
 
-    def test_max_preview_requires_updated_quantity_and_matching_material_cost(self):
+    def test_max_start_confirms_new_occupied_rows_without_reading_quantity(self):
         task = self.task
-        for quantity, stock, expected in (
-            (100, (31300, 300), True),
-            (5, (16, 15), True),
-            (1, (5, 3), True),
-            (1, (16, 3), False),
-            (5, (16, 3), False),
-            (5, (14, 15), False),
-            (None, (16, 15), False),
-        ):
-            with self.subTest(quantity=quantity, stock=stock):
-                task._quantity = Mock(return_value=quantity)
-                task._ingredient_amounts = Mock(return_value=stock)
-                self.assertEqual(task._batch_matches(self.frame, 3, True), expected)
+        task._find_recipe = Mock(return_value=Box(510, 250, 22, 22))
+        task._select_recipe = Mock(return_value=True)
+        task._retry_materials = Mock()
+        task._detail_matches = Mock(return_value=True)
+        task._queue = Mock(side_effect=[EMPTY, (Slot.BUSY, Slot.READY, *EMPTY[2:])])
+        self.assertEqual(task.produce_recipe("product_salt", 4, use_max=True), 2)
+        self.assertIn(call(*mill._QUANTITY_MAX), task.click.call_args_list)
+        self.assertEqual(task.click.call_args_list[-1], call(*mill._START_BUTTON))
+        self.assertNotIn(call(*mill._INGREDIENT), task.click.call_args_list)
+        task.ocr.assert_not_called()
+        task._retry_materials.assert_not_called()
+
+    def test_current_quality_starts_once_before_trying_alternatives_on_an_unchanged_queue(self):
+        task = self.task
+        task._find_recipe = Mock(return_value=Box(510, 250, 22, 22))
+        task._select_recipe = Mock(return_value=True)
+        task._detail_matches = Mock(return_value=True)
+        task._queue = Mock(return_value=EMPTY)
+        task.loop.return_value = [self.frame] * 3
+        events = Mock()
+        task._retry_materials = Mock(return_value=2)
+        events.attach_mock(task.click, "click")
+        events.attach_mock(task._retry_materials, "retry")
+
+        self.assertEqual(task.produce_recipe("product_wheat_flour", 4, use_max=False), 2)
+        self.assertEqual(
+            events.mock_calls,
+            [
+                call.click(*mill._QUANTITY_MIN),
+                call.click(*mill._START_BUTTON),
+                call.retry("product_wheat_flour", {0, 1, 2, 3}, False),
+            ],
+        )
+
+    def test_completed_old_slot_is_not_new_production(self):
+        task = self.task
+        task._detail_matches = Mock(return_value=True)
+        task.loop.return_value = [self.frame, self.frame]
+        task._queue = Mock(side_effect=[(Slot.BUSY, *EMPTY[1:]), (Slot.READY, *EMPTY[1:])])
+
+        self.assertIsNone(task._start_production("product_salt", {1, 2, 3}))
+        task.click.assert_called_once_with(*mill._START_BUTTON)
+
+    def test_enqueue_requires_a_stable_unchanged_queue_before_retrying(self):
+        task = self.task
+        task._detail_matches = Mock(return_value=True)
+        for snapshots in ([EMPTY, EMPTY, None], [EMPTY, None, EMPTY]):
+            with self.subTest(snapshots=snapshots):
+                task.loop.return_value = [self.frame] * len(snapshots)
+                task._queue = Mock(side_effect=snapshots)
+                with self.assertRaises(mill.MillQueueUnconfirmedError):
+                    task._start_production("product_salt", {0, 1, 2, 3})
+
+    def test_old_slot_disappearing_makes_submission_ambiguous(self):
+        task = self.task
+        task._detail_matches = Mock(return_value=True)
+        task._queue = Mock(return_value=(Slot.IDLE, Slot.BUSY, Slot.BUSY, Slot.IDLE))
+
+        with self.assertRaises(mill.MillQueueUnconfirmedError):
+            task._start_production("product_salt", {1, 2, 3})
 
     def test_unrecognized_material_popup_does_not_confirm_the_default_quality(self):
         with self.assertRaises(RuntimeError):
-            self.task._pick_material("product_wheat_flour", 3)
+            self.task._open_material_picker("product_wheat_flour")
         self.task.send_key.assert_not_called()
         self.task.click.assert_called_once_with(*mill._INGREDIENT)
 
+    def test_material_ranking_prioritizes_known_stock_and_skips_shortages(self):
+        task = self.task
+        choices = [(658, 490), (805, 490), (953, 490), (1101, 490), (1248, 490)]
+        task._slot_selected = Mock(side_effect=lambda frame, x, y: x == choices[0][0])
+        task._words = Mock(
+            return_value=[
+                Box(choices[index][0] - 10, 480, 20, 20, name=stock)
+                for index, stock in ((0, "30"), (1, "1/3"), (3, "7"), (4, "3/3"))
+            ]
+        )
+        for prefer_high, expected in ((False, [3, 4, 2]), (True, [4, 3, 2])):
+            with self.subTest(prefer_high=prefer_high):
+                task.config["优先高品质食材"] = prefer_high
+                self.assertEqual(task._rank_material_choices(self.frame, choices, 3), expected)
+
+    def test_unreadable_stock_falls_back_to_actual_quality_positions(self):
+        task = self.task
+        task._words = Mock(return_value=[])
+        for choices, selected_index in (
+            ([(878, 490), (1026, 490)], 0),
+            ([(658, 490), (805, 490), (953, 490), (1101, 490), (1248, 490)], 2),
+        ):
+            task._slot_selected = Mock(side_effect=lambda frame, x, y: x == choices[selected_index][0])
+            for prefer_high in (False, True):
+                with self.subTest(count=len(choices), prefer_high=prefer_high):
+                    task.config["优先高品质食材"] = prefer_high
+                    expected = [i for i in range(len(choices)) if i != selected_index]
+                    if prefer_high:
+                        expected.reverse()
+                    self.assertEqual(task._rank_material_choices(self.frame, choices, None), expected)
+
+    def test_retry_tries_every_unreadable_alternative_once(self):
+        task = self.task
+        key = "product_wheat_flour"
+        before = {0, 1, 2, 3}
+        choices = [(658, 490), (805, 490), (953, 490), (1101, 490), (1248, 490)]
+        task._wait_material_recipe = Mock(return_value=self.frame)
+        task._open_material_picker = Mock(return_value=(self.frame, choices))
+        task._slot_selected = Mock(side_effect=lambda frame, x, y: x == choices[2][0])
+        task._confirm_material_choice = Mock(return_value=self.frame)
+        task._wait_queue = Mock(return_value=EMPTY)
+        task._start_production = Mock(return_value=None)
+
+        self.assertIsNone(task._retry_materials(key, before, True))
+        alternatives = [choices[index] for index in (0, 1, 3, 4)]
+        self.assertEqual(task._confirm_material_choice.call_args_list, [call(key, *choice) for choice in alternatives])
+        self.assertEqual(task._open_material_picker.call_count, len(alternatives))
+        self.assertEqual(task._start_production.call_args_list, [call(key, before)] * len(alternatives))
+
+    def test_late_enqueue_suppresses_the_alternative_submission(self):
+        task = self.task
+        key = "product_wheat_flour"
+        choices = [(878, 490), (1026, 490)]
+        task._wait_material_recipe = Mock(return_value=self.frame)
+        task._open_material_picker = Mock(return_value=(self.frame, choices))
+        task._slot_selected = Mock(side_effect=lambda frame, x, y: x == choices[0][0])
+        task._confirm_material_choice = Mock(return_value=self.frame)
+        task._wait_queue = Mock(side_effect=[EMPTY, (Slot.BUSY, *EMPTY[1:])])
+        task._start_production = Mock()
+
+        self.assertEqual(task._retry_materials(key, {0, 1, 2, 3}, False), 3)
+        task._confirm_material_choice.assert_called_once_with(key, *choices[1])
+        task._start_production.assert_not_called()
+
+    def test_late_enqueue_is_recognized_even_if_there_are_no_alternative_materials(self):
+        task = self.task
+        task._wait_material_recipe = Mock(return_value=self.frame)
+        task._open_material_picker = Mock(return_value=(None, []))
+        task._wait_queue = Mock(side_effect=[EMPTY, (Slot.READY, *EMPTY[1:])])
+        task._start_production = Mock()
+
+        self.assertEqual(task._retry_materials("product_salt", {0, 1, 2, 3}, False), 3)
+        task._start_production.assert_not_called()
+
+    def test_unknown_initial_quality_does_not_retry_a_possible_duplicate(self):
+        task = self.task
+        task._wait_material_recipe = Mock(return_value=self.frame)
+        task._wait_queue = Mock(return_value=EMPTY)
+        task._open_material_picker = Mock(return_value=(self.frame, [(878, 490), (1026, 490)]))
+        task._slot_selected = Mock(return_value=False)
+        task._close_picker = Mock()
+        task._confirm_material_choice = Mock()
+
+        with self.assertRaises(RuntimeError):
+            task._retry_materials("product_wheat_flour", {0, 1, 2, 3}, False)
+        task._close_picker.assert_called_once_with()
+        task._confirm_material_choice.assert_not_called()
+
     def test_rotation_advances_only_after_confirmed_starts_and_can_refill(self):
         task = self.task
-        task.produce_recipe = Mock(return_value=True)
+        task.produce_recipe = Mock(side_effect=lambda key, free: free - 1)
         keys = ["a", "b", "c"]
         self.assertEqual(task._produce(keys, 2), 2)
         self.assertEqual(task._produce(keys, 0), 0)
         self.assertEqual(task._produce(keys, 4), 4)
         self.assertEqual([c.args[0] for c in task.produce_recipe.call_args_list], list("abcabc"))
         self.assertEqual(task.total_started, 6)
+
+    def test_production_uses_actual_remaining_slots_including_a_filled_queue(self):
+        task = self.task
+        task.produce_recipe = Mock(side_effect=[2, 0])
+        self.assertEqual(task._produce(["a", "b"], 4), 2)
+        self.assertEqual(task.produce_recipe.call_args_list, [call("a", 4), call("b", 2)])
+        self.assertEqual(task.total_started, 2)
 
     def test_loop_stays_inside_mill_and_does_not_wait_on_newly_emptied_queue(self):
         task = self.task
