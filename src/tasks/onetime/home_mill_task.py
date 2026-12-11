@@ -59,6 +59,10 @@ class Slot(Enum):
     READY = auto()
 
 
+class MillQueueUnconfirmedError(RuntimeError):
+    """The last mill action could not be verified against the production queue."""
+
+
 def _amounts(text: str, *, unit_cost: int | None = None) -> tuple[float, int] | None:
     """选料弹窗可能只显示库存，此时用配方单份用量补充分母。队列始终要求完整分数。"""
     text = normalize(text).replace("⁄", "/").replace("∕", "/")
@@ -324,7 +328,7 @@ class HomeMillTask(HomeBuildingTask):
                 enlarge = queue is None and not enlarge
             self.sleep(0.15)
         # 点击结果不明时不能重发，避免重复消耗原料。
-        raise RuntimeError(self.tr("磨坊操作未确认，请检查游戏画面和生产队列。"))
+        raise MillQueueUnconfirmedError(self.tr("磨坊操作未确认，请检查游戏画面和生产队列。"))
 
     def _collect(self):
         queue = self._wait_queue()
@@ -343,7 +347,7 @@ class HomeMillTask(HomeBuildingTask):
             offset = self._product_offset
             for step in range(len(keys)):
                 index = (offset + step) % len(keys)
-                if not self._produce_one(keys[index], free):
+                if not self.produce_recipe(keys[index], free):
                     continue
                 self._product_offset = (index + 1) % len(keys)
                 free -= 1
@@ -356,7 +360,8 @@ class HomeMillTask(HomeBuildingTask):
                 break
         return started
 
-    def _produce_one(self, key, free):
+    def produce_recipe(self, key: str, free: int, *, use_max: bool | None = None) -> bool:
+        """Queue one recipe in the open mill. Return False when its ingredients are insufficient."""
         card = self._find_recipe(key)
         if card is None:
             return False
@@ -372,7 +377,8 @@ class HomeMillTask(HomeBuildingTask):
             raise self._recipe_error(key)
         if owned < cost:
             return False
-        use_max = self.config.get("生产数量取最大", True)
+        if use_max is None:
+            use_max = self.config.get("生产数量取最大", True)
         if use_max:
             self._tap(*_QUANTITY_MAX)
             self.sleep(0.3)

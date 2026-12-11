@@ -297,9 +297,9 @@ class MillProductionTests(unittest.TestCase):
         task._detail_matches = Mock(return_value=True)
         task._quantity = Mock(return_value=1)
         with self.assertRaises(RuntimeError):
-            task._produce_one("product_salt", 4)
+            task.produce_recipe("product_salt", 4)
         task.ocr.return_value = [Box(1260, 390, 40, 22, name="0/1")]
-        self.assertFalse(task._produce_one("product_salt", 4))
+        self.assertFalse(task.produce_recipe("product_salt", 4))
         self.assertNotIn(call(*mill._START_BUTTON), task.click.call_args_list)
 
     def test_unconfirmed_start_is_not_repeated_or_counted(self):
@@ -312,7 +312,7 @@ class MillProductionTests(unittest.TestCase):
         task._ingredient_amounts = Mock(return_value=(20, 1))
         task._quantity = Mock(return_value=1)
         task._queue = Mock(side_effect=[EMPTY, None])
-        with self.assertRaises(RuntimeError):
+        with self.assertRaises(mill.MillQueueUnconfirmedError):
             task._produce(["product_salt"], 4)
         self.assertEqual(task.click.call_args_list.count(call(*mill._START_BUTTON)), 1)
         self.assertEqual(task.total_started, 0)
@@ -328,10 +328,10 @@ class MillProductionTests(unittest.TestCase):
         task._queue = Mock(side_effect=[EMPTY, (Slot.BUSY, *EMPTY[1:])])
         task.ocr.return_value = [Box(1450, 820, 20, 22, name="10")]
         with self.assertRaises(RuntimeError):
-            task._produce_one("product_salt", 4)
+            task.produce_recipe("product_salt", 4)
         self.assertNotIn(call(*mill._START_BUTTON), task.click.call_args_list)
         task.ocr.return_value = [Box(1450, 820, 20, 22, name="1")]
-        self.assertTrue(task._produce_one("product_salt", 4))
+        self.assertTrue(task.produce_recipe("product_salt", 4))
         self.assertNotIn(call(*mill._QUANTITY_MAX), task.click.call_args_list)
         self.assertEqual(task.click.call_args_list[-1], call(*mill._START_BUTTON))
 
@@ -359,12 +359,12 @@ class MillProductionTests(unittest.TestCase):
 
     def test_rotation_advances_only_after_confirmed_starts_and_can_refill(self):
         task = self.task
-        task._produce_one = Mock(return_value=True)
+        task.produce_recipe = Mock(return_value=True)
         keys = ["a", "b", "c"]
         self.assertEqual(task._produce(keys, 2), 2)
         self.assertEqual(task._produce(keys, 0), 0)
         self.assertEqual(task._produce(keys, 4), 4)
-        self.assertEqual([c.args[0] for c in task._produce_one.call_args_list], list("abcabc"))
+        self.assertEqual([c.args[0] for c in task.produce_recipe.call_args_list], list("abcabc"))
         self.assertEqual(task.total_started, 6)
 
     def test_loop_stays_inside_mill_and_does_not_wait_on_newly_emptied_queue(self):
