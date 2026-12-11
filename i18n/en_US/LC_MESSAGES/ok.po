@@ -119,6 +119,12 @@ msgstr "Home Daily"
 msgid "完成家园每日任务"
 msgstr "Complete home daily tasks"
 
+msgid "自动添加种子"
+msgstr "Auto-add seeds"
+
+msgid "收菜后、处理孵化桩前，在耕作小屋的种子管理中点击「一键添加」。"
+msgstr "After harvesting and before checking hatch stations, use Add All in the farm hut’s seed management screen."
+
 msgid "自动孵化桩"
 msgstr "Auto hatch stations"
 
@@ -131,8 +137,8 @@ msgstr "Open hatch stations and collect hatched Kibo."
 msgid "领取后孵化符合条件的奇波蛋。"
 msgstr "After collecting, incubate eligible Kibo eggs."
 
-msgid "执行家园每日：收菜、做饭、喂饭"
-msgstr "Run home daily: harvest crops, cook, and feed"
+msgid "收菜后按「家园每日」设置依次添加种子、处理孵化桩。"
+msgstr "Harvest, then add seeds and check hatch stations according to your Home Daily settings."
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "自动小游戏"

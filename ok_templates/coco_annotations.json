@@ -365,6 +365,18 @@
       "file_name": "seed_shop_batch.png",
       "width": 1920,
       "height": 1080
+    },
+    {
+      "id": 83,
+      "file_name": "home_farm_hut.png",
+      "width": 3840,
+      "height": 2160
+    },
+    {
+      "id": 84,
+      "file_name": "home_seed_storage.png",
+      "width": 3840,
+      "height": 2160
     }
   ],
   "annotations": [
@@ -1550,6 +1562,58 @@
       ],
       "area": 2774.0,
       "iscrowd": 0
+    },
+    {
+      "id": 157,
+      "image_id": 63,
+      "category_id": 102,
+      "bbox": [
+        1264.0,
+        936.0,
+        51.0,
+        52.0
+      ],
+      "area": 2652.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 158,
+      "image_id": 83,
+      "category_id": 103,
+      "bbox": [
+        3105.0,
+        1855.0,
+        114.0,
+        132.0
+      ],
+      "area": 15048.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 159,
+      "image_id": 84,
+      "category_id": 104,
+      "bbox": [
+        2988.0,
+        1234.0,
+        160.0,
+        231.0
+      ],
+      "area": 36960.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 160,
+      "image_id": 84,
+      "category_id": 105,
+      "bbox": [
+        3314.0,
+        1856.0,
+        160.0,
+        160.0
+      ],
+      "area": 25600.0,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -2000,6 +2064,26 @@
     {
       "id": 101,
       "name": "seed_shop_plus",
+      "supercategory": ""
+    },
+    {
+      "id": 102,
+      "name": "home_farm_hut",
+      "supercategory": ""
+    },
+    {
+      "id": 103,
+      "name": "home_seed_manage",
+      "supercategory": ""
+    },
+    {
+      "id": 104,
+      "name": "home_seed_storage",
+      "supercategory": ""
+    },
+    {
+      "id": 105,
+      "name": "box_home_seed_add_all",
       "supercategory": ""
     }
   ]

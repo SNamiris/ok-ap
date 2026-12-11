@@ -119,6 +119,12 @@ msgstr "Diario del hogar"
 msgid "完成家园每日任务"
 msgstr "Completa las tareas diarias del hogar"
 
+msgid "自动添加种子"
+msgstr "Añadir semillas automáticamente"
+
+msgid "收菜后、处理孵化桩前，在耕作小屋的种子管理中点击「一键添加」。"
+msgstr "Después de cosechar y antes de revisar las incubadoras, pulsa «Añadir todo» en la gestión de semillas de la cabaña de cultivo."
+
 msgid "自动孵化桩"
 msgstr "Gestión automática de incubadoras"
 
@@ -131,8 +137,8 @@ msgstr "Abre las incubadoras y recoge los Kibo que hayan eclosionado."
 msgid "领取后孵化符合条件的奇波蛋。"
 msgstr "Después de recogerlos, incuba los huevos de Kibo que cumplan los requisitos."
 
-msgid "执行家园每日：收菜、做饭、喂饭"
-msgstr "Ejecutar el diario del hogar: cosechar, cocinar y alimentar"
+msgid "收菜后按「家园每日」设置依次添加种子、处理孵化桩。"
+msgstr "Cosecha y luego añade semillas y revisa las incubadoras según los ajustes del diario del hogar."
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "自动小游戏"

@@ -8,7 +8,8 @@ from ok.feature.FeatureSet import FeatureSet
 
 from src.config import config
 from src.data.feature_list import FeatureList
-from src.tasks.onetime.home_daily_task import HomeDailyTask
+from src.data.page import page_home
+from src.tasks.onetime.home_daily_task import HomeDailyTask, _seed_counts_changed
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
 
 SCREENSHOTS = Path(__file__).resolve().parents[1] / "ok_templates"
@@ -27,6 +28,7 @@ class TestHomeDailyHatch(unittest.TestCase):
         task = HomeDailyTask(Mock(), Mock())
         task.config = {}
         task.claim = Mock()
+        task.add_seeds = Mock()
         task.ui_ensure = Mock()
         return task
 
@@ -38,6 +40,8 @@ class TestHomeDailyHatch(unittest.TestCase):
         with patch("src.tasks.onetime.home_daily_task.DailyFeature") as feature:
             feature.return_value.run.side_effect = lambda: order.append("collect")
             task.run_home_daily()
+        self.assertFalse(task.default_config["自动添加种子"])
+        task.add_seeds.assert_not_called()
         self.assertTrue(task.default_config["自动孵化桩"])
         self.assertFalse(task.default_config["孵蛋"])
         self.assertEqual(task.config_type["自动孵化桩"]["sub_configs"], {True: ["孵蛋"]})
@@ -45,6 +49,32 @@ class TestHomeDailyHatch(unittest.TestCase):
         task.claim.assert_called_once_with()
         feature.return_value.run.assert_called_once_with()
         self.assertEqual(order, ["harvest", "collect", "return"])
+
+    def test_seeds_between_harvest_and_hatching(self):
+        task = self._task()
+        task.config.update({"自动添加种子": True, "孵蛋": True})
+        order = Mock()
+        order.attach_mock(task.claim, "claim")
+        order.attach_mock(task.add_seeds, "seeds")
+        with patch("src.tasks.onetime.home_daily_task.DailyFeature") as feature:
+            order.attach_mock(feature.return_value.run, "hatch")
+            task.run()
+        self.assertEqual(order.mock_calls, [call.claim(), call.seeds(), call.hatch()])
+        feature.assert_called_once_with(
+            task, HomeHatchTask, switch_key="自动孵化桩", run_method="run_with_egg_hatching"
+        )
+
+    def test_seed_override_independent_of_hatching(self):
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled):
+                task = self._task()
+                task.config.update({"自动添加种子": not enabled, "自动孵化桩": False})
+                task._account_override_provider = Mock(return_value={"自动添加种子": str(enabled)})
+                with patch("src.tasks.onetime.home_daily_task.DailyFeature") as feature:
+                    task.run_home_daily()
+                self.assertEqual(task.add_seeds.call_count, int(enabled))
+                feature.assert_not_called()
+                task._account_override_provider.assert_called_with("HomeDailyTask")
 
     def test_home_daily_hatch_settings_honor_account_overrides(self):
         for station_enabled in (False, True):
@@ -62,7 +92,89 @@ class TestHomeDailyHatch(unittest.TestCase):
                     feature.return_value.run.assert_called_once_with()
                 else:
                     feature.assert_not_called()
-                self.assertEqual(provider.call_args_list, [call("HomeDailyTask")] * (2 if station_enabled else 1))
+                self.assertEqual(provider.call_args_list, [call("HomeDailyTask")] * (3 if station_enabled else 2))
+
+
+class TestHomeSeeds(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
+        cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
+        cls.hub = _imread(SCREENSHOTS / "screenshot_20261127_220754.png")
+        cls.hut = _imread(SCREENSHOTS / "home_farm_hut.png")
+        cls.storage = _imread(SCREENSHOTS / "home_seed_storage.png")
+
+    def _task(self, frame):
+        executor = Mock(frame=frame, feature_set=self.templates, pause_start=None)
+        executor.method.height, executor.method.width = frame.shape[:2]
+        executor.device_manager.supported_ratio = 16 / 9
+        task = HomeDailyTask(executor, Mock())
+        task.sleep = Mock()
+        task.next_frame = lambda: executor.frame
+        task.active_time = Mock(side_effect=(i / 10 for i in range(300)))
+        return task
+
+    def test_detects_seed_controls_at_different_resolutions(self):
+        for width in (1280, 1920, 2560, 3840):
+            with self.subTest(width=width):
+                size = width, width * 9 // 16
+                hub, hut, storage = (cv2.resize(image, size) for image in (self.hub, self.hut, self.storage))
+                task = self._task(hub)
+                self.assertIsNotNone(task.find_one(FeatureList.home_farm_hut, frame=hub, threshold=0.85))
+                self.assertIsNotNone(task.find_one(FeatureList.home_seed_manage, frame=hut, threshold=0.85))
+                self.assertIsNone(task._seed_add_button(hut))
+                button = task._seed_add_button(storage)
+                self.assertIsNotNone(button)
+                np.testing.assert_allclose(button.center(), (3394 * width / 3840, 1936 * width / 3840), atol=2)
+                # 点击后黑猫向下浮动，仍需识别仓库以便返回。
+                self.assertTrue(task._seed_storage_visible(np.roll(storage, round(0.006 * size[1]), axis=0)))
+
+    def test_seed_counts_ignore_brightness_but_detect_real_transfer(self):
+        before = self.storage[2000:2064, 568:3250]
+        # 4K 实机存入最后一格的 5 颗金麦种子后，背包首格变成玉米。
+        updated = _imread(Path(__file__).parent / "fixtures/home/seed_bag_after_add.png")
+        self.assertTrue(_seed_counts_changed(before, updated))
+        self.assertFalse(_seed_counts_changed(before, cv2.convertScaleAbs(before, beta=6)))
+
+    def test_one_press_then_return_even_if_storage_stays_full(self):
+        hub = cv2.resize(self.hub, (3840, 2160))
+        task = self._task(hub)
+        task.ui_ensure = Mock()
+        task.wait_until = Mock(side_effect=lambda detect, **kw: detect())
+        pages = iter([self.hut, self.storage, self.hut, hub])
+
+        def navigate(*args, **kwargs):
+            task.executor.frame = next(pages)
+            return True
+
+        task.click_box = Mock(side_effect=navigate)
+        task.click = Mock(return_value=True)
+        task.send_key = Mock(side_effect=navigate)
+        task.add_seeds()
+        task.ui_ensure.assert_called_once_with(page_home)
+        self.assertEqual(
+            [c.args[0].name for c in task.click_box.call_args_list],
+            [FeatureList.home_farm_hut, FeatureList.home_seed_manage],
+        )
+        task.click.assert_called_once()
+        self.assertEqual(task.click.call_args.args[0].center(), (3394, 1936))
+        self.assertEqual([c.args[0] for c in task.send_key.call_args_list], ["esc", "esc"])
+        self.assertTrue(task._ui_page_appear_in_frame(page_home, task.next_frame()))
+
+    def test_missing_storage_disabled_button_or_transition_prevents_click(self):
+        missing = self.storage.copy()
+        missing[1234:1465, 2988:3148] = 0
+        disabled = self.storage.copy()
+        button = disabled[1856:2016, 3314:3474]
+        button[:] = cv2.cvtColor(button, cv2.COLOR_BGR2GRAY)[:, :, None]
+        for state, frame in (("missing", missing), ("disabled", disabled), ("transition", self.storage)):
+            with self.subTest(state=state):
+                task = self._task(frame)
+                task.click = Mock()
+                if state == "transition":
+                    task.wait_ui_stable = Mock(return_value=False)
+                task._add_from_seed_bag()
+                task.click.assert_not_called()
 
 
 class TestHomeHarvest(unittest.TestCase):
