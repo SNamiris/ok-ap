@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Callable
 from enum import Enum, auto
 
 import cv2
 import numpy as np
-from ok import Box, TaskDisabledException
+from ok import Box, FinishedException, TaskDisabledException
 
+from src.core.base_game_task import BaseGameTask
 from src.data.feature_list import FeatureList
 from src.data.page import page_home_building
 from src.icons import Icons
@@ -34,6 +36,7 @@ _QUEUE_BOX = (0.149, 0.500, 0.237, 0.874)
 _QUEUE_CENTERS = (0.553, 0.645, 0.737, 0.829)
 _CARD_DIM_LEVEL = 215
 _CARD_DIM_DELTA = 10
+_QUEUE_RECOVERY_RETRIES = 2
 
 # 磨坊的 7 种产物：配置标签（可翻译）→ assets/lang/home_mill.json 里的匹配键。
 PRODUCTS = (
@@ -275,14 +278,30 @@ class HomeMillTask(HomeBuildingTask):
     def run(self) -> None:
         self.total_started = 0
         self._product_offset = 0
-        self._mill_found = False
         self.info_set(self.tr("已排产"), 0)
         self._leave_interrupted_mill()
         if self.config.get("先执行家园每日收菜", True):
             self._claim_home_daily()
+        self.run_with_queue_recovery(self._run_building_scan)
+
+    def _run_building_scan(self) -> None:
+        self._mill_found = False
         super().run()
         if not self._mill_found:
             raise RuntimeError(self.tr("未在建筑管理中找到磨坊，请确认磨坊建在「生产建筑」里"))
+
+    def run_with_queue_recovery(self, run_once: Callable[[], None], *, owner: BaseGameTask | None = None) -> None:
+        """Restart from the game HUD when a mill queue cannot be confirmed."""
+        owner = self if owner is None else owner
+        for attempt in range(_QUEUE_RECOVERY_RETRIES + 1):
+            try:
+                run_once()
+                return
+            except MillQueueUnconfirmedError:
+                if attempt == _QUEUE_RECOVERY_RETRIES:
+                    raise
+                owner.logger.warning(f"磨坊岗位状态未确认，返回主界面重试 {attempt + 1}/{_QUEUE_RECOVERY_RETRIES}")
+                owner.ensure_main(time_out=30)
 
     def process_building(self) -> None:
         """留在同一座磨坊内完成所有轮次，正常退出由建筑基类负责。"""
@@ -298,13 +317,13 @@ class HomeMillTask(HomeBuildingTask):
                 if not started and queue == after and all(slot is Slot.IDLE for slot in after):
                     break
                 self._wait_next_round(after, started or queue != after)
-        except TaskDisabledException:
+        except (TaskDisabledException, FinishedException, MillQueueUnconfirmedError):
             raise
         except Exception:
             # 识别失败时尽量收起已知界面，保留原始异常。停止任务后不再发送操作。
             try:
                 self._leave_interrupted_mill()
-            except TaskDisabledException:
+            except (TaskDisabledException, FinishedException):
                 raise
             except Exception as exc:
                 self.log_warning(f"Could not leave the mill: {exc}")

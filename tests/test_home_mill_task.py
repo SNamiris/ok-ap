@@ -5,7 +5,7 @@ from unittest.mock import Mock, call
 
 import cv2
 import numpy as np
-from ok import Box, TaskDisabledException
+from ok import Box, FinishedException, TaskDisabledException
 from ok.feature.FeatureSet import FeatureSet
 from onnxocr.onnx_paddleocr import ONNXPaddleOcr
 
@@ -565,6 +565,93 @@ class MillProductionTests(unittest.TestCase):
             task.run()
         task.click.assert_not_called()
         task.send_key.assert_not_called()
+
+    def test_unconfirmed_queue_returns_to_main_and_reads_fresh_slots_on_reentry(self):
+        task = self.task
+        task.ui_ensure = Mock()
+        task.ensure_main = Mock()
+        task._claim_home_daily = Mock()
+        task._leave_interrupted_mill = Mock()
+        task.wait_click_feature = Mock()
+        task.wait_until = Mock()
+        task._find_row_buildings = Mock(return_value={(1, 0): Box(249, 484, 87, 82)})
+        occupied = (Slot.BUSY, *EMPTY[1:])
+        task._collect = Mock(side_effect=[EMPTY, occupied, occupied])
+        task._produce = Mock(side_effect=[mill.MillQueueUnconfirmedError("unreadable after start"), 0])
+        events = Mock()
+        events.attach_mock(task.ui_ensure, "navigate")
+        events.attach_mock(task.ensure_main, "ensure_main")
+        events.attach_mock(task._collect, "collect")
+        events.attach_mock(task._produce, "produce")
+
+        task.run()
+
+        keys = [key for _, key in mill.PRODUCTS]
+        self.assertEqual(
+            events.mock_calls,
+            [
+                call.navigate(page_home),
+                call.navigate(page_home_building),
+                call.collect(),
+                call.produce(keys, 4),
+                call.ensure_main(time_out=30),
+                call.navigate(page_home),
+                call.navigate(page_home_building),
+                call.collect(),
+                call.produce(keys, 3),
+                call.collect(),
+                call.navigate(page_home_building),
+                call.navigate(page_main),
+            ],
+        )
+        task._claim_home_daily.assert_called_once_with()
+        task._leave_interrupted_mill.assert_called_once_with()
+
+    def test_missing_mill_after_queue_recovery_reports_failure(self):
+        task = self.task
+        task.config["先执行家园每日收菜"] = False
+        task.ui_ensure = Mock()
+        task.ensure_main = Mock()
+        task._leave_interrupted_mill = Mock()
+        task.wait_click_feature = Mock()
+        task.wait_until = Mock()
+        task._find_row_buildings = Mock(side_effect=[{(1, 0): Box(249, 484, 87, 82)}, {}])
+        task._scroll_to_next_row_at_end = Mock(return_value=True)
+        task._collect = Mock(side_effect=mill.MillQueueUnconfirmedError("unreadable queue"))
+
+        with self.assertRaisesRegex(RuntimeError, "未在建筑管理中找到磨坊"):
+            task.run()
+
+        task._collect.assert_called_once_with()
+        task.ensure_main.assert_called_once_with(time_out=30)
+
+    def test_queue_recovery_stops_after_two_retries(self):
+        task = self.task
+        task.ensure_main = Mock()
+        owner = Mock(spec=HomeBuildingTask, logger=Mock())
+        failures = [mill.MillQueueUnconfirmedError(str(attempt)) for attempt in range(3)]
+        run_once = Mock(side_effect=failures)
+
+        with self.assertRaises(mill.MillQueueUnconfirmedError) as raised:
+            task.run_with_queue_recovery(run_once, owner=owner)
+
+        self.assertIs(raised.exception, failures[-1])
+        self.assertEqual(run_once.call_count, 3)
+        self.assertEqual(owner.ensure_main.call_args_list, [call(time_out=30)] * 2)
+        task.ensure_main.assert_not_called()
+
+    def test_queue_recovery_propagates_stop_and_finish(self):
+        task = self.task
+        task.ensure_main = Mock()
+        task._leave_interrupted_mill = Mock()
+        for stop in (TaskDisabledException(), FinishedException()):
+            with self.subTest(stop=type(stop)):
+                task._collect = Mock(side_effect=stop)
+                with self.assertRaises(type(stop)):
+                    task.run_with_queue_recovery(task.process_building)
+                task._collect.assert_called_once_with()
+        task.ensure_main.assert_not_called()
+        task._leave_interrupted_mill.assert_not_called()
 
     def test_interrupted_picker_closes_before_daily_claim_and_navigation(self):
         task = self.task
