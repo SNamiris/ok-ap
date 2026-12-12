@@ -44,6 +44,10 @@ class CombatTeamError(ValueError):
     """识别到的队伍不满足战斗要求。"""
 
 
+class _SwitchUnavailable(CombatTeamError):
+    """仍在战斗，但目标槽位无法切入。"""
+
+
 class CombatPlanError(ValueError):
     """所选战斗包加载或校验失败。"""
 
@@ -99,6 +103,7 @@ class Combat:
         self.team_manager = team_manager if team_manager is not None else default_team_manager
         self._use_selected_plan = meta is None
         self._retry_plan_at: float | None = None
+        self._unavailable_slots: set[int] = set()
         self._custom_plan = False
         self._plan_modules = ExitStack()
         factory = self.team_manager.factory
@@ -196,6 +201,17 @@ class Combat:
         """本场调度器，从开始调度到收尾结束期间可用。"""
         return self._scheduler
 
+    @property
+    def rotation_chars(self) -> list[BaseChar]:
+        """自动排轴只计算已识别、能切入的队员。chars 保留实机槽位和按键编号。"""
+        if not self._use_selected_plan:
+            return self.chars
+        return [
+            char
+            for char in self.chars
+            if char.char_name != BASE_CHAR_NAME and char.index not in self._unavailable_slots
+        ]
+
     def _create_scheduler(self) -> BaseScheduler:
         scheduler = self.meta["scheduler"](self)
         if not isinstance(scheduler, BaseScheduler):
@@ -223,7 +239,8 @@ class Combat:
             if identity in recognized:
                 raise CombatTeamError(f"Duplicate character in detected team: {identity}")
             recognized.add(identity)
-        missing = self.char_overrides.keys() - recognized
+        available = {slot.char_name for i, slot in enumerate(slots) if i not in self._unavailable_slots}
+        missing = self.char_overrides.keys() - available
         if missing and not self._use_selected_plan:
             raise CombatTeamError(f"Required character missing from detected team: {', '.join(sorted(missing))}")
         matches_team = self.meta.get("matches_team")
@@ -421,7 +438,7 @@ class Combat:
         self.slot_state(char)
         return all(
             ally.last_perform_end >= 0 and ally.last_perform_end > since
-            for ally in self.chars
+            for ally in self.rotation_chars
             if ally is not char and (predicate is None or predicate(ally))
         )
 
@@ -456,6 +473,7 @@ class Combat:
         in_team, index, count = self.team_manager.team_state(frame)
         if not in_team or not 0 <= index < count <= SLOT_COUNT:
             return False
+        self._unavailable_slots.discard(index)
         if self._use_selected_plan and not fallback:
             # Only import after detecting a fight. Keep the package alive for lazy imports in actions.
             self._retry_plan_at = None
@@ -479,12 +497,14 @@ class Combat:
             chars = [BaseChar(self, i, confidence=0.0) for i in range(count)]
         now = self.task.active_time()
         self.chars = chars
-        # 切方案不重新计时，刷闪的无伤害超时仍从同一次入战开始。
+        # 复查后仍由同一队伍打默认轴时，保留先手队友的行动记录和切人冷却。
         started_at = self.state.started_at if self.state.active else now
-        self.state.reset_team(count)
+        if not self.state.active or self._retry_plan_at is None or chars != previous:
+            self.state.reset_team(count)
         self.state.end_reason = ""
         self.state.started_at = started_at
-        self.state.set_current(index, now)
+        if self.state.current_index != index:
+            self.state.set_current(index, now)
         self._read_optional_hud(frame)
         if chars != previous:
             names = [self.task.tr(self.team_manager.factory.display_msgid(char.char_name)) for char in chars]
@@ -553,6 +573,7 @@ class Combat:
         if previous_index != index:
             with self.input_lock:
                 self.state.set_current(index, now)
+                self._unavailable_slots.discard(index)
         if previous_index is not None and previous_index != index:
             self.state.timers.clear_prefix(("action", previous_index))
             self.state.events.drop_source(previous_index)
@@ -665,6 +686,7 @@ class Combat:
 
     def _leave(self, reason: str) -> bool:
         self.state.active = False
+        self._unavailable_slots.clear()
         self.state.skip_combat_check = False
         self.state.end_reason = reason
         self.state.timers.clear()
@@ -769,6 +791,8 @@ class Combat:
         """切到指定队员，等待 HUD 确认后再返回。调度器决定目标与后续动作。"""
         self.slot_state(target)
         current = self.get_current_char()
+        if target.index in self._unavailable_slots and current is not target:
+            raise _SwitchUnavailable(f"本场暂时无法切入 {target}（{target.index + 1} 号位）")
         if current is not None and current is not target and self.is_interrupt_blocked(InterruptKind.SWITCH):
             raise PreemptBlockedError(f"Cannot switch out while {current.name} blocks SWITCH")
         last_send = -1.0
@@ -817,6 +841,12 @@ class Combat:
             if post_action is not None:
                 post_action(target)
             return target
+        # 切人失败不等于脱战。只有自动调度且仍能确认出战槽位时才继续本场。
+        if self._use_selected_plan and self.scheduler is not None and self.state.active and self.state.hud_visible:
+            self.check_combat()
+            if not self.is_char_dead():
+                self._unavailable_slots.add(target.index)
+                raise _SwitchUnavailable(f"切换 {current} -> {target}（{target.index + 1} 号位）超时")
         self.raise_not_in_combat(f"failed switch chars {current} -> {target}", error_type=SwitchTimeoutException)
 
     def wait_combat(self, time_out: float = 10.0, raise_if_not_found: bool = True) -> bool:
@@ -934,7 +964,7 @@ class Combat:
             except self.plan_interrupts:
                 raise
             except Exception as exc:
-                if not self._custom_plan or not self.state.active:
+                if not self.state.active or not (self._custom_plan or isinstance(exc, _SwitchUnavailable)):
                     raise
                 self._use_default_plan(exc)
                 loaded = self.load_chars(fallback=True)

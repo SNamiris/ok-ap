@@ -110,8 +110,10 @@ class BaseChar:
         self.logger.debug(f"perform finished char={self.name} index={self.index}")
 
     def do_perform(self) -> None:
-        """用完本轮可用的技能后交回调度器。"""
+        """使用本轮可用的技能，没有可轮换的队友时用普攻衔接。"""
         self.cast_rotation()
+        if self.state.active and self.is_current_char and len(self.combat.rotation_chars) <= 1:
+            self.normal_attack()
 
     def action_frames(self, time_out: float):
         """只在本角色的 HUD 可见时交付新帧。手动换人或脱战即可中断动作。"""

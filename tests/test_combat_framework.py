@@ -1316,6 +1316,120 @@ class TestCombatScheduling(unittest.TestCase):
         self.assertIs(combat.last_result.outcome, CombatOutcome.ENDED)
         self.assertEqual(combat.last_result.reason, "combat ended")
 
+    def test_default_rotation_uses_recognized_slots_without_renumbering(self):
+        for names, initial, turns, keys in (
+            (("BaseChar", "BaseChar", "TushanXiaoyu"), 3, [3, 3, 3, 3], []),
+            (("BaseChar", "BaseChar", "TushanXiaoyu"), 1, [3, 3, 3, 3], ["3"]),
+            (("Starborn", "BaseChar", "TushanXiaoyu"), 1, [1, 3, 1, 3], ["3", "1", "3"]),
+            (("Starborn", "Maple", "TushanXiaoyu"), 1, [1, 2, 3, 1], ["2", "3", "1"]),
+        ):
+            with self.subTest(names=names, initial=initial):
+                combat = make_combat(meta=None)
+                task = combat.task
+                task.hud = (True, initial - 1, 3)
+                combat.team_manager.observe.return_value = tuple(TeamSlot(char_name=name) for name in names)
+                actions = []
+                combat.combat_end_condition = lambda: task.now > 130 or len(actions) == 4
+
+                def attack(char):
+                    actions.append(char.index + 1)
+                    # 一轮动作比方案复查间隔长，刚切上场的队友也必须能出手。
+                    task.sleep(6)
+
+                meta = META | {"chars": (Metsa, None, None)}
+                with (
+                    patch("src.combat.combat.load_plan", side_effect=lambda _: nullcontext(meta)),
+                    patch.object(BaseChar, "do_perform", attack),
+                    patch.object(TushanXiaoyu, "do_perform", attack),
+                ):
+                    combat.combat_once()
+                self.assertEqual(actions, turns)
+                self.assertEqual(len(combat.chars), 3)
+                self.assertEqual(task.sent_keys, keys)
+
+    def test_unrecognized_team_stays_on_current_slot_and_attacks(self):
+        combat = make_combat(meta=None)
+        task = combat.task
+        task.hud = (True, 1, 3)
+        combat.team_manager.observe.return_value = (TeamSlot(),) * 3
+        task.click = Mock(return_value=True)
+        combat.combat_end_condition = lambda: task.now > 102
+        with patch("src.combat.combat.load_plan", return_value=nullcontext(META)):
+            combat.combat_once()
+        self.assertTrue(task.click.called)
+        self.assertEqual(task.sent_keys, [])
+
+    def test_unreachable_required_slot_falls_back_until_next_battle(self):
+        class ChargedOnly(BaseScheduler):
+            def run(self):
+                self.combat.switch_to(self.combat.require_char(Metsa))
+                task.events.append("selected")
+
+        combat = make_combat(meta=None)
+        task = combat.task
+        task.hud = (True, 2, 3)
+        combat.team_manager.observe.return_value = (
+            TeamSlot(),
+            TeamSlot(char_name="Metsa"),
+            TeamSlot(char_name="TushanXiaoyu"),
+        )
+        meta = META | {"scheduler": ChargedOnly, "chars": (Metsa, None, None)}
+        combat.switch_char_time_out = 0.25
+        combat.combat_end_condition = lambda: task.now > 108
+        combat._on_enter = Mock()
+
+        def attack():
+            task.events.append("default")
+            task.sleep(2)
+
+        with (
+            patch("src.combat.combat.load_plan", side_effect=lambda _: nullcontext(meta)),
+            patch.object(TushanXiaoyu, "do_perform", side_effect=attack),
+        ):
+            with patch.object(task, "send_key", side_effect=task.sent_keys.append):
+                self.assertTrue(combat.combat_once())
+            self.assertIs(combat.last_result.outcome, CombatOutcome.ENDED)
+            self.assertEqual(set(task.sent_keys), {"2"})
+            self.assertLessEqual(len(task.sent_keys), 3)
+            self.assertGreaterEqual(task.events.count("default"), 4)
+            combat._on_enter.assert_called_once()
+            combat.combat_end_condition = None
+            self.assertTrue(combat.combat_once())
+            self.assertEqual(task.events[-1], "selected")
+
+    def test_fallback_skips_failed_rotation_but_uses_other_recognized_ally(self):
+        combat = make_combat(meta=None)
+        task = combat.task
+        combat.team_manager.observe.return_value = (
+            TeamSlot(),
+            TeamSlot(char_name="Starborn"),
+            TeamSlot(char_name="TushanXiaoyu"),
+        )
+        meta = META | {"chars": (Metsa, None, None)}
+        combat.switch_char_time_out = 0.25
+        combat.combat_end_condition = lambda: task.now > 103
+
+        def switch(key):
+            task.sent_keys.append(key)
+            if key == "3":
+                task.hud = (True, 2, 3)
+
+        def attack(char):
+            task.events.append(char.index)
+            task.sleep(0.5)
+
+        with (
+            patch("src.combat.combat.load_plan", side_effect=lambda _: nullcontext(meta)),
+            patch.object(task, "send_key", side_effect=switch),
+            patch.object(BaseChar, "do_perform", attack),
+            patch.object(TushanXiaoyu, "do_perform", attack),
+        ):
+            combat.combat_once()
+        self.assertIs(combat.last_result.outcome, CombatOutcome.ENDED)
+        self.assertEqual(set(task.events), {2})
+        self.assertNotIn("1", task.sent_keys)
+        self.assertEqual(task.sent_keys[-1], "3")
+
     def test_xiaoyu_follows_every_teammate_each_round_from_any_slot_and_opener(self):
         for size in (1, 2, 3):
             for xiaoyu_slot in range(size):

@@ -19,7 +19,8 @@ class DefaultScheduler(BaseScheduler):
 
     def __init__(self, combat: Combat) -> None:
         super().__init__(combat)
-        self._opening = True
+        # 复查方案后继续上一轮，避免把刚切上场的队员又切走。
+        self._opening = not any(slot.last_perform >= 0 for slot in combat.state.slots)
 
     def run(self) -> None:
         previous = self.combat.frame_action
@@ -36,7 +37,7 @@ class DefaultScheduler(BaseScheduler):
         current = combat.get_current_char()
         if current is None:
             combat.raise_not_in_combat("cannot find current char")
-        if self._opening:
+        if self._opening or current not in combat.rotation_chars:
             self._opening = False
             opener = self.choose_opener(current)
             if opener is not current:
@@ -59,7 +60,10 @@ class DefaultScheduler(BaseScheduler):
             combat.switch_to(target)
 
     def choose_opener(self, current: BaseChar) -> BaseChar:
-        """只在本场第一次行动前选首发；固定配队可直接返回 require_char() 的结果。"""
+        """入战时选首发，场上角色未识别时选一名可轮换的队员。"""
+        if current not in self.combat.rotation_chars:
+            # 从未知槽位切回已识别的队员。全员未知时留在当前槽位。
+            return self._pick_switch_target(current, skip_deferred=False) or current
         if current.defer_opening:
             target = self._pick_switch_target(current, skip_deferred=True)
             if target is not None:
@@ -74,7 +78,7 @@ class DefaultScheduler(BaseScheduler):
 
     def _pick_switch_target(self, current: BaseChar, *, skip_deferred: bool) -> BaseChar | None:
         candidates = []
-        for char in self.combat.chars:
+        for char in self.combat.rotation_chars:
             if char is current or (skip_deferred and char.defer_opening):
                 continue
             priority = char.get_switch_priority(current_char=current)

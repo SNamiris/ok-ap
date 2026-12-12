@@ -172,14 +172,14 @@ class Faridah(BaseChar):
 
     def get_switch_priority(self, current_char: BaseChar | None = None) -> int:
         """先手队友完成铺场后切入打追击破韧；Boss 破防后若无其他爆发/猛攻位则继续输出。"""
-        has_openers = any(ally is not self and not ally.defer_opening for ally in self.combat.chars)
+        has_openers = any(ally is not self and not ally.defer_opening for ally in self.combat.rotation_chars)
         openers_acted = self.combat.allies_acted_since(
             self,
             self.last_perform_end,
             predicate=lambda ally: not ally.defer_opening,
         )
         if self.state.boss.broken:
-            has_other_carry = any(ally is not self and ally.defer_opening for ally in self.combat.chars)
+            has_other_carry = any(ally is not self and ally.defer_opening for ally in self.combat.rotation_chars)
             if not has_other_carry and (not has_openers or openers_acted):
                 return SwitchPriority.HIGH + 15
             return SwitchPriority.LOW

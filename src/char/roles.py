@@ -54,7 +54,7 @@ class _RoleChar(BaseChar):
         return True
 
     def _has_openers(self) -> bool:
-        return any(ally is not self and not ally.defer_opening for ally in self.combat.chars)
+        return any(ally is not self and not ally.defer_opening for ally in self.combat.rotation_chars)
 
     def _openers_acted(self) -> bool:
         return self.combat.allies_acted_since(
