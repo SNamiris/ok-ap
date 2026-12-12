@@ -76,6 +76,7 @@ class HomeHatchTask(HomeBuildingTask):
                     raise
 
     def run_with_egg_hatching(self) -> None:
+        """本轮各桩共用蛋列表，找不到可孵化的蛋后只继续领取。"""
         self._start_eggs = True
         try:
             self.run()
@@ -254,6 +255,10 @@ class HomeHatchTask(HomeBuildingTask):
             self.send_key("esc", after_sleep=0.4)
         return None
 
+    def _mark_eggs_exhausted(self) -> None:
+        self._start_eggs = False
+        self.logger.info("孵蛋：仍有空位但未找到可孵化的蛋，本轮后续孵化桩只领取奇波")
+
     def _try_start_egg(self, slot, prefix) -> bool | None:
         """Return True to recheck this cell, False to stop, or None to advance."""
         self.click(self._egg_box(slot.box(-8, -8, 8, 8)), after_sleep=0.25)
@@ -261,6 +266,7 @@ class HomeHatchTask(HomeBuildingTask):
         for frame in self.loop(2.5, raise_if_time_out=False):
             action = self._safe_egg_start(frame, slot, prefix) if frame is not None else None
             if action == _STOP_EGG_NAME:
+                self._mark_eggs_exhausted()
                 return False
             if action is None:
                 safe_since = None
@@ -285,7 +291,7 @@ class HomeHatchTask(HomeBuildingTask):
                 return has_idle
         return None
 
-    def _start_initial_eggs(self):
+    def _start_initial_eggs(self) -> None:
         for frame in self.loop(2.5, raise_if_time_out=False):
             if frame is not None and self._egg_read(frame, _PILLAR_TITLE, "egg_hatch_pillar"):
                 break
@@ -300,6 +306,7 @@ class HomeHatchTask(HomeBuildingTask):
                     return
                 prefix = self._egg_slot_name(frame, slot)
                 if prefix == _STOP_EGG_NAME:
+                    self._mark_eggs_exhausted()
                     return
                 if not prefix or (not prefix.startswith("健康的") and not self._egg_corner_clear(frame, slot)):
                     frame = self.next_frame()
@@ -311,3 +318,4 @@ class HomeHatchTask(HomeBuildingTask):
                 if has_idle is None:
                     break
                 # The game moves the queued egg to the front. Check the egg now at this position.
+        self._mark_eggs_exhausted()

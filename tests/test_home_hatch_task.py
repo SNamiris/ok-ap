@@ -209,15 +209,50 @@ class HomeHatchTaskTest(unittest.TestCase):
         self.assertEqual(HomeHatchTask._egg_slot_name(task, "frame", slot), "曦光之蛋")
         self.assertEqual(HomeHatchTask._egg_slot_name(task, "frame", slot), "")
 
+    def _egg_scan_task(self):
+        task = HomeHatchTask(MagicMock(), MagicMock())
+        task.loop = MagicMock(return_value=["pillar"])
+        task.next_frame = MagicMock(return_value="pillar")
+        task._egg_read = MagicMock(return_value=[True])
+        task._has_idle_hatch_slot = MagicMock(return_value=True)
+        task._egg_slot_name = MagicMock(return_value="")
+        task._egg_corner_clear = MagicMock(return_value=True)
+        return task
+
+    def test_no_eligible_eggs_skips_search_but_not_claims_for_rest_of_run(self):
+        for name in ("", "曦光之蛋", "普通的恩赞"):
+            with self.subTest(name=name):
+                task = self._egg_scan_task()
+                task.box_of_screen = MagicMock()
+                task.click = MagicMock()
+                task._find_hatch_claim = MagicMock(side_effect=[None, "claim", None, None, None])
+                task._wait_and_close_hatch_result = MagicMock()
+                task._egg_slot_name.return_value = name
+                # 列表名未识别出曦光之蛋时，详情页仍能识别。
+                task._safe_egg_start = MagicMock(return_value="曦光之蛋")
+                task._start_initial_eggs = MagicMock(wraps=task._start_initial_eggs)
+
+                def scan():
+                    task.process_building()
+                    task.process_building()
+
+                with patch.object(HomeBuildingTask, "run", side_effect=scan):
+                    task.run_with_egg_hatching()
+                    task._start_initial_eggs.assert_called_once_with()
+                    task._wait_and_close_hatch_result.assert_called_once()
+                    task.run_with_egg_hatching()
+                    self.assertEqual(task._start_initial_eggs.call_count, 2)
+
     def test_scan_rechecks_same_cell_after_start_and_stops_at_dawn_egg(self):
-        task = MagicMock()
-        task.loop.return_value = ["initial"]
-        task._has_idle_hatch_slot.return_value = True
+        task = self._egg_scan_task()
+        task._start_eggs = True
         task._egg_slot_name.side_effect = ["普通的恩赞", "稀有的丰壤", "普通的丰壤", "健康的恩赞", "曦光之蛋"]
-        task._try_start_egg.side_effect = [True, None, True, None]
+        task._try_start_egg = MagicMock(side_effect=[True, None, True, None])
+        task.scroll = MagicMock()
 
-        HomeHatchTask._start_initial_eggs(task)
+        task._start_initial_eggs()
 
+        self.assertFalse(task._start_eggs)
         self.assertEqual(
             task._try_start_egg.call_args_list,
             [
@@ -229,21 +264,31 @@ class HomeHatchTaskTest(unittest.TestCase):
         )
         task.scroll.assert_not_called()
 
+    def test_lost_pillar_does_not_disable_hatching_at_next_pillar(self):
+        task = self._egg_scan_task()
+        task._start_eggs = True
+        task.next_frame.return_value = None
+        task._start_initial_eggs()
+        task._egg_slot_name.assert_called_once()
+        self.assertTrue(task._start_eggs)
+
     def test_scan_stops_when_sidebar_has_no_idle_slot(self):
-        task = MagicMock()
-        task.loop.return_value = ["initial"]
+        task = self._egg_scan_task()
+        task._start_eggs = True
         task._has_idle_hatch_slot.return_value = False
-        HomeHatchTask._start_initial_eggs(task)
+        task._try_start_egg = MagicMock()
+        task._start_initial_eggs()
+        self.assertTrue(task._start_eggs)
         task._egg_slot_name.assert_not_called()
         task._try_start_egg.assert_not_called()
 
     def test_scan_stops_when_no_idle_slot_remains_after_start(self):
-        task = MagicMock()
-        task.loop.return_value = ["initial"]
-        task._has_idle_hatch_slot.return_value = True
+        task = self._egg_scan_task()
+        task._start_eggs = True
         task._egg_slot_name.return_value = "普通的恩赞"
-        task._try_start_egg.return_value = False
-        HomeHatchTask._start_initial_eggs(task)
+        task._try_start_egg = MagicMock(return_value=False)
+        task._start_initial_eggs()
+        self.assertTrue(task._start_eggs)
         task._try_start_egg.assert_called_once_with(_EggSlot(0, 0), "普通的恩赞")
         task.next_frame.assert_not_called()
 
