@@ -1835,6 +1835,108 @@ msgstr "金色 · 暖洋洋炖菜"
 msgid "金色 · 金麦腿扒千层"
 msgstr "金色 · 金麦腿扒千层"
 
+msgid "商品生产"
+msgstr "商品生产"
+
+msgid "在工作室按顺序制作商品，工位满或队列执行一遍后结束。"
+msgstr "在工作室按顺序制作商品，工位满或队列执行一遍后结束。"
+
+msgid "商品队列"
+msgstr "商品队列"
+
+msgid "每批取 MAX，成功后继续制作同一商品。连续两次未开工才换下一项。"
+msgstr "每批取 MAX，成功后继续制作同一商品。连续两次未开工才换下一项。"
+
+msgid "商品"
+msgstr "商品"
+
+msgid "选择商品"
+msgstr "选择商品"
+
+msgid "请先添加商品。"
+msgstr "请先添加商品。"
+
+msgid "请为队列第 {number} 项选择商品。"
+msgstr "请为队列第 {number} 项选择商品。"
+
+msgid "未在建筑管理中找到工作室。"
+msgstr "未在建筑管理中找到工作室。"
+
+msgid "无法确认工作室工位，请检查游戏画面和生产队列。"
+msgstr "无法确认工作室工位，请检查游戏画面和生产队列。"
+
+msgid "白色 · 软木板"
+msgstr "白色 · 软木板"
+
+msgid "绿色 · 苗鸡木雕"
+msgstr "绿色 · 苗鸡木雕"
+
+msgid "绿色 · 迷你狼神石俑"
+msgstr "绿色 · 迷你狼神石俑"
+
+msgid "绿色 · 皮制加多利摆件"
+msgstr "绿色 · 皮制加多利摆件"
+
+msgid "绿色 · 浮音风铃"
+msgstr "绿色 · 浮音风铃"
+
+msgid "绿色 · 密文环饰"
+msgstr "绿色 · 密文环饰"
+
+msgid "绿色 · 凝质晶球"
+msgstr "绿色 · 凝质晶球"
+
+msgid "绿色 · 软绒围巾"
+msgstr "绿色 · 软绒围巾"
+
+msgid "绿色 · 斑斓羽冠"
+msgstr "绿色 · 斑斓羽冠"
+
+msgid "蓝色 · 硬木板"
+msgstr "蓝色 · 硬木板"
+
+msgid "蓝色 · 森镜木鼓"
+msgstr "蓝色 · 森镜木鼓"
+
+msgid "蓝色 · 雕花首饰盒"
+msgstr "蓝色 · 雕花首饰盒"
+
+msgid "蓝色 · 轻羽冠"
+msgstr "蓝色 · 轻羽冠"
+
+msgid "紫色 · 拼色皮革风景画"
+msgstr "紫色 · 拼色皮革风景画"
+
+msgid "紫色 · 古力炉"
+msgstr "紫色 · 古力炉"
+
+msgid "紫色 · 公正之仪摆件"
+msgstr "紫色 · 公正之仪摆件"
+
+msgid "紫色 · 木关节岩蹄玩具"
+msgstr "紫色 · 木关节岩蹄玩具"
+
+msgid "紫色 · 凝辉吊坠"
+msgstr "紫色 · 凝辉吊坠"
+
+msgid "紫色 · 新芽塔香"
+msgstr "紫色 · 新芽塔香"
+
+msgid "紫色 · 灵角摆饰"
+msgstr "紫色 · 灵角摆饰"
+
+msgid "紫色 · 锋喙契印"
+msgstr "紫色 · 锋喙契印"
+
+msgid "金色 · 旋转小马音乐盒"
+msgstr "金色 · 旋转小马音乐盒"
+
+msgid "金色 · 铁艺花园雕塑"
+msgstr "金色 · 铁艺花园雕塑"
+
+msgid "金色 · 彩窗装饰"
+msgstr "金色 · 彩窗装饰"
+
 msgid "自动孵化"
 msgstr "自动孵化"
 

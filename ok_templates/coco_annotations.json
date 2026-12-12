@@ -437,6 +437,18 @@
       "file_name": "screenshot_20261127_222930.png",
       "width": 1920,
       "height": 1080
+    },
+    {
+      "id": 95,
+      "file_name": "home_workshop_goods_top.png",
+      "width": 3840,
+      "height": 2160
+    },
+    {
+      "id": 97,
+      "file_name": "home_workshop_goods_bottom.png",
+      "width": 3840,
+      "height": 2160
     }
   ],
   "annotations": [
@@ -1960,6 +1972,331 @@
       ],
       "area": 2970,
       "iscrowd": 0
+    },
+    {
+      "id": 183,
+      "image_id": 95,
+      "category_id": 128,
+      "bbox": [
+        1110,
+        588,
+        132,
+        120
+      ],
+      "area": 15840,
+      "iscrowd": 0
+    },
+    {
+      "id": 184,
+      "image_id": 95,
+      "category_id": 129,
+      "bbox": [
+        1380,
+        582,
+        108,
+        132
+      ],
+      "area": 14256,
+      "iscrowd": 0
+    },
+    {
+      "id": 185,
+      "image_id": 95,
+      "category_id": 130,
+      "bbox": [
+        1644,
+        582,
+        78,
+        138
+      ],
+      "area": 10764,
+      "iscrowd": 0
+    },
+    {
+      "id": 186,
+      "image_id": 95,
+      "category_id": 131,
+      "bbox": [
+        1872,
+        594,
+        138,
+        108
+      ],
+      "area": 14904,
+      "iscrowd": 0
+    },
+    {
+      "id": 187,
+      "image_id": 95,
+      "category_id": 132,
+      "bbox": [
+        2142,
+        582,
+        108,
+        132
+      ],
+      "area": 14256,
+      "iscrowd": 0
+    },
+    {
+      "id": 188,
+      "image_id": 95,
+      "category_id": 133,
+      "bbox": [
+        1116,
+        894,
+        120,
+        138
+      ],
+      "area": 16560,
+      "iscrowd": 0
+    },
+    {
+      "id": 189,
+      "image_id": 95,
+      "category_id": 134,
+      "bbox": [
+        1380,
+        894,
+        108,
+        132
+      ],
+      "area": 14256,
+      "iscrowd": 0
+    },
+    {
+      "id": 190,
+      "image_id": 95,
+      "category_id": 135,
+      "bbox": [
+        1614,
+        906,
+        126,
+        114
+      ],
+      "area": 14364,
+      "iscrowd": 0
+    },
+    {
+      "id": 191,
+      "image_id": 95,
+      "category_id": 136,
+      "bbox": [
+        1872,
+        906,
+        126,
+        108
+      ],
+      "area": 13608,
+      "iscrowd": 0
+    },
+    {
+      "id": 192,
+      "image_id": 95,
+      "category_id": 137,
+      "bbox": [
+        2124,
+        900,
+        132,
+        120
+      ],
+      "area": 15840,
+      "iscrowd": 0
+    },
+    {
+      "id": 193,
+      "image_id": 95,
+      "category_id": 138,
+      "bbox": [
+        1122,
+        1200,
+        108,
+        138
+      ],
+      "area": 14904,
+      "iscrowd": 0
+    },
+    {
+      "id": 194,
+      "image_id": 95,
+      "category_id": 139,
+      "bbox": [
+        1362,
+        1224,
+        138,
+        114
+      ],
+      "area": 15732,
+      "iscrowd": 0
+    },
+    {
+      "id": 195,
+      "image_id": 95,
+      "category_id": 140,
+      "bbox": [
+        1614,
+        1218,
+        144,
+        102
+      ],
+      "area": 14688,
+      "iscrowd": 0
+    },
+    {
+      "id": 196,
+      "image_id": 95,
+      "category_id": 141,
+      "bbox": [
+        1872,
+        1212,
+        132,
+        120
+      ],
+      "area": 15840,
+      "iscrowd": 0
+    },
+    {
+      "id": 197,
+      "image_id": 95,
+      "category_id": 142,
+      "bbox": [
+        2136,
+        1224,
+        120,
+        114
+      ],
+      "area": 13680,
+      "iscrowd": 0
+    },
+    {
+      "id": 198,
+      "image_id": 95,
+      "category_id": 143,
+      "bbox": [
+        1110,
+        1512,
+        138,
+        144
+      ],
+      "area": 19872,
+      "iscrowd": 0
+    },
+    {
+      "id": 199,
+      "image_id": 95,
+      "category_id": 144,
+      "bbox": [
+        1368,
+        1518,
+        132,
+        132
+      ],
+      "area": 17424,
+      "iscrowd": 0
+    },
+    {
+      "id": 200,
+      "image_id": 95,
+      "category_id": 145,
+      "bbox": [
+        1614,
+        1518,
+        126,
+        138
+      ],
+      "area": 17388,
+      "iscrowd": 0
+    },
+    {
+      "id": 201,
+      "image_id": 95,
+      "category_id": 146,
+      "bbox": [
+        1878,
+        1518,
+        114,
+        132
+      ],
+      "area": 15048,
+      "iscrowd": 0
+    },
+    {
+      "id": 202,
+      "image_id": 95,
+      "category_id": 147,
+      "bbox": [
+        2130,
+        1518,
+        120,
+        132
+      ],
+      "area": 15840,
+      "iscrowd": 0
+    },
+    {
+      "id": 203,
+      "image_id": 95,
+      "category_id": 148,
+      "bbox": [
+        1788,
+        318,
+        90,
+        90
+      ],
+      "area": 8100,
+      "iscrowd": 0
+    },
+    {
+      "id": 204,
+      "image_id": 97,
+      "category_id": 149,
+      "bbox": [
+        1116,
+        1578,
+        120,
+        138
+      ],
+      "area": 16560,
+      "iscrowd": 0
+    },
+    {
+      "id": 205,
+      "image_id": 97,
+      "category_id": 150,
+      "bbox": [
+        1374,
+        1584,
+        114,
+        132
+      ],
+      "area": 15048,
+      "iscrowd": 0
+    },
+    {
+      "id": 206,
+      "image_id": 97,
+      "category_id": 151,
+      "bbox": [
+        1632,
+        1578,
+        102,
+        138
+      ],
+      "area": 14076,
+      "iscrowd": 0
+    },
+    {
+      "id": 207,
+      "image_id": 97,
+      "category_id": 152,
+      "bbox": [
+        1902,
+        1572,
+        78,
+        150
+      ],
+      "area": 11700,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -2540,6 +2877,131 @@
     {
       "id": 127,
       "name": "home_production_idle",
+      "supercategory": ""
+    },
+    {
+      "id": 128,
+      "name": "goods_softwood_plank",
+      "supercategory": ""
+    },
+    {
+      "id": 129,
+      "name": "goods_chick_carving",
+      "supercategory": ""
+    },
+    {
+      "id": 130,
+      "name": "goods_wolf_figurine",
+      "supercategory": ""
+    },
+    {
+      "id": 131,
+      "name": "goods_leather_ornament",
+      "supercategory": ""
+    },
+    {
+      "id": 132,
+      "name": "goods_wind_chime",
+      "supercategory": ""
+    },
+    {
+      "id": 133,
+      "name": "goods_cipher_ring",
+      "supercategory": ""
+    },
+    {
+      "id": 134,
+      "name": "goods_crystal_ball",
+      "supercategory": ""
+    },
+    {
+      "id": 135,
+      "name": "goods_plush_scarf",
+      "supercategory": ""
+    },
+    {
+      "id": 136,
+      "name": "goods_colorful_crown",
+      "supercategory": ""
+    },
+    {
+      "id": 137,
+      "name": "goods_hardwood_plank",
+      "supercategory": ""
+    },
+    {
+      "id": 138,
+      "name": "goods_forest_drum",
+      "supercategory": ""
+    },
+    {
+      "id": 139,
+      "name": "goods_jewelry_box",
+      "supercategory": ""
+    },
+    {
+      "id": 140,
+      "name": "goods_feather_crown",
+      "supercategory": ""
+    },
+    {
+      "id": 141,
+      "name": "goods_leather_landscape",
+      "supercategory": ""
+    },
+    {
+      "id": 142,
+      "name": "goods_guli_stove",
+      "supercategory": ""
+    },
+    {
+      "id": 143,
+      "name": "goods_scales_of_justice",
+      "supercategory": ""
+    },
+    {
+      "id": 144,
+      "name": "goods_wooden_toy",
+      "supercategory": ""
+    },
+    {
+      "id": 145,
+      "name": "goods_radiant_pendant",
+      "supercategory": ""
+    },
+    {
+      "id": 146,
+      "name": "goods_sprout_incense",
+      "supercategory": ""
+    },
+    {
+      "id": 147,
+      "name": "goods_horn_ornament",
+      "supercategory": ""
+    },
+    {
+      "id": 148,
+      "name": "home_workshop_goods_tab",
+      "supercategory": ""
+    },
+    {
+      "id": 149,
+      "name": "goods_beak_seal",
+      "supercategory": ""
+    },
+    {
+      "id": 150,
+      "name": "goods_carousel_music_box",
+      "supercategory": ""
+    },
+    {
+      "id": 151,
+      "name": "goods_garden_sculpture",
+      "supercategory": ""
+    },
+    {
+      "id": 152,
+      "name": "goods_stained_glass",
       "supercategory": ""
     }
   ]

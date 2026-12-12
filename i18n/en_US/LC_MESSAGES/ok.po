@@ -1835,6 +1835,108 @@ msgstr "Gold · Warm Stew"
 msgid "金色 · 金麦腿扒千层"
 msgstr "Gold · Golden Wheat Ham Sandwich"
 
+msgid "商品生产"
+msgstr "Goods Production"
+
+msgid "在工作室按顺序制作商品，工位满或队列执行一遍后结束。"
+msgstr "Craft goods in order at the workshop. Stop when all slots are full or the queue has been processed once."
+
+msgid "商品队列"
+msgstr "Goods queue"
+
+msgid "每批取 MAX，成功后继续制作同一商品。连续两次未开工才换下一项。"
+msgstr "Use MAX for each batch. Keep making the same item until two consecutive attempts fail, then try the next one."
+
+msgid "商品"
+msgstr "Goods"
+
+msgid "选择商品"
+msgstr "Select goods"
+
+msgid "请先添加商品。"
+msgstr "Add goods first."
+
+msgid "请为队列第 {number} 项选择商品。"
+msgstr "Select goods for queue entry {number}."
+
+msgid "未在建筑管理中找到工作室。"
+msgstr "Workshop not found in Building Management."
+
+msgid "无法确认工作室工位，请检查游戏画面和生产队列。"
+msgstr "Could not verify workshop slots. Check the game screen and production queue."
+
+msgid "白色 · 软木板"
+msgstr "White · Softwood Plank"
+
+msgid "绿色 · 苗鸡木雕"
+msgstr "Green · Chick Carving"
+
+msgid "绿色 · 迷你狼神石俑"
+msgstr "Green · Mini Wolf God Statue"
+
+msgid "绿色 · 皮制加多利摆件"
+msgstr "Green · Leather Gadori Figurine"
+
+msgid "绿色 · 浮音风铃"
+msgstr "Green · Floating Wind Chime"
+
+msgid "绿色 · 密文环饰"
+msgstr "Green · Cipher Ring"
+
+msgid "绿色 · 凝质晶球"
+msgstr "Green · Condensed Crystal Orb"
+
+msgid "绿色 · 软绒围巾"
+msgstr "Green · Plush Scarf"
+
+msgid "绿色 · 斑斓羽冠"
+msgstr "Green · Colorful Feather Crown"
+
+msgid "蓝色 · 硬木板"
+msgstr "Blue · Hardwood Plank"
+
+msgid "蓝色 · 森镜木鼓"
+msgstr "Blue · Forest Mirror Drum"
+
+msgid "蓝色 · 雕花首饰盒"
+msgstr "Blue · Carved Jewelry Box"
+
+msgid "蓝色 · 轻羽冠"
+msgstr "Blue · Light Feather Crown"
+
+msgid "紫色 · 拼色皮革风景画"
+msgstr "Purple · Leather Patchwork Landscape"
+
+msgid "紫色 · 古力炉"
+msgstr "Purple · Guli Stove"
+
+msgid "紫色 · 公正之仪摆件"
+msgstr "Purple · Scales of Justice"
+
+msgid "紫色 · 木关节岩蹄玩具"
+msgstr "Purple · Jointed Rockhoof Toy"
+
+msgid "紫色 · 凝辉吊坠"
+msgstr "Purple · Radiant Pendant"
+
+msgid "紫色 · 新芽塔香"
+msgstr "Purple · Sprout Incense Cone"
+
+msgid "紫色 · 灵角摆饰"
+msgstr "Purple · Spirit Horn Ornament"
+
+msgid "紫色 · 锋喙契印"
+msgstr "Purple · Sharpbeak Seal"
+
+msgid "金色 · 旋转小马音乐盒"
+msgstr "Gold · Carousel Music Box"
+
+msgid "金色 · 铁艺花园雕塑"
+msgstr "Gold · Iron Garden Sculpture"
+
+msgid "金色 · 彩窗装饰"
+msgstr "Gold · Stained Glass Decoration"
+
 msgid "自动孵化"
 msgstr "Auto hatch"
 

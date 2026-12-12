@@ -65,6 +65,10 @@ def install_cascade_dropdown_patch():
     @wraps(original)
     def config_editor(config_type, config_desc, config, key, value, task):
         spec = (config_type or {}).get(key)
+        if isinstance(spec, dict) and spec.get("type") == "goods_queue":
+            return OrderedQueueEditor(
+                config_desc, config, key, spec["options_provider"], item_label="商品", placeholder="选择商品"
+            )
         if isinstance(spec, dict) and spec.get("type") == "kitchen_queue":
             return OrderedQueueEditor(
                 config_desc,

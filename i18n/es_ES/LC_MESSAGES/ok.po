@@ -1835,6 +1835,108 @@ msgstr "Dorado · Estofado calentito"
 msgid "金色 · 金麦腿扒千层"
 msgstr "Dorado · Sándwich de jamón y trigo dorado"
 
+msgid "商品生产"
+msgstr "Producción de mercancías"
+
+msgid "在工作室按顺序制作商品，工位满或队列执行一遍后结束。"
+msgstr "Fabrica mercancías por orden en el taller. Se detiene al llenar los espacios o recorrer la cola una vez."
+
+msgid "商品队列"
+msgstr "Cola de mercancías"
+
+msgid "每批取 MAX，成功后继续制作同一商品。连续两次未开工才换下一项。"
+msgstr "Usa MAX en cada lote. Sigue fabricando el mismo artículo hasta que dos intentos consecutivos fallen y pasa al siguiente."
+
+msgid "商品"
+msgstr "Mercancía"
+
+msgid "选择商品"
+msgstr "Elegir mercancía"
+
+msgid "请先添加商品。"
+msgstr "Añade mercancías primero."
+
+msgid "请为队列第 {number} 项选择商品。"
+msgstr "Elige una mercancía para la posición {number} de la cola."
+
+msgid "未在建筑管理中找到工作室。"
+msgstr "No se encontró el taller en la gestión de edificios."
+
+msgid "无法确认工作室工位，请检查游戏画面和生产队列。"
+msgstr "No se pudieron verificar los espacios del taller. Revisa la pantalla del juego y la cola de producción."
+
+msgid "白色 · 软木板"
+msgstr "Blanco · Tablón de madera blanda"
+
+msgid "绿色 · 苗鸡木雕"
+msgstr "Verde · Pollito de madera"
+
+msgid "绿色 · 迷你狼神石俑"
+msgstr "Verde · Miniestatua del dios lobo"
+
+msgid "绿色 · 皮制加多利摆件"
+msgstr "Verde · Figura de Gadori de cuero"
+
+msgid "绿色 · 浮音风铃"
+msgstr "Verde · Campanilla flotante"
+
+msgid "绿色 · 密文环饰"
+msgstr "Verde · Aro cifrado"
+
+msgid "绿色 · 凝质晶球"
+msgstr "Verde · Orbe de cristal condensado"
+
+msgid "绿色 · 软绒围巾"
+msgstr "Verde · Bufanda de felpa"
+
+msgid "绿色 · 斑斓羽冠"
+msgstr "Verde · Corona de plumas de colores"
+
+msgid "蓝色 · 硬木板"
+msgstr "Azul · Tablón de madera dura"
+
+msgid "蓝色 · 森镜木鼓"
+msgstr "Azul · Tambor del bosque espejo"
+
+msgid "蓝色 · 雕花首饰盒"
+msgstr "Azul · Joyero tallado"
+
+msgid "蓝色 · 轻羽冠"
+msgstr "Azul · Corona de plumas ligeras"
+
+msgid "紫色 · 拼色皮革风景画"
+msgstr "Morado · Paisaje de retales de cuero"
+
+msgid "紫色 · 古力炉"
+msgstr "Morado · Estufa Guli"
+
+msgid "紫色 · 公正之仪摆件"
+msgstr "Morado · Balanza de la justicia"
+
+msgid "紫色 · 木关节岩蹄玩具"
+msgstr "Morado · Juguete articulado de Pezuñarroca"
+
+msgid "紫色 · 凝辉吊坠"
+msgstr "Morado · Colgante radiante"
+
+msgid "紫色 · 新芽塔香"
+msgstr "Morado · Cono de incienso de brotes"
+
+msgid "紫色 · 灵角摆饰"
+msgstr "Morado · Adorno de cuerno espiritual"
+
+msgid "紫色 · 锋喙契印"
+msgstr "Morado · Sello de pico afilado"
+
+msgid "金色 · 旋转小马音乐盒"
+msgstr "Dorado · Caja de música de carrusel"
+
+msgid "金色 · 铁艺花园雕塑"
+msgstr "Dorado · Escultura de hierro para jardín"
+
+msgid "金色 · 彩窗装饰"
+msgstr "Dorado · Adorno de vidriera"
+
 msgid "自动孵化"
 msgstr "Incubación automática"
 

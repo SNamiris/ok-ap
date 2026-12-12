@@ -22,6 +22,7 @@ from src.data.lang import get_lang_accessor
 from src.data.page import page_main
 from src.patches import cascade_dropdown_patch
 from src.tasks.onetime import home_kitchen_task as kitchen
+from src.tasks.onetime import home_recipe_task as recipes
 from src.tasks.onetime.home_kitchen_task import DISHES, HomeKitchenTask
 from src.tasks.onetime.home_production_task import _START_BUTTON, Slot
 
@@ -31,12 +32,12 @@ STEW = FeatureList.food_warm_stew
 PASTA = FeatureList.food_tomato_pasta
 
 
-def build_task():
+def build_task(task_class=HomeKitchenTask):
     executor = Mock(config=config, locale="zh_CN", pause_start=None, text_fix={}, ocr_po_translation=None)
     executor.method.width, executor.method.height = 1920, 1080
     executor.device_manager.supported_ratio = 16 / 9
     executor.blocked_by_pause.return_value = False
-    task = HomeKitchenTask(executor, Mock())
+    task = task_class(executor, Mock())
     task.lang = get_lang_accessor("en_US")
     task.config = dict(task.default_config)
     task.tr = lambda message: message
@@ -69,14 +70,14 @@ class KitchenScreenTests(unittest.TestCase):
         self.task.loop = Mock(return_value=[grid])
         found = self.task._find_row_buildings()
         self.assertEqual([hit.name for hit in found.values()], [FeatureList.home_building_kitchen])
-        self.assertFalse(self.task._in_kitchen(grid))
+        self.assertFalse(self.task._in_building(grid))
         self.task.next_frame = Mock(return_value=grid)
         self.task.loop = Mock(return_value=[])  # 图标扫描已超时，仍需核对建筑管理页标识。
         fallback = self.task._find_row_buildings()
         x, y = fallback[1, 2].center()
         self.assertTrue(939 <= x < 1060 and 760 <= y < 876)
         pot = cv2.imread(str(ROOT / "ok_templates/screenshot_20260920_201332.png"))
-        self.assertFalse(self.task._in_kitchen(pot))
+        self.assertFalse(self.task._in_building(pot))
 
     def test_real_menu_at_multiple_scales(self):
         task = self.task
@@ -86,14 +87,14 @@ class KitchenScreenTests(unittest.TestCase):
                 height = width * 9 // 16
                 task.executor.method.width, task.executor.method.height = width, height
                 frame = cv2.resize(self.menu, (width, height))
-                self.assertTrue(task._in_kitchen(frame))
+                self.assertTrue(task._in_building(frame))
                 self.assertEqual(task._queue(frame), (Slot.BUSY,) * 4)
                 self.assertIs(task._quality(frame), False)
                 self.assertTrue(task._tab_active(frame, kitchen._ALL))
                 self.assertFalse(task._tab_active(frame, kitchen._RECENT))
                 self.assertFalse(task._detail_matches(frame, JUICE))
                 for dish in DISHES:
-                    hits = task.find_feature(dish, box=task.box_of_screen(*kitchen._GRID), frame=frame, threshold=0.78)
+                    hits = task.find_feature(dish, box=task.box_of_screen(*recipes._GRID), frame=frame, threshold=0.78)
                     self.assertEqual(len(hits), 1, dish)
                     expected = self.features.get_box_by_name(frame, dish)
                     self.assertAlmostEqual(hits[0].x, expected.x, delta=2)
@@ -138,11 +139,11 @@ class KitchenFlowTests(unittest.TestCase):
         self.frame = object()
         task.next_frame = Mock(return_value=self.frame)
         task.loop = Mock(return_value=[self.frame, self.frame])
-        task._in_kitchen = Mock(return_value=True)
+        task._in_building = Mock(return_value=True)
         task._detail_matches = Mock(return_value=True)
-        self.enterContext(patch.object(kitchen, "is_workshop", return_value=True))
+        self.enterContext(patch.object(recipes, "is_workshop", return_value=True))
         task.config["料理队列"] = [JUICE.value]
-        task._select_dish = Mock(return_value=True)
+        task._select_recipe = Mock(return_value=True)
         self.high = True
         self.free = 4
         self.submissions = []
@@ -152,7 +153,7 @@ class KitchenFlowTests(unittest.TestCase):
             if pos == kitchen._TOGGLE:
                 self.high = not self.high
             elif pos == _START_BUTTON:
-                self.submissions.append((task._select_dish.call_args.args[0], self.high))
+                self.submissions.append((task._select_recipe.call_args.args[0], self.high))
                 if next(self.outcomes):
                     self.free -= 1
 
@@ -166,7 +167,7 @@ class KitchenFlowTests(unittest.TestCase):
         self.task.config["料理队列"] = [JUICE.value, STEW.value, PASTA.value]
         self.task.run()
         self.assertEqual(self.submissions, [(JUICE, True)] * 2 + [(STEW, True)])
-        self.assertEqual(self.task._select_dish.call_args_list, [call(JUICE), call(STEW)])
+        self.assertEqual(self.task._select_recipe.call_args_list, [call(JUICE), call(STEW)])
         cycle = [call(*kitchen._TOGGLE), call(*kitchen._TOGGLE), call(*kitchen._MAX), call(*_START_BUTTON)]
         self.assertEqual(self.task.click.call_args_list, cycle * 3)
         self.task.log_warning.assert_called_once()
@@ -191,7 +192,7 @@ class KitchenFlowTests(unittest.TestCase):
         self.outcomes = iter([True] * 4)
         self.task.run()
         self.assertEqual(self.submissions, [(STEW, True)] * 4)
-        self.task._select_dish.assert_called_once_with(STEW)
+        self.task._select_recipe.assert_called_once_with(STEW)
         cycle = [call(*kitchen._TOGGLE), call(*kitchen._TOGGLE), call(*kitchen._MAX), call(*_START_BUTTON)]
         self.assertEqual(self.task.click.call_args_list, cycle * 4)
         self.task.info_set.assert_called_with("已排产", 4)
@@ -202,7 +203,7 @@ class KitchenFlowTests(unittest.TestCase):
         self.outcomes = iter([True, False, True, False, False, True, True])
         self.task.run()
         self.assertEqual(self.submissions, [(STEW, False)] * 5 + [(JUICE, True)] * 2)
-        self.assertEqual(self.task._select_dish.call_args_list, [call(STEW), call(JUICE)])
+        self.assertEqual(self.task._select_recipe.call_args_list, [call(STEW), call(JUICE)])
         self.task.info_set.assert_called_with("已排产", 4)
 
     def test_duplicate_dish_can_use_low_quality_only_after_high_failed_twice(self):
@@ -219,9 +220,9 @@ class KitchenFlowTests(unittest.TestCase):
         self.task.config["料理队列"] = [STEW.value, JUICE.value]
         self.outcomes = iter([True, True])
         self.task.next_frame.side_effect = [self.frame, None]
-        self.task._in_kitchen.side_effect = lambda frame: frame is not None
+        self.task._in_building.side_effect = lambda frame: frame is not None
         self.task.run()
-        self.assertEqual(self.task._select_dish.call_args_list, [call(STEW), call(STEW)])
+        self.assertEqual(self.task._select_recipe.call_args_list, [call(STEW), call(STEW)])
         self.assertEqual(self.submissions, [(STEW, True)] * 2)
 
     def test_queue_does_not_wrap_after_last_dish_fails_with_empty_slots(self):
@@ -234,7 +235,7 @@ class KitchenFlowTests(unittest.TestCase):
     def test_no_production_when_full_or_not_configured(self):
         self.free = 0
         self.task.run()
-        self.task._select_dish.assert_not_called()
+        self.task._select_recipe.assert_not_called()
         self.task.click.assert_not_called()
         self.task.next_frame.reset_mock()
         for queue in ([], [""], [JUICE.value, "missing"], [f"{STEW.value}:invalid"]):
@@ -300,7 +301,7 @@ class KitchenFlowTests(unittest.TestCase):
     def test_missing_recipe_skips_to_next(self):
         self.free = 1
         self.task.config["料理队列"] = [PASTA.value, STEW.value]
-        self.task._select_dish.side_effect = [False, True]
+        self.task._select_recipe.side_effect = [False, True]
         self.task.run()
         self.assertEqual(self.submissions, [(STEW, True)])
 
@@ -311,13 +312,13 @@ class KitchenFlowTests(unittest.TestCase):
         card = Box(660, 416, 64, 50)
         task.find_one = Mock(return_value=card)
         task.detect_with_scroll = Mock()
-        self.assertTrue(HomeKitchenTask._select_dish(task, STEW))
+        self.assertTrue(HomeKitchenTask._select_recipe(task, STEW))
         task._open_tab.assert_called_once_with(kitchen._RECENT)
         task.detect_with_scroll.assert_not_called()
         task._open_tab.reset_mock()
         task.find_one.return_value = None
         task.detect_with_scroll.side_effect = [None, Hit.from_box(card)]
-        self.assertTrue(HomeKitchenTask._select_dish(task, STEW))
+        self.assertTrue(HomeKitchenTask._select_recipe(task, STEW))
         self.assertEqual(task._open_tab.call_args_list, [call(kitchen._RECENT), call(kitchen._ALL)])
         self.assertEqual(task.detect_with_scroll.call_count, 2)
         task.click.assert_called_with(*card.center())

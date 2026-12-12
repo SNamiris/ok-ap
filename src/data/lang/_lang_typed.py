@@ -245,6 +245,85 @@ class HomeOrderModule(_LangModuleBaseT):
     """(?i)^(?:空闲中?)$"""
 
 
+class HomeWorkshopModule(_LangModuleBaseT):
+    """home_workshop — OCR 语言节点（值取自 zh_CN）"""
+
+    workshop: str
+    """工作室"""
+
+    goods_softwood_plank: str
+    """软木板"""
+
+    goods_chick_carving: str
+    """苗鸡木雕"""
+
+    goods_wolf_figurine: str
+    """迷你狼神石俑"""
+
+    goods_leather_ornament: str
+    """皮制加多利摆件"""
+
+    goods_wind_chime: str
+    """浮音风铃"""
+
+    goods_cipher_ring: str
+    """密文环饰"""
+
+    goods_crystal_ball: str
+    """凝质晶球"""
+
+    goods_plush_scarf: str
+    """软绒围巾"""
+
+    goods_colorful_crown: str
+    """斑斓羽冠"""
+
+    goods_hardwood_plank: str
+    """硬木板"""
+
+    goods_forest_drum: str
+    """森镜木鼓"""
+
+    goods_jewelry_box: str
+    """雕花首饰盒"""
+
+    goods_feather_crown: str
+    """轻羽冠"""
+
+    goods_leather_landscape: str
+    """拼色皮革风景画"""
+
+    goods_guli_stove: str
+    """古力炉"""
+
+    goods_scales_of_justice: str
+    """公正之仪摆件"""
+
+    goods_wooden_toy: str
+    """木关节岩蹄玩具"""
+
+    goods_radiant_pendant: str
+    """凝辉吊坠"""
+
+    goods_sprout_incense: str
+    """新芽塔香"""
+
+    goods_horn_ornament: str
+    """灵角摆饰"""
+
+    goods_beak_seal: str
+    """锋喙契印"""
+
+    goods_carousel_music_box: str
+    """旋转小马音乐盒"""
+
+    goods_garden_sculpture: str
+    """铁艺花园雕塑"""
+
+    goods_stained_glass: str
+    """彩窗装饰"""
+
+
 class LoginModule(_LangModuleBaseT):
     """login — OCR 语言节点（值取自 zh_CN）"""
 
@@ -479,6 +558,7 @@ class _LangAccessorTyped:
     home_kitchen: HomeKitchenModule
     home_mill: HomeMillModule
     home_order: HomeOrderModule
+    home_workshop: HomeWorkshopModule
     login: LoginModule
     map_names: MapNamesModule
     map_ui: MapUiModule
