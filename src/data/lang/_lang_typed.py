@@ -193,7 +193,7 @@ class HomeMillModule(_LangModuleBaseT):
     """home_mill — OCR 语言节点（值取自 zh_CN）"""
 
     working: re.Pattern[str]
-    """(?i)^(?:工作中|等待中)$"""
+    """(?i)^(?:工作中|等待中|©?(?:[0-9]{1,2}时)?[0-9]{1,2}分[0-5][0-9]秒)$"""
 
     ready: re.Pattern[str]
     """(?i)^(?:待收取)$"""

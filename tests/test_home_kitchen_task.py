@@ -97,6 +97,26 @@ class KitchenScreenTests(unittest.TestCase):
                     self.assertAlmostEqual(hits[0].x, expected.x, delta=2)
                     self.assertAlmostEqual(hits[0].y, expected.y, delta=2)
 
+    def test_countdown_confirms_busy_slot_when_ocr_loses_the_slash(self):
+        # 4K 出错帧：放大后第一格 0/3 读成 013，第二批已在等待，后两格仍空闲。
+        assert self.menu is not None
+        progress = [
+            Box(596, 1138, 88, 56, name="013"),
+            Box(601, 1337, 105, 57, name="0/31"),
+            Box(600, 1400, 194, 53, name="等待中"),
+            Box(612, 1564, 144, 53, name="空闲中"),
+            Box(619, 1762, 144, 53, name="空闲中"),
+        ]
+        self.task._words = Mock(return_value=progress)
+        self.assertIsNone(self.task._queue(self.menu))
+        timer = Box(590, 1202, 256, 50, name="01分08秒")
+        progress.append(timer)
+        for text in ("01分08秒", "©01分07秒"):
+            timer.name = text
+            self.assertEqual(self.task._queue(self.menu), (Slot.BUSY, Slot.BUSY, Slot.IDLE, Slot.IDLE))
+        progress.append(Box(612, 1170, 144, 53, name="空闲中"))
+        self.assertIsNone(self.task._queue(self.menu))
+
     def test_title_prefixes_and_unambiguous_quality(self):
         for dish, label in DISHES.items():
             name = label.split(" · ")[1]
@@ -252,6 +272,14 @@ class KitchenFlowTests(unittest.TestCase):
         self.task.run()
         self.assertEqual(self.submissions, [(JUICE, True)])
         self.task.info_set.assert_called_with("已排产", 1)
+
+    def test_bad_enlarged_read_returns_to_original_scale_without_resubmitting(self):
+        self.task.click.side_effect = None
+        self.task.loop.return_value = [self.frame] * 3
+        self.task._queue.side_effect = [None, None, (Slot.BUSY, Slot.BUSY, Slot.IDLE, Slot.IDLE)]
+        self.assertEqual(self.task._start_production(None, {1, 2, 3}), 2)
+        self.assertEqual([c.kwargs["enlarge"] for c in self.task._queue.call_args_list], [False, True, False])
+        self.task.click.assert_called_once_with(*_START_BUTTON)
 
     def test_unreadable_slots_after_submission_stop_without_retry(self):
         self.task._queue.side_effect = lambda *a, **kw: None if self.submissions else (Slot.IDLE,) * 4

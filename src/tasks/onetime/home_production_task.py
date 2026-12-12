@@ -158,7 +158,9 @@ class HomeProductionTask(HomeBuildingTask):
             queue = None
             if self._queue_visible(frame, key):
                 queue = self._queue(frame, enlarge=enlarge)
-                enlarge = enlarge or queue is None
+                # 放大后也可能把 0/3 读成 013。读不全就切换倍率，读全后保留有效倍率。
+                if queue is None:
+                    enlarge = not enlarge
             if queue is None:
                 unchanged = 0
             else:
