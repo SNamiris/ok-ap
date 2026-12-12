@@ -232,6 +232,18 @@ def single_route_to_queue(config, key):
     return _NO_MIGRATION
 
 
+def kitchen_queue_with_quality(config, key):
+    """旧料理队列只有模板名。把原食材偏好写入每个尚未指定品质的条目。"""
+    queue = config.get(key)
+    if not isinstance(queue, list):
+        return _NO_MIGRATION
+    quality = "high" if config.get("优先高品质食材", True) else "low"
+    converted = [
+        f"{entry}:{quality}" if isinstance(entry, str) and entry and ":" not in entry else entry for entry in queue
+    ]
+    return converted if converted != queue else _NO_MIGRATION
+
+
 def merge_bool_options(option_keys: dict):
     """把多个旧布尔开关键合并为一个新多选列表键。
 

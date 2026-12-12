@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from src.core.config_migration import kitchen_queue_with_quality
 from src.core.detector import TemplateDetector
 from src.data.feature_list import FeatureList
 from src.data.page import page_home_building, page_main
@@ -33,6 +34,7 @@ _MAX_CONSECUTIVE_FAILURES = 2
 
 
 class HomeKitchenTask(HomeProductionTask):
+    config_value_migrations = {"料理队列": kitchen_queue_with_quality}
     MAX_BUILDINGS = 1
     # 滚到末尾时料理铺在最下排，图标底部约在屏幕高度的 81%。
     ROW_BOUNDARIES = (0.12, 0.85)
@@ -43,11 +45,16 @@ class HomeKitchenTask(HomeProductionTask):
         self.name = "料理生产"
         self.description = "在料理铺按顺序制作料理，工位满或队列执行一遍后结束。"
         self.icon = Icons.Task
-        self.default_config = {"优先高品质食材": True, "料理队列": []}
-        self.config_type = {"料理队列": {"type": "kitchen_queue", "options_provider": self.choices}}
+        self.default_config = {"料理队列": []}
+        self.config_type = {
+            "料理队列": {
+                "type": "kitchen_queue",
+                "options_provider": self.choices,
+                "option_labels": {"high": "优先高品质", "low": "优先低品质"},
+            }
+        }
         self.config_description = {
-            "优先高品质食材": "关闭时优先低品质。每次开工前切换两次刷新食材，并确认回到所选品质。",
-            "料理队列": "按顺序优先制作，每批取 MAX。成功后继续做同一道，连续两次未开工才换下一道。",
+            "料理队列": "每行单独选择食材品质。每批取 MAX，成功后继续做同一道，连续两次未开工才换下一道。"
         }
 
     def choices(self):
@@ -57,11 +64,13 @@ class HomeKitchenTask(HomeProductionTask):
         values = self.config.get("料理队列")
         if not isinstance(values, (list, tuple)) or not values:
             raise ValueError(self.tr("请先添加料理。"))
+        dishes = []
         for index, value in enumerate(values, 1):
-            if not isinstance(value, str) or value not in DISHES:
+            key, separator, quality = value.partition(":") if isinstance(value, str) else ("", "", "")
+            if key not in DISHES or (separator and quality not in ("high", "low")):
                 raise ValueError(self.tr("请为队列第 {number} 项选择料理。").format(number=index))
-        self._dishes = tuple(FeatureList(value) for value in values)
-        self._prefer_high = bool(self.config.get("优先高品质食材", True))
+            dishes.append((FeatureList(key), quality != "low"))
+        self._dishes = tuple(dishes)
         self.info_set(self.tr("已排产"), 0)
         self._found = False
         if self._in_kitchen(self.next_frame()):
@@ -184,21 +193,21 @@ class HomeKitchenTask(HomeProductionTask):
             self.sleep(0.1)
         return None
 
-    def _refresh_ingredients(self, dish):
+    def _refresh_ingredients(self, dish, prefer_high: bool):
         current = self._wait_quality(dish)
         if current is None:
             return False
         # 先校正初始偏好，然后完整走一次高→低→高（或低→高→低）。两次点击之间等游戏响应。
-        cycle = (not self._prefer_high, self._prefer_high)
-        if current != self._prefer_high:
-            cycle = (self._prefer_high, *cycle)
+        cycle = (not prefer_high, prefer_high)
+        if current != prefer_high:
+            cycle = (prefer_high, *cycle)
         for expected in cycle:
             self._tap(*_TOGGLE)
             if self._wait_quality(dish, expected) is None:
                 return False
         return True
 
-    def _before_start(self, dish):
+    def _before_start(self, dish, prefer_high: bool):
         # MAX 后从同一帧复核工位、配方和食材偏好。工位不可读时禁止重发。
         enlarge = False
         for frame in self.loop(3, raise_if_time_out=False):
@@ -208,7 +217,7 @@ class HomeKitchenTask(HomeProductionTask):
                     if (
                         not is_workshop(frame)
                         or not self._detail_matches(frame, dish)
-                        or self._quality(frame) != self._prefer_high
+                        or self._quality(frame) != prefer_high
                     ):
                         return None
                     return _idle_positions(queue)
@@ -216,14 +225,14 @@ class HomeKitchenTask(HomeProductionTask):
             self.sleep(0.15)
         raise self._queue_error()
 
-    def _produce_batch(self, dish, before):
+    def _produce_batch(self, dish, before, prefer_high: bool):
         """成功后返回剩余空位。每批独立计数，只有连续两次失败才放弃。"""
         for _ in range(_MAX_CONSECUTIVE_FAILURES):
-            if not self._refresh_ingredients(dish):
+            if not self._refresh_ingredients(dish, prefer_high):
                 continue
             self._tap(*_MAX)
             self.sleep(0.3)
-            idle = self._before_start(dish)
+            idle = self._before_start(dish, prefer_high)
             if idle is None:
                 continue
             # 上次开工的回包可能在刷新食材时才到达，不能再提交一批。
@@ -241,7 +250,7 @@ class HomeKitchenTask(HomeProductionTask):
         self._found = True
         idle = _idle_positions(self._collect())
         started = 0
-        for index, dish in enumerate(self._dishes):
+        for index, (dish, prefer_high) in enumerate(self._dishes):
             if index:
                 idle = _idle_positions(self._wait_queue())
             if not idle:
@@ -251,7 +260,7 @@ class HomeKitchenTask(HomeProductionTask):
                 selected = batch > 0 and self._queue_visible(self.next_frame(), dish)
                 if not selected:
                     selected = self._select_dish(dish)
-                remaining = self._produce_batch(dish, idle) if selected else None
+                remaining = self._produce_batch(dish, idle, prefer_high) if selected else None
                 if remaining is None:
                     self.log_warning(self.tr("未能排产，跳过「{dish}」。").format(dish=self.tr(DISHES[dish])))
                     break

@@ -1,3 +1,4 @@
+import json
 import logging
 import unittest
 from pathlib import Path
@@ -14,6 +15,7 @@ from onnxocr.onnx_paddleocr import ONNXPaddleOcr
 from PySide6.QtWidgets import QApplication
 
 from src.config import config
+from src.core.config_migration import migrate_config_file_keys, migrate_config_values
 from src.core.detector.hit import Hit
 from src.data.feature_list import FeatureList
 from src.data.lang import get_lang_accessor
@@ -176,7 +178,7 @@ class KitchenFlowTests(unittest.TestCase):
             with self.subTest(prefer=prefer):
                 self.free = 1
                 self.high = not prefer
-                self.task.config["优先高品质食材"] = prefer
+                self.task.config["料理队列"] = [f"{JUICE.value}:{'high' if prefer else 'low'}"]
                 self.outcomes = iter([False, True])
                 self.task.click.reset_mock()
                 self.task.run()
@@ -196,13 +198,21 @@ class KitchenFlowTests(unittest.TestCase):
         self.task.log_warning.assert_not_called()
 
     def test_success_resets_failures_and_next_dish_starts_only_after_two_more_failures(self):
-        self.task.config["料理队列"] = [STEW.value, JUICE.value]
-        self.task.config["优先高品质食材"] = False
+        self.task.config["料理队列"] = [f"{STEW.value}:low", f"{JUICE.value}:high"]
         self.outcomes = iter([True, False, True, False, False, True, True])
         self.task.run()
-        self.assertEqual(self.submissions, [(STEW, False)] * 5 + [(JUICE, False)] * 2)
+        self.assertEqual(self.submissions, [(STEW, False)] * 5 + [(JUICE, True)] * 2)
         self.assertEqual(self.task._select_dish.call_args_list, [call(STEW), call(JUICE)])
         self.task.info_set.assert_called_with("已排产", 4)
+
+    def test_duplicate_dish_can_use_low_quality_only_after_high_failed_twice(self):
+        self.free = 2
+        self.task.config["料理队列"] = [f"{STEW.value}:high", f"{STEW.value}:low"]
+        self.outcomes = iter([True, False, False, True])
+        self.task.run()
+        self.assertEqual(self.submissions, [(STEW, True)] * 3 + [(STEW, False)])
+        self.assertEqual(self.task.click.call_args_list.count(call(*kitchen._TOGGLE)), 9)
+        self.task.info_set.assert_called_with("已排产", 2)
 
     def test_reselects_same_dish_if_recent_reordered_after_start(self):
         self.free = 2
@@ -227,7 +237,7 @@ class KitchenFlowTests(unittest.TestCase):
         self.task._select_dish.assert_not_called()
         self.task.click.assert_not_called()
         self.task.next_frame.reset_mock()
-        for queue in ([], [""], [JUICE.value, "missing"]):
+        for queue in ([], [""], [JUICE.value, "missing"], [f"{STEW.value}:invalid"]):
             self.task.config["料理队列"] = queue
             with self.assertRaises(ValueError):
                 self.task.run()
@@ -314,6 +324,24 @@ class KitchenFlowTests(unittest.TestCase):
 
 
 class KitchenSettingsTests(unittest.TestCase):
+    def test_legacy_quality_is_migrated_once_without_changing_row_order(self):
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(Config, "config_folder", str(folder)))
+        path = folder / "HomeKitchenTask.json"
+        for high in (False, True):
+            with self.subTest(high=high):
+                legacy = {"优先高品质食材": high, "料理队列": [JUICE.value, "", STEW.value, JUICE.value]}
+                path.write_text(json.dumps(legacy), encoding="utf-8")
+                migrate_config_file_keys("HomeKitchenTask", getattr(HomeKitchenTask, "config_key_migrations", {}))
+                migrate_config_values("HomeKitchenTask", HomeKitchenTask.config_value_migrations)
+                quality = "high" if high else "low"
+                expected = [f"{JUICE.value}:{quality}", "", f"{STEW.value}:{quality}", f"{JUICE.value}:{quality}"]
+                self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["料理队列"], expected)
+                task = HomeKitchenTask(Mock(), Mock())
+                task.load_config()
+                self.assertEqual(task.config["料理队列"], expected)
+                self.assertNotIn("优先高品质食材", task.config)
+
     def test_registered_beside_mill_and_queue_persists(self):
         tasks = [entry[1] for entry in config["onetime_tasks"]]
         self.assertEqual(tasks[tasks.index("HomeMillTask") + 1], "HomeKitchenTask")
@@ -330,27 +358,37 @@ class KitchenSettingsTests(unittest.TestCase):
         form.show()
         app.processEvents()
         editor = form.config_widget_by_key["料理队列"]
-        preference = form.config_widget_by_key["优先高品质食材"].switch_button
-        self.assertTrue(preference.isChecked())
-        preference.setChecked(False)
+        self.assertNotIn("优先高品质食材", form.config_widget_by_key)
         first = editor.rows.itemAt(0).widget()
         self.assertEqual(first.combo.count(), 8)
         self.assertEqual(first.combo.placeholderText(), "选择料理")
         self.assertEqual(first.combo.currentIndex(), -1)
+        self.assertFalse(first.quality.isEnabled())
         first.combo.setCurrentIndex(first.combo.findData(JUICE.value))
+        self.assertTrue(first.quality.isEnabled())
+        self.assertEqual(first.quality.currentData(), "high")
+        first.quality.setCurrentIndex(first.quality.findData("low"))
+        self.assertEqual(task.config["料理队列"], [f"{JUICE.value}:low"])
         editor.add_button.click()
         second = editor.rows.itemAt(1).widget()
         second.combo.setCurrentIndex(second.combo.findData(STEW.value))
+        self.assertEqual(second.quality.currentData(), "high")
         second.up.click()
-        self.assertEqual(task.config["料理队列"], [STEW.value, JUICE.value])
+        self.assertEqual(task.config["料理队列"], [f"{STEW.value}:high", f"{JUICE.value}:low"])
+        self.assertEqual(first.quality.currentData(), "high")
+        self.assertEqual(second.quality.currentData(), "low")
         editor.add_button.click()
         third = editor.rows.itemAt(2).widget()
         third.combo.setCurrentIndex(third.combo.findData(STEW.value))
+        third.quality.setCurrentIndex(third.quality.findData("low"))
         second.remove.click()
+        self.assertEqual(first.quality.currentData(), "high")
+        self.assertEqual(second.quality.currentData(), "low")
         again = HomeKitchenTask(Mock(), og.app)
         again.load_config()
-        self.assertEqual(again.config["料理队列"], [STEW.value, STEW.value])
-        self.assertFalse(again.config["优先高品质食材"])
+        self.assertEqual(again.config["料理队列"], [f"{STEW.value}:high", f"{STEW.value}:low"])
+        self.assertNotIn("优先高品质食材", again.config)
         form.reset_clicked()
         self.assertEqual(task.config["料理队列"], [])
-        self.assertTrue(preference.isChecked())
+        self.assertEqual(first.quality.currentData(), "high")
+        self.assertFalse(first.quality.isEnabled())

@@ -31,6 +31,19 @@ class TestAccountScopeStore(unittest.TestCase):
         self.assertEqual(result["account_registry"], {})
         self.assertEqual(result["accounts"], {})
 
+    def test_kitchen_override_migrates_only_rows_without_quality(self):
+        store.set_account_task_overrides(
+            "user1",
+            "HomeKitchenTask",
+            {"优先高品质食材": False, "料理队列": ["food_warm_stew", "food_warm_stew:high"]},
+        )
+        self.assertEqual(
+            store.get_account_task_overrides("user1", "HomeKitchenTask"),
+            {"料理队列": ["food_warm_stew:low", "food_warm_stew:high"]},
+        )
+        store.set_account_task_overrides("user1", "HomeMillTask", {"优先高品质食材": False})
+        self.assertEqual(store.get_account_task_overrides("user1", "HomeMillTask"), {"优先高品质食材": False})
+
     def test_sync_account_list_text_creates_accounts(self):
         summary = store.sync_account_list_text("user1\nuser2\nuser3")
         self.assertEqual(summary["created_count"], 3)

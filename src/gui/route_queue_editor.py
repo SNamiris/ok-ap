@@ -67,6 +67,14 @@ class _QueueRow(QWidget):
         self.combo.setAccessibleName(f"{label} {index + 1}")
         self.combo.currentIndexChanged.connect(lambda: editor._select(index, self))
         layout.addWidget(self.combo, 1)
+        self.quality = None
+        if editor.quality_labels:
+            self.quality = ComboBox()
+            self.quality.setAccessibleName(f"{_tr('食材品质')} {index + 1}")
+            for key, text in editor.quality_labels.items():
+                self.quality.addItem(_tr(text), key)
+            self.quality.currentIndexChanged.connect(lambda: editor._select(index, self))
+            layout.addWidget(self.quality)
 
         def action(symbol, label, offset):
             button = Button(symbol, size="small")
@@ -82,9 +90,12 @@ class _QueueRow(QWidget):
 
 
 class OrderedQueueEditor(ConfigEditor):
-    def __init__(self, description, config, key, provider, *, item_label, placeholder, empty_message=""):
+    def __init__(
+        self, description, config, key, provider, *, item_label, placeholder, empty_message="", quality_labels=None
+    ):
         super().__init__(description, config, key)
         self.provider = provider
+        self.quality_labels = quality_labels
         self.item_label = item_label
         self.placeholder = placeholder
         self.empty_message = empty_message
@@ -136,7 +147,12 @@ class OrderedQueueEditor(ConfigEditor):
 
     def _select(self, index, row):
         values = self._values()
-        values[index] = row.combo.currentData() or ""
+        value = row.combo.currentData() or ""
+        if row.quality is not None:
+            row.quality.setEnabled(bool(value))
+            if value:
+                value = f"{value}:{row.quality.currentData()}"
+        values[index] = value
         row.combo.setToolTip(row.combo.currentText())
         row.remove.setEnabled(bool(values[index]) or len(values) > 1)
         self._save(values)
@@ -165,6 +181,12 @@ class OrderedQueueEditor(ConfigEditor):
             item = self.rows.itemAt(index)
             row = item.widget() if item is not None else None
             if isinstance(row, _QueueRow):
+                if row.quality is not None:
+                    # 菜名和食材偏好作为一个队列项移动，重复的菜名可以有不同偏好。
+                    value, separator, quality = value.partition(":")
+                    with QSignalBlocker(row.quality):
+                        row.quality.setCurrentIndex(row.quality.findData(quality if separator else "high"))
+                        row.quality.setEnabled(bool(value))
                 row.combo.refresh(choices, value)
                 row.up.setEnabled(index > 0)
                 row.down.setEnabled(index + 1 < len(values))

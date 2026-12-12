@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, TypedDict
 
 from ok.util.file import ensure_dir_for_file, get_relative_path
 
+from src.core.config_migration import apply_value_migrations, kitchen_queue_with_quality
 from src.core.user_data import ACCOUNT_OVERRIDES_FILE
 
 if TYPE_CHECKING:
@@ -223,7 +224,11 @@ def _normalize_accounts_map(raw_accounts: object) -> dict[str, AccountTaskOverri
             task_name = raw_task_name.strip()
             if not task_name or not isinstance(raw_override_map, Mapping):
                 continue
-            normalized_task_map[task_name] = dict(raw_override_map)
+            overrides = dict(raw_override_map)
+            if task_name == "HomeKitchenTask" and isinstance(overrides.get("料理队列"), list):
+                apply_value_migrations(overrides, {"料理队列": kitchen_queue_with_quality})
+                overrides.pop("优先高品质食材", None)
+            normalized_task_map[task_name] = overrides
 
         if normalized_task_map:
             normalized_accounts[account_key] = normalized_task_map

@@ -1778,11 +1778,17 @@ msgstr "Cocina en orden hasta llenar los espacios o recorrer la cola una vez."
 msgid "料理队列"
 msgstr "Cola de cocina"
 
-msgid "关闭时优先低品质。每次开工前切换两次刷新食材，并确认回到所选品质。"
-msgstr "Desactiva para priorizar la calidad baja. Antes de cocinar, se cambia dos veces la preferencia para renovar los ingredientes y se comprueba la calidad elegida."
+msgid "食材品质"
+msgstr "Calidad de los ingredientes"
 
-msgid "按顺序优先制作，每批取 MAX。成功后继续做同一道，连续两次未开工才换下一道。"
-msgstr "Se cocina en orden con MAX en cada tanda. Se repite el mismo plato hasta que fallen dos intentos consecutivos de iniciar la producción."
+msgid "优先高品质"
+msgstr "Alta primero"
+
+msgid "优先低品质"
+msgstr "Baja primero"
+
+msgid "每行单独选择食材品质。每批取 MAX，成功后继续做同一道，连续两次未开工才换下一道。"
+msgstr "Elige la calidad de los ingredientes en cada fila. Se prepara cada tanda con MAX y se repite el plato hasta que fallen dos intentos seguidos de iniciar la producción."
 
 msgid "料理"
 msgstr "Plato"
