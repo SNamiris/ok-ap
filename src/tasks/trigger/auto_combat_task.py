@@ -11,16 +11,7 @@ from ok.task.exceptions import FinishedException
 from pynput import keyboard
 
 from src.combat import Combat
-from src.combat.flash_defense import (
-    DEFAULT_FLASH_SAMPLE_HZ,
-    FLASH_DEFENSE,
-    FLASH_DODGE_KEY,
-    FLASH_KEY_DEFAULTS,
-    FLASH_PARRY_KEY,
-    FLASH_SAMPLE_HZ,
-    MAX_FLASH_SAMPLE_HZ,
-    FlashDefenseSettings,
-)
+from src.combat.flash_defense import FlashDefenseSettings, get_flash_defense_settings
 from src.combat.flash_response import FlashSignal
 from src.core.base_game_task import BaseGameTask
 from src.icons import Icons
@@ -103,6 +94,8 @@ class _SkillKeyListener:
 
 
 class AutoCombatTask(BaseGameTask, TriggerTask):
+    view_config_while_running = True
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = self.tr("自动战斗")
@@ -148,14 +141,6 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
                 EXIT_BAR_FILL: {"min": 30, "max": 100, "step": 1},
             }
         )
-        self.default_config[FLASH_SAMPLE_HZ] = DEFAULT_FLASH_SAMPLE_HZ
-        self.config_type[FLASH_SAMPLE_HZ] = {"min": 1, "max": MAX_FLASH_SAMPLE_HZ, "step": 1}
-        self.config_description[FLASH_SAMPLE_HZ] = self.tr("闪光采样的目标帧率，实际帧率取决于游戏和截图方式。")
-        self.default_config.update({FLASH_DEFENSE: False, **FLASH_KEY_DEFAULTS})
-        for key in FLASH_KEY_DEFAULTS:
-            self.config_description[key] = self.tr(
-                "游戏改键时填写对应键名。鼠标键用 mouse_left、mouse_right 或 mouse_middle。"
-            )
         self.combat = Combat(
             self,
             battle_visible=self._battle_evidence,
@@ -293,16 +278,7 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
                     self._listener = listener
 
     def _flash_settings(self) -> FlashDefenseSettings:
-        options = self.config or self.default_config
-        sample_hz = options.get(FLASH_SAMPLE_HZ)
-        dodge_key = options.get(FLASH_DODGE_KEY)
-        parry_key = options.get(FLASH_PARRY_KEY)
-        return FlashDefenseSettings(
-            enabled=bool(options.get(FLASH_DEFENSE, False)),
-            sample_hz=int(sample_hz) if isinstance(sample_hz, (int, float, str)) else DEFAULT_FLASH_SAMPLE_HZ,
-            dodge_key=dodge_key if isinstance(dodge_key, str) else FLASH_KEY_DEFAULTS[FLASH_DODGE_KEY],
-            parry_key=parry_key if isinstance(parry_key, str) else FLASH_KEY_DEFAULTS[FLASH_PARRY_KEY],
-        )
+        return get_flash_defense_settings()
 
     def send_flash_signal(self, signal: FlashSignal) -> bool:
         return self.combat.send_flash_signal(signal)

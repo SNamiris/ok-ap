@@ -459,11 +459,58 @@ META = {"name": "到点等待", "scheduler": WaitScheduler}
 起点传送连续失败 3 次，或同一子路线的移动和到点动作累计失败 3 次时，调度器通过 `RouteRetriesExhausted` 将原异常交给队列处理。成功传送只清零传送失败计数，避免反复传送到同一个受阻路段。
 重跑要求游戏仍在前台且任务可继续执行。发现闪光时，任务会暂停并通知玩家。手动停止、执行器退出或游戏提示地图或传送点未解锁时，任务结束。
 
-刷闪和巡游共用 `src/image/kibo_hunt.py` 的闪光图标 CNN。它分别检查原帧小地图和缩放后的野外画面，
-返回 960×540 坐标系中的右耳位置。巡游据此换算地图坐标，刷闪在命中后暂停，由玩家接手捕捉。
-距离文字、金圈和紫色连通域均不再作为前置条件。红色锁定星标仍由原有战斗逻辑识别。
+**随行奇波收回与切人策略。** 到点确认下坐骑后，`ShinyScheduler._recall_kibo()`
+优先检查目标锁定和战斗画面。发现目标时立即把当前帧交给索敌逻辑，不再等待召回。
+否则读取右下角的 `map_ui.kibo_recall`（「唤回奇波」「喚回奇波」「キボを呼び戻す」），
+命中后按 Z，等待提示变为 `map_ui.kibo_summon`（「召出奇波」「キボを召喚」）。
+4 秒内每次重试前都为按键和下一次识别预留时间。读不到提示时静默跳过，
+按键后提示一直不变才记录超时警告，随后继续扫点。
+其它游戏语言需要往 `assets/lang/map_ui.json` 补对应提示文字；
+补齐前用 `{"pattern": "(?!)"}` 占位，避免误匹配。
 
-模型随 `assets/models/cnn/shiny.onnx` 发布。[训练、回放与标注约定](shiny.md)说明如何复核新样本和替换模型。
+飞行途中轮流按 1/2/3 属于路线策略，不放进通用任务。需要时复制下面这段到路线目录的
+`meta.py`（或同目录的 `my_scheduler.py`），再把 `META` 的 scheduler 换成它：
+
+```python
+from src.route.shiny_scheduler import ShinyScheduler
+
+
+class ScanSwitchScheduler(ShinyScheduler):
+    switch_interval = 1.5
+
+    def __init__(self, task, route):
+        super().__init__(task, route)
+        self._slot = 0
+        self._next_switch = 0.0
+
+    def on_frame(self, frame):
+        super().on_frame(frame)  # 保留闪光奇波检测与暂停
+        if not self.task.running_route_key:
+            return  # 录制和回放不按键
+        now = self.task.active_time()
+        if now < self._next_switch:
+            return
+        self._next_switch = now + self.switch_interval
+        if self.task._riding(frame) is not True:
+            return
+        # OCR 期间玩家可能切走窗口，发送按键前再次确认。
+        if self.task.paused or not self.task._can_drive():
+            return
+        self._slot = (self._slot + 1) % 3
+        self.task.send_key(str(self._slot + 1), down_time=0.05)
+
+
+META = {"shiny": {"name": "刷闪·扫描切人", "scheduler": ScanSwitchScheduler}}
+```
+
+示例按 1.5 秒轮换，不判断刹车和到点距离；到点前频繁切人可能丢按键，
+需要时在 `on_frame` 里结合定位结果自行限频。
+
+刷闪和巡游通过 `src/image/kibo_hunt.py` 调用两个闪光图标检测器。
+小地图取 1080p 等效的 256×256 原帧裁区，野外遮住同一裁区后按长边 960 等比检测。
+检测框映射回 960×540 坐标系的右耳位置。
+巡游据此换算地图坐标，刷闪在命中后暂停，由玩家接手捕捉。红色锁定星标由战斗逻辑独立识别。
+两个 ONNX 模型存放在 `assets/models/yolo/`，图标外观统计存放在 `assets/data/shiny_profiles.npz`，见[训练、回放与标注约定](shiny.md)。
 
 #### 路线存储格式 V3
 

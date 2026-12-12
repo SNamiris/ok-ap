@@ -412,6 +412,12 @@ class MapUiModule(_LangModuleBaseT):
     flying: re.Pattern[str]
     """退出骑乘|提升高度|降低高度"""
 
+    kibo_recall: re.Pattern[str]
+    """唤回奇波"""
+
+    kibo_summon: re.Pattern[str]
+    """召出奇波"""
+
     marker_distance: re.Pattern[str]
     """(?i)^\\s*[0-9]{1,4}\\s*[m米]\\s*$"""
 

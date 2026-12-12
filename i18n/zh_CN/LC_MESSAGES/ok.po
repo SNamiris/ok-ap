@@ -1618,8 +1618,8 @@ msgstr "在家园中枢的磨坊里按优先级自动生产。"
 msgid "优先高品质食材"
 msgstr "优先高品质食材"
 
-msgid "配方原料可替换时，从左往右（低品质→高品质）挑哪一端。"
-msgstr "配方原料可替换时，从左往右（低品质→高品质）挑哪一端。"
+msgid "当前品质无法开工时，换料重试优先挑高品质。关闭时优先挑低品质。"
+msgstr "当前品质无法开工时，换料重试优先挑高品质。关闭时优先挑低品质。"
 
 msgid "先执行家园每日收菜"
 msgstr "先执行家园每日收菜"
@@ -1828,3 +1828,33 @@ msgstr "金色 · 暖洋洋炖菜"
 
 msgid "金色 · 金麦腿扒千层"
 msgstr "金色 · 金麦腿扒千层"
+
+msgid "自动孵化"
+msgstr "自动孵化"
+
+msgid "领取已孵化的奇波"
+msgstr "领取已孵化的奇波"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "独立检测敌人红光/黄光招式提示并自动闪避或弹反，无需开启自动战斗。"
+msgstr "独立检测敌人红光/黄光招式提示并自动闪避或弹反，无需开启自动战斗。"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用红光闪避"
+msgstr "启用红光闪避"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用黄光弹反"
+msgstr "启用黄光弹反"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到红光招式提示时自动按下闪避键。"
+msgstr "检测到红光招式提示时自动按下闪避键。"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到黄光招式提示时自动按下弹反键。"
+msgstr "检测到黄光招式提示时自动按下弹反键。"
+
+#: cloud/launcher.py
+msgid "官方云游戏"
+msgstr "官方云游戏"

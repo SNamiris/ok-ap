@@ -9,6 +9,7 @@ from enum import Enum, auto
 import cv2
 from ok import Box
 
+from src.data.feature_list import FeatureList
 from src.tasks.home_orders.interface import item_name
 from src.tasks.onetime.home_building_task import HomeBuildingTask
 
@@ -30,6 +31,12 @@ class Slot(Enum):
 
 def _idle_positions(queue: tuple[Slot, ...]) -> set[int]:
     return {index for index, state in enumerate(queue) if state is Slot.IDLE}
+
+
+def _queue_row(box: Box, height: int) -> int | None:
+    y = box.center()[1] / height
+    index = min(range(len(_QUEUE_CENTERS)), key=lambda i: abs(y - _QUEUE_CENTERS[i]))
+    return index if abs(y - _QUEUE_CENTERS[index]) <= 0.043 else None
 
 
 def _amounts(text: str) -> tuple[float, int] | None:
@@ -71,6 +78,8 @@ def _join_words(words: list[Box]) -> list[Box]:
 
 
 class HomeProductionTask(HomeBuildingTask):
+    IDLE_SLOT_BOX: tuple[float, float, float, float] | None = None
+
     def _queue_visible(self, frame, recipe) -> bool:
         """确认当前是对应生产页，有需要时同时核对配方。"""
         raise NotImplementedError
@@ -120,9 +129,8 @@ class HomeProductionTask(HomeBuildingTask):
             return None
         rows: list[set[Slot]] = [set() for _ in _QUEUE_CENTERS]
         for word in self._words(frame, _QUEUE_BOX, enlarge=enlarge):
-            y = word.center()[1] / frame.shape[0]
-            index = min(range(len(rows)), key=lambda i: abs(y - _QUEUE_CENTERS[i]))
-            if abs(y - _QUEUE_CENTERS[index]) > 0.043:
+            index = _queue_row(word, frame.shape[0])
+            if index is None:
                 continue
             states = rows[index]
             if amounts := _amounts(word.name):
@@ -135,6 +143,17 @@ class HomeProductionTask(HomeBuildingTask):
                 states.add(Slot.READY)
             elif self._matches("working", word.name):
                 states.add(Slot.BUSY)
+        # 放大复核仍有缺行时，用同帧的空位图标补充。图标与文字矛盾时仍须重读。
+        if enlarge and self.IDLE_SLOT_BOX is not None and not all(rows):
+            icons = self.find_feature(
+                FeatureList.home_production_idle,
+                box=self.box_of_screen(*self.IDLE_SLOT_BOX),
+                frame=frame,
+                limit=len(rows),
+            )
+            for icon in icons:
+                if (index := _queue_row(icon, frame.shape[0])) is not None:
+                    rows[index].add(Slot.IDLE)
         if any(len(states) != 1 for states in rows):
             return None
         return tuple(next(iter(states)) for states in rows)

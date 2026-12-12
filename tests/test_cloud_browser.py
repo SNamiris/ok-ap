@@ -14,7 +14,6 @@ import win32gui
 from cloud import browser, launcher
 from cloud.route import RunRouteTask
 from main_cloud import main
-from src.core.base_game_task import BaseGameTask
 from src.interaction import mouse
 from src.interaction.cloud_game import CloudCapture, CloudInteraction
 from src.interaction.key_mapping import key_mapping
@@ -168,7 +167,6 @@ class BrowserTests(unittest.TestCase):
                 )
                 with (
                     patch.object(mouse, "window_input_handlers"),
-                    patch.object(BaseGameTask, "get_game_hwnd"),
                     patch.object(launcher, "og", SimpleNamespace(device_manager=SimpleNamespace(interaction=device))),
                     patch.object(mouse, "user32") as native,
                 ):

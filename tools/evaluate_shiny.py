@@ -28,21 +28,30 @@ def compare(expected, found, radius=6):
     )
 
 
-def evaluate(labels: Path, predictions: Path | None):
+def evaluate(
+    labels: Path,
+    predictions: Path | None,
+    image_root: Path | None = None,
+    save_predictions: Path | None = None,
+):
     truth = json.loads(labels.read_text(encoding="utf-8"))
     saved = json.loads(predictions.read_text(encoding="utf-8")) if predictions else None
     totals = defaultdict(Counter)
+    recorded = {}
     elapsed = []
     for name, expected in truth.items():
         if saved is None:
-            frame = cv2.imread(str(labels.parent / name))
+            path = (image_root or labels.parent) / name
+            frame = cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_COLOR)
             if frame is None:
-                raise ValueError(f"Cannot read {name}")
+                raise ValueError(f"Cannot decode {path}")
             start = perf_counter()
             found = list(special_kibo_markers(frame))
             elapsed.append((perf_counter() - start) * 1000)
         else:
             found = saved[name]
+        if save_predictions is not None:
+            recorded[name] = found
         hits, missed, extra = compare(expected, found)
         if missed or extra:
             print(name, "missed", missed, "extra", extra)
@@ -54,16 +63,26 @@ def evaluate(labels: Path, predictions: Path | None):
             positive_frames=bool(expected),
             detected_frames=bool(hits),
             false_alarm_frames=bool(extra),
+            negative_frames=not expected,
+            negative_alarm_frames=not expected and bool(extra),
         )
     for group, counts in totals.items():
         print(group, dict(counts))
+    total = Counter()
+    for counts in totals.values():
+        total.update(counts)
+    print("Total", dict(total))
     if len(elapsed) > 1:
         print("Warm CPU inference in ms (median, p95)", np.percentile(elapsed[1:], [50, 95]).round(2))
+    if save_predictions is not None:
+        save_predictions.write_text(json.dumps(recorded, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("labels", type=Path)
+    parser.add_argument("--image-root", type=Path, help="Base directory for relative paths in the manifest")
     parser.add_argument("--predictions", type=Path, help="Score saved predictions instead of loading the model")
+    parser.add_argument("--save-predictions", type=Path, help="Write the per-image detections for comparison")
     args = parser.parse_args()
-    evaluate(args.labels, args.predictions)
+    evaluate(args.labels, args.predictions, args.image_root, args.save_predictions)

@@ -113,8 +113,8 @@ uv run python main.py
 uv run python main_debug.py
 ```
 
-在 Windows x64 上，双击 `start_cloud.cmd` 可打开官方云游戏。
-ok-script 使用专用 Edge 配置，从 WebRTC 串流读取后台画面。
+使用官方云游戏时，照常启动 ok-ap，点击左上角「游戏窗口」，在下拉列表选择「官方云游戏」。
+在新打开的专用 Edge 窗口登录并进入游戏后，可以最小化窗口运行任务。
 [云游戏接入与测试说明](cloud/README.md)
 
 ## 游戏画面 UID 遮挡（OLED）
@@ -154,7 +154,8 @@ uv run python -m unittest discover -s tests
 ### 贡献者
 
 <a href="https://github.com/longer-sausage/ok-ap/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=longer-sausage/ok-ap" alt="Contributors" />
+  <img src="https://contrib.rocks/image?repo=longer-sausage/ok-ap"
+       alt="Contributors" />
 </a>
 
 ### 特别感谢

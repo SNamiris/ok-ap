@@ -23,9 +23,10 @@ def _route_subroutes(route):
 class RoutePause(TaskDisabledException):
     """Return control to the player after held inputs have been released."""
 
-    def __init__(self, message, frame):
+    def __init__(self, message, frame, *, notification_frame=None):
         super().__init__(message)
         self.frame = frame
+        self.notification_frame = frame if notification_frame is None else notification_frame
 
 
 class BaseScheduler(ABC):

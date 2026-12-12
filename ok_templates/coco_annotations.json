@@ -431,6 +431,12 @@
       "file_name": "料理菜单.png",
       "width": 3840,
       "height": 2160
+    },
+    {
+      "id": 94,
+      "file_name": "screenshot_20261127_222930.png",
+      "width": 1920,
+      "height": 1080
     }
   ],
   "annotations": [
@@ -1941,6 +1947,19 @@
       ],
       "area": 21840.0,
       "iscrowd": 0
+    },
+    {
+      "id": 182,
+      "image_id": 94,
+      "category_id": 127,
+      "bbox": [
+        234,
+        869,
+        54,
+        55
+      ],
+      "area": 2970,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -2516,6 +2535,11 @@
     {
       "id": 126,
       "name": "map_difficulty_7",
+      "supercategory": ""
+    },
+    {
+      "id": 127,
+      "name": "home_production_idle",
       "supercategory": ""
     }
   ]

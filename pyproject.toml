@@ -18,7 +18,11 @@ dependencies = [
 ]
 
 [dependency-groups]
-train = ["torch==2.11.0", "onnx==1.18.0"]
+train = [
+    "torch==2.11.0",
+    "onnx==1.18.0",
+    "ultralytics==8.4.100",
+]
 dev = [
     "packaging",
     "polib",
@@ -69,6 +73,10 @@ ignore = [
     # FeatureList 是模板枚举，ok-script 按 str 枚举处理；改 StrEnum 会影响框架的取值路径
     "UP042",
 ]
+
+[tool.ruff.lint.isort]
+# Windows 下本地的 Ultralytics/ 目录会让 Ruff 把同名依赖误判为项目模块。
+known-third-party = ["ultralytics"]
 
 [tool.ruff.lint.per-file-ignores]
 # subTest 循环里定义并立即调用的闭包，捕获当轮变量是有意的

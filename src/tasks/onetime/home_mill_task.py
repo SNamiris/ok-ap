@@ -9,6 +9,7 @@ import numpy as np
 from ok import Box, FinishedException, TaskDisabledException
 
 from src.core.base_game_task import BaseGameTask
+from src.core.detector.ocr_detector import restore_ocr_slash
 from src.data.feature_list import FeatureList
 from src.data.page import page_home_building
 from src.icons import Icons
@@ -19,6 +20,7 @@ from src.tasks.onetime.home_production_task import (
     Slot,
     _amounts,
     _idle_positions,
+    normalize,
 )
 
 _RECIPE_GRID = (0.24, 0.14, 0.63, 0.82)
@@ -104,6 +106,7 @@ class HomeMillTask(HomeProductionTask):
 
     MAX_BUILDINGS = 1
     building_feature = FeatureList.home_building_mill
+    IDLE_SLOT_BOX = (0.105, 0.510, 0.165, 0.866)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -470,7 +473,12 @@ class HomeMillTask(HomeProductionTask):
         frame = self._wait_material_recipe(key)
         if frame is None:
             raise self._recipe_error(key)
-        costs = {amounts[1] for word in self._words(frame, _INGREDIENT_COUNT) if (amounts := _amounts(word.name))}
+        # 已切回单份，只在磨坊原料栏修复误读的 /3。选料页的纯库存和工位进度不能套用。
+        costs = {
+            amounts[1]
+            for word in self._words(frame, _INGREDIENT_COUNT)
+            if (amounts := _amounts(restore_ocr_slash(normalize(word.name), 3)))
+        }
         unit_cost = costs.pop() if len(costs) == 1 else None
         frame, choices = self._open_material_picker(key)
         if frame is None:

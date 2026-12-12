@@ -28,6 +28,7 @@ from src.image.frame_processes import make_hsv_isolator
 from src.image.hsv_config import HSVRange
 from src.image.stability import hamming_distance, perceptual_hash
 from src.interaction.child_session import is_child_session_window
+from src.interaction.cloud_game import CloudInteraction
 from src.interaction.screen_position import ScreenPosition
 
 # 剧情梗概页右侧「跳过剧情 / ストーリーをスキップ」完整按钮区域（1920x1080: 1083,770 -> 1513,826）。
@@ -488,11 +489,26 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
         self.click(self.safe_box)
         return True
 
+    @property
+    def hwnd(self):
+        # Route movement and map dragging need the selected game window. Native
+        # overlays and physical hotkeys still see only DeviceManager's desktop tracker.
+        interaction = getattr(self.executor, "interaction", None)
+        if isinstance(interaction, CloudInteraction):
+            return interaction.hwnd_window if interaction.background_route_hwnd else None
+        return super().hwnd
+
     def get_game_hwnd(self) -> int:
         """Return the game hwnd resolved from the configured window features."""
-        device_manager = getattr(getattr(self, "executor", None), "device_manager", None)
+        executor = getattr(self, "executor", None)
+        device_manager = getattr(executor, "device_manager", None)
         hwnd_window = getattr(device_manager, "hwnd_window", None)
         if is_child_session_window(hwnd_window):
+            return 0
+        interaction = getattr(executor, "interaction", None)
+        if isinstance(interaction, CloudInteraction):
+            return interaction.background_route_hwnd or 0
+        if getattr(device_manager, "cloud_selected", False) is True:
             return 0
         hwnd = find_game_hwnd(app_config.get("windows", {}))
         if hwnd:

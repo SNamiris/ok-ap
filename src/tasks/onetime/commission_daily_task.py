@@ -8,7 +8,7 @@ from ok import CannotFindException, find_boxes_by_name
 from src.combat import Combat
 from src.core.account_override_mixin import AccountOverrideMixin
 from src.core.base_game_task import BaseGameTask
-from src.core.detector.ocr_detector import OcrDetector
+from src.core.detector.ocr_detector import OcrDetector, restore_ocr_slash
 from src.data.feature_list import FeatureList
 from src.data.page import (
     Page,
@@ -223,7 +223,7 @@ class CommissionDailyTask(BaseGameTask):
         if match := re.fullmatch(r"\s*(\d+)\s*[/／]\s*\d+\s*", text):
             return int(match[1])
         # OCR 偶尔把「/300」读成「1300」。缺少明确分隔符时，只接受常规体力范围。
-        if match := re.fullmatch(r"\s*(\d{1,3})\s*1\s*300\s*", text):
+        if match := re.fullmatch(r"\s*(\d{1,3})/300", restore_ocr_slash(text, 300)):
             power = int(match[1])
             return power if power <= 300 else None
         return None

@@ -22,17 +22,17 @@ def main():
     os.chdir(Path(__file__).resolve().parent)
     ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
     from cloud.browser import PROFILE, BrowserSession
-    from cloud.launcher import check, configure
+
+    if not args.check:
+        from main import main as launch_ok_ap
+
+        return launch_ok_ap(cloud_profile=profile or PROFILE)
+
+    from cloud.launcher import check
 
     with closing(BrowserSession(profile or PROFILE)) as session:
         session.start_browser()
-        if args.check:
-            check(session, args.timeout, args.enter)
-        else:
-            configure(session)
-            from main import main as launch_ok_ap
-
-            launch_ok_ap()
+        check(session, args.timeout, args.enter)
 
 
 if __name__ == "__main__":

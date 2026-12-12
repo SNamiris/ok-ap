@@ -146,8 +146,9 @@ uv run python main_debug.py
 
 <!-- rumdl-enable MD013 -->
 
-On Windows x64, `start_cloud.cmd` opens the official cloud lobby in a dedicated
-Edge profile. It uses ok-script’s browser backend for WebRTC capture.
+On Windows x64, open **Game window** at the top left of ok-ap and select
+**Official Cloud Game**. Sign in and enter the game in the dedicated Edge window.
+You can minimize it while tasks run.
 [Cloud setup and diagnostics (Chinese)](cloud/README.md)
 
 ## ⌨️ Command-line Arguments
@@ -181,7 +182,8 @@ uv run python -m unittest discover -s tests
 ### Contributors
 
 <a href="https://github.com/longer-sausage/ok-ap/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=longer-sausage/ok-ap" alt="Contributors" />
+  <img src="https://contrib.rocks/image?repo=longer-sausage/ok-ap"
+       alt="Contributors" />
 </a>
 
 ### Special thanks

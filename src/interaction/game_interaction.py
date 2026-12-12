@@ -63,6 +63,7 @@ class GameInteraction(PostMessageInteraction):
         super().__init__(*args, **kwargs)
         self.input_lock = RLock()
         self._pressed_keys: dict[str, tuple[str, int]] = {}  # 逻辑键 -> (按下时的实际键, 持有次数)
+        self._pending_key_releases: set[str] = set()
         self._held_outputs = {}  # 同一实际键可能被多个逻辑键共用，松开时复用首次发送的对象。
         self.keyboard = Controller()
         self._held_buttons = {}
@@ -181,6 +182,8 @@ class GameInteraction(PostMessageInteraction):
         if activate:
             self.try_activate()
         source = normalize_key(key)
+        if source in self._pending_key_releases:
+            self.send_key_up(source)
         target, count = self._pressed_keys.get(source) or (key_mapping.resolve(source), 0)
         output = self._held_outputs.get(target) or keyboard_key(target, use_vk=target != source)
         if activate:
@@ -203,6 +206,11 @@ class GameInteraction(PostMessageInteraction):
             self._pressed_keys[source] = target, count - 1
             return
         if not any(k != source and held == target for k, (held, _) in self._pressed_keys.items()):
-            self.keyboard.release(self._held_outputs[target])
+            try:
+                self.keyboard.release(self._held_outputs[target])
+            except Exception:
+                self._pending_key_releases.add(source)
+                raise
             del self._held_outputs[target]
         del self._pressed_keys[source]
+        self._pending_key_releases.discard(source)

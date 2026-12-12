@@ -713,7 +713,7 @@ class RuntimeMixin(TaskMixinBase):
         name: str | list[str],
         frame: np.ndarray | None = None,
         box: Box | None = None,
-        conf: float = 0.7,
+        conf: float | None = None,
         detections: list[Box] | None = None,
         model_key: str | None = None,
     ) -> list[Box]:
@@ -724,7 +724,7 @@ class RuntimeMixin(TaskMixinBase):
             name: 目标名称或名称列表。
             frame: 输入图像帧。
             box: 裁剪检测区域。
-            conf: 置信度阈值。
+            conf: 置信度阈值，缺省时使用模型的发布阈值。
             detections: 外部提供的检测结果。
             model_key: 指定的模型键。
 
@@ -746,14 +746,8 @@ class RuntimeMixin(TaskMixinBase):
         if frame is None:
             return []
 
-        offset_x = 0
-        offset_y = 0
-        detect_frame = frame
-
-        if box is not None:
-            detect_frame = box.crop_frame(frame)
-            offset_x = int(box.x)
-            offset_y = int(box.y)
+        offset_x = int(box.x) if box is not None else 0
+        offset_y = int(box.y) if box is not None else 0
 
         if detections is None:
             if model_key is None:
@@ -767,7 +761,20 @@ class RuntimeMixin(TaskMixinBase):
             if detector is None:
                 self.log_error("yolo_detect: detector is not available")
                 return []
-            detections = detector.detect(detect_frame, threshold=conf)
+            full_frame = getattr(detector, "requires_full_frame", False) is True
+            detect_frame = box.crop_frame(frame) if box is not None and not full_frame else frame
+            detections = (
+                detector.detect(detect_frame) if conf is None else detector.detect(detect_frame, threshold=conf)
+            )
+            if box is not None and full_frame:
+                # A HUD-relative detector needs the original canvas and returns global coordinates.
+                detections = [
+                    det
+                    for det in detections
+                    if box.x <= det.x + det.width / 2 < box.x + box.width
+                    and box.y <= det.y + det.height / 2 < box.y + box.height
+                ]
+                offset_x = offset_y = 0
         detections = detections or []
 
         self.log_info(self.tr("yolo_detect: raw detections count = {count}").format(count=len(detections)))

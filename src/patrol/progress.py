@@ -33,6 +33,7 @@ class Discovery:
     seconds: float
     area_id: int | None = None
     subroute: int = 0
+    bearing: float | None = None  # Clockwise from map north at the original sighting.
 
 
 @dataclass(frozen=True)
@@ -49,11 +50,23 @@ class Progress:
     subroute: int | None = None
 
 
-def marker_position(locator, x, y):
+def _marker_offset(x, y):
     # Detector coordinates are the right ear in a 960x540 view. The HUD registration
     # uses a 137px square centered at (145,123) in a 1920x1080 client.
-    dx, dy = 2 * (x - 2.6) - 145, 2 * (y + 1.3) - 123
-    if math.hypot(dx, dy) > 68 or not locator.scale:
+    return 2 * (x - 2.6) - 145, 2 * (y + 1.3) - 123
+
+
+def marker_bearing(x, y):
+    dx, dy = _marker_offset(x, y)
+    return math.degrees(math.atan2(dx, -dy)) % 360
+
+
+def marker_position(locator, x, y):
+    dx, dy = _marker_offset(x, y)
+    # Distant badges stay pinned at the rim. On a flight past one target the
+    # rounded ear coordinates give radii of 65 to 69 px even as the player moves.
+    # Leave room for box jitter and refine the sighting only once it moves inward.
+    if math.hypot(dx, dy) >= 63 or not locator.scale:
         return locator.position, "sighting"
     projection = locator.area.projection
     px, py = projection.world_to_pixel(*locator.position)
@@ -68,12 +81,13 @@ class Discoveries:
     def __init__(self):
         self.items = []
         self.last_seen = {}
+        self.last_bearing = {}
 
-    def add(self, xz, source, segment, seconds, *, area_id=None, subroute=0):
-        """Merge repeated HUD frames and refine a recent field sighting when its map icon appears."""
+    def add(self, xz, source, segment, seconds, *, area_id=None, subroute=0, bearing=None, matched=None):
+        """Each view may match a discovery once per scan. Both views can share it."""
         nearest = None
         for index, item in enumerate(self.items):
-            if item.area_id != area_id:
+            if item.area_id != area_id or (matched is not None and index in matched):
                 continue
             distance = math.dist(item.xz, xz)
             recent = seconds - self.last_seen[index] < 4
@@ -83,19 +97,41 @@ class Discoveries:
                 match = distance <= 10 or recent
             else:
                 match = recent and distance < 65
-            if match and (nearest is None or distance < nearest[0]):
-                nearest = distance, index
-        found = Discovery(tuple(xz), source, segment, round(seconds, 2), area_id, subroute)
+            if not match:
+                continue
+            # Two pins can share a player position and later move within the
+            # same 7 m radius. Follow their directions through both transitions.
+            angle = math.inf
+            if bearing is not None and index in self.last_bearing:
+                angle = abs(math.remainder(bearing - self.last_bearing[index], 360))
+            rank = (angle, distance)
+            if nearest is None or rank < nearest[0]:
+                nearest = rank, index
+        index = len(self.items) if nearest is None else nearest[1]
+        if matched is not None:
+            matched.add(index)
+        if bearing is not None:
+            self.last_bearing[index] = bearing
+        self.last_seen[index] = seconds
+        found = Discovery(
+            tuple(xz), source, segment, round(seconds, 2), area_id, subroute, bearing if source == "sighting" else None
+        )
         if nearest is None:
-            self.last_seen[len(self.items)] = seconds
             self.items.append(found)
             return found
-        index = nearest[1]
-        self.last_seen[index] = seconds
         if source == "minimap" and self.items[index].source == "sighting":
             self.items[index] = found
             return found
         return None
+
+
+def discovery_markers(discoveries, area_id):
+    """Show all report numbers when several sightings share the player's position."""
+    markers = {}
+    for number, item in enumerate(discoveries, 1):
+        if item.area_id in (None, area_id):
+            markers.setdefault((item.xz, item.source), []).append(number)
+    return markers
 
 
 def terrain(area):
@@ -126,11 +162,11 @@ def area_map_image(plan, area_id, *, progress=None, tracks=(), size=(1920, 1080)
             area_subs.append((sub_index, offset, sub))
         offset += len(sub.points)
     area_tracks = [pts for a_id, pts in tracks if a_id == area_id and pts]
-    area_discoveries = [(i, d) for i, d in enumerate(discoveries, 1) if d.area_id in (None, area_id)]
+    area_discoveries = discovery_markers(discoveries, area_id)
     extent = [
         *(pt for _, _, sub in area_subs for pt in sub.path),
         *(pt for pts in area_tracks for pt in pts),
-        *(d.xz for _, d in area_discoveries),
+        *(xz for xz, _ in area_discoveries),
     ]
     if progress and progress.position and _active_area_id(plan, progress) == area_id:
         extent.append(progress.position)
@@ -194,15 +230,16 @@ def area_map_image(plan, area_id, *, progress=None, tracks=(), size=(1920, 1080)
         draw.circle(screen(progress.position), max(5, round(8 * k)), fill=PLAYER, outline=INK, width=2)
     outer_r, inner_r = max(12, round(21 * k)), max(6, round(10 * k))
     label_offset = max(11, round(18 * k))
-    for i, item in area_discoveries:
-        x, y = screen(item.xz)
-        color = SHINY if item.source == "minimap" else SIGHTING
+    for (xz, source), numbers in area_discoveries.items():
+        x, y = screen(xz)
+        color = SHINY if source == "minimap" else SIGHTING
         star = []
         for j in range(10):
             radius = outer_r if j % 2 == 0 else inner_r
             star.append((x + math.sin(j * math.pi / 5) * radius, y - math.cos(j * math.pi / 5) * radius))
         draw.polygon(star, fill=color, outline=INK, width=2)
-        draw.text((x + label_offset, y - label_offset), str(i), font=font, fill=color, stroke_width=3, stroke_fill=INK)
+        label = ", ".join(map(str, numbers))
+        draw.text((x + label_offset, y - label_offset), label, font=font, fill=color, stroke_width=3, stroke_fill=INK)
     return image
 
 

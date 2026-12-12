@@ -33,6 +33,8 @@ def build_yolo_model_settings(yolo_config: dict | None) -> tuple[str, dict[str, 
                 "model_path": model_path,
                 "labels": _normalize_labels(model_info.get("labels")),
             }
+            if minimap_path := model_info.get("minimap_path"):
+                settings[str(model_key)]["minimap_path"] = str(minimap_path)
 
     legacy_model_path = str(config.get("model_path", "")).strip()
     if legacy_model_path:

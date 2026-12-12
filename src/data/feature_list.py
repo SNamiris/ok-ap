@@ -62,6 +62,7 @@ class FeatureList(str, Enum):
     home_kibo_manage = "home_kibo_manage"
     home_levelup_popup = "home_levelup_popup"
     home_order_sell = "home_order_sell"
+    home_production_idle = "home_production_idle"
     home_ranch_claim = "home_ranch_claim"
     home_restaurant_check = "home_restaurant_check"
     home_seed_manage = "home_seed_manage"

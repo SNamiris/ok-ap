@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import QApplication, QSizePolicy, QWidget
 
 from src.data.map_images import request_map
-from src.patrol.progress import CURRENT, DONE, INK, PENDING, PLAYER, SHINY, SIGHTING, terrain
+from src.patrol.progress import CURRENT, DONE, INK, PENDING, PLAYER, SHINY, SIGHTING, discovery_markers, terrain
 from src.patrol.store import departures
 
 
@@ -267,11 +267,9 @@ class PatrolMap(QWidget):
                     global_i = offset + local_i
                     color = CURRENT if global_i == active_seg else DONE if global_i in progress.completed else "white"
                     dot(pos, color, 12, str(global_i + 1))
-            for i, item in enumerate(progress.discoveries, 1):
-                if item.area_id not in (None, self.area.id):
-                    continue
-                pos = self.to_screen(item.xz)
-                color = SHINY if item.source == "minimap" else SIGHTING
+            for (xz, source), numbers in discovery_markers(progress.discoveries, self.area.id).items():
+                pos = self.to_screen(xz)
+                color = SHINY if source == "minimap" else SIGHTING
                 painter.setPen(QPen(QColor(INK), 1.5))
                 painter.setBrush(QColor(color))
                 star = QPolygonF()
@@ -279,7 +277,8 @@ class PatrolMap(QWidget):
                     radius = 15 if j % 2 == 0 else 7
                     star.append(pos + QPointF(math.sin(j * math.pi / 5), -math.cos(j * math.pi / 5)) * radius)
                 painter.drawPolygon(star)
-                dot(pos + QPointF(16, -14), color, 10, str(i))
+                for slot, number in enumerate(numbers):
+                    dot(pos + QPointF(16 + 22 * slot, -14), color, 10, str(number))
             active_sub = self._active_subroute()
             if progress.position and active_sub and active_sub.area_id == self.area.id:
                 # A field-only sighting starts exactly under the player. Keep the

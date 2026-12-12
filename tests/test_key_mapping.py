@@ -127,6 +127,17 @@ class TestKeyMapping(MappingTest):
         device.send_key_up("e")
         self.assertEqual(device.keyboard.release.call_args_list, [call(Key.alt_r), call(Key.alt_r)])
 
+    def test_new_press_recovers_failed_release_before_using_new_mapping(self):
+        device = self.desktop()
+        self.mapping.save({"e": "ralt"})
+        device.send_key_down("e")
+        device.keyboard.release.side_effect = [OSError, None]
+        with self.assertRaises(OSError):
+            device.send_key_up("e")
+        self.mapping.save({"e": "space"})
+        device.send_key_down("e")
+        self.assertEqual(device.keyboard.mock_calls[-2:], [call.release(Key.alt_r), call.press(Key.space)])
+
     def test_cloud_route_refresh_and_camera_restore_keep_mapped_movement(self):
         session = Mock()
         device = cloud_game.CloudInteraction(SimpleNamespace(session=session, connected=lambda: True), None)

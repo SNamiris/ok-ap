@@ -123,7 +123,12 @@ class BrowserSession(BrowserCaptureMethod):
         self._closer = None
         self._submission_lock = threading.RLock()
         self._pending = set()
+        self._loop_ready = threading.Event()
         super().__init__({"capture": "webrtc", "resolution": SIZE}, threading.Event())
+
+    def _start_loop(self):
+        self.loop.call_soon(self._loop_ready.set)
+        super()._start_loop()
 
     def _run(self, coro, timeout=12, *, closing=False):
         started = abandoned = False
@@ -175,6 +180,8 @@ class BrowserSession(BrowserCaptureMethod):
             return None
 
     def start_browser(self):
+        if not self._loop_ready.wait(5):
+            raise TimeoutError("云游戏浏览器线程未就绪")
         self._run(self._start_browser_async(), timeout=45)
 
     async def _launch_browser_async(self):
@@ -192,6 +199,10 @@ class BrowserSession(BrowserCaptureMethod):
             args=[
                 "--remote-debugging-pipe",
                 f"--user-data-dir={self.profile}",
+                # Keep Playwright's pipe attached when ok-ap runs as administrator
+                # or Windows applies a compatibility layer.
+                "--enable-automation",
+                "--edge-skip-compat-layer-relaunch",
                 "--no-startup-window",
                 "--no-first-run",
                 "--no-default-browser-check",

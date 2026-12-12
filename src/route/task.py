@@ -148,7 +148,7 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
             yield
         except RoutePause as exc:
             self.executor.pause()
-            self.log_info(str(exc), notify=True, images=exc.frame)
+            self.log_info(str(exc), notify=True, images=exc.notification_frame)
             raise
         finally:
             self.scheduler = None

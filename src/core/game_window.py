@@ -11,6 +11,7 @@ from ok.device.capture import CAPTURE_BUSY_WAIT
 from ok.task.exceptions import CaptureException
 
 from src.interaction.child_session import child_session_window_id, is_child_session_window
+from src.interaction.cloud_game import CloudCapture
 
 
 class ManualCaptureError(RuntimeError):
@@ -52,6 +53,25 @@ def _focus_child_window(window) -> bool:
 @contextmanager
 def capture_window(device, method):
     """取帧前后核对连接和窗口。只有子会话需要激活并复核远端焦点。"""
+    if isinstance(method, CloudCapture):
+        window = method.hwnd_window
+        hwnd = window.hwnd
+
+        def same_stream_window():
+            return (
+                device.capture_method is method
+                and method.hwnd_window is window
+                and window.hwnd == hwnd
+                and method.connected()
+            )
+
+        if not hwnd or not same_stream_window():
+            raise ManualCaptureError("请先连接云游戏窗口。")
+        yield method
+        if not same_stream_window():
+            raise ManualCaptureError("截图时云游戏连接已断开。")
+        return
+
     window = getattr(device, "hwnd_window", None)
     if method is None or window is None or device.capture_method is not method:
         raise ManualCaptureError("请先连接游戏窗口，再截图。")

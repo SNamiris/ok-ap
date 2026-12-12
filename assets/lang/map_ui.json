@@ -23,6 +23,22 @@
         "ko_KR": {"pattern": "탑승 해제|고도 상승|고도 하강"},
         "es_ES": {"pattern": "(?i)desmontar|ascender|descender"}
     },
+    "kibo_recall": {
+        "zh_CN": {"pattern": "唤回奇波"},
+        "zh_TW": {"pattern": "喚回奇波"},
+        "en_US": {"pattern": "(?!)"},
+        "ja_JP": {"pattern": "キボを呼び戻す"},
+        "ko_KR": {"pattern": "(?!)"},
+        "es_ES": {"pattern": "(?!)"}
+    },
+    "kibo_summon": {
+        "zh_CN": {"pattern": "召出奇波"},
+        "zh_TW": {"pattern": "召出奇波"},
+        "en_US": {"pattern": "(?!)"},
+        "ja_JP": {"pattern": "キボを召喚"},
+        "ko_KR": {"pattern": "(?!)"},
+        "es_ES": {"pattern": "(?!)"}
+    },
     "marker_distance": {
         "zh_CN": {"pattern": "(?i)^\\s*[0-9]{1,4}\\s*[m米]\\s*$"},
         "zh_TW": {"pattern": "(?i)^\\s*[0-9]{1,4}\\s*[m米]\\s*$"},

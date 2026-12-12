@@ -568,7 +568,7 @@ msgid "最短循环时间 (ms)"
 msgstr "최소 반복 주기 (ms)"
 
 msgid "从本轮开始计时。跑完整个队列后，等满设定时间再开始下一轮。0 表示不等待。"
-msgstr "각 반복이 시작될 때부터 시간을 잽니다. 대기열의 모든 경로를 완료한 뒤 설정한 시간이 지나면 다음 반복을 시작합니다. 0이면 기다리지 않습니다."
+msgstr "각 반복이 시작된 시점부터 시간을 잽니다. 대기열의 모든 경로를 완료하면 설정한 시간에서 이미 지난 시간을 뺀 만큼만 기다린 후 다음 반복을 시작합니다. 0이면 기다리지 않습니다."
 
 msgid "等待下一轮"
 msgstr "다음 반복 대기 중"
@@ -1618,8 +1618,8 @@ msgstr "홈 허브의 제분소에서 우선순위대로 자동 생산합니다.
 msgid "优先高品质食材"
 msgstr "고품질 재료 우선"
 
-msgid "配方原料可替换时，从左往右（低品质→高品质）挑哪一端。"
-msgstr "대체 재료가 있을 때 왼쪽(저품질)부터인지 오른쪽(고품질)부터인지 선택합니다."
+msgid "当前品质无法开工时，换料重试优先挑高品质。关闭时优先挑低品质。"
+msgstr "현재 품질의 재료로 생산을 시작할 수 없으면 고품질 재료부터 바꿔 가며 다시 시도합니다. 끄면 저품질 재료부터 시도합니다."
 
 msgid "先执行家园每日收菜"
 msgstr "홈 데일리 수확 먼저"
@@ -1828,3 +1828,33 @@ msgstr "금색 · 따끈한 스튜"
 
 msgid "金色 · 金麦腿扒千层"
 msgstr "금색 · 황금밀 햄 샌드위치"
+
+msgid "自动孵化"
+msgstr "자동 부화"
+
+msgid "领取已孵化的奇波"
+msgstr "부화한 키보 수령"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "独立检测敌人红光/黄光招式提示并自动闪避或弹反，无需开启自动战斗。"
+msgstr "자동 전투를 켜지 않고도 적의 붉은/노란 섬광 공격 신호를 단독으로 감지해 회피하거나 패리합니다."
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用红光闪避"
+msgstr "붉은 섬광 회피 사용"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用黄光弹反"
+msgstr "노란 섬광 패리 사용"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到红光招式提示时自动按下闪避键。"
+msgstr "붉은 섬광 공격 신호가 감지되면 자동으로 회피 키를 누릅니다."
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到黄光招式提示时自动按下弹反键。"
+msgstr "노란 섬광 공격 신호가 감지되면 자동으로 패리 키를 누릅니다."
+
+#: cloud/launcher.py
+msgid "官方云游戏"
+msgstr "공식 클라우드 게임"

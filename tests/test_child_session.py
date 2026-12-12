@@ -1,4 +1,3 @@
-import copy
 import json
 import os
 import tempfile
@@ -22,7 +21,6 @@ from ok.device.capture_methods.child_session import ChildSessionCaptureMethod, C
 from ok.device.interaction_methods.child_session import ChildSessionInteraction
 from ok.task.TaskExecutor import TaskExecutor
 
-from cloud import launcher as cloud_launcher
 from src.combat.combat import Combat
 from src.combat.flash_defense import CombatFlashDefense, FlashDefenseSettings
 from src.config import config as app_config
@@ -138,44 +136,15 @@ class TestChildSessionConfig(unittest.TestCase):
                 "-start=azurpromilia_launcher -popupwindow -screen-fullscreen 0 -screen-width 1920 -screen-height 1080",
             )
 
-    def test_cloud_launcher_strips_child_session(self):
-        from ok import App
-        from ok.device.capture_methods import hwnd_window as window_tracker
+    def test_only_the_legacy_cloud_launcher_disables_child_sessions(self):
+        import main as app_main
 
-        original = copy.deepcopy(app_config)
-        stack = ExitStack()
-        self.addCleanup(stack.close)
-        stack.enter_context(patch.object(cloud_launcher.win32gui, "GetWindowText", return_value="ok-ap · 官方云游戏"))
-        stack.enter_context(patch.object(cloud_launcher.win32gui, "GetClassName", return_value="Chrome_WidgetWin_1"))
-        stack.enter_context(patch.object(cloud_launcher, "_bind_task_input"))
-        stack.enter_context(patch.object(device_manager_module, "find_hwnd", device_manager_module.find_hwnd))
-        stack.enter_context(
-            patch.object(device_manager_module, "update_capture_method", device_manager_module.update_capture_method)
-        )
-        stack.enter_context(
-            patch.object(
-                device_manager_module.DeviceManager, "stop_hwnd", device_manager_module.DeviceManager.stop_hwnd
-            )
-        )
-        stack.enter_context(patch.object(window_tracker, "find_hwnd", window_tracker.find_hwnd))
-        stack.enter_context(
-            patch.object(window_tracker.HwndWindow, "bring_to_front", window_tracker.HwndWindow.bring_to_front)
-        )
-        stack.enter_context(patch.object(App, "do_show_main", App.do_show_main))
-        stack.enter_context(patch.object(game_window, "capture_window", game_window.capture_window))
-        try:
-            session = SimpleNamespace(
-                hwnd=1234,
-                executable=r"C:\Program Files\Edge\msedge.exe",
-                connected=lambda: True,
-                close=lambda: None,
-            )
-            cloud_launcher.configure(session)
-            self.assertNotIn("child_session", app_config)
-        finally:
-            cfg = cast(dict[str, Any], app_config)
-            cfg.clear()
-            cfg.update(cast(dict[str, Any], original))
+        with patch("pyappify.pyappify_version", "test"), patch.object(app_main, "WindowChoiceApp") as app:
+            app_main.main()
+            self.assertEqual(app.call_args.args[0]["child_session"], app_config["child_session"])
+            app_main.main(cloud_profile="test-profile")
+            self.assertNotIn("child_session", app.call_args.args[0])
+            self.assertIn("child_session", app_config)
 
 
 class TestGameChildSessionInteraction(unittest.TestCase):
@@ -241,6 +210,18 @@ class TestGameChildSessionInteraction(unittest.TestCase):
         self.assertFalse(interaction.mouse_down(10, 20, key="left"))
         self.assertEqual(interaction._held_buttons, set())
         self.assertFalse(interaction.click(10, 20))
+
+    def test_failed_key_up_is_recovered_before_the_same_key_is_pressed_again(self):
+        interaction, client, _ = self._make_interaction(fail_commands={"key_up"})
+        self.assertTrue(interaction.send_key_down("e"))
+        self.assertFalse(interaction.send_key_up("e"))
+        self.assertFalse(interaction.send_key_down("e"))
+        self.assertEqual(interaction._pressed_keys["e"], ("e", 1))
+        client.fail_commands.clear()
+        self.assertTrue(interaction.send_key_down("e"))
+        self.assertEqual(client.calls[-2:], [("key_up", {"key": "e"}), ("key_down", {"key": "e"})])
+        self.assertTrue(interaction.send_key_up("e"))
+        self.assertFalse(interaction._pressed_keys)
 
     def test_move_relative_and_smooth_drag_ap_agent_and_fallback(self):
         interaction, client, _ = self._make_interaction(ap_agent=True)

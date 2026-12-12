@@ -1,9 +1,9 @@
 import gc
+from threading import Lock
 
 import cv2
 import numpy as np
 from ok import Box, Logger, sort_boxes
-from openvino import Core
 
 logger = Logger.get_logger(__name__)
 
@@ -16,44 +16,55 @@ class OpenVinoYolo8Detect:
         model_h=640,
         model_w=640,
         iou_thres=0.45,
+        *,
+        input_size: tuple[int, int] | None = None,
+        cpu_threads: int | None = None,
     ):
+        from openvino import Core
+
         self.dic_labels = labels or {0: "battle_end"}
         self.weights = weights
         self.model_size = (model_w, model_h)
         self.iou_threshold = iou_thres
-        self.openfile_name_model = weights
-
+        self._lock = Lock()
         self.core = Core()
-
         try:
-            model = self.core.read_model(model=self.openfile_name_model)
+            model = self.core.read_model(model=self.weights)
+            if input_size is not None or model.input().partial_shape.is_dynamic:
+                width, height = input_size or self.model_size
+                model.reshape([1, 3, height, width])
 
             device_used = "CPU"
             compiled_model = None
 
-            if "NPU" in self.core.available_devices:
+            if cpu_threads is None:
                 try:
-                    compiled_model = self.core.compile_model(
-                        model=model,
-                        device_name="NPU",
-                        config={"PERFORMANCE_HINT": "LATENCY"},
-                    )
-                    device_used = "NPU"
+                    if self.core.get_property("NPU", "AVAILABLE_DEVICES"):
+                        compiled_model = self.core.compile_model(
+                            model=model,
+                            device_name="NPU",
+                            config={"PERFORMANCE_HINT": "LATENCY"},
+                        )
+                        device_used = "NPU"
                 except Exception:
                     pass
 
             if compiled_model is None:
+                config = {"PERFORMANCE_HINT": "LATENCY"}
+                if cpu_threads is not None:
+                    config.update(INFERENCE_NUM_THREADS=str(cpu_threads), INFERENCE_PRECISION_HINT="f32")
                 compiled_model = self.core.compile_model(
                     model=model,
                     device_name="CPU",
-                    config={"PERFORMANCE_HINT": "LATENCY"},
+                    config=config,
                 )
 
+            input_layer = compiled_model.input(0)
+            output_layer = compiled_model.output(0)
+            self.input_height, self.input_width = input_layer.shape[2], input_layer.shape[3]
+            self.input_layer, self.output_layer = input_layer, output_layer
+            self._request = compiled_model.create_infer_request()
             self.compiled_model = compiled_model
-            self.input_layer = compiled_model.input(0)
-            self.output_layer = compiled_model.output(0)
-            self.input_width = self.input_layer.shape[2]
-            self.input_height = self.input_layer.shape[3]
             logger.info(
                 f"OpenVINO model compiled successfully for {device_used} {self.input_width}x{self.input_height}."
             )
@@ -64,10 +75,10 @@ class OpenVinoYolo8Detect:
     def letterbox(self, img: np.ndarray, new_shape: tuple[int, int] = (640, 640)) -> tuple[np.ndarray, tuple[int, int]]:
         shape = img.shape[:2]
 
-        r = min(new_shape[0] / shape[0], new_shape[1] / shape[1])
+        r = min(new_shape[0] / shape[1], new_shape[1] / shape[0])
 
         new_unpad = round(shape[1] * r), round(shape[0] * r)
-        dw, dh = (new_shape[1] - new_unpad[0]) / 2, (new_shape[0] - new_unpad[1]) / 2
+        dw, dh = (new_shape[0] - new_unpad[0]) / 2, (new_shape[1] - new_unpad[1]) / 2
 
         if shape[::-1] != new_unpad:
             img = cv2.resize(img, new_unpad, interpolation=cv2.INTER_LINEAR)
@@ -133,36 +144,36 @@ class OpenVinoYolo8Detect:
 
         return results
 
+    def _infer(self, image):
+        if self._request is None or self.input_layer is None or self.output_layer is None:
+            return None
+        img_data, pad = self._preprocess(image)
+        results = self._request.infer({self.input_layer: img_data}, share_inputs=True)
+        return results[self.output_layer], pad
+
     def detect(self, image, threshold=0.7, label=-1):
-        try:
-            compiled_model = self.compiled_model
-            input_layer = self.input_layer
-            output_layer = self.output_layer
-            if compiled_model is None or input_layer is None or output_layer is None:
+        with self._lock:
+            try:
+                result = self._infer(image)
+                if result is None:
+                    return []
+                outputs, pad = result
+                return sort_boxes(self._postprocess(outputs, pad, image.shape[:2], threshold, label))
+            except Exception as exc:
+                logger.error(f"YOLO detection failed: {exc}")
                 return []
-            h, w = image.shape[:2]
-            img_data, pad = self._preprocess(image)
-
-            results = compiled_model({input_layer: img_data})
-            outputs = results[output_layer]
-
-            boxes = self._postprocess(outputs, pad, (h, w), threshold, label)
-
-            return sort_boxes(boxes)
-        except Exception as e:
-            logger.error(f"OpenVINO yolo detect error: {e}")
-            return []
 
     def release(self):
-        compiled_model = getattr(self, "compiled_model", None)
-        if compiled_model is not None and hasattr(compiled_model, "release_memory"):
-            try:
-                compiled_model.release_memory()
-            except Exception as e:
-                logger.debug(f"OpenVINO compiled_model release_memory failed: {e}")
+        with self._lock:
+            self._request = None
+            if self.compiled_model is not None and hasattr(self.compiled_model, "release_memory"):
+                try:
+                    self.compiled_model.release_memory()
+                except Exception as e:
+                    logger.debug(f"OpenVINO compiled_model release_memory failed: {e}")
 
-        self.compiled_model = None
-        self.input_layer = None
-        self.output_layer = None
-        self.core = None
+            self.compiled_model = None
+            self.input_layer = None
+            self.output_layer = None
+            self.core = None
         gc.collect()

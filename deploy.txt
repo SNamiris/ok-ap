@@ -10,11 +10,13 @@
 #
 # 运行时必需：src / assets / i18n / icons / main.py / requirements.txt
 docs
+cloud
 src
 i18n
 assets
 icons
 main.py
+main_cloud.py
 main_debug.py
 requirements.txt
 README.md

@@ -1,133 +1,366 @@
-"""Train the dense shiny badge detector on reviewed BGR patches. See docs/dev/shiny.md."""
+"""Train, validate and export a dedicated YOLO26n shiny badge detector."""
 
 import argparse
+import csv
+import hashlib
+import json
+import shutil
 from pathlib import Path
 
+import cv2
 import numpy as np
-
-# Only the optional train group installs PyTorch.
+import onnx  # ty: ignore[import-not-found]
 import torch  # ty: ignore[import-not-found]
+import yaml
 from torch import nn  # ty: ignore[import-not-found]
-from torch.nn import functional as F  # ty: ignore[import-not-found]
+from ultralytics import YOLO  # ty: ignore[import-not-found]
+from ultralytics.data import YOLODataset  # ty: ignore[import-not-found]
+from ultralytics.models.yolo.detect import DetectionTrainer, DetectionValidator  # ty: ignore[import-not-found]
+from ultralytics.utils import ROOT  # ty: ignore[import-not-found]
+
+from src.yolo.shiny_views import ShinyLayout
+
+DEFAULT_FIELD_HEAD = "p3"
+YOLO26N_COCO_SHA256 = "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef"
 
 
-def detector():
-    layers = []
-    channels = 3
-    # Dilated stages expand the receptive field to 55 x 55 px at stride 4 so
-    # each prediction sees the full badge silhouette and its immediate surround.
-    for width, stride, dilation in (
-        (16, 2, 1),
-        (24, 2, 1),
-        (32, 1, 1),
-        (40, 1, 1),
-        (40, 1, 2),
-        (48, 1, 2),
-    ):
-        layers.extend(
+def validation_dataset(args, data, path, batch):
+    # The stock validator adds an extra half stride even on an already aligned dimension.
+    # Match batch-one rect inference exactly for each group of equal aspect ratio.
+    return YOLODataset(
+        img_path=path,
+        imgsz=args.imgsz,
+        batch_size=batch,
+        augment=False,
+        hyp=args,
+        data=data,
+        rect=True,
+        stride=32,
+        pad=0,
+        cache=args.cache,
+        task="detect",
+    )
+
+
+class ShinyTrainer(DetectionTrainer):
+    def build_dataset(self, img_path, mode="train", batch=None):
+        if mode == "val":
+            return validation_dataset(self.args, self.data, img_path, batch)
+        return super().build_dataset(img_path, mode=mode, batch=batch)
+
+
+class ShinyValidator(DetectionValidator):
+    def build_dataset(self, img_path, mode="val", batch=None):
+        return validation_dataset(self.args, self.data, img_path, batch)
+
+
+class OriginalTrainer(DetectionTrainer):
+    """Use only stride padding and tensor formatting, including for training."""
+
+    def build_dataset(self, img_path, mode="train", batch=None):
+        # Ultralytics hashes paths and total byte count, so equal-length edits can
+        # reuse stale boxes even with cache="ram". Rebuild only this split's index.
+        (Path(img_path).parents[1] / "labels" / f"{mode}.cache").unlink(missing_ok=True)
+        return validation_dataset(self.args, self.data, img_path, batch)
+
+
+def verify_originals(archive, region):
+    """Check the reviewed labels and pixels against the source screenshots before training."""
+    data = yaml.safe_load((archive / region / "data.yaml").read_text(encoding="utf-8"))
+    if data.get("path") or data["train"] != "images/train" or data["val"] != "images/val":
+        raise ValueError("Dataset paths must refer to the reviewed images/train and images/val folders")
+    if "test" in data and data["test"] != "images/test":
+        raise ValueError("Test data must refer to the reviewed images/test folder")
+    with (archive / "manifest.csv").open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    for row in rows:
+        if row["split"] not in ("train", "val", "test"):
+            raise ValueError(f"Unknown split: {row['split']}")
+    for key in ("sha256", "group", "pixels"):
+        owners = {}
+        for row in rows:
+            split = owners.setdefault(row[key], row["split"])
+            if split != row["split"]:
+                raise ValueError(f"Shared {key} across {split} and {row['split']}")
+    seen = set()
+    for row in rows:
+        if row["view"] != region:
+            continue
+        image = archive / row["image"]
+        if image.parent != archive / region / "images" / row["split"] or image in seen:
+            raise ValueError(f"Invalid or duplicate view: {image}")
+        seen.add(image)
+        source = Path(row["source"]).read_bytes()
+        if hashlib.sha256(source).hexdigest() != row["sha256"]:
+            raise ValueError(f"Source changed: {row['source']}")
+        frame = cv2.imdecode(np.frombuffer(source, np.uint8), cv2.IMREAD_COLOR)
+        if frame is None:
+            raise ValueError(f"Cannot decode screenshot: {row['source']}")
+        layout = ShinyLayout(frame.shape[1], frame.shape[0])
+        view = layout.minimap_view(frame) if region == "minimap" else layout.field_view(frame)
+        actual = cv2.imdecode(np.frombuffer(image.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+        if actual is None:
+            raise ValueError(f"Cannot decode training view: {image}")
+        if not np.array_equal(view, actual) or hashlib.sha256(actual).hexdigest() != row["pixels"]:
+            raise ValueError(f"View differs from runtime preprocessing: {image}")
+        label = archive / region / "labels" / row["split"] / image.with_suffix(".txt").name
+        expected = [[0, *box] for box in json.loads(row["boxes"])]
+        labels = [list(map(float, line.split())) for line in label.read_text().splitlines() if line.strip()]
+        if len(labels) != len(expected) or not np.allclose(labels, expected, atol=1e-9, rtol=0):
+            raise ValueError(f"Labels differ from review: {label}")
+    files = {path for path in (archive / region / "images").rglob("*") if path.is_file()}
+    if not seen or seen != files:
+        raise ValueError("Image inventory differs from review manifest")
+
+
+def train_originals(args):
+    region = args.region
+    archive = args.archive.resolve()
+    output = archive / "runs" / (args.name or f"{region}_full")
+    if hashlib.sha256(args.weights.read_bytes()).hexdigest() != YOLO26N_COCO_SHA256:
+        raise ValueError("Use the original yolo26n.pt checkpoint recorded for this dataset")
+    model = YOLO(args.weights.resolve(), task="detect")
+    if model.model.stride.tolist() != [8, 16, 32] or not model.model.end2end or len(model.names) != 80:
+        raise ValueError("Expected the original YOLO26n COCO checkpoint")
+    verify_originals(archive, region)
+    output.mkdir(parents=True, exist_ok=False)
+    size, batch, epochs = (256, 32, 55) if region == "minimap" else (960, 6, 40)
+    model.train(
+        trainer=OriginalTrainer,
+        data=str(archive / region / "data.yaml"),
+        imgsz=size,
+        rect=True,
+        epochs=args.epochs or epochs,
+        batch=args.batch or batch,
+        device=args.device,
+        workers=0,
+        cache="ram",
+        optimizer="AdamW",
+        lr0=args.lr if args.lr is not None else 0.001,
+        nbs=32,
+        warmup_epochs=2,
+        warmup_bias_lr=0,
+        seed=args.seed if args.seed is not None else 1212,
+        amp=args.device != "cpu",
+        mosaic=0,
+        close_mosaic=0,
+        fliplr=0,
+        translate=0,
+        scale=0,
+        hsv_h=0,
+        hsv_s=0,
+        hsv_v=0,
+        erasing=0,
+        auto_augment=None,
+        patience=args.patience or 13,
+        project=str(output.parent),
+        name=output.name,
+        exist_ok=True,
+    )
+    export(output / "weights/best.pt", region, output / "end2end.onnx", max_det=300)
+
+
+def build_model(region, output, weights, field_head=DEFAULT_FIELD_HEAD):
+    base = yaml.safe_load((ROOT / "cfg/models/26/yolo26.yaml").read_text(encoding="utf-8"))
+    head: list[list] = [[-1, 1, "Conv", [64, 1, 1]]]
+    if region == "field" and field_head == "p2":
+        head += [[-1, 1, "nn.Upsample", [None, 2, "nearest"]], [[-1, 2], 1, "Concat", [1]], [-1, 1, "Conv", [64, 1, 1]]]
+    # Retain the official nano P1-P3 feature extractor. Predict at just one spatial scale.
+    config = {
+        "nc": 1,
+        "scales": {"n": base["scales"]["n"]},
+        "end2end": True,
+        "reg_max": base["reg_max"],
+        "backbone": base["backbone"][:5],
+        "head": [*head, [[-1], 1, "Detect", ["nc"]]],
+    }
+    path = output / f"yolo26n-{region}.yaml"
+    path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    return YOLO(path, task="detect").load(str(weights))
+
+
+class RankedBadges(nn.Module):
+    """YOLO26 single-class, single-stride head; decode only the highest-scoring cells."""
+
+    def __init__(self, head, end2end):
+        super().__init__()
+        if head.nc != 1 or head.nl != 1 or head.reg_max != 1:
+            raise ValueError("Ranked badge export needs a single class, stride and regression bin")
+        self.i, self.f, self.type = head.i, head.f, head.type
+        self.box = (head.one2one_cv2 if end2end else head.cv2)[0]
+        self.score = (head.one2one_cv3 if end2end else head.cv3)[0]
+        self.stride = float(head.stride[0])
+        self.count = 16 if end2end else 64
+
+    def forward(self, features):
+        x = features[0]
+        logits, cells = self.score(x).flatten(2).topk(self.count, dim=2)
+        left, top, right, bottom = self.box(x).flatten(2).gather(2, cells.expand(-1, 4, -1)).unbind(1)
+        index = cells[:, 0]
+        cx, cy = (index % x.shape[3]).float() + 0.5, (index // x.shape[3]).float() + 0.5
+        return torch.stack(
             (
-                nn.Conv2d(channels, width, 3, stride, dilation, dilation=dilation, bias=False),
-                nn.BatchNorm2d(width),
-                nn.ReLU(),
-            )
+                (cx - left) * self.stride,
+                (cy - top) * self.stride,
+                (cx + right) * self.stride,
+                (cy + bottom) * self.stride,
+                logits[:, 0].sigmoid(),
+                torch.zeros_like(left),
+            ),
+            dim=-1,
         )
-        channels = width
-    return nn.Sequential(*layers, nn.Conv2d(channels, 1, 1))
 
 
-def sample(patches, count):
-    indices = torch.randint(len(patches), (count,), device=patches.device)
-    return patches[indices].permute(0, 3, 1, 2).float() / 127.5 - 1
-
-
-def batch(positive, negative, count, hard_negative=None):
-    device = positive.device
-    patch_size = positive.shape[1]
-    half = patch_size / 2.0
-    crop = 72 if patch_size >= 96 else 64
-    margin = (crop - 16) / 2.0
-    pos_count = count // 4
-    neg_count = count - pos_count
-    if hard_negative is not None and len(hard_negative):
-        hard_count = neg_count // 3
-        neg_images = torch.cat((sample(negative, neg_count - hard_count), sample(hard_negative, hard_count)))
-    else:
-        neg_images = sample(negative, neg_count)
-    images = torch.cat((sample(positive, pos_count), neg_images))
-    # Keep the badge upright. Its right ear sits at the patch centre before resampling.
-    center = torch.rand(count, 2, 1, 1, device=device) * 16 + margin
-    scale = torch.rand(count, 1, 1, 1, device=device) * 0.67 + 0.78
-    # Preserve native pixel edges on part of each batch. Interpolation alone makes
-    # sharp HUD lettering look anomalous at inference time.
-    native = torch.rand(count, 1, 1, 1, device=device) < 0.45
-    scale = torch.where(native, 1.0, scale)
-    center = torch.where(native, center.round(), center)
-    axis = torch.arange(crop, device=device)
-    xy = torch.stack(torch.meshgrid(axis, axis, indexing="xy"))
-    grid = ((xy - center) / scale + 0.5) / half
-    images = F.grid_sample(images, grid.permute(0, 2, 3, 1), padding_mode="border", align_corners=False)
-    # Vary brightness, mild colour cast, compression noise and resampling softness.
-    blur = torch.rand(count, 1, 1, 1, device=device).square() * 0.50 * (~native)
-    images = images.lerp(F.avg_pool2d(images, 3, 1, 1), blur)
-    images *= 0.85 + torch.rand(count, 1, 1, 1, device=device) * 0.33
-    images += torch.randn(count, 3, 1, 1, device=device) * 0.035 + torch.randn_like(images) * 0.016
-    distance = (xy[:, ::4, ::4] - center).square().sum(1)
-    distance[pos_count:] = 1e6
-    return images.clamp(-1, 1), distance
-
-
-def loss(logits, distance, neg_weight=2.0):
-    # Ignore the shoulder of the peak. Asymmetric focal weighting penalises false
-    # positives strongly so full-frame inference stays quiet on dense backgrounds.
-    score = logits.sigmoid()
-    positive = F.softplus(-logits) * (1 - score).square() * (distance <= 8.1)
-    negative = F.softplus(logits) * score.square() * (distance >= 27) * neg_weight
-    return (positive + negative).sum() / len(logits)
-
-
-def train(data: Path, output: Path, steps: int, seed: int, neg_weight: float = 2.0):
-    torch.manual_seed(seed)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    with np.load(data) as patches:
-        positive = torch.as_tensor(patches["positive"], device=device)
-        negative = torch.as_tensor(patches["negative"], device=device)
-        hard_negative = (
-            torch.as_tensor(patches["hard_negative"], device=device) if "hard_negative" in patches.files else None
+def export(checkpoint, region, destination, end2end=True, ranked=False, *, expected_stride=None, max_det=16):
+    # The minimap is always square. Keep field spatial dimensions open for non-16:9 clients.
+    model = checkpoint if isinstance(checkpoint, YOLO) else YOLO(checkpoint, task="detect")
+    if expected_stride is not None and list(model.model.stride) != [expected_stride]:
+        raise ValueError(f"Requested stride {expected_stride}, checkpoint has {model.model.stride.tolist()}")
+    if ranked:
+        model.model.end2end = end2end
+        net = model.model.float().eval().fuse()
+        net.model[-1] = RankedBadges(net.model[-1], end2end)
+        size = (544, 960) if region == "field" else (256, 256)
+        torch.onnx.export(
+            net,
+            torch.zeros(1, 3, *size),
+            str(destination),
+            input_names=["images"],
+            output_names=["detections"],
+            opset_version=17,
+            dynamo=False,
+            dynamic_axes={"images": {2: "height", 3: "width"}} if region == "field" else None,
         )
-    hard_note = f", {len(hard_negative)} hard negatives" if hard_negative is not None else ""
-    print(f"{device}, {len(positive)} positives, {len(negative)} negatives{hard_note}", flush=True)
-    model = detector().to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), weight_decay=0.003)
-    schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, max_lr=0.003, total_steps=steps, pct_start=0.08)
-    for step in range(steps):
-        images, distance = batch(positive, negative, 128, hard_negative=hard_negative)
-        value = loss(model(images)[:, 0], distance, neg_weight=neg_weight)
-        optimizer.zero_grad(set_to_none=True)
-        value.backward()
-        optimizer.step()
-        schedule.step()
-        if step % 250 == 0 or step == steps - 1:
-            print(step, float(value.detach()), flush=True)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    crop = 72 if positive.shape[1] >= 96 else 64
-    torch.onnx.export(
-        model.cpu().eval(),
-        (torch.zeros(1, 3, crop, crop),),
-        str(output),
-        dynamo=False,
-        opset_version=17,
-        input_names=["bgr"],
-        output_names=["logits"],
-        dynamic_axes={"bgr": {2: "height", 3: "width"}, "logits": {2: "rows", 3: "columns"}},
+        onnx.checker.check_model(str(destination))
+        return
+    file = model.export(
+        format="onnx",
+        imgsz=(544, 960) if region == "field" else 256,
+        device="cpu",
+        dynamic=region == "field",
+        end2end=end2end,
+        max_det=max_det,
+        nms=False,
+        simplify=False,
+        opset=17,
+    )
+    graph = onnx.load(file)
+    onnx.checker.check_model(graph)
+    shutil.copyfile(file, destination)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("archive", type=Path)
+    p.add_argument("region", choices=("minimap", "field"))
+    p.add_argument("--weights", type=Path, required=True, help="YOLO26n COCO weights, or a specialized checkpoint")
+    p.add_argument(
+        "--field-head",
+        choices=("p2", "p3"),
+        help=f"Field detection level (new training: {DEFAULT_FIELD_HEAD}; fine-tuning and export: checkpoint level)",
+    )
+    p.add_argument("--name", help="New run directory name")
+    p.add_argument("--dataset", type=Path, help="Alternative data.yaml for a refinement run")
+    p.add_argument("--epochs", type=int)
+    p.add_argument("--batch", type=int)
+    p.add_argument("--lr", type=float)
+    p.add_argument("--seed", type=int)
+    p.add_argument("--patience", type=int)
+    p.add_argument("--full", action="store_true", help="Full YOLO26n on reviewed original screenshots only")
+    p.add_argument("--device", default="0" if torch.cuda.is_available() else "cpu")
+    p.add_argument("--finetune", action="store_true", help="Start from a trained model with the same architecture")
+    p.add_argument("--export-only", action="store_true")
+    p.add_argument("--one-to-many", action="store_true", help="Export the dense head for accuracy comparison")
+    p.add_argument("--ranked", action="store_true", help="Select scores before decoding box coordinates")
+    args = p.parse_args()
+    if args.full:
+        if any((args.finetune, args.export_only, args.ranked, args.one_to_many, args.field_head, args.dataset)):
+            p.error("--full takes a reviewed archive and the original COCO checkpoint")
+        return train_originals(args)
+    region = args.region
+    if args.field_head is not None and region != "field":
+        p.error("--field-head applies only to the field model")
+    checkpoint = args.weights.resolve()
+    model = YOLO(checkpoint, task="detect") if args.finetune or args.export_only else None
+    field_head = args.field_head or DEFAULT_FIELD_HEAD
+    if region == "field" and args.field_head is None and model is not None:
+        field_head = "p2" if model.model.stride.tolist() == [4] else "p3"
+    stride = 4 if region == "field" and field_head == "p2" else 8
+    archive = args.archive.resolve()
+    default_name = "field_p3" if region == "field" and field_head == "p3" else region
+    output = archive / "runs" / (args.name or default_name)
+    output.mkdir(parents=True, exist_ok=args.export_only)
+    size = 256 if region == "minimap" else 960
+    batch = args.batch or (32 if region == "minimap" else 8)
+    data = str(args.dataset.resolve() if args.dataset else archive / region / "data.yaml")
+    if not args.export_only:
+        if model is None:
+            model = build_model(region, output, checkpoint, field_head)
+        end2end = bool(model.model.end2end)
+        if not end2end or list(model.model.stride) != [stride]:
+            raise ValueError(f"Unexpected detection architecture: {model.model.stride}")
+        model.train(
+            trainer=ShinyTrainer,
+            data=data,
+            imgsz=size,
+            rect=False,
+            epochs=args.epochs or 36,
+            batch=batch,
+            device=args.device,
+            workers=0,
+            cache="ram",
+            optimizer="AdamW",
+            lr0=args.lr if args.lr is not None else 0.0015,
+            nbs=16,
+            warmup_epochs=1.5,
+            cos_lr=True,
+            seed=args.seed if args.seed is not None else 20261211,
+            deterministic=True,
+            amp=args.device != "cpu",
+            mosaic=0,
+            close_mosaic=0,
+            fliplr=0,
+            translate=0.08,
+            scale=0.12,
+            hsv_h=0.012,
+            hsv_s=0.22,
+            hsv_v=0.25,
+            patience=args.patience or 12,
+            plots=False,
+            project=str(output.parent),
+            name=output.name,
+            exist_ok=True,
+            end2end=True,
+            max_det=16,
+        )
+        checkpoint = output / "weights/best.pt"
+        scores = YOLO(checkpoint).val(
+            validator=ShinyValidator,
+            data=data,
+            imgsz=size,
+            rect=True,
+            batch=batch,
+            device=args.device,
+            workers=0,
+            end2end=True,
+            max_det=16,
+            plots=True,
+            project=str(output),
+            name="validation",
+        )
+        (output / "validation.json").write_text(
+            json.dumps({"metrics": scores.results_dict, "speed": scores.speed}, indent=2), encoding="utf-8"
+        )
+    suffix = "dense" if args.one_to_many else "end2end"
+    export(
+        model if args.export_only else checkpoint,
+        region,
+        output / (("ranked_" if args.ranked else "") + suffix + ".onnx"),
+        not args.one_to_many,
+        args.ranked,
+        expected_stride=stride,
     )
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("data", type=Path)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--steps", type=int, default=8000)
-    parser.add_argument("--seed", type=int, default=20261209)
-    parser.add_argument("--neg-weight", type=float, default=2.0)
-    args = parser.parse_args()
-    train(args.data, args.output, args.steps, args.seed, neg_weight=args.neg_weight)
+    main()

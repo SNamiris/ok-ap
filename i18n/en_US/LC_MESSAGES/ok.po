@@ -126,7 +126,7 @@ msgid "收菜后、处理孵化桩前，在耕作小屋的种子管理中点击�
 msgstr "After harvesting and before checking hatch stations, use Add All in the farm hut’s seed management screen."
 
 msgid "自动孵化桩"
-msgstr "Auto hatch stations"
+msgstr "Automatically manage hatch stations"
 
 msgid "孵蛋"
 msgstr "Hatch eggs"
@@ -1618,8 +1618,8 @@ msgstr "Queue mill recipes in priority order from the homestead."
 msgid "优先高品质食材"
 msgstr "Prefer High-Quality Ingredients"
 
-msgid "配方原料可替换时，从左往右（低品质→高品质）挑哪一端。"
-msgstr "Which end of the substitute picker (low to high quality) to take."
+msgid "当前品质无法开工时，换料重试优先挑高品质。关闭时优先挑低品质。"
+msgstr "If production cannot start with the current ingredients, try higher-quality ingredients first. Turn this off to try lower-quality ingredients first."
 
 msgid "先执行家园每日收菜"
 msgstr "Claim Home Daily First"
@@ -1779,7 +1779,7 @@ msgid "料理队列"
 msgstr "Cooking queue"
 
 msgid "关闭时优先低品质。每次开工前切换两次刷新食材，并确认回到所选品质。"
-msgstr "Turn off to prefer lower quality. Before cooking, switch twice to refresh ingredients and verify the selected preference."
+msgstr "Turn this off to prefer lower-quality ingredients. Before each batch, the task toggles the preference twice to refresh the ingredients and checks that the selected quality is restored."
 
 msgid "按顺序优先制作，每批取 MAX。成功后继续做同一道，连续两次未开工才换下一道。"
 msgstr "Cook in queue order using MAX for every batch. Keep making the same dish until two attempts in a row fail to start."
@@ -1828,3 +1828,33 @@ msgstr "Gold · Warm Stew"
 
 msgid "金色 · 金麦腿扒千层"
 msgstr "Gold · Golden Wheat Ham Sandwich"
+
+msgid "自动孵化"
+msgstr "Auto hatch"
+
+msgid "领取已孵化的奇波"
+msgstr "Collect hatched Kibo"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "独立检测敌人红光/黄光招式提示并自动闪避或弹反，无需开启自动战斗。"
+msgstr "Independently detects red/yellow attack flash cues and dodges or parries without enabling Auto Combat."
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用红光闪避"
+msgstr "Enable Red Flash Dodge"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用黄光弹反"
+msgstr "Enable Yellow Flash Parry"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到红光招式提示时自动按下闪避键。"
+msgstr "Automatically presses the dodge key when a red flash cue is detected."
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到黄光招式提示时自动按下弹反键。"
+msgstr "Automatically presses the parry key when a yellow flash cue is detected."
+
+#: cloud/launcher.py
+msgid "官方云游戏"
+msgstr "Official Cloud Game"

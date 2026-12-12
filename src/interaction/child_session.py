@@ -140,6 +140,7 @@ class GameChildSessionInteraction(ChildSessionInteraction):
         super().__init__(capture, hwnd_window=hwnd_window, client=client)
         self.input_lock = RLock()
         self._pressed_keys: dict[str, tuple[str, int]] = {}  # logical key -> (agent key, hold count)
+        self._pending_key_releases: set[str] = set()
         self._held_buttons: set[str] = set()
         self._agent_capabilities: tuple[tuple[object, object] | None, bool] = (None, False)
 
@@ -250,8 +251,8 @@ class GameChildSessionInteraction(ChildSessionInteraction):
         try:
             time.sleep(max(duration, 0.01))
         finally:
-            self.send_key_up(key)
-        return True
+            released = self.send_key_up(key)
+        return released
 
     @_serialized_input
     def send_key_down(self, key, activate=True):
@@ -262,6 +263,8 @@ class GameChildSessionInteraction(ChildSessionInteraction):
         ):
             return False
         source = normalize_key(key)
+        if source in self._pending_key_releases and not self.send_key_up(source):
+            return False
         existing = self._pressed_keys.get(source)
         if existing is not None:
             target, count = existing
@@ -286,8 +289,10 @@ class GameChildSessionInteraction(ChildSessionInteraction):
             return True
         still_held = any(k != source and held == target for k, (held, _) in self._pressed_keys.items())
         if not still_held and not self._call_ok("key_up", key=target):
+            self._pending_key_releases.add(source)
             return False
         del self._pressed_keys[source]
+        self._pending_key_releases.discard(source)
         return True
 
     @_serialized_input
@@ -310,6 +315,7 @@ class GameChildSessionInteraction(ChildSessionInteraction):
             for button in list(self._held_buttons):
                 client.try_call("mouse_up", key=button)
         self._pressed_keys.clear()
+        self._pending_key_releases.clear()
         self._held_buttons.clear()
 
 

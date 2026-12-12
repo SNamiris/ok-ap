@@ -22,7 +22,12 @@ from src.combat.combat_events import (
 )
 from src.combat.combat_policy import CombatPolicy
 from src.combat.combat_state import CombatOutcome, CombatResult, CombatState, SlotState
-from src.combat.flash_defense import CombatFlashDefense, FlashDefenseSettings
+from src.combat.flash_defense import (
+    CombatFlashDefense,
+    FlashDefenseSettings,
+    get_flash_defense_settings,
+    suppress_standalone_flash_defense,
+)
 from src.combat.meta import META
 from src.combat.registry import CombatMetaInput, load_plan, selected_plan, validate_meta
 from src.combat.team_manager import TeamManager, TeamSlot
@@ -96,7 +101,7 @@ class Combat:
         keep_battle_visible: Callable[[], bool] | None = None,
         interrupt_action: Callable[[], bool] | None = None,
         on_enter: Callable[[], None] | None = None,
-        flash_settings: Callable[[], FlashDefenseSettings] = FlashDefenseSettings,
+        flash_settings: Callable[[], FlashDefenseSettings] = get_flash_defense_settings,
         auto_lock_by_default: bool = False,
     ) -> None:
         self.task = task
@@ -984,26 +989,27 @@ class Combat:
 
     def _run_scheduler(self, scheduler: BaseScheduler, *, opening: bool = True) -> None:
         policy = scheduler.policy
-        self.state.set_policy(policy)
-        self._last_break_press = -inf
-        if self.state.hud_visible:
-            self._read_optional_hud(self.task.frame)
-        if opening and self._on_enter is not None:
-            self._on_enter()
-        auto_lock = self._auto_lock_by_default if policy.auto_lock is None else policy.auto_lock
-        if opening and auto_lock and not has_kibo_target_lock(self.task.frame):
-            self.acquire_target()
-        if policy.auto_dodge is False and policy.auto_parry is False:
-            scheduler.run()
-            return
-        settings = self._flash_settings()
-        dodge = settings.enabled if policy.auto_dodge is None else policy.auto_dodge
-        parry = settings.enabled if policy.auto_parry is None else policy.auto_parry
-        if dodge or parry:
-            with CombatFlashDefense(self, settings).running(dodge=dodge, parry=parry):
+        with suppress_standalone_flash_defense():
+            self.state.set_policy(policy)
+            self._last_break_press = -inf
+            if self.state.hud_visible:
+                self._read_optional_hud(self.task.frame)
+            if opening and self._on_enter is not None:
+                self._on_enter()
+            auto_lock = self._auto_lock_by_default if policy.auto_lock is None else policy.auto_lock
+            if opening and auto_lock and not has_kibo_target_lock(self.task.frame):
+                self.acquire_target()
+            if policy.auto_dodge is False and policy.auto_parry is False:
                 scheduler.run()
-        else:
-            scheduler.run()
+                return
+            settings = self._flash_settings()
+            dodge = (settings.enabled and settings.dodge_enabled) if policy.auto_dodge is None else policy.auto_dodge
+            parry = (settings.enabled and settings.parry_enabled) if policy.auto_parry is None else policy.auto_parry
+            if dodge or parry:
+                with CombatFlashDefense(self, settings).running(dodge=dodge, parry=parry):
+                    scheduler.run()
+            else:
+                scheduler.run()
 
     def combat_end(self) -> None:
         reason = self.state.end_reason or "combat ended"

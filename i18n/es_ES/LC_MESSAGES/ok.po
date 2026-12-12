@@ -138,7 +138,7 @@ msgid "领取后孵化符合条件的奇波蛋。"
 msgstr "Después de recogerlos, incuba los huevos de Kibo que cumplan los requisitos."
 
 msgid "收菜后按「家园每日」设置依次添加种子、处理孵化桩。"
-msgstr "Cosecha y luego añade semillas y revisa las incubadoras según los ajustes del diario del hogar."
+msgstr "Después de cosechar, añade semillas y revisa las incubadoras según los ajustes de «Diario del hogar»."
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "自动小游戏"
@@ -1618,8 +1618,8 @@ msgstr "Produce en el molino del hogar según la prioridad."
 msgid "优先高品质食材"
 msgstr "Preferir ingredientes de alta calidad"
 
-msgid "配方原料可替换时，从左往右（低品质→高品质）挑哪一端。"
-msgstr "Qué extremo del selector (calidad baja → alta) usar."
+msgid "当前品质无法开工时，换料重试优先挑高品质。关闭时优先挑低品质。"
+msgstr "Si no se puede iniciar la producción con los ingredientes actuales, se prueban primero los de mayor calidad. Desactiva esta opción para probar primero los de menor calidad."
 
 msgid "先执行家园每日收菜"
 msgstr "Recolectar el diario del hogar primero"
@@ -1828,3 +1828,33 @@ msgstr "Dorado · Estofado calentito"
 
 msgid "金色 · 金麦腿扒千层"
 msgstr "Dorado · Sándwich de jamón y trigo dorado"
+
+msgid "自动孵化"
+msgstr "Incubación automática"
+
+msgid "领取已孵化的奇波"
+msgstr "Recoger los Kibo que hayan eclosionado"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "独立检测敌人红光/黄光招式提示并自动闪避或弹反，无需开启自动战斗。"
+msgstr "Detecta de forma independiente los destellos rojos/amarillos y esquiva o hace parry sin activar el combate automático."
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用红光闪避"
+msgstr "Activar esquiva con destello rojo"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用黄光弹反"
+msgstr "Activar parry con destello amarillo"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到红光招式提示时自动按下闪避键。"
+msgstr "Pulsa automáticamente la tecla de esquiva al detectar un destello rojo."
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到黄光招式提示时自动按下弹反键。"
+msgstr "Pulsa automáticamente la tecla de parry al detectar un destello amarillo."
+
+#: cloud/launcher.py
+msgid "官方云游戏"
+msgstr "Juego en la nube oficial"

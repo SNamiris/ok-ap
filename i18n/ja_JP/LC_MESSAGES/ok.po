@@ -1714,8 +1714,8 @@ msgstr "農園本部の製粉所で優先度順に自動生産します。"
 msgid "优先高品质食材"
 msgstr "高品質食材を優先"
 
-msgid "配方原料可替换时，从左往右（低品质→高品质）挑哪一端。"
-msgstr "代替素材がある場合、左から右（低品質→高品質）のどちら側を選ぶか。"
+msgid "当前品质无法开工时，换料重试优先挑高品质。关闭时优先挑低品质。"
+msgstr "現在の品質で生産を開始できない場合は、高品質の素材を優先して再試行します。オフのときは低品質の素材を優先します。"
 
 msgid "先执行家园每日收菜"
 msgstr "先にホームデイリーの収穫"
@@ -1924,3 +1924,33 @@ msgstr "金 · ぽかぽかシチュー"
 
 msgid "金色 · 金麦腿扒千层"
 msgstr "金 · 金麦ハムサンド"
+
+msgid "自动孵化"
+msgstr "自動孵化"
+
+msgid "领取已孵化的奇波"
+msgstr "孵化したキボを受け取る"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "独立检测敌人红光/黄光招式提示并自动闪避或弹反，无需开启自动战斗。"
+msgstr "自動戦闘を有効にせず、敵の赤/黄の攻撃サインを単独で検知して回避またはパリィします。"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用红光闪避"
+msgstr "赤サイン回避を有効にする"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用黄光弹反"
+msgstr "黄サインパリィを有効にする"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到红光招式提示时自动按下闪避键。"
+msgstr "赤の攻撃サインを検知すると自動で回避キーを押します。"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到黄光招式提示时自动按下弹反键。"
+msgstr "黄の攻撃サインを検知すると自動でパリィキーを押します。"
+
+#: cloud/launcher.py
+msgid "官方云游戏"
+msgstr "公式クラウドゲーム"

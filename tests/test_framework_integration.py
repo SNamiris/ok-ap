@@ -411,7 +411,7 @@ class TestFrameworkIntegration(unittest.TestCase):
         with (
             patch.dict(os.environ, {}, clear=False),
             patch("pyappify.pyappify_version", "", create=True),
-            patch.object(app_main, "OK", return_value=fake_ok),
+            patch.object(app_main, "WindowChoiceApp", return_value=fake_ok),
         ):
             os.environ.pop("OK_DISABLE_PYAPPIFY", None)
             app_main.main(debug=False)

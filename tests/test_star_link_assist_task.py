@@ -249,6 +249,138 @@ class TestStarLinkAssistTask(unittest.TestCase):
             (ROI.x, ROI.y, ROI.width, ROI.height),
         )
 
+    def test_star_link_poll_avoids_task_frame_and_reads_executor_frame(self):
+        import threading
+
+        from src.tasks.trigger.star_link_assist_task import E_TOGGLE_MAX_AGE, E_VK, KEY_DOWN, _StarLinkEInput
+
+        cached_frame = _make_frame()
+        live_frame = _make_frame()
+        sentinel_task = object()
+
+        class _FakeExitEvent(threading.Event):
+            def bind_stop(self, *args, **kwargs):
+                return None
+
+        executor = SimpleNamespace(
+            _frame=cached_frame,
+            current_task=sentinel_task,
+            exit_event=_FakeExitEvent(),
+            can_capture=Mock(return_value=True),
+            method=SimpleNamespace(get_frame=Mock(return_value=live_frame)),
+        )
+
+        class _FakeStarLinkTask(StarLinkAssistTask):
+            def __init__(self):
+                self._destroyed = False
+                self._executor = executor
+
+            @property
+            def frame(self):
+                raise AssertionError("poll must not access task.frame")
+
+        fake_task = _FakeStarLinkTask()
+        find_feature_mock = Mock(return_value=False)
+        e_input = _StarLinkEInput(fake_task)
+        with (
+            patch.object(e_input._handler, "post"),
+            patch.object(fake_task, "find_feature", find_feature_mock),
+            patch.object(fake_task, "toggle_key_enabled", return_value=False),
+        ):
+            # 1. Uses executor._frame when present without calling method.get_frame.
+            e_input._poll()
+            self.assertIs(executor.current_task, sentinel_task)
+            find_feature_mock.assert_called_once_with(feature_name=FeatureList.star_link_icon, frame=cached_frame)
+            executor.method.get_frame.assert_not_called()
+
+            # 2. Falls back to method.get_frame(busy_wait=0) when executor._frame is None.
+            executor._frame = None
+            find_feature_mock.reset_mock()
+            e_input._poll()
+            executor.method.get_frame.assert_called_once_with(busy_wait=0)
+            find_feature_mock.assert_called_once_with(feature_name=FeatureList.star_link_icon, frame=live_frame)
+            self.assertIs(executor.current_task, sentinel_task)
+
+            # 3. Skips state update and clears invalid E request when no frame is available.
+            from src.tasks.trigger.star_link_state import is_star_link_visible, set_star_link_visible
+
+            set_star_link_visible(True)
+            self.addCleanup(set_star_link_visible, False)
+            e_input._toggle_requested_at = 10.0
+            executor._frame = None
+            executor.method.get_frame.return_value = None
+            find_feature_mock.reset_mock()
+            e_input._poll()
+            find_feature_mock.assert_not_called()
+            self.assertTrue(is_star_link_visible())
+            self.assertIsNone(e_input._toggle_requested_at)
+
+            # 4. Without a confirmed scene, an E press cannot be carried to the next frame.
+            key = SimpleNamespace(flags=0, vkCode=E_VK)
+            e_input._filter(KEY_DOWN[0], key)
+            self.assertIsNone(e_input._toggle_requested_at)
+
+            # 5. A confirmed scene may retry a short gap, but the request expires.
+            with (
+                patch.object(fake_task, "toggle_key_enabled", return_value=True),
+                patch.object(e_input, "_can_toggle", return_value=True),
+                patch.object(e_input, "_toggle") as toggle,
+                patch("src.tasks.trigger.star_link_assist_task.monotonic", return_value=10.0) as now,
+            ):
+                find_feature_mock.return_value = True
+                executor.method.get_frame.return_value = cached_frame
+                e_input._poll()
+                e_input._filter(KEY_DOWN[0], key)
+                executor.method.get_frame.return_value = None
+                e_input._poll()
+                self.assertEqual(e_input._toggle_requested_at, 10.0)
+                executor.method.get_frame.return_value = live_frame
+                now.return_value = 10.0 + E_TOGGLE_MAX_AGE / 2
+                e_input._poll()
+                toggle.assert_called_once_with()
+
+                e_input._filter(KEY_DOWN[0], key)
+                executor.method.get_frame.return_value = None
+                e_input._poll()
+                executor.method.get_frame.return_value = _make_frame()
+                now.return_value = 10.0 + E_TOGGLE_MAX_AGE * 2
+                e_input._poll()
+                toggle.assert_called_once_with()
+                self.assertIsNone(e_input._toggle_requested_at)
+
+                # 6. Recovering can_toggle on a cached frame restores its original timestamp without extending expiry.
+                toggle.reset_mock()
+                reused_frame = _make_frame()
+                executor.method.get_frame.return_value = reused_frame
+                with patch.object(e_input, "_can_toggle", return_value=False):
+                    now.return_value = 20.0
+                    e_input._poll()
+                    self.assertIsNone(e_input._star_link_detected_at)
+                    self.assertEqual(e_input._scene_detected_at, 20.0)
+
+                now.return_value = 20.0 + E_TOGGLE_MAX_AGE / 2
+                e_input._poll()
+                self.assertEqual(e_input._star_link_detected_at, 20.0)
+                e_input._filter(KEY_DOWN[0], key)
+                e_input._poll()
+                toggle.assert_called_once_with()
+
+                toggle.reset_mock()
+                stale_frame = _make_frame()
+                executor.method.get_frame.return_value = stale_frame
+                with patch.object(e_input, "_can_toggle", return_value=False):
+                    now.return_value = 30.0
+                    e_input._poll()
+                    self.assertIsNone(e_input._star_link_detected_at)
+
+                now.return_value = 30.0 + E_TOGGLE_MAX_AGE * 2
+                e_input._poll()
+                self.assertIsNone(e_input._star_link_detected_at)
+                e_input._filter(KEY_DOWN[0], key)
+                e_input._poll()
+                toggle.assert_not_called()
+            self.assertTrue(is_star_link_visible())
+
 
 if __name__ == "__main__":
     unittest.main()

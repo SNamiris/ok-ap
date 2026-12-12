@@ -1,4 +1,5 @@
 import json
+import logging
 import math
 import shutil
 import sys
@@ -25,12 +26,14 @@ from ok.ui.qt.kit.dialogs import Dialog
 from ok.ui.qt.kit.inputs import ComboBox
 from ok.ui.qt.tasks import config_form
 from ok.util.config import Config
+from onnxocr.onnx_paddleocr import ONNXPaddleOcr
 from PySide6.QtCore import QEvent, QPoint, QTimer
 from PySide6.QtWidgets import QApplication
 
 from src.combat import META as COMBAT_META
 from src.combat import CombatTeamError
 from src.combat.combat_state import CombatState
+from src.config import blur_area, config
 from src.core.base_mixin.map_mixin import MapLocalizationError, MapLockedError, MapUnavailableError, WaypointLockedError
 from src.core.config_migration import migrate_config_file_keys
 from src.core.game_window import ManualCaptureError
@@ -72,6 +75,7 @@ from src.route.shiny_scheduler import ShinyRouteCombat, ShinyScheduler
 from src.route.store import RoutePoint, RoutePose, RouteStore
 from src.route.task import BaseRouteTask, RecordingControl, TaskEventBus
 from src.tasks.onetime.run_route_task import RunRouteTask
+from src.yolo.shiny_views import ShinyLayout
 
 
 class _EventRouteTask[T](RunRouteTask):
@@ -252,6 +256,7 @@ META = {"shiny": {"name": "自定义", "scheduler": Local}}
         task.loop = Mock(return_value=range(3))
         task._can_drive = Mock(return_value=True)
         frame = cv2.imread(str(FIXTURES / "kibo/shiny_field.jpg"))
+        assert frame is not None
         candidates = list(special_kibo_markers(hunt_view(frame)))
         self.assertTrue(any(math.dist(p, (345, 295)) < 8 for p in candidates))
         task._map_hud = Mock(return_value=False)
@@ -274,7 +279,9 @@ META = {"shiny": {"name": "自定义", "scheduler": Local}}
         task.replay_segment.assert_not_called()
         task.executor.pause.assert_called_once()
         self.assertTrue(task.log_info.call_args.kwargs["notify"])
-        self.assertIs(task.log_info.call_args.kwargs["images"], frame)
+        annotated = task.log_info.call_args.kwargs["images"]
+        self.assertEqual(annotated.shape, frame.shape)
+        self.assertTrue(np.any(np.any(annotated != frame, axis=2) & np.all(annotated == (60, 255, 60), axis=2)))
         self.assertIsNone(task.scheduler)
         self.assertIsNone(task.running_route_key)
 
@@ -2488,6 +2495,7 @@ class TestHuntSequence(unittest.TestCase):
     def test_empty_site_scans_four_views_in_place_and_leaves(self):
         task = Mock(tr=str)
         scheduler = ShinyScheduler(task, None)
+        scheduler._recall_kibo = task.next_frame
         scheduler.combat = Mock()
         frame = np.zeros((540, 960, 3), np.uint8)
         task.next_frame.return_value = scheduler.combat.acquire_target.return_value = frame
@@ -2505,6 +2513,7 @@ class TestHuntSequence(unittest.TestCase):
     def test_combat_mid_sweep_resumes_remaining_views_once(self):
         task = Mock(tr=str)
         scheduler = ShinyScheduler(task, None)
+        scheduler._recall_kibo = task.next_frame
         scheduler.combat = Mock()
         scheduler._search_view = Mock(side_effect=[False, True, False, False])
         scheduler._wait_for_field_after_combat = Mock(return_value=np.zeros((540, 960, 3), np.uint8))
@@ -2535,6 +2544,7 @@ class TestHuntSequence(unittest.TestCase):
     def test_final_view_waits_for_the_field_before_releasing_the_site(self):
         task = Mock(tr=str)
         scheduler = ShinyScheduler(task, None)
+        scheduler._recall_kibo = task.next_frame
         scheduler.combat = Mock()
         scheduler._search_view = Mock(side_effect=[False, False, False, True])
         scheduler._wait_for_field_after_combat = Mock(return_value=np.zeros((540, 960, 3), np.uint8))
@@ -2545,6 +2555,7 @@ class TestHuntSequence(unittest.TestCase):
     def test_final_view_fights_a_visible_follow_up_once_even_if_the_marker_persists(self):
         task = Mock(tr=str)
         scheduler = ShinyScheduler(task, None)
+        scheduler._recall_kibo = task.next_frame
         combat = Mock()
         scheduler.combat = combat
         empty = np.zeros((1080, 1920, 3), np.uint8)
@@ -2572,6 +2583,7 @@ class TestHuntSequence(unittest.TestCase):
     def test_sweep_adapts_to_a_different_mouse_sensitivity_without_extra_turns(self):
         task = Mock(tr=str)
         scheduler = ShinyScheduler(task, None)
+        scheduler._recall_kibo = task.next_frame
         scheduler.combat = Mock()
         scheduler._search_view = Mock(return_value=False)
         scheduler._wait_for_field_after_combat = Mock()
@@ -2582,6 +2594,7 @@ class TestHuntSequence(unittest.TestCase):
     def test_sweep_stops_on_focus_loss(self):
         task = Mock(tr=str)
         scheduler = ShinyScheduler(task, None)
+        scheduler._recall_kibo = task.next_frame
         scheduler.combat = Mock()
         scheduler._search_view = Mock(return_value=False)
         scheduler._wait_for_field_after_combat = Mock()
@@ -2844,25 +2857,36 @@ class TestHuntSequence(unittest.TestCase):
         # At 101 m the animated gold ring filled the gap below the badge's base.
         frame = np.zeros((1080, 1920, 3), np.uint8)
         frame[808:968, 732:884] = cv2.imread(str(FIXTURES / "kibo/shiny_gold_ring.png"))
+        (uid_box,) = blur_area(1920, 1080)
+        uid = np.s_[uid_box.y : uid_box.y + uid_box.height, uid_box.x : uid_box.x + uid_box.width]
+        frame[uid] = 255
+        original = frame.copy()
         task = RunRouteTask(Mock(), Mock())
-        task.log_info = Mock()
         task._map_text = Mock()
         task._map_hud = Mock()
         task.tr = Mock(side_effect=str)
         task._map_text.return_value = []
-        with self.assertRaises(RoutePause), task.watching("shiny"):
+        with patch("ok.task.task.communicate") as bus, self.assertRaises(RoutePause), task.watching("shiny"):
             task._inspect_frame(frame)
         task._map_text.assert_not_called()
         task.executor.pause.assert_called_once()
-        self.assertIs(task.log_info.call_args.kwargs["images"], frame)
+        bus.notification.emit.assert_called_once()
+        message, _, _, tray, _, _, (annotated,) = bus.notification.emit.call_args.args
+        self.assertEqual(message, "发现闪光奇波！已停止操作，请前往捕捉。")
+        self.assertTrue(tray)
+        self.assertEqual(annotated.shape, frame.shape)
+        self.assertTrue(np.any(np.any(annotated != frame, axis=2) & np.all(annotated == (60, 255, 60), axis=2)))
+        self.assertFalse(np.any(annotated[uid]))
+        bus.screenshot.emit.assert_called_once_with(annotated, "notification/notification_1", False, None)
+        np.testing.assert_array_equal(frame, original)
 
-    def test_gold_background_without_ring_edge_needs_no_distance(self):
-        view = np.zeros((540, 960, 3), np.uint8)
-        crop = cv2.imread(str(FIXTURES / "kibo/shiny_gold_ring.png"))
-        assert crop is not None
-        view[404:484, 366:442] = cv2.resize(crop, (76, 80), interpolation=cv2.INTER_AREA)
-        rows, cols = np.ogrid[:540, :960]
-        view[(cols - 402) ** 2 + (rows - 440) ** 2 >= 18**2] = (160, 230, 255)
+    def test_badge_in_golden_grass_without_ring_needs_no_distance_ocr(self):
+        frame = cv2.imread(str(FIXTURES / "kibo/shiny_flight.png"))
+        assert frame is not None
+        # Isolate the actual field input so a minimap hit cannot cause the pause.
+        view = ShinyLayout(frame.shape[1], frame.shape[0]).field_view(frame)
+        (marker,) = special_kibo_markers(view)
+        self.assertLessEqual(math.dist(marker, (320, 416)), 4)
         task = Mock(tr=str)
         task._map_text.return_value = []
         with self.assertRaises(RoutePause):
@@ -3014,6 +3038,164 @@ class TestHuntSequence(unittest.TestCase):
             timer.side_effect = lambda seconds, callback: Mock(start=callback)
             BaseRouteTask._pulse(task, ("w", "space"), 1)
         self.assertEqual(device.send_key_up.call_args_list, [call("space"), call("w"), call("space")])
+
+    def test_kibo_prompt_recognizes_recall_and_summon(self):
+        task = Mock()
+        task.lang = LangAccessor()
+        task.ocr.side_effect = [
+            [SimpleNamespace(name="唤回奇波")],
+            [SimpleNamespace(name="喚回奇波")],
+            [SimpleNamespace(name="召出奇波")],
+            [],
+        ]
+        scheduler = ShinyScheduler(task, None)
+        self.assertIs(scheduler._kibo_prompt(object()), True)
+        self.assertIs(scheduler._kibo_prompt(object()), True)
+        self.assertIs(scheduler._kibo_prompt(object()), False)
+        self.assertIsNone(scheduler._kibo_prompt(object()))
+
+    def test_japanese_kibo_prompts_in_the_game_hud(self):
+        executor = Mock(config=config, locale="zh_CN", text_fix={}, ocr_po_translation=None)
+        executor.blocked_by_pause.return_value = False
+        executor.ocr_lib.return_value = ONNXPaddleOcr(
+            logger=logging.getLogger(__name__), use_angle_cls=False, use_npu=False, use_openvino=True
+        )
+        scheduler = ShinyScheduler(RunRouteTask(executor, Mock()), None)
+        for name, expected in (("ja_recall", True), ("ja_summon", False)):
+            # Keep the original HUD coordinates so clipping the initial キ breaks the test.
+            frame = np.zeros((1080, 1920, 3), np.uint8)
+            frame[756:842, 1613:1901] = cv2.imread(str(FIXTURES / f"kibo/{name}.png"))
+            for size in ((1920, 1080), (2560, 1440)):
+                with self.subTest(name=name, size=size):
+                    self.assertIs(scheduler._kibo_prompt(cv2.resize(frame, size)), expected)
+
+    @staticmethod
+    def recall_task():
+        # Exercise the real timeout loop with a simulated clock and 25 fps capture.
+        task = Mock(tr=str, lang=LangAccessor(), now=0.0, frame=np.zeros((540, 960, 3), np.uint8))
+
+        def advance(seconds):
+            task.now += seconds
+
+        def capture():
+            advance(0.04)
+            return task.frame
+
+        task.next_frame.side_effect = capture
+        task.sleep.side_effect = advance
+        task.active_time.side_effect = lambda: task.now
+        task.loop.side_effect = lambda **kwargs: BaseRouteTask.loop(task, **kwargs)
+        task.send_key.side_effect = lambda key, down_time: advance(down_time)
+        task.ocr.return_value = [SimpleNamespace(name="唤回奇波")]
+        task._can_drive.return_value = True
+        return task
+
+    def test_dismount_recalls_the_follower_kibo_with_z(self):
+        task = self.recall_task()
+        task.ocr.side_effect = [[SimpleNamespace(name="キボを呼び戻す")], [SimpleNamespace(name="キボを召喚")]]
+        scheduler = ShinyScheduler(task, None)
+        self.assertIs(scheduler._recall_kibo(), task.frame)
+        task.send_key.assert_called_once_with("z", down_time=0.06)
+        self.assertEqual(task.ocr.call_count, 2)
+        task.logger.warning.assert_not_called()
+
+    def test_recall_is_skipped_when_no_companion_prompt_is_visible(self):
+        for words in ([], [SimpleNamespace(name="キボを召喚")], [SimpleNamespace(name="キボに乗る")]):
+            with self.subTest(words=words):
+                task = self.recall_task()
+                task.ocr.return_value = words
+                ShinyScheduler(task, None)._recall_kibo()
+                task.send_key.assert_not_called()
+                task.logger.warning.assert_not_called()
+
+    def test_recall_timeout_reserves_time_for_confirmation(self):
+        task = self.recall_task()
+        presses = []
+
+        def press(key, down_time):
+            presses.append(task.now)
+            task.now += down_time
+
+        task.send_key.side_effect = press
+        ShinyScheduler(task, None)._recall_kibo()
+        self.assertEqual(len(presses), 2)
+        self.assertGreaterEqual(presses[1] - presses[0], 1.5)
+        self.assertLess(presses[-1], 4 - 0.36)
+        self.assertGreaterEqual(task.now, 4)
+        self.assertLess(task.now, 4.2)
+        task.logger.warning.assert_called_once()
+
+    def test_recall_rechecks_time_after_slow_ocr(self):
+        task = self.recall_task()
+
+        def read(*args, **kwargs):
+            if task.now >= 3.9:
+                return [SimpleNamespace(name="召出奇波")]
+            if task.now >= 1.9:
+                # A retry would have been allowed at the start of this OCR call.
+                task.now = 3.9
+            return [SimpleNamespace(name="唤回奇波")]
+
+        task.ocr.side_effect = read
+        ShinyScheduler(task, None)._recall_kibo()
+        self.assertGreaterEqual(task.now, 3.9)
+        task.send_key.assert_called_once()
+        task.logger.warning.assert_not_called()
+
+    def test_recall_without_confirmation_continues_quietly(self):
+        task = self.recall_task()
+        task.ocr.side_effect = [[SimpleNamespace(name="唤回奇波")], []]
+        ShinyScheduler(task, None)._recall_kibo()
+        task.send_key.assert_called_once()
+        task.logger.warning.assert_not_called()
+
+    def test_recall_does_not_reactivate_an_unfocused_game(self):
+        task = self.recall_task()
+        task._can_drive.return_value = False
+        with self.assertRaises(RouteNavigationError):
+            ShinyScheduler(task, None)._recall_kibo()
+        task.send_key.assert_not_called()
+
+    def test_boss_on_arrival_preempts_recall_before_ocr(self):
+        task = self.recall_task()
+        task.frame = self.boss_on_foot_frame()
+        task._riding.return_value = None
+        task._set_mounted.side_effect = lambda mounted: BaseRouteTask._set_mounted(task, mounted)
+        scheduler = ShinyScheduler(task, None)
+        scheduler.combat.combat_once = Mock(side_effect=TaskDisabledException())
+        with self.assertRaises(TaskDisabledException):
+            scheduler._clear_site()
+        scheduler.combat.combat_once.assert_called_once_with(raise_if_not_found=False)
+        task.ocr.assert_not_called()
+        task.send_key.assert_not_called()
+        task.sleep.assert_not_called()
+
+    def test_lock_during_recall_reaches_combat_on_the_same_frame(self):
+        task = self.recall_task()
+        locked = np.zeros((1080, 1920, 3), np.uint8)
+        locked[246:334, 720:840] = cv2.imread(str(FIXTURES / "kibo/locked_butterfly.png"))
+        task.next_frame.side_effect = [task.frame, locked]
+        scheduler = ShinyScheduler(task, None)
+        scheduler.combat.combat_once = Mock(side_effect=TaskDisabledException())
+        with self.assertRaises(TaskDisabledException):
+            scheduler._clear_site()
+        scheduler.combat.combat_once.assert_called_once_with(raise_if_not_found=False)
+        task.send_key.assert_called_once()
+        task.ocr.assert_called_once()
+        task.sleep.assert_not_called()
+        task.logger.warning.assert_not_called()
+
+    def test_site_clearing_recalls_the_follower_after_dismounting(self):
+        calls = []
+        task = self.recall_task()
+        task._set_mounted.side_effect = lambda mode: calls.append("dismount") or True
+        task.ocr.side_effect = [[SimpleNamespace(name="唤回奇波")], [SimpleNamespace(name="召出奇波")]]
+        task.send_key.side_effect = lambda key, **kwargs: calls.append(key)
+        scheduler = ShinyScheduler(task, None)
+        scheduler._search_view = Mock(side_effect=lambda frame: calls.append("search") or False)
+        with patch("src.route.shiny_scheduler.minimap_heading", return_value=None):
+            self.assertFalse(scheduler._clear_site())
+        self.assertEqual(calls, ["dismount", "z", "search", "search", "search", "search"])
 
 
 class TestRouteSubroutes(unittest.TestCase):

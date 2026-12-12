@@ -75,6 +75,7 @@ COLOR_SWITCHES = {
 E_TOGGLE_KEY = "按 E 开关星结"
 E_TOGGLE_DEBOUNCE = 0.2  # 秒，防止一次物理按键触发多次 toggle
 SCENE_POLL_INTERVAL = 0.1  # 秒，常驻 Handler 维护识别状态的轮询间隔
+E_TOGGLE_MAX_AGE = 2 * SCENE_POLL_INTERVAL
 E_VK = ord("E")
 INJECTED = win32con.LLKHF_INJECTED | win32con.LLKHF_LOWER_IL_INJECTED
 KEY_DOWN = (win32con.WM_KEYDOWN, win32con.WM_SYSKEYDOWN)
@@ -91,8 +92,10 @@ class _StarLinkEInput:
     def __init__(self, task: StarLinkAssistTask):
         self.task = task
         self._lock = threading.Lock()
-        self._toggle_requested = False
-        self._star_link_detected = False
+        self._toggle_requested_at: float | None = None
+        self._star_link_detected_at: float | None = None
+        self._scene_detected_at: float | None = None
+        self._scene_frame: object = None
         self._last_toggle_at = 0.0
         self._closed = False
         self.listener = keyboard.Listener(win32_event_filter=self._filter)
@@ -121,7 +124,9 @@ class _StarLinkEInput:
         with self._lock:
             if self._closed:
                 return False
-            self._toggle_requested = True
+            now = monotonic()
+            if self._star_link_detected_at is not None and now - self._star_link_detected_at <= E_TOGGLE_MAX_AGE:
+                self._toggle_requested_at = now
         return False
 
     def _poll(self) -> None:
@@ -130,22 +135,45 @@ class _StarLinkEInput:
             return
         try:
             # 只要监听常驻就维护星结界面状态，供自动战斗的 E/R 做场景隔离。
-            frame = self.task.frame
-            detected = bool(
-                frame is not None and self.task.find_feature(feature_name=FeatureList.star_link_icon, frame=frame)
-            )
+            # 后台线程禁止读 self.task.frame，否则会触发 check_enabled() 并抢清 executor.current_task。
+            executor = self.task.executor
+            frame = getattr(executor, "_frame", None)
+            if frame is None:
+                can_capture = getattr(executor, "can_capture", None)
+                method = getattr(executor, "method", None)
+                if callable(can_capture) and can_capture() and method is not None:
+                    frame = method.get_frame(busy_wait=0)
+            if frame is None:
+                can_retry = self.task.toggle_key_enabled() and self._can_toggle()
+                with self._lock:
+                    self._star_link_detected_at = None
+                    requested_at = self._toggle_requested_at
+                    if not can_retry or (requested_at is not None and monotonic() - requested_at > E_TOGGLE_MAX_AGE):
+                        self._toggle_requested_at = None
+                return
+            detected = bool(self.task.find_feature(feature_name=FeatureList.star_link_icon, frame=frame))
             set_star_link_visible(detected)
-            if not self.task.toggle_key_enabled() or not self._can_toggle():
-                with self._lock:
-                    self._toggle_requested = False
-                    self._star_link_detected = False
-            else:
-                with self._lock:
-                    self._star_link_detected = detected
-                    requested = self._toggle_requested
-                    self._toggle_requested = False
-                if requested and detected:
-                    self._toggle()
+            can_toggle = self.task.toggle_key_enabled() and self._can_toggle()
+            now = monotonic()
+            with self._lock:
+                if frame is not self._scene_frame:
+                    self._scene_frame = frame
+                    self._scene_detected_at = now if detected else None
+                elif not detected:
+                    self._scene_detected_at = None
+
+                if (
+                    can_toggle
+                    and detected
+                    and self._scene_detected_at is not None
+                    and now - self._scene_detected_at <= E_TOGGLE_MAX_AGE
+                ):
+                    self._star_link_detected_at = self._scene_detected_at
+                else:
+                    self._star_link_detected_at = None
+                requested_at, self._toggle_requested_at = self._toggle_requested_at, None
+            if can_toggle and detected and requested_at is not None and now - requested_at <= E_TOGGLE_MAX_AGE:
+                self._toggle()
         except Exception:
             logger.exception("辅助星结 E 键轮询失败")
         finally:

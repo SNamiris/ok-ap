@@ -141,6 +141,12 @@ class MillScreenTests(unittest.TestCase):
                 )
                 self.assertEqual(self.task._queue(frame), EMPTY)
 
+    def test_idle_icons_recover_missing_queue_text_on_second_pass(self):
+        frame = cv2.imread(str(ROOT / "ok_templates/screenshot_20261127_222930.png"))
+        self.task._words = Mock(return_value=[])
+        self.assertIsNone(self.task._queue(frame))
+        self.assertEqual(self.task._queue(frame, enlarge=True), EMPTY)
+
     def test_japanese_mill_cards_detail_and_mixed_queue(self):
         frame = fixture("home_mill/ja_mill.jpg", 176, 144)
         task = self.task
@@ -296,6 +302,18 @@ class MillProductionTests(unittest.TestCase):
         words[-1] = Box(330, 885, 62, 20, name="0/0")
         self.assertIsNone(task._queue(self.frame))
         self.assertIsNone(task._queue(None))
+
+    def test_idle_icons_only_fill_their_own_rows_and_conflicts_require_a_new_frame(self):
+        task = self.task
+        task._words = Mock(return_value=[Box(330, 585, 48, 20, name="2/10"), Box(330, 688, 48, 20, name="1/1")])
+        third = Box(234, 769, 54, 55)
+        fourth = Box(234, 869, 54, 55)
+        task.find_feature = Mock(return_value=[third, fourth])
+        self.assertEqual(task._queue(self.frame, enlarge=True), (Slot.BUSY, Slot.READY, Slot.IDLE, Slot.IDLE))
+        task.find_feature.return_value = [third, third]
+        self.assertIsNone(task._queue(self.frame, enlarge=True))
+        task.find_feature.return_value = [Box(234, 570, 54, 55), third, fourth]
+        self.assertIsNone(task._queue(self.frame, enlarge=True))
 
     def test_collect_follows_shifted_slots_and_requires_positive_confirmation(self):
         task = self.task
@@ -458,6 +476,22 @@ class MillProductionTests(unittest.TestCase):
                     if prefer_high:
                         expected.reverse()
                     self.assertEqual(task._rank_material_choices(self.frame, choices, None), expected)
+
+    def test_retry_recovers_the_unit_cost_only_in_the_ingredient_detail(self):
+        task = self.task
+        task._wait_queue = Mock(return_value=EMPTY)
+        task._wait_material_recipe = Mock(return_value=self.frame)
+        choices = [(878, 490), (1026, 490)]
+        task._open_material_picker = Mock(return_value=(self.frame, choices))
+        task._rank_material_choices = Mock(return_value=[])
+        task._close_picker = Mock()
+        for text, cost in (("60913", 3), ("609l3", 3), ("609|3", 3), ("１.５万１３", 3), ("15/2", 2), ("23", None)):
+            with self.subTest(text=text):
+                task._words = Mock(return_value=[Box(0, 0, 10, 10, name=text)])
+                self.assertIsNone(task._retry_materials("product_wheat_flour", {0, 1, 2, 3}, True))
+                task._rank_material_choices.assert_called_with(self.frame, choices, cost)
+        self.assertIsNone(mill._amounts("60913"))
+        self.assertEqual(mill._material_stock_rank("113", 3), 0)
 
     def test_retry_tries_every_unreadable_alternative_once(self):
         task = self.task

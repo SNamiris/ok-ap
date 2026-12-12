@@ -48,7 +48,12 @@ class YoloModelLoader:
         from src.yolo.openvino_detector import OpenVinoYolo8Detect
 
         logger.info(f"Loading YOLO model [{key}] from {model_path}")
-        detector = OpenVinoYolo8Detect(weights=model_path, labels=labels)
+        if minimap_path := model_info.get("minimap_path"):
+            from src.yolo.shiny_detector import ShinyDetector
+
+            detector = ShinyDetector(minimap_path, model_path, labels.get(0, "shiny"))
+        else:
+            detector = OpenVinoYolo8Detect(weights=model_path, labels=labels)
         self._active_model_key = key
         self._active_detector = detector
         return detector

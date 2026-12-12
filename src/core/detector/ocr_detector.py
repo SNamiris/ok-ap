@@ -23,6 +23,26 @@ PICK_TOPMOST = "topmost"
 PICK_STRATEGIES = (PICK_FIRST, PICK_MAX_CONF, PICK_CENTER, PICK_LEFTMOST, PICK_TOPMOST)
 
 
+def restore_ocr_slash(text: str, denominator: int) -> str:
+    """按已知分母修正 OCR 误读的斜杠。
+
+    Args:
+        text: OCR 返回的文本，分子可带单位，例如 `1.5万`。
+        denominator: 预期的分母，例如委托体力的 300 或磨坊单份用量的 3。
+
+    Returns:
+        将分母前误读的 `1`、`l` 或 `|` 替换为斜杠后的文本。
+        无需修正时返回原文。
+    """
+    suffix = str(denominator)
+    value = text.rstrip()
+    if "/" not in value and value.endswith(suffix):
+        prefix = value[: -len(suffix)].rstrip()
+        if len(prefix) > 1 and prefix[-1] in "1l|":
+            return f"{prefix[:-1].rstrip()}/{suffix}"
+    return text
+
+
 class OcrDetector:
     """用 OCR 文本匹配判断目标是否出现。
 

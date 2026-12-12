@@ -11,7 +11,6 @@ from cloud.route import RunRouteTask
 from cloud.route_recovery import CloudRouteStalled, ShinyProgress
 from cloud.stream_recovery import CloudStreamInterrupted, recover_stream
 from src.combat import CombatTeamError
-from src.core.base_game_task import BaseGameTask
 from src.interaction.cloud_game import CloudInteraction, key_fields
 from src.interaction.key_mapping import key_mapping
 from src.route.base_scheduler import RoutePause
@@ -249,7 +248,6 @@ class CloudTests(unittest.TestCase):
         task.move, task.sleep = device.move, Mock()
         with (
             patch.object(mouse, "window_input_handlers"),
-            patch.object(BaseGameTask, "get_game_hwnd"),
             patch.object(launcher, "og", SimpleNamespace(device_manager=manager)),
             patch.object(mouse, "user32") as native,
             patch.object(mouse, "win32gui") as windows,

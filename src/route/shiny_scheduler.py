@@ -1,14 +1,18 @@
 """Shiny hunting actions and continuous marker checks for recorded routes."""
 
 from src.combat import Combat, CombatTeamError
+from src.config import config as app_config
 from src.core.base_mixin.map_mixin import MapLockedError, MapUnavailableError, WaypointLockedError
 from src.image.combat_hud import BOSS_BAR_WIDTH, battle_visible, boss_health_width
-from src.image.kibo_hunt import confirmed_markers, has_kibo_target_lock
+from src.image.kibo_hunt import draw_shiny_badges, has_kibo_target_lock, special_kibo_badges
 from src.image.route_navigation import minimap_heading
 from src.route.base_scheduler import RoutePause
 from src.route.default_scheduler import DefaultScheduler, PointResult
 from src.route.navigation import RouteInputReleaseError, RouteNavigationError, party_and_minimap_visible
 from src.route.recovery import RouteRetriesExhausted
+
+# Include the leading キ in the longer Japanese recall prompt.
+KIBO_PROMPT_REGION = (0.86, 0.72, 0.97, 0.76)
 
 
 class ShinyRouteCombat(Combat):
@@ -100,8 +104,14 @@ class ShinyScheduler(DefaultScheduler):
             self.task.next_frame()
 
     def on_frame(self, frame):
-        if next(confirmed_markers(frame), None) is not None:
-            raise RoutePause(self.task.tr("发现闪光奇波！已停止操作，请前往捕捉。"), frame)
+        if badges := tuple(special_kibo_badges(frame)):
+            # Apply UID masking before notification providers receive the screenshot.
+            annotated = app_config["screenshot_processor"](draw_shiny_badges(frame, badges))
+            raise RoutePause(
+                self.task.tr("发现闪光奇波！已停止操作，请前往捕捉。"),
+                frame,
+                notification_frame=annotated,
+            )
 
     def _target_visible(self, frame):
         return self.has_target_lock(frame) or battle_visible(frame)
@@ -149,10 +159,54 @@ class ShinyScheduler(DefaultScheduler):
                 return frame
         raise RouteNavigationError(self.task.tr("无法确认本途径点已清空。"))
 
+    def _kibo_prompt(self, frame):
+        """True for 「唤回奇波」, False for 「召出奇波」, None when neither is visible."""
+        words = self.task.ocr(*KIBO_PROMPT_REGION, frame=frame)
+        labels = self.task.lang.map_ui
+        for key, visible in (("kibo_recall", True), ("kibo_summon", False)):
+            patterns = labels.matchers_for_all_locales(key)
+            if any(
+                (pattern in word.name if isinstance(pattern, str) else pattern.search(word.name))
+                for word in words
+                for pattern in patterns
+            ):
+                return visible
+        return None
+
+    def _recall_kibo(self):
+        """Recall the follower and return the first view, preserving any combat frame."""
+        timeout, check_interval = 4.0, 0.25
+        down_time, settle_time = 0.06, 0.3
+        deadline = self.task.active_time() + timeout
+        next_check = next_press = 0.0
+        for frame in self.task.loop(time_out=timeout, raise_if_time_out=False):
+            if self._target_visible(frame):
+                return frame
+            now = self.task.active_time()
+            if now < next_check:
+                self.task.sleep(0.08)
+                continue
+            next_check = now + check_interval
+            if self._kibo_prompt(frame) is not True:
+                return frame
+            # OCR can be slow. Leave time to observe the new prompt after every press.
+            now = self.task.active_time()
+            if now < next_press or deadline - now < down_time + settle_time + check_interval:
+                continue
+            if not self.task._can_drive():
+                raise RouteNavigationError(self.task.tr("游戏窗口已失去焦点。"))
+            self.task.send_key("z", down_time=down_time)
+            # Throttle only OCR so a lock or a boss bar still interrupts the wait.
+            next_check = self.task.active_time() + settle_time
+            next_press = next_check + 1.5
+        if next_press:
+            self.task.logger.warning("The kibo recall prompt did not change after pressing Z")
+        return self.task.next_frame()
+
     def _clear_site(self):
         if not self.task._set_mounted(False):
             raise RouteNavigationError(self.task.tr("未能确认骑乘状态。"))
-        frame = self.task.next_frame()
+        frame = self._recall_kibo()
         first_heading = heading = minimap_heading(frame, camera=True)
         # Live camera yaw is about 90 degrees per 1170 mouse counts at default sensitivity.
         gain = 90 / 1170
