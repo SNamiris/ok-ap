@@ -377,6 +377,12 @@
       "file_name": "home_seed_storage.png",
       "width": 3840,
       "height": 2160
+    },
+    {
+      "id": 93,
+      "file_name": "料理菜单.png",
+      "width": 3840,
+      "height": 2160
     }
   ],
   "annotations": [
@@ -1614,6 +1620,110 @@
       ],
       "area": 25600.0,
       "iscrowd": 0
+    },
+    {
+      "id": 161,
+      "image_id": 93,
+      "category_id": 106,
+      "bbox": [
+        1362.0,
+        966.0,
+        128.0,
+        118.0
+      ],
+      "area": 15104.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 162,
+      "image_id": 93,
+      "category_id": 107,
+      "bbox": [
+        1616.0,
+        980.0,
+        140.0,
+        104.0
+      ],
+      "area": 14560.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 163,
+      "image_id": 93,
+      "category_id": 108,
+      "bbox": [
+        1870.0,
+        972.0,
+        128.0,
+        112.0
+      ],
+      "area": 14336.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 164,
+      "image_id": 93,
+      "category_id": 109,
+      "bbox": [
+        2122.0,
+        976.0,
+        132.0,
+        108.0
+      ],
+      "area": 14256.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 165,
+      "image_id": 93,
+      "category_id": 110,
+      "bbox": [
+        1116.0,
+        1272.0,
+        120.0,
+        124.0
+      ],
+      "area": 14880.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 166,
+      "image_id": 93,
+      "category_id": 111,
+      "bbox": [
+        1364.0,
+        1274.0,
+        136.0,
+        122.0
+      ],
+      "area": 16592.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 167,
+      "image_id": 93,
+      "category_id": 112,
+      "bbox": [
+        1618.0,
+        1284.0,
+        128.0,
+        112.0
+      ],
+      "area": 14336.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 168,
+      "image_id": 93,
+      "category_id": 113,
+      "bbox": [
+        1866.0,
+        1284.0,
+        132.0,
+        112.0
+      ],
+      "area": 14784.0,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -2084,6 +2194,46 @@
     {
       "id": 105,
       "name": "box_home_seed_add_all",
+      "supercategory": ""
+    },
+    {
+      "id": 106,
+      "name": "food_tomato_juice",
+      "supercategory": ""
+    },
+    {
+      "id": 107,
+      "name": "food_tomato_meatballs",
+      "supercategory": ""
+    },
+    {
+      "id": 108,
+      "name": "food_tomato_pasta",
+      "supercategory": ""
+    },
+    {
+      "id": 109,
+      "name": "food_harvest_blessing",
+      "supercategory": ""
+    },
+    {
+      "id": 110,
+      "name": "food_pumpkin_jack_cake",
+      "supercategory": ""
+    },
+    {
+      "id": 111,
+      "name": "food_pearl_mashed_potatoes",
+      "supercategory": ""
+    },
+    {
+      "id": 112,
+      "name": "food_warm_stew",
+      "supercategory": ""
+    },
+    {
+      "id": 113,
+      "name": "food_golden_wheat_ham_sandwich",
       "supercategory": ""
     }
   ]

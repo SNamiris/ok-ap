@@ -1729,3 +1729,63 @@ msgstr "Semillas no encontradas o no disponibles"
 
 msgid "进出家园后未检测到加载画面，已停止移动。"
 msgstr "No apareció la pantalla de carga al entrar o salir del hogar. Se ha detenido el movimiento."
+
+msgid "料理生产"
+msgstr "Preparar platos"
+
+msgid "在料理铺按顺序制作料理，工位满或队列执行一遍后结束。"
+msgstr "Cocina en orden hasta llenar los espacios o recorrer la cola una vez."
+
+msgid "料理队列"
+msgstr "Cola de cocina"
+
+msgid "关闭时优先低品质。每次开工前切换两次刷新食材，并确认回到所选品质。"
+msgstr "Desactiva para priorizar la calidad baja. Antes de cocinar, se cambia dos veces la preferencia para renovar los ingredientes y se comprueba la calidad elegida."
+
+msgid "按顺序优先制作，每批取 MAX。成功后继续做同一道，连续两次未开工才换下一道。"
+msgstr "Se cocina en orden con MAX en cada tanda. Se repite el mismo plato hasta que fallen dos intentos consecutivos de iniciar la producción."
+
+msgid "料理"
+msgstr "Plato"
+
+msgid "选择料理"
+msgstr "Seleccionar plato"
+
+msgid "请先添加料理。"
+msgstr "Añade primero un plato."
+
+msgid "请为队列第 {number} 项选择料理。"
+msgstr "Selecciona un plato para la posición {number} de la cola."
+
+msgid "未在建筑管理中找到料理铺。"
+msgstr "No se encontró la cocina en la gestión de edificios."
+
+msgid "无法确认料理铺工位，请检查游戏画面和生产队列。"
+msgstr "No se pudieron confirmar los espacios de cocina. Revisa la pantalla del juego y la cola de producción."
+
+msgid "未能排产，跳过「{dish}」。"
+msgstr "No se pudo iniciar la preparación de «{dish}». Se omite este plato."
+
+msgid "紫色 · 红茄汁"
+msgstr "Morado · Zumo de tomate"
+
+msgid "紫色 · 茄红肉丸"
+msgstr "Morado · Albóndigas con tomate"
+
+msgid "紫色 · 浓郁茄汁烩面"
+msgstr "Morado · Pasta con salsa de tomate"
+
+msgid "紫色 · 丰获恩典"
+msgstr "Morado · Bendición de la cosecha"
+
+msgid "紫色 · 南瓜杰克蛋糕"
+msgstr "Morado · Pastel de calabaza de Jack"
+
+msgid "紫色 · 珍珠薯泥"
+msgstr "Morado · Puré de patatas perla"
+
+msgid "金色 · 暖洋洋炖菜"
+msgstr "Dorado · Estofado calentito"
+
+msgid "金色 · 金麦腿扒千层"
+msgstr "Dorado · Sándwich de jamón y trigo dorado"

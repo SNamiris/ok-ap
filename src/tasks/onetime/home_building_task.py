@@ -28,7 +28,7 @@ class HomeBuildingTask(BaseGameTask):
 
     ROW_COUNT: Final = 2
     COLUMN_COUNT: Final = 4
-    ROW_BOUNDARIES: Final = (0.20, 0.78)
+    ROW_BOUNDARIES: tuple[float, float] = (0.20, 0.78)
     COLUMN_BOUNDARIES: Final = (0.08, 0.80)
     MAX_SCROLLS: Final = 5
     MAX_BUILDINGS: int

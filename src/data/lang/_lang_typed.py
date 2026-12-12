@@ -152,11 +152,48 @@ class HomeModule(_LangModuleBaseT):
     """孵化[桩柱]"""
 
 
+class HomeKitchenModule(_LangModuleBaseT):
+    """home_kitchen — OCR 语言节点（值取自 zh_CN）"""
+
+    kitchen: str
+    """料理铺"""
+
+    high: str
+    """优先高品质食材"""
+
+    low: str
+    """优先低品质食材"""
+
+    food_tomato_juice: str
+    """红茄汁"""
+
+    food_tomato_meatballs: str
+    """茄红肉丸"""
+
+    food_tomato_pasta: str
+    """浓郁茄汁烩面"""
+
+    food_harvest_blessing: str
+    """丰获恩典"""
+
+    food_pumpkin_jack_cake: str
+    """南瓜杰克蛋糕"""
+
+    food_pearl_mashed_potatoes: str
+    """珍珠薯泥"""
+
+    food_warm_stew: str
+    """暖洋洋炖菜"""
+
+    food_golden_wheat_ham_sandwich: str
+    """金麦腿扒千层"""
+
+
 class HomeMillModule(_LangModuleBaseT):
     """home_mill — OCR 语言节点（值取自 zh_CN）"""
 
     working: re.Pattern[str]
-    """(?i)^(?:工作中)$"""
+    """(?i)^(?:工作中|等待中)$"""
 
     ready: re.Pattern[str]
     """(?i)^(?:待收取)$"""
@@ -430,6 +467,7 @@ class _LangAccessorTyped:
     commission: CommissionModule
     example: ExampleModule
     home: HomeModule
+    home_kitchen: HomeKitchenModule
     home_mill: HomeMillModule
     home_order: HomeOrderModule
     login: LoginModule

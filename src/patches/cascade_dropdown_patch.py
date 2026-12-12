@@ -11,7 +11,7 @@ from ok.ui.qt.tasks.config_editors import ConfigEditor, NumberEditor
 from PySide6.QtWidgets import QMenu
 
 from src.gui.collapsible_text_editor import CollapsibleTextEditor
-from src.gui.route_queue_editor import RouteQueueEditor
+from src.gui.route_queue_editor import OrderedQueueEditor, RouteQueueEditor
 
 _PATCH_INSTALLED = False
 
@@ -65,6 +65,10 @@ def install_cascade_dropdown_patch():
     @wraps(original)
     def config_editor(config_type, config_desc, config, key, value, task):
         spec = (config_type or {}).get(key)
+        if isinstance(spec, dict) and spec.get("type") == "kitchen_queue":
+            return OrderedQueueEditor(
+                config_desc, config, key, spec["options_provider"], item_label="料理", placeholder="选择料理"
+            )
         if isinstance(spec, dict) and spec.get("type") in ("route_queue", "patrol_queue"):
             return RouteQueueEditor(
                 config_desc,

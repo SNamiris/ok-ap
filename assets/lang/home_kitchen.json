@@ -1,0 +1,90 @@
+{
+  "kitchen": {
+    "zh_CN": {"string": "料理铺"},
+    "zh_TW": {"string": "料理鋪"},
+    "en_US": {"pattern": "(?i)(?:Kitchen|Cookery|CookingStation)"},
+    "ja_JP": {"pattern": "(?:調理場|料理店|料理屋|キッチン)"},
+    "ko_KR": {"pattern": "(?:요리점|조리실|주방)"},
+    "es_ES": {"pattern": "(?i)Cocina"}
+  },
+  "high": {
+    "zh_CN": {"string": "优先高品质食材"},
+    "zh_TW": {"string": "優先高品質食材"},
+    "en_US": {"pattern": "(?i)(?:prioriti[sz]e|prefer)high-?quality(?:ingredients|materials)"},
+    "ja_JP": {"pattern": "高品質(?:の)?(?:食材|素材)(?:を)?優先"},
+    "ko_KR": {"pattern": "고품질(?:식재료|재료)우선"},
+    "es_ES": {"pattern": "(?i)priorizar(?:ingredientes|materiales)dealtacalidad"}
+  },
+  "low": {
+    "zh_CN": {"string": "优先低品质食材"},
+    "zh_TW": {"string": "優先低品質食材"},
+    "en_US": {"pattern": "(?i)(?:prioriti[sz]e|prefer)low-?quality(?:ingredients|materials)"},
+    "ja_JP": {"pattern": "低品質(?:の)?(?:食材|素材)(?:を)?優先"},
+    "ko_KR": {"pattern": "저품질(?:식재료|재료)우선"},
+    "es_ES": {"pattern": "(?i)priorizar(?:ingredientes|materiales)debajacalidad"}
+  },
+  "food_tomato_juice": {
+    "zh_CN": {"string": "红茄汁"},
+    "zh_TW": {"string": "紅茄汁"},
+    "en_US": {"string": "Tomato Juice"},
+    "ja_JP": {"string": "トマトジュース"},
+    "ko_KR": {"string": "토마토 주스"},
+    "es_ES": {"string": "Zumo de tomate"}
+  },
+  "food_tomato_meatballs": {
+    "zh_CN": {"string": "茄红肉丸"},
+    "zh_TW": {"string": "茄紅肉丸"},
+    "en_US": {"string": "Tomato Meatballs"},
+    "ja_JP": {"string": "トマトミートボール"},
+    "ko_KR": {"string": "토마토 미트볼"},
+    "es_ES": {"string": "Albóndigas con tomate"}
+  },
+  "food_tomato_pasta": {
+    "zh_CN": {"string": "浓郁茄汁烩面"},
+    "zh_TW": {"string": "濃郁茄汁燴麵"},
+    "en_US": {"string": "Rich Tomato Pasta"},
+    "ja_JP": {"string": "濃厚トマトパスタ"},
+    "ko_KR": {"string": "진한 토마토 파스타"},
+    "es_ES": {"string": "Pasta con salsa de tomate"}
+  },
+  "food_harvest_blessing": {
+    "zh_CN": {"string": "丰获恩典"},
+    "zh_TW": {"string": "豐獲恩典"},
+    "en_US": {"string": "Harvest Blessing"},
+    "ja_JP": {"string": "豊穣の恵み"},
+    "ko_KR": {"string": "풍요의 축복"},
+    "es_ES": {"string": "Bendición de la cosecha"}
+  },
+  "food_pumpkin_jack_cake": {
+    "zh_CN": {"string": "南瓜杰克蛋糕"},
+    "zh_TW": {"string": "南瓜傑克蛋糕"},
+    "en_US": {"string": "Pumpkin Jack Cake"},
+    "ja_JP": {"string": "パンプキンジャックケーキ"},
+    "ko_KR": {"string": "호박 잭 케이크"},
+    "es_ES": {"string": "Pastel de calabaza de Jack"}
+  },
+  "food_pearl_mashed_potatoes": {
+    "zh_CN": {"string": "珍珠薯泥"},
+    "zh_TW": {"string": "珍珠薯泥"},
+    "en_US": {"string": "Pearl Mashed Potatoes"},
+    "ja_JP": {"string": "パールマッシュポテト"},
+    "ko_KR": {"string": "진주 으깬 감자"},
+    "es_ES": {"string": "Puré de patatas perla"}
+  },
+  "food_warm_stew": {
+    "zh_CN": {"string": "暖洋洋炖菜"},
+    "zh_TW": {"string": "暖洋洋燉菜"},
+    "en_US": {"string": "Warm Stew"},
+    "ja_JP": {"string": "ぽかぽかシチュー"},
+    "ko_KR": {"string": "따끈한 스튜"},
+    "es_ES": {"string": "Estofado calentito"}
+  },
+  "food_golden_wheat_ham_sandwich": {
+    "zh_CN": {"string": "金麦腿扒千层"},
+    "zh_TW": {"string": "金麥腿扒千層"},
+    "en_US": {"string": "Golden Wheat Ham Sandwich"},
+    "ja_JP": {"string": "金麦ハムサンド"},
+    "ko_KR": {"string": "황금밀 햄 샌드위치"},
+    "es_ES": {"string": "Sándwich de jamón y trigo dorado"}
+  }
+}

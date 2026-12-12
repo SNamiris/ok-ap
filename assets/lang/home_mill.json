@@ -1,22 +1,22 @@
 {
   "working": {
     "zh_CN": {
-      "pattern": "(?i)^(?:工作中)$"
+      "pattern": "(?i)^(?:工作中|等待中)$"
     },
     "zh_TW": {
-      "pattern": "(?i)^(?:工作中)$"
+      "pattern": "(?i)^(?:工作中|等待中)$"
     },
     "en_US": {
-      "pattern": "(?i)^(?:Working)$"
+      "pattern": "(?i)^(?:Working|Waiting|Queued)$"
     },
     "ja_JP": {
-      "pattern": "(?i)^(?:作業中)$"
+      "pattern": "(?i)^(?:作業中|順番待ち)$"
     },
     "ko_KR": {
-      "pattern": "(?i)^(?:작업중)$"
+      "pattern": "(?i)^(?:작업중|순서대기)$"
     },
     "es_ES": {
-      "pattern": "(?i)^(?:Trabajando)$"
+      "pattern": "(?i)^(?:Trabajando|Enespera|Encola)$"
     }
   },
   "ready": {

@@ -21,7 +21,8 @@ from src.data.page import (
 )
 from src.tasks.onetime import home_mill_task as mill
 from src.tasks.onetime.home_building_task import HomeBuildingTask
-from src.tasks.onetime.home_mill_task import HomeMillTask, Slot
+from src.tasks.onetime.home_mill_task import HomeMillTask
+from src.tasks.onetime.home_production_task import _QUEUE_BOX, _START_BUTTON, Slot
 
 ROOT = Path(__file__).resolve().parents[1]
 EMPTY = (Slot.IDLE,) * 4
@@ -156,7 +157,7 @@ class MillScreenTests(unittest.TestCase):
 
     def test_completion_banner_without_progress_fraction(self):
         frame = fixture("home_mill/ja_just_finished.jpg", 280, 535)
-        words = self.task._words(frame, mill._QUEUE_BOX)
+        words = self.task._words(frame, _QUEUE_BOX)
         self.assertTrue(any(self.task._matches("crafted", word.name) for word in words))
 
     def test_material_choices_find_real_cards_in_different_layouts_and_resolutions(self):
@@ -335,7 +336,7 @@ class MillProductionTests(unittest.TestCase):
         task._queue = Mock(side_effect=[EMPTY, None])
         with self.assertRaises(mill.MillQueueUnconfirmedError):
             task._produce(["product_salt"], 4)
-        self.assertEqual(task.click.call_args_list.count(call(*mill._START_BUTTON)), 1)
+        self.assertEqual(task.click.call_args_list.count(call(*_START_BUTTON)), 1)
         self.assertEqual(task.total_started, 0)
         task._retry_materials.assert_not_called()
 
@@ -350,11 +351,11 @@ class MillProductionTests(unittest.TestCase):
         task._queue = Mock(return_value=occupied)
         with self.assertRaises(mill.MillQueueUnconfirmedError):
             task.produce_recipe("product_salt", 4)
-        self.assertNotIn(call(*mill._START_BUTTON), task.click.call_args_list)
+        self.assertNotIn(call(*_START_BUTTON), task.click.call_args_list)
         task.click.reset_mock()
         task._queue.side_effect = [EMPTY, occupied]
         self.assertEqual(task.produce_recipe("product_salt", 4), 3)
-        self.assertEqual(task.click.call_args_list, [call(*mill._QUANTITY_MIN), call(*mill._START_BUTTON)])
+        self.assertEqual(task.click.call_args_list, [call(*mill._QUANTITY_MIN), call(*_START_BUTTON)])
         task.ocr.assert_not_called()
         task._retry_materials.assert_not_called()
 
@@ -367,7 +368,7 @@ class MillProductionTests(unittest.TestCase):
         task._queue = Mock(side_effect=[EMPTY, (Slot.BUSY, Slot.READY, *EMPTY[2:])])
         self.assertEqual(task.produce_recipe("product_salt", 4, use_max=True), 2)
         self.assertIn(call(*mill._QUANTITY_MAX), task.click.call_args_list)
-        self.assertEqual(task.click.call_args_list[-1], call(*mill._START_BUTTON))
+        self.assertEqual(task.click.call_args_list[-1], call(*_START_BUTTON))
         self.assertNotIn(call(*mill._INGREDIENT), task.click.call_args_list)
         task.ocr.assert_not_called()
         task._retry_materials.assert_not_called()
@@ -389,7 +390,7 @@ class MillProductionTests(unittest.TestCase):
             events.mock_calls,
             [
                 call.click(*mill._QUANTITY_MIN),
-                call.click(*mill._START_BUTTON),
+                call.click(*_START_BUTTON),
                 call.retry("product_wheat_flour", {0, 1, 2, 3}, False),
             ],
         )
@@ -401,7 +402,7 @@ class MillProductionTests(unittest.TestCase):
         task._queue = Mock(side_effect=[(Slot.BUSY, *EMPTY[1:]), (Slot.READY, *EMPTY[1:])])
 
         self.assertIsNone(task._start_production("product_salt", {1, 2, 3}))
-        task.click.assert_called_once_with(*mill._START_BUTTON)
+        task.click.assert_called_once_with(*_START_BUTTON)
 
     def test_enqueue_requires_a_stable_unchanged_queue_before_retrying(self):
         task = self.task

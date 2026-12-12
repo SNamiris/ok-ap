@@ -1729,3 +1729,63 @@ msgstr "Seeds not found or unavailable"
 
 msgid "进出家园后未检测到加载画面，已停止移动。"
 msgstr "No loading screen appeared after confirming travel. Movement stopped."
+
+msgid "料理生产"
+msgstr "Cook dishes"
+
+msgid "在料理铺按顺序制作料理，工位满或队列执行一遍后结束。"
+msgstr "Cook dishes in order. Stop when all slots are full or the queue has run once."
+
+msgid "料理队列"
+msgstr "Cooking queue"
+
+msgid "关闭时优先低品质。每次开工前切换两次刷新食材，并确认回到所选品质。"
+msgstr "Turn off to prefer lower quality. Before cooking, switch twice to refresh ingredients and verify the selected preference."
+
+msgid "按顺序优先制作，每批取 MAX。成功后继续做同一道，连续两次未开工才换下一道。"
+msgstr "Cook in queue order using MAX for every batch. Keep making the same dish until two attempts in a row fail to start."
+
+msgid "料理"
+msgstr "Dish"
+
+msgid "选择料理"
+msgstr "Select a dish"
+
+msgid "请先添加料理。"
+msgstr "Add a dish first."
+
+msgid "请为队列第 {number} 项选择料理。"
+msgstr "Select a dish for queue entry {number}."
+
+msgid "未在建筑管理中找到料理铺。"
+msgstr "Kitchen not found in building management."
+
+msgid "无法确认料理铺工位，请检查游戏画面和生产队列。"
+msgstr "Could not verify kitchen slots. Check the game screen and production queue."
+
+msgid "未能排产，跳过「{dish}」。"
+msgstr "Could not start {dish}. Skipping it."
+
+msgid "紫色 · 红茄汁"
+msgstr "Purple · Tomato Juice"
+
+msgid "紫色 · 茄红肉丸"
+msgstr "Purple · Tomato Meatballs"
+
+msgid "紫色 · 浓郁茄汁烩面"
+msgstr "Purple · Rich Tomato Pasta"
+
+msgid "紫色 · 丰获恩典"
+msgstr "Purple · Harvest Blessing"
+
+msgid "紫色 · 南瓜杰克蛋糕"
+msgstr "Purple · Pumpkin Jack Cake"
+
+msgid "紫色 · 珍珠薯泥"
+msgstr "Purple · Pearl Mashed Potatoes"
+
+msgid "金色 · 暖洋洋炖菜"
+msgstr "Gold · Warm Stew"
+
+msgid "金色 · 金麦腿扒千层"
+msgstr "Gold · Golden Wheat Ham Sandwich"

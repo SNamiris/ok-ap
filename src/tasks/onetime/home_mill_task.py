@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import re
-import unicodedata
 from collections.abc import Callable
-from enum import Enum, auto
 
 import cv2
 import numpy as np
@@ -15,9 +12,14 @@ from src.core.base_game_task import BaseGameTask
 from src.data.feature_list import FeatureList
 from src.data.page import page_home_building
 from src.icons import Icons
-from src.tasks.home_orders.interface import is_detail, item_name, material_choice_info
-from src.tasks.onetime.home_building_task import HomeBuildingTask
+from src.tasks.home_orders.interface import is_detail, material_choice_info
 from src.tasks.onetime.home_daily_task import HomeDailyTask
+from src.tasks.onetime.home_production_task import (
+    HomeProductionTask,
+    Slot,
+    _amounts,
+    _idle_positions,
+)
 
 _RECIPE_GRID = (0.24, 0.14, 0.63, 0.82)
 # 与家园订单共用的生产界面。只读标题行，排除上方类别和下方库存。
@@ -27,13 +29,10 @@ _INGREDIENT_STATUS = (0.645, 0.363, 0.706, 0.388)
 _INGREDIENT_COUNT = (0.633, 0.342, 0.716, 0.432)
 _QUANTITY_MAX = (0.866, 0.770)
 _QUANTITY_MIN = (0.665, 0.770)
-_START_BUTTON = (0.766, 0.839)
 _PICKER_COUNTS = (0.28, 0.422, 0.72, 0.485)
 _PICKER_CONFIRM = (0.729, 0.694)
 _PICKER_CLOSE = (0.822, 0.264)
 _PICKER_BUTTON_BOX = (0.640, 0.665, 0.820, 0.725)
-_QUEUE_BOX = (0.149, 0.500, 0.237, 0.874)
-_QUEUE_CENTERS = (0.553, 0.645, 0.737, 0.829)
 _CARD_DIM_LEVEL = 215
 _CARD_DIM_DELTA = 10
 _QUEUE_RECOVERY_RETRIES = 2
@@ -51,37 +50,8 @@ PRODUCTS = (
 PRODUCT_LABELS = {key: label for label, key in PRODUCTS}
 
 
-def normalize(text) -> str:
-    """OCR 文本归一化：全角转半角、去掉空白、忽略大小写。"""
-    return "".join(unicodedata.normalize("NFKC", text or "").split()).casefold()
-
-
-class Slot(Enum):
-    IDLE = auto()
-    BUSY = auto()
-    READY = auto()
-
-
 class MillQueueUnconfirmedError(RuntimeError):
     """The last mill action could not be verified against the production queue."""
-
-
-def _idle_positions(queue: tuple[Slot, ...]) -> set[int]:
-    return {index for index, state in enumerate(queue) if state is Slot.IDLE}
-
-
-def _amounts(text: str) -> tuple[float, int] | None:
-    """Parse a progress or material fraction."""
-    text = normalize(text).replace("⁄", "/").replace("∕", "/")
-    match = re.fullmatch(r"(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?([km万萬]?)/(\d{1,3}(?:,\d{3})+|\d+)", text)
-    if not match:
-        return None
-    whole, decimal, unit, required = match.groups()
-    total = int(required.replace(",", ""))
-    if not total or (decimal and not unit):
-        return None
-    scale = {"": 1, "k": 1000, "m": 1000000, "万": 10000, "萬": 10000}[unit]
-    return float(whole.replace(",", "") + (decimal or "")) * scale, total
 
 
 def _material_stock_rank(text: str, unit_cost: int | None) -> int | None:
@@ -101,30 +71,6 @@ def _material_stock_rank(text: str, unit_cost: int | None) -> int | None:
 def _stock_label_near(word: Box, x: int, y: int, width: int, height: int) -> bool:
     word_x, word_y = word.center()
     return abs(word_x - x) <= 0.031 * width and abs(word_y - y) <= 0.025 * height
-
-
-def _join_words(words: list[Box]) -> list[Box]:
-    """按从左到右的顺序合并同一行相邻碎片，保留跨列卡片和上下两行的独立位置。"""
-    lines: list[Box] = []
-    for word in sorted(words, key=lambda b: b.x):
-        if not word.name:
-            continue
-        for i, line in enumerate(lines):
-            height = max(line.height, word.height)
-            gap = word.x - (line.x + line.width)
-            if not -height * 0.3 <= gap <= height or abs(line.center()[1] - word.center()[1]) > height * 0.45:
-                continue
-            lines[i] = Box(
-                line.x,
-                min(line.y, word.y),
-                to_x=word.x + word.width,
-                to_y=max(line.y + line.height, word.y + word.height),
-                name=f"{line.name}{word.name}",
-            )
-            break
-        else:
-            lines.append(word)
-    return lines
 
 
 def _material_choices(frame: np.ndarray) -> list[tuple[int, int]]:
@@ -153,7 +99,7 @@ def _material_insufficient(frame: np.ndarray) -> bool:
     return bool(((red > 140) & (red - green > 55) & (red - blue > 45)).mean() >= 0.005)
 
 
-class HomeMillTask(HomeBuildingTask):
+class HomeMillTask(HomeProductionTask):
     """磨坊生产：先收菜，再按配置的优先级把配方排进磨坊队列。"""
 
     MAX_BUILDINGS = 1
@@ -232,37 +178,6 @@ class HomeMillTask(HomeBuildingTask):
         return (
             self.find_button(self.box_of_screen(*_PICKER_BUTTON_BOX), frame=frame, name="mill_material_use") is not None
         )
-
-    def _words(self, frame, box, *, enlarge=False):
-        if frame is None:
-            return []
-        if not enlarge:
-            return _join_words(self.ocr(*box, frame=frame, threshold=0.35))
-        # ok-script 的 target_height 只做缩小。小字漏检时放大局部，再映射回原帧。
-        h, w = frame.shape[:2]
-        left, top, right, bottom = (round(v * size) for v, size in zip(box, (w, h, w, h), strict=True))
-        crop = cv2.resize(frame[top:bottom, left:right], None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
-        return [
-            Box(left + word.x / 2, top + word.y / 2, word.width / 2, word.height / 2, name=word.name)
-            for word in _join_words(self.ocr(frame=crop, threshold=0.35))
-        ]
-
-    def _matches(self, key, text, *, suffix=False):
-        # 游戏和脚本可以使用不同语言。保留原文供日文匹配，同时兼容简繁混识。
-        module = self.lang.home_order if key == "queue_idle" else self.lang.home_mill
-        matchers = self.fix_match_regex(module.matchers_for_all_locales(key))
-        for value in {normalize(text), normalize(item_name(text))}:
-            for matcher in matchers:
-                if isinstance(matcher, str):
-                    expected = normalize(matcher)
-                    if value == expected or (suffix and value.endswith(expected)):
-                        return True
-                elif suffix:
-                    if any(m.end() == len(value) for m in matcher.finditer(value)):
-                        return True
-                elif matcher.fullmatch(value):
-                    return True
-        return False
 
     def _tap(self, *args):
         # ok-script 相对坐标点击不返回值，显式 False 表示没有发送。
@@ -359,79 +274,13 @@ class HomeMillTask(HomeBuildingTask):
                 return
             self.sleep(3)
 
-    def _queue(self, frame, *, enlarge=False) -> tuple[Slot, ...] | None:
-        """按固定槽位合并进度和状态。任一格缺失或矛盾时整帧待复核。"""
-        if frame is None:
-            return None
-        rows: list[set[Slot]] = [set() for _ in _QUEUE_CENTERS]
-        for word in self._words(frame, _QUEUE_BOX, enlarge=enlarge):
-            y = word.center()[1] / frame.shape[0]
-            index = min(range(len(rows)), key=lambda i: abs(y - _QUEUE_CENTERS[i]))
-            if abs(y - _QUEUE_CENTERS[index]) > 0.043:
-                continue
-            states = rows[index]
-            if amounts := _amounts(word.name):
-                done, total = amounts
-                if done <= total and done.is_integer():
-                    states.add(Slot.READY if done == total else Slot.BUSY)
-            elif self._matches("queue_idle", word.name):
-                states.add(Slot.IDLE)
-            elif self._matches("crafted", word.name) or self._matches("ready", word.name):
-                states.add(Slot.READY)
-            elif self._matches("working", word.name):
-                states.add(Slot.BUSY)
-        if any(len(states) != 1 for states in rows):
-            return None
-        return tuple(next(iter(states)) for states in rows)
-
-    def _wait_queue(self, accept_idle=None, *, recipe=None):
-        enlarge = False
-        for frame in self.loop(5, raise_if_time_out=False):
-            if self._in_mill(frame) and (
-                recipe is None or (not self._in_picker(frame) and self._detail_matches(frame, recipe))
-            ):
-                queue = self._queue(frame, enlarge=enlarge)
-                if queue is not None and (accept_idle is None or accept_idle(queue.count(Slot.IDLE))):
-                    return queue
-                enlarge = queue is None and not enlarge
-            self.sleep(0.15)
-        raise self._queue_error()
+    def _queue_visible(self, frame, recipe):
+        return self._in_mill(frame) and (
+            recipe is None or (not self._in_picker(frame) and self._detail_matches(frame, recipe))
+        )
 
     def _queue_error(self) -> MillQueueUnconfirmedError:
         return MillQueueUnconfirmedError(self.tr("磨坊操作未确认，请检查游戏画面和生产队列。"))
-
-    def _start_production(self, key, before: set[int]) -> int | None:
-        self._tap(*_START_BUTTON)
-        unchanged = 0
-        enlarge = False
-        for frame in self.loop(5, raise_if_time_out=False):
-            queue = None
-            if self._in_mill(frame) and not self._in_picker(frame) and self._detail_matches(frame, key):
-                queue = self._queue(frame, enlarge=enlarge)
-                enlarge = enlarge or queue is None
-            if queue is None:
-                unchanged = 0
-            else:
-                idle = _idle_positions(queue)
-                if idle < before:
-                    return len(idle)
-                if idle != before:
-                    raise self._queue_error()
-                unchanged += 1
-            self.sleep(0.15)
-        # 等完整反馈窗口结束，只有末段连续确认空位没变才换料重试。
-        if unchanged >= 2:
-            return None
-        raise self._queue_error()
-
-    def _collect(self):
-        queue = self._wait_queue()
-        # 一次点击可能领取多份，余下队列会上移。确认空位增加后再按新画面操作。
-        while Slot.READY in queue:
-            free = queue.count(Slot.IDLE)
-            self._tap(0.132, _QUEUE_CENTERS[queue.index(Slot.READY)])
-            queue = self._wait_queue(lambda count, free=free: count > free)
-        return queue
 
     def _produce(self, keys, free):
         """每轮从上次成功排产的下一项继续。满队列等待期间不推进起点。"""
@@ -463,7 +312,7 @@ class HomeMillTask(HomeBuildingTask):
         if not self._select_recipe(card, key):
             raise self._recipe_error(key)
         if use_max is None:
-            use_max = self.config.get("生产数量取最大", True)
+            use_max = bool(self.config.get("生产数量取最大", True))
         self._set_recipe_amount(use_max)
         before = _idle_positions(self._wait_queue(lambda count: count == free, recipe=key))
         if (remaining := self._start_production(key, before)) is not None:
@@ -555,7 +404,7 @@ class HomeMillTask(HomeBuildingTask):
     def _open_material_picker(self, key) -> tuple[np.ndarray | None, list[tuple[int, int]]]:
         self._tap(*_INGREDIENT)
         for frame in self.loop(2, raise_if_time_out=False):
-            if self._in_picker(frame):
+            if frame is not None and self._in_picker(frame):
                 choices = _material_choices(frame)
                 if any(self._slot_selected(frame, x, y) for x, y in choices):
                     return frame, choices
