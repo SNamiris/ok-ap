@@ -29,6 +29,10 @@ class CloudRouteRecovery(NativeRunRouteTask):
     _watch_stream = False
     _next_stream_check = 0.0
 
+    def _window_open(self):
+        # The stream's own pass/reconnect loop owns recovery, not a Windows HWND.
+        return False
+
     def reconnect_cloud_stream(self, task):
         return recover_stream(task, allow_start=self._repeat_queue)
 
@@ -144,6 +148,7 @@ class CloudRouteRecovery(NativeRunRouteTask):
     def _create_scheduler(self, route, factory):
         scheduler = super()._create_scheduler(route, factory)
         if isinstance(scheduler, ShinyScheduler) and route is not None:
+            scheduler.combat.plan_interrupts = (*scheduler.combat.plan_interrupts, CloudStreamInterrupted)
             ShinyProgress(self, scheduler).attach()
         return scheduler
 

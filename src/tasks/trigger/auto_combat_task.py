@@ -6,7 +6,8 @@ import threading
 
 import win32con
 import win32gui
-from ok import Handler, Logger, TriggerTask
+from ok import Handler, Logger, TaskDisabledException, TriggerTask
+from ok.task.exceptions import FinishedException
 from pynput import keyboard
 
 from src.combat import Combat
@@ -165,6 +166,8 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
         # 战斗中按下的 E/R 由此轮询消费，直接刷新当前这场战斗的强制窗口。
         self.combat.poll_force_request = self._consume_skill_key
         self.trigger_interval = 1
+        self._retry_at = 0.0
+        self._error_delay = 1.0
         self._lifecycle_lock = threading.Lock()
         self._listener: _SkillKeyListener | None = None
         self._destroyed = False
@@ -305,9 +308,24 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
         return self.combat.send_flash_signal(signal)
 
     def run(self):
-        self._sync_listener()
-        self._consume_skill_key()
-        self.combat.combat_once(raise_if_not_found=False)
+        if self.active_time() < self._retry_at:
+            return
+        try:
+            self._sync_listener()
+            self._consume_skill_key()
+            self.combat.combat_once(raise_if_not_found=False)
+        except (TaskDisabledException, FinishedException):
+            raise
+        except Exception:
+            if self.hwnd is None or not self.hwnd.exists:
+                raise
+            # TriggerTask 交回执行器，不能在这里睡眠占住其他任务。
+            self.combat.reset_combat_state("auto combat recovery")
+            self._retry_at = self.active_time() + self._error_delay
+            logger.exception(f"Auto combat will retry in {self._error_delay:g}s")
+            self._error_delay = min(30.0, self._error_delay * 2)
+        else:
+            self._error_delay = 1.0
 
     def on_create(self):
         super().on_create()
@@ -315,6 +333,8 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
         self._sync_listener()
 
     def enable(self):
+        self._retry_at = 0.0
+        self._error_delay = 1.0
         super().enable()
         self._sync_listener()
 

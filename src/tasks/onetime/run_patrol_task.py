@@ -1,15 +1,20 @@
 """Framework entry point and editor capture."""
 
+from collections import deque
+from functools import partial
+
 from src.core.config_migration import single_route_to_queue
 from src.core.game_window import capture_manual_frame
 from src.core.local_meta import local_package
 from src.image.map_location import locate_player
 from src.patrol import Patrol, PatrolPoint, PatrolScheduler
+from src.patrol.scheduler import PatrolCheckpoint
 from src.patrol.store import patrol_store
+from src.route.recovery import RouteRecoveryMixin
 from src.route.task import BaseRouteTask
 
 
-class RunPatrolTask(BaseRouteTask):
+class RunPatrolTask(RouteRecoveryMixin, BaseRouteTask):
     config_key_migrations = {"巡游路线": "巡游队列"}
     config_value_migrations = {"巡游队列": single_route_to_queue}
     route_config_key = "巡游队列"
@@ -22,6 +27,7 @@ class RunPatrolTask(BaseRouteTask):
         self.default_config = {self.route_config_key: []}
         self.config_type = {self.route_config_key: {"type": "patrol_queue", "options_provider": self.choices}}
         self.progress = None
+        self._checkpoint = None
         self._capturing = False
 
     def choices(self):
@@ -65,20 +71,42 @@ class RunPatrolTask(BaseRouteTask):
         for position, key in enumerate(queue, 1):
             if not isinstance(key, str) or not key:
                 raise ValueError(self.tr("请为队列第 {number} 项选择巡游。").format(number=position))
-        for position, key in enumerate(queue, 1):
-            self.executor.check_enabled()
-            if self.paused:
-                self.executor.sleep(0.1)
-            try:
-                plan = patrol_store.load(key)
-            except (OSError, ValueError) as exc:
-                raise ValueError(
-                    self.tr("无法加载队列第 {number} 项「{route}」。{error}").format(
-                        number=position, route=key, error=exc
-                    )
-                ) from exc
-            self.info_set(self.tr("巡游"), f"{position}/{len(queue)} · {plan.name}")
+
+        # A patrol queue runs once. Only unfinished entries return to the tail,
+        # and duplicate selections keep independent checkpoints.
+        pending = deque((position, key, PatrolCheckpoint()) for position, key in enumerate(queue, 1))
+        try:
+            while pending:
+                position, key, self._checkpoint = pending.popleft()
+                self.progress = None
+                completed = self._run_with_recovery(
+                    partial(self._run_entry, key, position, len(queue)),
+                    can_defer=bool(pending),
+                    restore_hud=True,
+                )
+                if not completed:
+                    pending.append((position, key, self._checkpoint))
+                    self.ensure_main(time_out=30)
+        finally:
+            self._checkpoint = None
+
+    def _run_entry(self, key, position, total):
+        self.executor.check_enabled()
+        if self.paused:
+            self.executor.sleep(0.1)
+        try:
+            plan = patrol_store.load(key)
+        except (OSError, ValueError) as exc:
+            raise ValueError(
+                self.tr("无法加载队列第 {number} 项「{route}」。{error}").format(number=position, route=key, error=exc)
+            ) from exc
+        self.info_set(self.tr("巡游"), f"{position}/{total} · {plan.name}")
+        self.running_route_key = key
+        try:
             self.run_patrol(plan.directory)
+        finally:
+            self.running_route_key = None
+        return True
 
     def run_patrol(self, folder):
         self.progress = None
@@ -90,5 +118,7 @@ class RunPatrolTask(BaseRouteTask):
             scheduler = factory(self, plan)
             if not isinstance(scheduler, PatrolScheduler) or scheduler.task is not self or scheduler.plan is not plan:
                 raise TypeError("Expected a PatrolScheduler bound to this task and plan")
+            if isinstance(self._checkpoint, PatrolCheckpoint):
+                scheduler.checkpoint = self._checkpoint
             with self._watch_frames(None, None):
                 scheduler.execute()

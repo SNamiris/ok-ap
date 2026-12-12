@@ -1,10 +1,10 @@
 """Flight primitives and extension hooks shared by local and workshop patrols."""
 
 import math
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 
-from ok import TaskDisabledException
+from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.core.base_mixin.map_mixin import MapLocalizationError
 from src.data.game_map import map_catalog
@@ -14,6 +14,16 @@ from src.image.route_navigation import MinimapLocator, minimap_heading
 from src.patrol.progress import Discoveries, Progress, marker_position, save_report
 from src.route.navigation import DIRECTIONS, FlightControl, RouteKeys, RouteNavigationError
 from src.route.store import RoutePose
+
+
+@dataclass
+class PatrolCheckpoint:
+    """Data for one queue slot. Never retain a scheduler, loaded package or locator."""
+
+    progress: Progress | None = None
+    tracks: tuple[tuple[int, list[tuple[float, float]]], ...] = ()
+    started: datetime | None = None
+    elapsed: float = 0.0
 
 
 class _TrackingLocator(MinimapLocator):
@@ -60,12 +70,28 @@ class PatrolScheduler:
         self._speed_sample = None
         self._last_publish = -math.inf
         self._started = None
+        self.checkpoint = PatrolCheckpoint()
+        self._replaying = frozenset()
 
     def _current_subroute(self):
         return self.plan.subroutes[self.subroute if self.subroute is not None else 0]
 
     def _seconds(self):
         return self.task.active_time() - self._started
+
+    def _resume(self) -> bool:
+        previous = self.checkpoint.progress
+        if previous is None or replace(previous.plan, directory=self.plan.directory) != self.plan:
+            return False
+        # Only the standard traversal guarantees an ordered prefix of points.
+        if type(self).run is not PatrolScheduler.run:
+            return False
+        self._replaying = previous.completed
+        self.completed.update(previous.completed)
+        self.tracks.extend(self.checkpoint.tracks)
+        self.discoveries.items.extend(previous.discoveries)
+        self.discoveries.last_seen.update(dict.fromkeys(range(len(previous.discoveries)), -math.inf))
+        return True
 
     def lift_seconds(self, height):
         speed = self.ascent_speed if height > 0 else self.descent_speed
@@ -123,10 +149,13 @@ class PatrolScheduler:
         self._map_requests = tuple(request_map(catalog[area_id]) for area_id in self.plan.areas)
         started = datetime.now().astimezone()
         self._started = self.task.active_time()
+        if self._resume() and self.checkpoint.started is not None:
+            self._started -= self.checkpoint.elapsed
+            started = self.checkpoint.started
         self._publish("starting")
         try:
             self.run()
-        except TaskDisabledException as exc:
+        except (TaskDisabledException, FinishedException) as exc:
             self._publish("stopped", str(exc))
             raise
         except Exception as exc:
@@ -136,20 +165,56 @@ class PatrolScheduler:
             self.segment = None
             self._publish("completed")
         finally:
-            result = self.task.progress
+            self._finish_report(started)
+
+    def _finish_report(self, started):
+        result = self.task.progress
+        previous = self.checkpoint.progress
+        if result.state == "failed":
+            self.checkpoint.started = started
+            self.checkpoint.elapsed = self._seconds()
+            # Keep tracks for completed subroutes. Retrying a partial flight starts a new line.
+            self.checkpoint.tracks = tuple(self.tracks[: self.subroute or 0])
+            self.checkpoint.progress = result
+            # Do not fill the disk with identical failed attempts during an outage.
+            if (
+                previous is not None
+                and previous.report is not None
+                and replace(previous.plan, directory=result.plan.directory) == result.plan
+                and previous.completed == result.completed
+                and previous.discoveries == result.discoveries
+            ):
+                self.task.progress = self.checkpoint.progress = replace(result, report=previous.report)
+                return
+
+        try:
+            elapsed = self._seconds()
             try:
-                folder = save_report(result, started, self._seconds(), self.track, tracks=self.tracks)
-                self.task.progress = replace(result, report=folder)
-                self.task.info_set(self.task.tr("巡游报告"), str(folder))
-            except Exception as exc:
-                self.task.progress = replace(result, state="failed", error=f"{result.error} {exc}".strip())
-                if result.state == "completed":
+                folder = save_report(result, started, elapsed, self.track, tracks=self.tracks)
+            except OSError:
+                if result.state != "completed":
                     raise
-                self.task.logger.exception("Cannot save patrol report")
+                # A busy file should only retry the write, never the flight.
+                self.task.logger.warning("Patrol report write failed, retrying in one second")
+                self.task.executor.sleep(1)
+                folder = save_report(result, started, elapsed, self.track, tracks=self.tracks)
+            self.task.progress = replace(result, report=folder)
+            if result.state == "failed":
+                self.checkpoint.progress = self.task.progress
+            self.task.info_set(self.task.tr("巡游报告"), str(folder))
+        except (TaskDisabledException, FinishedException):
+            raise
+        except Exception as exc:
+            # A report failure must neither replay completed actions nor mask a flight error/stop.
+            self.task.progress = replace(self.task.progress, error=f"{result.error} {exc}".strip())
+            self.task.logger.exception("Cannot save patrol report")
 
     def run(self):
         offset = 0
         for sub_index, sub in enumerate(self.plan.subroutes):
+            if all(offset + i in self._replaying for i in range(len(sub.points))):
+                offset += len(sub.points)
+                continue
             self.go_to_start(sub_index)
             for local_index in range(len(sub.points)):
                 self.go_to_point(offset + local_index)
@@ -198,7 +263,8 @@ class PatrolScheduler:
         point = self.plan.points[index]
         self.segment = index
         self._arrived = False
-        self.completed.discard(index)
+        if index not in self._replaying:
+            self.completed.discard(index)
         self._speed_sample = self.task.active_time(), math.dist(self.locator.position, point.xz)
         self._publish()
         self.task.info_set(self.task.tr("途径点"), f"{index + 1}/{len(self.plan.points)}")
@@ -210,7 +276,9 @@ class PatrolScheduler:
         # inside the braking zone. This also lets the default action resume.
         self.locator.locate(self.task.next_frame())
         self._publish()
-        self.on_point(index, point)
+        # Relative height changes still require the approach and lift of earlier points.
+        if index not in self._replaying:
+            self.on_point(index, point)
         self.completed.add(index)
         self.segment = None
         self._publish()

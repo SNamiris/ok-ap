@@ -46,6 +46,14 @@ class RouteNavigationError(RuntimeError):
 class RouteInputReleaseError(RuntimeError):
     """The route stopped without confirming that all movement keys were released."""
 
+    def __init__(self, message, *, pending=()):
+        super().__init__(message)
+        self.pending = set(pending)
+
+    def retry_release(self, interaction):
+        _release_keys(interaction, self.pending, self.pending.copy(), raise_on_error=False)
+        return not self.pending
+
 
 class RoutePathBlocked(RouteNavigationError):
     """The minimap is readable, but movement cannot advance along the route."""
@@ -99,7 +107,7 @@ def _finish_releasing_keys(interaction, held):
             return
         if attempt == 0:
             time.sleep(0.15)
-    raise RouteInputReleaseError(f"未能确认路线按键 {', '.join(sorted(held))} 已松开") from error
+    raise RouteInputReleaseError(f"未能确认路线按键 {', '.join(sorted(held))} 已松开", pending=held) from error
 
 
 class RouteKeys:

@@ -1,6 +1,7 @@
 """Framework entry point shared by all route types."""
 
 import math
+from functools import partial
 from time import monotonic
 
 from ok import TaskDisabledException
@@ -11,6 +12,7 @@ from src.image.challenge_failure import revive_button
 from src.image.combat_hud import party_member_downed
 from src.route.base_scheduler import RoutePause
 from src.route.navigation import RouteNavigationError, party_and_minimap_visible
+from src.route.recovery import RouteRecoveryMixin, RouteRetriesExhausted
 from src.route.registry import route_labels
 from src.route.store import MAX_CYCLE_TIME_MS, route_store
 from src.route.task import BaseRouteTask
@@ -24,7 +26,7 @@ class _RouteChallengeFailed(TaskDisabledException):
         self.button = button
 
 
-class RunRouteTask(BaseRouteTask):
+class RunRouteTask(RouteRecoveryMixin, BaseRouteTask):
     config_key_migrations = {"路线": "路线队列"}
     config_value_migrations = {"路线队列": single_route_to_queue}
     route_config_key = "路线队列"
@@ -146,7 +148,7 @@ class RunRouteTask(BaseRouteTask):
                 if button is None:
                     raise
             if attempt:
-                raise RouteNavigationError(self.tr("复苏重跑后再次挑战失败，已停止路线。"))
+                raise RouteRetriesExhausted(self.tr("复苏重跑后再次挑战失败，已停止路线。"))
             self._revive(button, time_out=self._revive_timeout)
             self.logger.info(f"Revive complete; restarting route {route.name} from the start")
 
@@ -176,15 +178,16 @@ class RunRouteTask(BaseRouteTask):
         cycle_ms = self._minimum_cycle_time() if repeat else 0
         for cycle, _ in enumerate(self.loop(time_out=math.inf, yield_frame=False), 1):
             try:
-                cycle_started_at = self._run_cycle(queue, cycle)
+                cycle_started_at = self._run_cycle(queue, cycle, repeat=repeat)
+                if cycle_ms:
+                    deadline = cycle_started_at + cycle_ms / 1000
+                    self._run_with_recovery(partial(self._wait_for_next_cycle, deadline))
             except RoutePause:
                 return
             if not repeat:
                 return
-            if cycle_ms:
-                self._wait_for_next_cycle(cycle_started_at + cycle_ms / 1000)
 
-    def _run_cycle(self, queue, cycle) -> float:
+    def _run_cycle(self, queue, cycle, *, repeat=False) -> float:
         if not queue:
             raise RouteNavigationError(self.tr("请先在路线管理中录制路线，再选择路线。"))
         for position, key in enumerate(queue, 1):
@@ -198,17 +201,22 @@ class RunRouteTask(BaseRouteTask):
             self.executor.check_enabled()
             if self.paused:
                 self.executor.sleep(0.1)
-            try:
-                route = route_store.load(key)
-            except (OSError, ValueError, KeyError) as exc:
-                raise RouteNavigationError(
-                    self.tr("无法加载队列第 {number} 项「{route}」。{error}").format(
-                        number=position, route=key, error=exc
-                    )
-                ) from exc
-            self.info_set(self.tr("轮次"), cycle)
-            self.info_set(self.tr("路线"), f"{position}/{len(queue)} · {route.name}")
             if position == 1:
                 cycle_started_at = monotonic()
-            self.run_route(route)
+            self._run_with_recovery(
+                partial(self._run_entry, key, position, len(queue), cycle),
+                can_defer=repeat and len(queue) > 1,
+                restore_hud=True,
+            )
         return cycle_started_at
+
+    def _run_entry(self, key, position, total, cycle):
+        try:
+            route = route_store.load(key)
+        except (OSError, ValueError, KeyError) as exc:
+            raise RouteNavigationError(
+                self.tr("无法加载队列第 {number} 项「{route}」。{error}").format(number=position, route=key, error=exc)
+            ) from exc
+        self.info_set(self.tr("轮次"), cycle)
+        self.info_set(self.tr("路线"), f"{position}/{total} · {route.name}")
+        self.run_route(route)

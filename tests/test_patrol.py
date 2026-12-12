@@ -7,12 +7,14 @@ from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
 import cv2
 import numpy as np
 from ok import TaskDisabledException, og
+from ok.task.exceptions import FinishedException
 from ok.ui.qt.kit.dialogs import Dialog
 from ok.ui.qt.tasks import config_form
 from ok.util.config import Config
@@ -21,6 +23,7 @@ from PySide6.QtCore import QEvent, QPointF, Qt, QTimer
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication, QLineEdit
 
+from src.core.base_mixin.map_mixin import MapUnavailableError
 from src.core.config_migration import migrate_config_file_keys
 from src.core.game_window import ManualCaptureError
 from src.gui.patrol_tab import PatrolTab
@@ -29,7 +32,9 @@ from src.image.route_navigation import MinimapLocator
 from src.patches import cascade_dropdown_patch
 from src.patrol import PatrolPoint, PatrolScheduler, PatrolStore, PatrolSubroute
 from src.patrol.progress import Discoveries, Progress, marker_position
-from src.route.navigation import RouteNavigationMixin
+from src.route.base_scheduler import RoutePause
+from src.route.navigation import RouteNavigationError, RouteNavigationMixin, RoutePathBlocked
+from src.route.task import BaseRouteTask
 from src.tasks.onetime.run_patrol_task import RunPatrolTask
 from src.workshop import installer, package
 
@@ -176,6 +181,97 @@ class PatrolTest(unittest.TestCase):
             with self.assertRaises(TaskDisabledException):
                 task.run()
             run.assert_called_once_with(self.plan.directory)
+
+    def recovery_task(self, *plans):
+        executor = Mock()
+        executor.exit_event = Event()
+        executor.device_manager.hwnd_window.exists = True
+        task = RunPatrolTask(executor, SimpleNamespace(tr=str))
+        task._can_drive = Mock(return_value=True)
+        task.config = {task.route_config_key: [plan.directory.name for plan in plans]}
+        task.logger = Mock()
+        self.hud = self.enterContext(patch.object(BaseRouteTask, "ensure_main"))
+        return task
+
+    def test_single_patrol_retries_failed_startup_loading_and_navigation_until_success(self):
+        task = self.recovery_task(self.plan)
+        self.hud.side_effect = [TimeoutError("login"), None, None, None, None, None, None, None, None]
+        task.ensure_main()
+        task.single_route_key = self.plan.directory.name
+        task.run_patrol = Mock(
+            side_effect=[
+                MapUnavailableError("map"),
+                RoutePathBlocked("stuck"),
+                RouteNavigationError("no fix"),
+                RuntimeError("callback"),
+                TimeoutError("capture"),
+                OSError("device"),
+                None,
+            ]
+        )
+        with patch(
+            "src.tasks.onetime.run_patrol_task.patrol_store.load", side_effect=[OSError("load")] + [self.plan] * 7
+        ):
+            task.run()
+        self.assertEqual(
+            task.executor.sleep.call_args_list,
+            [call(1), call(1), call(2), call(4), call(8), call(16), call(30), call(30)],
+        )
+        self.assertEqual(task.run_patrol.call_count, 7)
+        self.assertEqual(self.hud.call_count, 9)
+        self.assertIsNone(task.running_route_key)
+        self.assertIsNone(task.single_route_key)
+        self.assertIsNone(task._checkpoint)
+
+    def test_deferred_patrol_rejoins_tail_without_repeating_success_or_merging_duplicates(self):
+        other = self.store.create("Next", 200000, 2000001)
+        task = self.recovery_task(self.plan, other, self.plan)
+        attempts = []
+
+        def run(folder):
+            attempts.append((folder, task._checkpoint))
+            if len(attempts) <= 3:
+                raise RoutePathBlocked("gap")
+            self.assertLessEqual(len(attempts), 6)
+
+        task.run_patrol = run
+        task.run()
+        self.assertEqual(
+            [p for p, _ in attempts],
+            [self.plan.directory] * 3 + [other.directory, self.plan.directory, self.plan.directory],
+        )
+        self.assertIs(attempts[0][1], attempts[-1][1])
+        self.assertIsNot(attempts[4][1], attempts[-1][1])
+        self.assertEqual(task.info["巡游"], "1/3 · Test")
+
+    def test_patrol_respects_stop_handoff_and_window_close(self):
+        for stop in (TaskDisabledException(), FinishedException(), RoutePause("marker", None)):
+            with self.subTest(stop=type(stop)):
+                task = self.recovery_task(self.plan, self.plan)
+                task.run_patrol = Mock(side_effect=stop)
+                with self.assertRaises(type(stop)):
+                    task.run()
+                task.run_patrol.assert_called_once()
+                task.executor.sleep.assert_not_called()
+        task = self.recovery_task(self.plan)
+        task.executor.sleep.side_effect = lambda _: setattr(task.hwnd, "exists", False)
+        task.run_patrol = Mock(side_effect=TimeoutError("focus"))
+        with self.assertRaises(TaskDisabledException):
+            task.run()
+        task.run_patrol.assert_called_once()
+        self.assertIsNone(task.running_route_key)
+
+    def test_patrol_waits_for_focus_and_stop_during_backoff_never_starts_another_entry(self):
+        task = self.recovery_task(self.plan, self.plan)
+        task._can_drive.side_effect = [False, True]
+        task.executor.sleep.side_effect = [None, TaskDisabledException()]
+        task.run_patrol = Mock(side_effect=RouteNavigationError("focus"))
+        with self.assertRaises(TaskDisabledException):
+            task.run()
+        task._can_drive.assert_called_once()
+        task.run_patrol.assert_called_once()
+        self.hud.assert_not_called()
+        self.assertIsNone(task._checkpoint)
 
     def test_manual_capture_uses_fresh_frames_and_matches_the_selected_map(self):
         frame = np.zeros((1080, 1920, 3), np.uint8)
@@ -396,6 +492,115 @@ class PatrolTest(unittest.TestCase):
             self.assertEqual(image.size, (1920, 1080))
             self.assertIn((255, 224, 77), {color for _, color in image.getcolors(1 << 20) or []})
 
+    def test_retry_restores_height_without_repeating_completed_actions_or_maps(self):
+        other = self.store.create("Other", 100000, 1000003)
+        x, z = other.origin
+        self.store.update(other, points=(PatrolPoint(x + 18, z, 2), PatrolPoint(x + 40, z, 5)))
+        plan = self.store.merge("Both", [self.plan.directory.name, other.directory.name])
+        task = self.recovery_task(plan)
+        task.teleport_to = Mock(
+            side_effect=[
+                SimpleNamespace(area_id=200000, x=self.x, z=self.z),
+                SimpleNamespace(area_id=100000, x=x, z=z),
+                SimpleNamespace(area_id=100000, x=x, z=z),
+            ]
+        )
+        task._set_mounted = Mock(return_value=True)
+        task._ensure_airborne = Mock()
+        task._resting_position = Mock()
+        task.next_frame = Mock()
+        visits = []
+        lifts = []
+        calls = []
+
+        def approach(scheduler, point):
+            calls.append(scheduler.segment)
+            if scheduler.segment == 0:
+                scheduler.mark(self.plan.origin)
+            if scheduler.segment == 3 and len(calls) == 4:
+                raise RoutePathBlocked("cliff")
+
+        def lift(scheduler, height):
+            lifts.append(height)
+
+        task.executor.sleep.side_effect = [None, TaskDisabledException("unexpected retry")]
+        with (
+            patch.object(PatrolScheduler, "approach", approach),
+            patch.object(PatrolScheduler, "on_point", lambda _, i, p: visits.append(i)),
+            patch.object(PatrolScheduler, "change_height", lift),
+            patch("src.patrol.scheduler._TrackingLocator", return_value=Mock(position=(x, z))),
+        ):
+            task.run()
+        self.assertEqual(
+            task.teleport_to.call_args_list, [call(200000, 2000001), call(100000, 1000003), call(100000, 1000003)]
+        )
+        self.assertEqual(visits, [0, 1, 2, 3])
+        self.assertEqual(calls, [0, 1, 2, 3, 2, 3])
+        self.assertEqual(lifts, [12, 6, -3, 12, 2, 12, 2, 5])
+        self.assertEqual(task.progress.state, "completed")
+        doc = json.loads((task.progress.report / "report.json").read_bytes())
+        self.assertEqual(doc["completed_segments"], [1, 2, 3, 4])
+        self.assertEqual([track["area"] for track in doc["tracks"]], [200000, 100000])
+        self.assertEqual(len(doc["discoveries"]), 1)
+
+    def test_failed_flight_releases_keys_before_recovery_and_avoids_duplicate_reports(self):
+        scheduler = self.flight()
+        task = scheduler.task
+
+        def fail(locator, poses, keys, *args, **kwargs):
+            keys.set("w")
+            raise RoutePathBlocked("cliff")
+
+        task._follow_line.side_effect = fail
+        with patch("src.patrol.scheduler.save_report", return_value=Path("partial")) as save:
+            for _ in range(3):
+                with self.assertRaises(RoutePathBlocked):
+                    scheduler.execute()
+                self.assertFalse(self.held)
+                self.assertEqual(task.progress.report, Path("partial"))
+                checkpoint = scheduler.checkpoint
+                scheduler = PatrolScheduler(task, self.plan)
+                scheduler.detect = lambda frame: [(self.plan.points[0].xz, "minimap")]
+                scheduler.checkpoint = checkpoint
+            save.assert_called_once()
+
+    def test_report_error_never_replays_a_success_or_masks_the_original_stop(self):
+        for original in (None, RoutePathBlocked("obstacle"), TaskDisabledException("cancel"), FinishedException()):
+            with self.subTest(original=type(original)):
+                scheduler = self.flight()
+                scheduler.run = Mock(side_effect=original)
+                with patch("src.patrol.scheduler.save_report", side_effect=OSError("full")):
+                    if original is None:
+                        scheduler.execute()
+                        self.assertEqual(scheduler.task.progress.state, "completed")
+                    else:
+                        with self.assertRaises(type(original)) as raised:
+                            scheduler.execute()
+                        self.assertIs(raised.exception, original)
+                scheduler.run.assert_called_once()
+                self.assertIn("full", scheduler.task.progress.error)
+
+    def test_temporary_write_error_retries_only_report(self):
+        scheduler = self.flight()
+        scheduler.run = Mock()
+        with patch("src.patrol.scheduler.save_report", side_effect=[PermissionError("busy"), Path("saved")]) as save:
+            scheduler.execute()
+        self.assertEqual(save.call_count, 2)
+        scheduler.run.assert_called_once()
+        self.assertEqual(scheduler.task.progress.report, Path("saved"))
+        self.assertEqual(scheduler.task.progress.state, "completed")
+
+    def test_changed_plan_does_not_reuse_old_progress(self):
+        scheduler = self.flight()
+        prior = replace(self.plan, points=self.plan.points[::-1])
+        scheduler.checkpoint.progress = Progress(prior, "failed", 1, frozenset({0}), None, (), None)
+        scheduler.on_point = Mock()
+        with patch("src.patrol.scheduler.save_report", return_value=Path("saved")):
+            scheduler.execute()
+        self.assertEqual(
+            scheduler.on_point.call_args_list, [call(0, self.plan.points[0]), call(1, self.plan.points[1])]
+        )
+
     def test_cancellation_releases_keys_and_preserves_partial_report(self):
         scheduler = self.flight()
         task = scheduler.task
@@ -582,3 +787,12 @@ class PatrolTest(unittest.TestCase):
         self.assertEqual(tab.areas.currentData(), 200000)
         self.assertIn("子路线 2/2", tab.status.text())
         self.assertFalse(tab.canvas.grab().isNull())
+        task.progress = replace(progress, state="failed", error="lost fix", remaining=None)
+        tab._sync()
+        self.assertIn("↻", tab.status.text())
+        self.assertIn("lost fix", tab.status.text())
+        task.enabled = False
+        tab.executor.current_task = None
+        with patch("src.gui.patrol_tab.start_pending", return_value=False):
+            tab._sync()
+        self.assertNotIn("↻", tab.status.text())

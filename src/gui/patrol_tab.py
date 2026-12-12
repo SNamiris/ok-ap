@@ -840,7 +840,10 @@ class PatrolTab(CustomTab):
                 "stopped": self.tr("已停止"),
                 "failed": self.tr("失败"),
             }
-            parts = [states[progress.state], f"{len(progress.completed)}/{len(self.plan.points)}"]
+            status = states[progress.state]
+            if progress.state == "failed" and self._busy():
+                status = "↻ " + self.tr("巡游中")
+            parts = [status, f"{len(progress.completed)}/{len(self.plan.points)}"]
             if len(self.plan.subroutes) > 1 and target_sub is not None:
                 parts.append(
                     self.tr("子路线 {current}/{total}").format(current=target_sub + 1, total=len(self.plan.subroutes))

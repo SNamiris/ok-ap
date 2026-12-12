@@ -1,16 +1,18 @@
 """Shiny hunting actions and continuous marker checks for recorded routes."""
 
 from src.combat import Combat, CombatTeamError
-from src.core.base_mixin.map_mixin import MapLockedError, WaypointLockedError
+from src.core.base_mixin.map_mixin import MapLockedError, MapUnavailableError, WaypointLockedError
 from src.image.combat_hud import BOSS_BAR_WIDTH, battle_visible, boss_health_width
 from src.image.kibo_hunt import confirmed_markers, has_kibo_target_lock
 from src.image.route_navigation import minimap_heading
 from src.route.base_scheduler import RoutePause
 from src.route.default_scheduler import DefaultScheduler, PointResult
-from src.route.navigation import RouteNavigationError, party_and_minimap_visible
+from src.route.navigation import RouteInputReleaseError, RouteNavigationError, party_and_minimap_visible
+from src.route.recovery import RouteRetriesExhausted
 
 
 class ShinyRouteCombat(Combat):
+    plan_interrupts = (*Combat.plan_interrupts, RouteInputReleaseError, RouteNavigationError, MapUnavailableError)
     REPOSITION_REASON = "route target still locked after 45 seconds without boss damage"
     _tracked_fight = None
 
@@ -57,8 +59,13 @@ class ShinyScheduler(DefaultScheduler):
         super().__init__(task, route)
         self.combat = ShinyRouteCombat(task)
         self._start_attempts = 0
+        self._subroute = None
+        self._leg_failures = 0
 
     def go_to_start(self, subroute: int = 0):
+        if self._subroute != subroute:
+            self._subroute = subroute
+            self._leg_failures = 0
         self._start_attempts += 1
         super().go_to_start(subroute)
         self._start_attempts = 0
@@ -72,9 +79,11 @@ class ShinyScheduler(DefaultScheduler):
     def _retry_route(self, exc, moving_segment, retried):
         if isinstance(exc, (MapLockedError, WaypointLockedError, CombatTeamError)) or not self.task._can_drive():
             return False
-        if self._start_attempts >= self.max_start_attempts:
-            self.task.logger.error(f"Route start failed {self._start_attempts} times in a row, stopping retries: {exc}")
-            return False
+        if not self._start_attempts:
+            # 重传成功不能抹掉同一子路线反复受阻或到点动作失败的次数。
+            self._leg_failures += 1
+        if max(self._start_attempts, self._leg_failures) >= self.max_start_attempts:
+            raise RouteRetriesExhausted(f"Shiny route recovery exhausted: {exc}") from exc
         self.combat.reset_combat_state("restarting shiny route")
         # A failed capture can also break task.sleep(), which inspects frames.
         self.task.executor.sleep(0.2)

@@ -7,6 +7,8 @@ from contextlib import ExitStack, nullcontext
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
+from ok import TaskDisabledException
+
 from src.combat import BaseChar, Combat, CombatPolicy, CombatScene, TeamManager
 from src.combat.flash_defense import (
     FLASH_DEFENSE,
@@ -71,6 +73,27 @@ class TestCombatInterruptActionAndAutoCombatFlash(unittest.TestCase):
         task.send_key = Mock(return_value=True)
         task.click = Mock(return_value=True)
         return task
+
+    def test_trigger_retries_without_blocking_other_tasks_and_respects_stop(self):
+        task = self._make_task()
+        task.executor.device_manager = SimpleNamespace(hwnd_window=SimpleNamespace(exists=True))
+        task._sync_listener = Mock()
+        task.combat.combat_once = Mock(
+            side_effect=[RuntimeError("capture"), RuntimeError("second"), True, TaskDisabledException()]
+        )
+        task.run()
+        task.run()
+        self.assertEqual(task.combat.combat_once.call_count, 1)
+        task.now += 1
+        task.run()
+        task.now += 1
+        task.run()
+        self.assertEqual(task.combat.combat_once.call_count, 2)
+        task.now += 1
+        task.run()
+        self.assertEqual(task.combat.combat_once.call_count, 3)
+        with self.assertRaises(TaskDisabledException):
+            task.run()
 
     def test_auto_combat_locks_once_before_scheduler_when_entry_is_unlocked(self):
         for entered, already_locked in ((False, False), (True, True), (True, False)):

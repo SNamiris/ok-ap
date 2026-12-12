@@ -66,6 +66,7 @@ from src.route.navigation import (
     RouteSteering,
     _flight_hovers,
 )
+from src.route.recovery import RouteRetriesExhausted
 from src.route.registry import route_labels
 from src.route.shiny_scheduler import ShinyRouteCombat, ShinyScheduler
 from src.route.store import RoutePoint, RoutePose, RouteStore
@@ -426,6 +427,96 @@ META = {"name": "观察", "scheduler": lambda task, route: Observer(task, route)
         walk.replay_segment.assert_called_once_with(route, 0, self.segment)
         self.assertIsNone(walk.scheduler)
         self.assertIsNone(walk.running_route_key)
+
+    def _recovery_task(self):
+        executor = Mock()
+        executor.exit_event = Event()
+        executor.device_manager.hwnd_window.exists = True
+        task = RunRouteTask(executor, SimpleNamespace(tr=str))
+        task._can_drive = Mock(return_value=True)
+        task.config = {task.route_config_key: [self.route.directory.name], task.repeat_config_key: True}
+        return task
+
+    def test_route_recovers_at_failed_entry_and_then_returns_to_deferred_route(self):
+        task = self._recovery_task()
+        first = self.route.directory.name
+        second = self.store.create("next", self.area, self.waypoint, self.start, type_id="walk").directory.name
+        task.config[task.route_config_key] = [first, second]
+        task.run_route = Mock(
+            side_effect=[
+                None,
+                RuntimeError("a"),
+                TimeoutError("b"),
+                CombatTeamError("c"),
+                None,
+                RoutePause("found", None),
+            ]
+        )
+        with (
+            patch("src.tasks.onetime.run_route_task.route_store", self.store),
+            patch.object(BaseRouteTask, "ensure_main") as hud,
+        ):
+            task.run()
+        self.assertEqual(
+            [c.args[0].directory.name for c in task.run_route.call_args_list],
+            [first, second, second, second, first, second],
+        )
+        self.assertEqual(hud.call_count, 2)
+        self.assertEqual(task.executor.sleep.call_args_list, [call(1), call(2), call(4)])
+
+    def test_route_retries_on_open_window_but_not_after_close_or_stop(self):
+        for stop in (TaskDisabledException(), FinishedException(), RoutePause("shiny", None)):
+            with self.subTest(stop=type(stop)):
+                task = self._recovery_task()
+                failures = [RuntimeError(str(n)) for n in range(8)]
+                action = Mock(side_effect=[*failures, stop])
+                with self.assertRaises(type(stop)):
+                    task._run_with_recovery(action)
+                self.assertEqual(action.call_count, 9)
+                self.assertEqual([c.args[0] for c in task.executor.sleep.call_args_list], [1, 2, 4, 8, 16, 30, 30, 30])
+        task = self._recovery_task()
+        task.executor.sleep.side_effect = lambda _: setattr(task.hwnd, "exists", False)
+        action = Mock(side_effect=RuntimeError("bad frame"))
+        with self.assertRaises(TaskDisabledException):
+            task._run_with_recovery(action)
+        action.assert_called_once()
+
+    def test_startup_and_cleanup_recover_before_next_input(self):
+        task = self._recovery_task()
+        task._can_drive.side_effect = [False, True, True]
+        with patch.object(BaseRouteTask, "ensure_main", side_effect=[TimeoutError("login"), None]) as hud:
+            task.ensure_main()
+        self.assertEqual(hud.call_count, 2)
+        task.executor.interaction.send_key_up.side_effect = [False, True]
+        action = Mock(side_effect=[RouteInputReleaseError("held", pending=["w"]), True])
+        self.assertTrue(task._run_with_recovery(action))
+        self.assertEqual(task.executor.interaction.send_key_up.call_args_list, [call("w"), call("w")])
+        self.assertEqual(action.call_count, 2)
+
+    def test_recovery_wait_survives_capture_error_and_preserves_player_handoff(self):
+        task = self._recovery_task()
+        task.executor.sleep.side_effect = [RuntimeError("capture unavailable"), None]
+        task.executor.exit_event.wait = Mock()
+        task.log_info = Mock()
+        release = RouteInputReleaseError("w", pending=["w"])
+        release.__context__ = RoutePause("found", None)
+        action = Mock(side_effect=release)
+        with self.assertRaises(RoutePause):
+            task._run_with_recovery(action)
+        task.executor.exit_event.wait.assert_called_once_with(1)
+        task.executor.interaction.send_key_up.assert_called_once_with("w")
+        task.executor.pause.assert_called_once()
+        task.log_info.assert_called_once_with("found", notify=True, images=None)
+        action.assert_called_once()
+
+    def test_do_not_multiply_local_retries_in_repeated_queue(self):
+        task = self._recovery_task()
+        task.config[task.route_config_key] *= 2
+        task.run_route = Mock(side_effect=[RouteRetriesExhausted("start"), RoutePause("found", None)])
+        with patch("src.tasks.onetime.run_route_task.route_store", self.store):
+            task.run()
+        self.assertEqual(task.run_route.call_count, 2)
+        self.assertEqual(task.info["路线"], f"2/2 · {self.route.name}")
 
     def test_queue_runs_each_entry_once_and_only_repeats_after_the_last_entry(self):
         first = self.store.save_segment(self.route, 0, self.segment)
@@ -2185,14 +2276,14 @@ class TestHuntSequence(unittest.TestCase):
         self.assertEqual([c.args[1] for c in task.replay_segment.call_args_list], [0, 1, 0, 0])
         self.assertEqual(task.teleport_to.call_count, 3)
 
-    def test_hunt_stops_after_three_consecutive_failed_teleports(self):
+    def test_hunt_hands_off_after_three_consecutive_failed_teleports(self):
         task, route = Mock(tr=str), Mock(points=[(1, 2)])
         task.loop.return_value = range(5)
         failure = MapUnavailableError("Waypoint 1000017 could not be brought into the visible map")
         task.teleport_to.side_effect = failure
-        with self.assertRaises(MapUnavailableError) as stopped:
+        with self.assertRaises(RouteRetriesExhausted) as stopped:
             self.run_hunt(task, route)
-        self.assertIs(stopped.exception, failure)
+        self.assertIs(stopped.exception.__cause__, failure)
         self.assertEqual(task.teleport_to.call_count, 3)
         task.replay_segment.assert_not_called()
 
@@ -2217,6 +2308,14 @@ class TestHuntSequence(unittest.TestCase):
         self.assertEqual([c.args[1] for c in task.replay_segment.call_args_list], [0, 1] * 3)
         self.assertEqual(task.teleport_to.call_count, 3)
         self.assertEqual(task._clear_site.call_count, 4)
+
+    def test_permanent_block_on_the_same_subroute_yields_to_the_queue(self):
+        task, route = Mock(tr=str), Mock(points=[(1, 2)])
+        task.loop.return_value = range(8)
+        task.replay_segment.side_effect = RoutePathBlocked("ledge")
+        with self.assertRaises(RouteRetriesExhausted):
+            self.run_hunt(task, route)
+        self.assertEqual(task.teleport_to.call_count, 3)
 
     def test_hunt_retries_rejoin_and_point_actions_until_success(self):
         task, route = Mock(tr=str), Mock(points=[(1, 2), (3, 4)])

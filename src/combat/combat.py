@@ -7,6 +7,7 @@ from threading import Event, Lock, RLock, get_ident
 from typing import TYPE_CHECKING, NoReturn, overload
 
 from ok import BaseScene, TaskDisabledException, WaitFailedException
+from ok.task.exceptions import FinishedException
 
 from src.char import BASE_CHAR_NAME
 from src.char.base_char import BaseChar
@@ -43,6 +44,10 @@ class CombatTeamError(ValueError):
     """识别到的队伍不满足战斗要求。"""
 
 
+class CombatPlanError(ValueError):
+    """所选战斗包加载或校验失败。"""
+
+
 class NotInCombatException(Exception):
     """战斗结束，中断正在执行的动作。"""
 
@@ -71,6 +76,10 @@ class Combat:
     FREEZE_HISTORY_WINDOW = 60.0
     HUD_HIDE_TIMEOUT = 6.0
     COMBAT_EXIT_DELAY = 1.5
+    PLAN_RETRY_SECONDS = 5.0
+    PLAN_ERROR_RETRY_SECONDS = 30.0
+    # 任务停止、脱战、阵亡等信号必须交还给外层。路线也可声明自己的控制异常。
+    plan_interrupts = (TaskDisabledException, FinishedException, NotInCombatException)
 
     def __init__[ValueT](
         self,
@@ -89,6 +98,8 @@ class Combat:
         self.task = task
         self.team_manager = team_manager if team_manager is not None else default_team_manager
         self._use_selected_plan = meta is None
+        self._retry_plan_at: float | None = None
+        self._custom_plan = False
         self._plan_modules = ExitStack()
         factory = self.team_manager.factory
         self.meta, self.char_overrides = validate_meta(META, factory) if meta is None else validate_meta(meta, factory)
@@ -222,8 +233,8 @@ class Combat:
         if mismatch and not self._use_selected_plan:
             raise CombatTeamError("Detected team does not match explicit combat plan")
         if missing or mismatch:
-            self.task.logger.info("战斗方案与当前队伍不匹配，使用默认战斗方案")
-            self.meta, self.char_overrides = validate_meta(META, self.team_manager.factory)
+            detail = f"缺少 {', '.join(sorted(missing))}" if missing else "队伍不符合 matches_team"
+            self._use_default_plan(CombatTeamError(detail))
             effective_names = [
                 slot.char_name
                 if slot.char_name in self.char_overrides
@@ -414,28 +425,65 @@ class Combat:
             if ally is not char and (predicate is None or predicate(ally))
         )
 
-    def load_chars(self) -> bool:
+    def _use_default_plan(self, error: Exception) -> None:
+        self._plan_modules.close()
+        self.meta, self.char_overrides = validate_meta(META, self.team_manager.factory)
+        self._custom_plan = False
+        mismatch = isinstance(error, CombatTeamError)
+        delay = self.PLAN_RETRY_SECONDS if mismatch else self.PLAN_ERROR_RETRY_SECONDS
+        self._retry_plan_at = self.task.active_time() + delay
+        message = f"默认战斗接管，{delay:g} 秒后重新识别队伍和方案。{type(error).__name__}: {error}"
+        if mismatch:
+            self.task.logger.warning(message)
+        else:
+            self.task.logger.exception(message)
+
+    def _load_for_combat(self) -> bool:
+        """只在自动调度中容错。显式传入的方案与独立配队校验仍严格检查。"""
+        try:
+            return self.load_chars()
+        except self.plan_interrupts:
+            raise
+        except Exception as exc:
+            if not self._use_selected_plan:
+                raise
+            self._use_default_plan(exc)
+            return self.load_chars(fallback=True)
+
+    def load_chars(self, *, fallback: bool = False) -> bool:
         """从同一帧识别队伍并初始化所有槽位，只在配队变化时报告角色名。"""
         frame = self.task.frame
         in_team, index, count = self.team_manager.team_state(frame)
         if not in_team or not 0 <= index < count <= SLOT_COUNT:
             return False
-        if self._use_selected_plan:
+        if self._use_selected_plan and not fallback:
             # Only import after detecting a fight. Keep the package alive for lazy imports in actions.
+            self._retry_plan_at = None
             self._plan_modules.close()
             try:
                 meta = self._plan_modules.enter_context(load_plan(selected_plan()))
                 self.meta, self.char_overrides = validate_meta(meta, self.team_manager.factory)
+                self._custom_plan = meta is not META
+            except self.plan_interrupts:
+                raise
             except Exception as exc:
                 self._plan_modules.close()
-                raise CombatTeamError(self.task.tr("加载战斗方案失败。{error}").format(error=exc)) from exc
+                raise CombatPlanError(self.task.tr("加载战斗方案失败。{error}").format(error=exc)) from exc
         previous = self.chars
-        chars = self.team_manager.instantiate(self, frame, count, previous)
+        try:
+            chars = self.team_manager.instantiate(self, frame, count, previous)
+        except CombatTeamError:
+            if not fallback:
+                raise
+            # 槽位标记仍可见，头像全被遮挡或重复时只用通用动作，不猜角色身份。
+            chars = [BaseChar(self, i, confidence=0.0) for i in range(count)]
         now = self.task.active_time()
         self.chars = chars
+        # 切方案不重新计时，刷闪的无伤害超时仍从同一次入战开始。
+        started_at = self.state.started_at if self.state.active else now
         self.state.reset_team(count)
         self.state.end_reason = ""
-        self.state.started_at = now
+        self.state.started_at = started_at
         self.state.set_current(index, now)
         self._read_optional_hud(frame)
         if chars != previous:
@@ -647,7 +695,7 @@ class Combat:
                     return self._leave("end condition reached")
                 if not self.detect_in_combat():
                     return self._leave("combat ended")
-        elif self.detect_enter_combat() and self.load_chars():
+        elif self.detect_enter_combat() and self._load_for_combat():
             self.state.active = True
         else:
             return False
@@ -661,7 +709,7 @@ class Combat:
         self.task.in_sleep_check = True
         try:
             return self._check_in_combat()
-        except (TaskDisabledException, NotInCombatException, NotImplementedError, CombatTeamError):
+        except (*self.plan_interrupts, NotImplementedError, CombatTeamError, CombatPlanError):
             raise
         except Exception as exc:
             self.task.logger.error("combat detection failed", exc)
@@ -792,6 +840,19 @@ class Combat:
                 if self.is_char_dead():
                     raise CharDeadException(self.state.end_reason)
                 return
+            if self._retry_plan_at is not None:
+                due = self.task.active_time() >= self._retry_plan_at
+                if not self.state.hud_visible:
+                    # 入战只读到前一两个槽位时，完整 HUD 恢复也会触发人数不一致。
+                    # 只接受更多可见槽位，避免对演出中消失的队友作出判断。
+                    if not due or frame is None:
+                        continue
+                    visible, _, count = self.team_manager.team_state(frame)
+                    if not visible or count <= len(self.chars):
+                        continue
+                if due:
+                    # 在默认动作之间交接，先退出旧调度器及其闪避监听，再按这帧重读方案。
+                    return
             if not self.handle_frame_action():
                 yield frame
             if not self.state.active:
@@ -804,6 +865,7 @@ class Combat:
             return self._dispatch_combat(wait_combat_time, raise_if_not_found)
         finally:
             self._scheduler = None
+            self._retry_plan_at = None
             self.state.set_policy(CombatPolicy())
             self._plan_modules.close()
             self._dispatch_lock.release()
@@ -828,8 +890,7 @@ class Combat:
                             raise WaitFailedException(reason)
                         return False
                     started_at = self.state.started_at
-                    self._scheduler = self._create_scheduler()
-                    self._run_scheduler(self._scheduler)
+                    self._run_plans()
                     outcome = CombatOutcome.SCHEDULER_RETURNED if self.state.active else CombatOutcome.ENDED
                     reason = self.state.end_reason or "scheduler returned"
             except CharDeadException:
@@ -864,16 +925,43 @@ class Combat:
             duration = max(0.0, self.task.active_time() - started_at) if entered else 0.0
             self.last_result = CombatResult(entered, outcome, reason, duration)
 
-    def _run_scheduler(self, scheduler: BaseScheduler) -> None:
+    def _run_plans(self) -> None:
+        opening = True
+        while self.state.active:
+            try:
+                self._scheduler = self._create_scheduler()
+                self._run_scheduler(self._scheduler, opening=opening)
+            except self.plan_interrupts:
+                raise
+            except Exception as exc:
+                if not self._custom_plan or not self.state.active:
+                    raise
+                self._use_default_plan(exc)
+                loaded = self.load_chars(fallback=True)
+            else:
+                if (
+                    not self.state.active
+                    or self._retry_plan_at is None
+                    or self.task.active_time() < self._retry_plan_at
+                ):
+                    return
+                self.task.logger.info("重新识别队伍并尝试选定的战斗方案")
+                loaded = self._load_for_combat()
+            if not loaded:
+                self._leave("team HUD unavailable during plan change")
+                return
+            opening = False
+
+    def _run_scheduler(self, scheduler: BaseScheduler, *, opening: bool = True) -> None:
         policy = scheduler.policy
         self.state.set_policy(policy)
         self._last_break_press = -inf
         if self.state.hud_visible:
             self._read_optional_hud(self.task.frame)
-        if self._on_enter is not None:
+        if opening and self._on_enter is not None:
             self._on_enter()
         auto_lock = self._auto_lock_by_default if policy.auto_lock is None else policy.auto_lock
-        if auto_lock and not has_kibo_target_lock(self.task.frame):
+        if opening and auto_lock and not has_kibo_target_lock(self.task.frame):
             self.acquire_target()
         if policy.auto_dodge is False and policy.auto_parry is False:
             scheduler.run()

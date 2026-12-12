@@ -11,8 +11,10 @@ from types import MappingProxyType, SimpleNamespace
 from unittest.mock import Mock, call, patch
 
 from ok import TaskDisabledException, TriggerTask, WaitFailedException
+from ok.task.exceptions import FinishedException
 from ok.task.TaskExecutor import TaskExecutor
 
+from src.char.metsa import Metsa
 from src.char.starborn import Starborn
 from src.char.tushan_xiaoyu import TushanXiaoyu
 from src.combat import (
@@ -893,10 +895,170 @@ class TestMetadataDictionary(unittest.TestCase):
         task.battle_visible = False
         self.assertFalse(combat.combat_once(raise_if_not_found=False))
         task.battle_visible = True
-        with self.assertRaisesRegex(CombatTeamError, "meta.py"):
-            combat.combat_once()
+        with patch.object(DefaultScheduler, "run") as default:
+            self.assertTrue(combat.combat_once())
+        default.assert_called_once()
+        self.assertEqual(registry.selected_plan(), "second")
         assert combat.last_result is not None
-        self.assertEqual(combat.last_result.outcome, CombatOutcome.INTERRUPTED)
+        self.assertEqual(combat.last_result.outcome, CombatOutcome.SCHEDULER_RETURNED)
+
+    def test_runtime_requirement_falls_back_and_rechecks_in_the_same_fight(self):
+        class ChargedOnly(BaseScheduler):
+            def run(self):
+                metsa = self.combat.require_char(Metsa)
+                task.events.append(("selected", metsa.index))
+
+        combat = make_combat(meta=None)
+        task = combat.task
+        start = task.now
+        combat._on_enter = Mock()
+        # The plan declares no roles, then requires Metsa at runtime. Slot 2
+        # is obscured on entry and still obscured at the first recheck.
+        visible = (TeamSlot(), TeamSlot(char_name="Metsa"), TeamSlot(char_name="TushanXiaoyu"))
+        hidden = (TeamSlot(), TeamSlot(), visible[2])
+        combat.team_manager.observe.side_effect = [hidden, hidden, hidden, hidden, visible]
+        meta = META | {"scheduler": ChargedOnly}
+
+        def act(scheduler):
+            self.assertIs(combat.scheduler, scheduler)
+            self.assertEqual(combat.state.started_at, start)
+            task.events.append(("default", combat.get_current_char().index))
+            task.sleep(combat.PLAN_RETRY_SECONDS)
+            self.assertLess(len(task.events), 4)
+
+        with (
+            patch("src.combat.combat.load_plan", side_effect=lambda _: nullcontext(meta)) as load,
+            patch.object(DefaultScheduler, "step", act),
+            patch.object(BaseChar, "on_combat_end") as end,
+        ):
+            self.assertTrue(combat.combat_once())
+        self.assertEqual(task.events, [("default", 0), ("default", 0), ("selected", 1)])
+        self.assertEqual(load.call_count, 3)
+        combat._on_enter.assert_called_once()
+        end.assert_called_once()
+        self.assertGreaterEqual(combat.last_result.duration, 2 * combat.PLAN_RETRY_SECONDS)
+        self.assertFalse(combat.state.active)
+        self.assertIsNone(combat.scheduler)
+        self.assertEqual(task.sleep_check_interval, -1)
+
+    def test_declared_role_rechecked_after_hud_returns_and_end_cancels_retry(self):
+        class Opening(BaseScheduler):
+            def run(self):
+                task.events.append(("selected", self.combat.require_char(Metsa).index))
+
+        for end_fight in (False, True):
+            with self.subTest(end_fight=end_fight):
+                combat = make_combat(meta=None)
+                task = combat.task
+                combat.team_manager.observe.side_effect = [
+                    (TeamSlot(), TeamSlot(), TeamSlot(char_name="TushanXiaoyu")),
+                    (TeamSlot(), TeamSlot(char_name="Metsa"), TeamSlot()),
+                ]
+                meta = META | {"scheduler": Opening, "chars": (Metsa, None, None)}
+
+                def act(_):
+                    task.sleep(combat.PLAN_RETRY_SECONDS)
+                    task.hud = (False, -1, 0)
+                    task.battle_visible = not end_fight
+                    task.events.append(("default", 0))
+
+                original = task.next_frame
+
+                def frame():
+                    if task.now > 106:
+                        task.hud = (True, 0, 3)
+                    self.assertLess(task.now, 110)
+                    return original()
+
+                task.next_frame = frame
+                with (
+                    patch("src.combat.combat.load_plan", side_effect=lambda _: nullcontext(meta)) as load,
+                    patch.object(DefaultScheduler, "step", act),
+                ):
+                    self.assertTrue(combat.combat_once())
+                self.assertEqual(load.call_count, 1 if end_fight else 2)
+                self.assertEqual(task.events[-1], ("default", 0) if end_fight else ("selected", 1))
+
+    def test_selected_plan_never_swallows_stop_or_death(self):
+        for error in (TaskDisabledException(), FinishedException(), CharDeadException("dead")):
+            with self.subTest(error=type(error)):
+                combat = make_combat(meta=None)
+                meta = META | {"scheduler": Mock(side_effect=error)}
+                with (
+                    patch("src.combat.combat.load_plan", return_value=nullcontext(meta)),
+                    patch.object(DefaultScheduler, "run") as default,
+                    self.assertRaises(type(error)),
+                ):
+                    combat.combat_once()
+                default.assert_not_called()
+
+    def test_missing_slots_at_entry_can_recover_when_full_party_reappears(self):
+        combat = make_combat(meta=None)
+        task = combat.task
+        task.hud = (True, 0, 1)
+        combat.team_manager.observe.return_value = (TeamSlot(), TeamSlot(char_name="Metsa"), TeamSlot())
+        selected = Mock()
+
+        class Selected(BaseScheduler):
+            def run(self):
+                selected(self.combat.require_char(Metsa).index)
+
+        def restore_party(_):
+            task.hud = (True, 1, 3)
+            task.sleep(combat.PLAN_RETRY_SECONDS)
+
+        combat.combat_end_condition = lambda: task.now > 110
+        meta = META | {"scheduler": Selected, "chars": (Metsa, None, None)}
+        with (
+            patch("src.combat.combat.load_plan", side_effect=lambda _: nullcontext(meta)),
+            patch.object(DefaultScheduler, "step", restore_party),
+        ):
+            combat.combat_once()
+        selected.assert_called_once_with(1)
+
+    def test_broken_custom_scheduler_waits_longer_and_reloads_the_current_selection(self):
+        combat = make_combat(meta=None)
+        task = combat.task
+        started = task.now
+        events = []
+
+        class Broken(BaseScheduler):
+            def run(self):
+                raise RuntimeError("broken rotation")
+
+        class Replacement(BaseScheduler):
+            def run(self):
+                events.append("new plan")
+
+        def act(_):
+            events.append("default")
+            self.assertLessEqual(len(events), 2)
+            task.sleep(combat.PLAN_ERROR_RETRY_SECONDS / 2)
+
+        with (
+            patch("src.combat.combat.selected_plan", side_effect=["broken", "new"]),
+            patch(
+                "src.combat.combat.load_plan",
+                side_effect=lambda key: nullcontext(META | {"scheduler": Broken if key == "broken" else Replacement}),
+            ) as load,
+            patch.object(DefaultScheduler, "step", act),
+        ):
+            self.assertTrue(combat.combat_once())
+        self.assertEqual(load.call_args_list, [call("broken"), call("new")])
+        self.assertEqual(events, ["default", "default", "new plan"])
+        self.assertGreaterEqual(task.now - started, 30)
+
+    def test_unreliable_portraits_use_generic_actions_without_stale_characters(self):
+        for slots in ((TeamSlot(),) * 3, (TeamSlot(char_name="Metsa"),) * 3):
+            combat = make_combat(meta=None)
+            combat.team_manager.observe.return_value = slots
+            with (
+                patch("src.combat.combat.load_plan", return_value=nullcontext(META)),
+                patch.object(DefaultScheduler, "run") as default,
+            ):
+                self.assertTrue(combat.combat_once())
+            default.assert_called_once()
+            self.assertEqual([type(char) for char in combat.chars], [BaseChar] * 3)
 
     def test_selected_plan_with_mismatched_team_uses_default_scheduler(self):
         combat = make_combat(meta=None)
