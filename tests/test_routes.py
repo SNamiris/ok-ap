@@ -2440,9 +2440,9 @@ class TestHuntSequence(unittest.TestCase):
                 task._riding.side_effect = [riding, True]
                 task.loop.return_value = [object()]
                 with (
-                    patch("src.route.navigation.read_team_hud", return_value=(party,)),
+                    patch("src.image.route_navigation.read_team_hud", return_value=(party,)),
                     patch(
-                        "src.route.navigation.minimap_heading",
+                        "src.image.route_navigation.minimap_heading",
                         return_value=heading,
                     ),
                 ):
@@ -2726,9 +2726,9 @@ class TestHuntSequence(unittest.TestCase):
                 task.next_frame.return_value = frame
                 scheduler.combat.acquire_target.return_value = frame
                 with (
-                    patch("src.route.navigation.read_team_hud", return_value=(212, 214, 104)),
+                    patch("src.image.route_navigation.read_team_hud", return_value=(212, 214, 104)),
                     patch(
-                        "src.route.navigation.minimap_heading",
+                        "src.image.route_navigation.minimap_heading",
                         return_value=100.0,
                     ),
                 ):

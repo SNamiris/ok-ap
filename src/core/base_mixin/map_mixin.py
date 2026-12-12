@@ -13,6 +13,7 @@ from src.data.game_map import map_catalog
 from src.data.page import page_main
 from src.image.button_detector import ButtonThresholds
 from src.image.map_location import MapView, PlayerPosition, locate_map_view, locate_player, player_arrow
+from src.image.route_navigation import party_and_minimap_visible
 from src.image.stability import hamming_distance, perceptual_hash
 from src.interaction.child_session import is_child_session_interaction, is_child_session_window
 from src.interaction.mouse import active_and_send_mouse_delta, click_down, click_up, smooth_drag
@@ -110,6 +111,8 @@ class MapMixin(TaskMixinBase):
                 or locate_map_view(frame) is not None
             ):
                 self.send_key("esc", down_time=0.08, after_sleep=0.45)
+            elif party_and_minimap_visible(frame):
+                return
             else:
                 self.sleep(0.12)
         raise MapUnavailableError("Could not return from the map to the game HUD")
@@ -141,7 +144,7 @@ class MapMixin(TaskMixinBase):
                     self.send_key("esc", down_time=0.08, after_sleep=0.4)
                     continue
                 return
-            if self._map_hud(frame) and self.active_time() >= next_press:
+            if self.active_time() >= next_press and (self._map_hud(frame) or party_and_minimap_visible(frame)):
                 self.send_key("m", down_time=0.09)
                 next_press = self.active_time() + 1.7
             self.sleep(0.12)
@@ -210,7 +213,11 @@ class MapMixin(TaskMixinBase):
     def _wait_arrival_hud(self):
         since = None
         for frame in self.loop(time_out=65, raise_if_time_out=False):
-            if frame is not None and self._map_hud(frame) and not self.is_loading_screen(frame):
+            if (
+                frame is not None
+                and not self.is_loading_screen(frame)
+                and (self._map_hud(frame) or party_and_minimap_visible(frame))
+            ):
                 now = self.active_time()
                 if since is None:
                     since = now

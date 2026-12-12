@@ -20,8 +20,10 @@ from src.core.base_mixin.map_mixin import (
 from src.data.game_map import map_catalog
 from src.data.lang import LangAccessor
 from src.image.map_location import MapView, locate_map_view, locate_player, player_arrow
+from src.image.route_navigation import party_and_minimap_visible
 
 FIXTURES = Path(__file__).parent / "fixtures" / "map"
+TEMPLATES = Path(__file__).resolve().parents[1] / "ok_templates"
 
 
 def map_frame(name):
@@ -97,6 +99,28 @@ class TestMapLocation(unittest.TestCase):
 
 
 class TestMapDecisions(unittest.TestCase):
+    def test_open_player_map_uses_world_hud_after_character_button_miss(self):
+        hud = cv2.imread(str(TEMPLATES / "screenshot_20260918_224930.png"))
+        assert hud is not None
+        region = map_frame("valley")
+        self.assertFalse(party_and_minimap_visible(region))
+
+        for starting_frame in ("hud", "map"):
+            with self.subTest(starting_frame=starting_frame):
+                task = Mock()
+                task._return_map_hud = MapMixin._return_map_hud.__get__(task)
+                task._map_hud.return_value = False
+                task._map_text.side_effect = lambda frame, key, box: frame is region and key == "region_title"
+                task.loop.side_effect = [[region, hud] if starting_frame == "map" else [hud], [hud, region]]
+                task.active_time.return_value = 0.0
+
+                MapMixin._open_player_map(task)
+
+                expected = [call("m", down_time=0.09)]
+                if starting_frame == "map":
+                    expected.insert(0, call("esc", down_time=0.08, after_sleep=0.45))
+                self.assertEqual(task.send_key.call_args_list, expected)
+
     def test_enter_home_scene_confirms_entry_or_dismisses_leave_prompt(self):
         for prompt in ("enter_home", "leave_home"):
             with self.subTest(prompt=prompt):

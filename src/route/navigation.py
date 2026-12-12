@@ -21,7 +21,7 @@ from src.data.feature_list import FeatureList
 from src.data.game_map import map_catalog
 from src.image.combat_hud import battle_visible, on_foot_attack_visible
 from src.image.route_navigation import MinimapLocator, Scenery, encode_scene, minimap_heading, scene_image
-from src.image.team_portraits import read_team_hud
+from src.image.route_navigation import party_and_minimap_visible as party_and_minimap_visible
 from src.interaction.child_session import child_session_window_id, is_child_session_window
 from src.interaction.key_mapping import key_mapping
 from src.route.store import POINT_RADIUS, Route, RoutePose
@@ -61,10 +61,6 @@ class RoutePathBlocked(RouteNavigationError):
     def __init__(self, message, *, next_index=None):
         super().__init__(message)
         self.next_index = next_index
-
-
-def party_and_minimap_visible(frame):
-    return any(read_team_hud(frame)) and minimap_heading(frame) is not None
 
 
 def _turn(x, z):

@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 from src.data.game_map import MapArea
+from src.image.team_portraits import read_team_hud
 
 
 def _terrain(image):
@@ -77,6 +78,11 @@ def minimap_heading(frame, *, camera=False):
     if scores[best] < 0.57:
         return None
     return float(2 * best)
+
+
+def party_and_minimap_visible(frame: np.ndarray | None) -> bool:
+    """Confirm the world HUD from a party slot and the minimap player arrow."""
+    return any(read_team_hud(frame)) and minimap_heading(frame) is not None
 
 
 @lru_cache(maxsize=4)

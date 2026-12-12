@@ -1,14 +1,19 @@
 import time
 import unittest
+from pathlib import Path
 from typing import cast
 from unittest.mock import MagicMock, patch
 
+import cv2
 from ok import WaitFailedException
 from ok.task.TaskExecutor import TaskExecutor
 
 from src.core.base_game_task import BaseGameTask
 from src.core.base_mixin.ui_mixin import UIMixin
-from src.data.page import Page, PageNotFoundError
+from src.data.page import Page, PageNotFoundError, page_main
+from src.image.loading_screen import loading_screen_visible
+
+TEMPLATES = Path(__file__).resolve().parents[1] / "ok_templates"
 
 
 class MockTask(UIMixin):
@@ -245,6 +250,24 @@ class TestUIMixin(unittest.TestCase):
         result = self.task.ui_goto("dest")
         self.assertTrue(result)
         self.assertEqual(self.task.clicks, [])
+
+    def test_main_page_arrival_uses_world_hud_after_character_button_miss(self):
+        frame = cv2.imread(str(TEMPLATES / "screenshot_20260918_224930.png"))
+        assert frame is not None
+        self.task.find_one = MagicMock(return_value=None)
+        self.task.is_loading_screen = loading_screen_visible
+        self.replay_frames([(t, frame) for t in (0.0, 0.7, 1.4, 1.5)])
+
+        self.assertTrue(self.task.ui_goto(page_main, time_out=3))
+        self.assertEqual(self.task.active_time(), 1.5)
+        self.assertEqual(self.task.clicks, [])
+
+    def test_main_page_hud_fallback_does_not_match_escape_menu(self):
+        frame = cv2.imread(str(TEMPLATES / "screenshot_20260920_121705.png"))
+        assert frame is not None
+        self.task.find_one = MagicMock(return_value=None)
+
+        self.assertIsNone(self.task._ui_route_page(page_main, frame))
 
     def test_ui_goto_multi_hop_navigation(self):
         p_a = Page("feat_a", name="page_a")

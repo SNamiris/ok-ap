@@ -13,6 +13,7 @@ from src.data.page import (
     page_small_month_card,
 )
 from src.image.loading_screen import loading_screen_visible
+from src.image.route_navigation import party_and_minimap_visible
 
 logger = Logger.get_logger(__name__)
 
@@ -48,12 +49,14 @@ class UIMixin(TaskMixinBase):
         """检查当前帧是否匹配指定页面的特征。"""
         return self._ui_page_appear_in_frame(page)
 
-    def _ui_route_page(self, destination: Page) -> Page | None:
+    def _ui_route_page(self, destination: Page, frame) -> Page | None:
         if self.ui_page_appear(destination):
             return destination
         for page in Page.iter_pages():
             if page.parent is not None and page.check_feature is not None and self.ui_page_appear(page):
                 return page
+        if destination is page_main and party_and_minimap_visible(frame):
+            return page_main
         return None
 
     def ui_goto(
@@ -123,7 +126,7 @@ class UIMixin(TaskMixinBase):
                     current_page = page_claim_popup
                     awaiting_reward = False
                 else:
-                    current_page = self._ui_route_page(dest_page) if frame is not None else None
+                    current_page = self._ui_route_page(dest_page, frame) if frame is not None else None
 
                 if current_page is not page_main:
                     main_since = None
