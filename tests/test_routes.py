@@ -972,6 +972,32 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         self.assertEqual(task.config[task.cycle_time_config_key], 0)
         self.assertEqual(changes, [])
 
+    def test_difficulty_choices_follow_map_and_saved_plan(self):
+        self.store.save_segment(self.route, 0, self.segment)
+        _, task, form = self.queue_form()
+        editor = form.config_widget_by_key["路线队列"]
+        valley = form.config_widget_by_key["新芽山谷难度"].combo_box
+        city = form.config_widget_by_key["弗利斯城邦难度"].combo_box
+        self.assertEqual((valley.count(), city.count()), (8, 7))
+        self.assertEqual((valley.currentText(), city.currentText()), ("保持当前", "保持当前"))
+        self.assertEqual((valley.itemText(1), city.itemText(1)), ("I · 初之星溯", "II · 启之星泉"))
+        task.config["路线队列"] = [self.route.directory.name]
+        editor._save_plan("旧")
+        valley.setCurrentIndex(7)
+        city.setCurrentIndex(1)
+        editor._save_plan("跨图")
+        self.assertEqual(route_storage.load_route_settings("跨图")["map_difficulties"], {"100000": 7, "101000": 2})
+        editor._load_plan("旧")
+        self.assertEqual((valley.currentIndex(), city.currentIndex()), (0, 0))
+        editor._load_plan("跨图")
+        self.assertEqual((valley.currentIndex(), city.currentIndex()), (7, 1))
+        self.assertEqual(route_storage.configured_difficulties(task.config), {100000: 7, 101000: 2})
+        form.reset_clicked()
+        self.assertEqual((valley.currentIndex(), city.currentIndex()), (0, 0))
+        for levels in ({101000: 1}, {100000: True}, {100000: 8}, {200000: 2}):
+            with self.subTest(levels=levels), self.assertRaises(ValueError):
+                route_storage.save_route_plan("无效", ["test"], False, map_difficulties=levels)
+
     def test_named_plans_restore_queue_repeat_and_cycle_time_after_reopening_task(self):
         self.store.save_segment(self.route, 0, self.segment)
         other = self.store.create(self.route.name, self.area, self.waypoint, self.start, type_id="shiny")

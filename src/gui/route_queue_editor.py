@@ -206,7 +206,7 @@ class RouteQueueEditor(OrderedQueueEditor):
         elif self.patrol:
             prompt = _tr("读取后将替换当前巡游队列。")
         else:
-            prompt = _tr("读取后将替换当前路线队列和循环设置。")
+            prompt = _tr("读取后将替换当前路线队列、地图难度和循环设置。")
         dialog = Dialog(self, title, prompt, ok_text=title, cancel_text=_tr("取消"))
         choice = ComboBox(names)
         choice.setAccessibleName(_tr("方案名称"))
@@ -256,7 +256,9 @@ class RouteQueueEditor(OrderedQueueEditor):
         queue = self._values()
         repeat = self.config.get(self.repeat_key, False) if self.repeat_key else False
         min_cycle_ms = self.config.get(self.cycle_time_key, 0) if self.cycle_time_key else None
-        if not store.save_route_plan(name, queue, repeat, path=self.plans_file, min_cycle_ms=min_cycle_ms):
+        levels = None if self.patrol else store.configured_difficulties(self.config)
+        options = {"path": self.plans_file, "min_cycle_ms": min_cycle_ms, "map_difficulties": levels}
+        if not store.save_route_plan(name, queue, repeat, **options):
             dialog = Dialog(
                 self,
                 _tr("保存方案"),
@@ -271,18 +273,21 @@ class RouteQueueEditor(OrderedQueueEditor):
                     return
             finally:
                 dialog.deleteLater()
-            store.save_route_plan(name, queue, repeat, overwrite=True, path=self.plans_file, min_cycle_ms=min_cycle_ms)
+            store.save_route_plan(name, queue, repeat, overwrite=True, **options)
         self._show_message(_tr("已保存方案「{name}」。").format(name=name))
 
     def _load_plan(self, name):
+        plan = store.load_route_settings(name, path=self.plans_file)
+        queue = plan["queue"]
+        changes = {self.key: queue}
         if self.cycle_time_key:
-            queue, repeat, min_cycle_ms = store.load_route_plan(name, path=self.plans_file, include_cycle_time=True)
-            changes = {self.key: queue, self.cycle_time_key: min_cycle_ms}
-        else:
-            queue, repeat = store.load_route_plan(name, path=self.plans_file)
-            changes = {self.key: queue}
+            changes[self.cycle_time_key] = plan.get("min_cycle_ms", 0)
+        if not self.patrol:
+            levels = plan.get("map_difficulties", {})
+            for area, key in store.MAP_DIFFICULTY_KEYS.items():
+                changes[key] = store.DIFFICULTIES[levels.get(str(area), 0)]
         if self.repeat_key:
-            changes[self.repeat_key] = repeat
+            changes[self.repeat_key] = plan["repeat"]
         self.config.update(changes)
         if isinstance(self.config, Config):
             self.config.save_file()

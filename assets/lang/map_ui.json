@@ -1,4 +1,12 @@
 {
+    "difficulty_change": {
+        "zh_CN": {"pattern": "难度|地图等级|地图等阶"},
+        "zh_TW": {"pattern": "難度|地圖等級|地圖等階"},
+        "en_US": {"pattern": "(?i)difficulty|map level"},
+        "ja_JP": {"pattern": "難易度|マップレベル"},
+        "ko_KR": {"pattern": "난이도|지도 레벨"},
+        "es_ES": {"pattern": "(?i)dificultad|nivel del mapa"}
+    },
     "mount": {
         "zh_CN": {"pattern": "^骑乘$"},
         "zh_TW": {"pattern": "^騎乘$"},

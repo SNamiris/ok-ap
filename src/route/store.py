@@ -22,6 +22,17 @@ from src.workshop import store as workshop
 POINT_RADIUS = 14.0
 ROUTE_VERSION = 3
 MAX_CYCLE_TIME_MS = 2_147_483_647
+MAP_DIFFICULTY_KEYS = {100000: "新芽山谷难度", 101000: "弗利斯城邦难度"}
+DIFFICULTIES = (
+    "保持当前",
+    "I · 初之星溯",
+    "II · 启之星泉",
+    "III · 跃之星涌",
+    "IV · 莹之星洄",
+    "V · 灵之星流",
+    "VI · 幽之星洋",
+    "VII · 恒之星渊",
+)
 SUBROUTES_DIR = "subroutes"
 DEFAULT_META = Path(__file__).with_name("default_meta.py")
 
@@ -317,6 +328,23 @@ def _valid_route_key(key):
     return isinstance(key, str) and bool(key.strip()) and key not in (".", "..") and Path(key).name == key
 
 
+def difficulty_options(area_id):
+    # The first available level in the city is II, even when it is the first row.
+    return [DIFFICULTIES[0], *DIFFICULTIES[2 if area_id == 101000 else 1 :]]
+
+
+def configured_difficulties(config):
+    """Only explicitly requested levels are pending at the start of a queue."""
+    levels = {}
+    for area_id, key in MAP_DIFFICULTY_KEYS.items():
+        value = config.get(key, DIFFICULTIES[0])
+        if value not in difficulty_options(area_id):
+            raise ValueError(f"Invalid difficulty for {area_id}: {value!r}")
+        if value != DIFFICULTIES[0]:
+            levels[area_id] = DIFFICULTIES.index(value)
+    return levels
+
+
 def _validate_plan(plan):
     if not isinstance(plan, dict) or not isinstance(plan.get("repeat"), bool):
         raise ValueError("Invalid route plan")
@@ -326,17 +354,32 @@ def _validate_plan(plan):
     min_cycle_ms = plan.get("min_cycle_ms", 0)
     if type(min_cycle_ms) is not int or not 0 <= min_cycle_ms <= MAX_CYCLE_TIME_MS:
         raise ValueError("Invalid minimum route cycle time")
+    levels = plan.get("map_difficulties", {})
+    if not isinstance(levels, dict) or not levels.keys() <= {str(area) for area in MAP_DIFFICULTY_KEYS}:
+        raise ValueError("Invalid route difficulty maps")
+    for area, level in levels.items():
+        if (
+            type(level) is not int
+            or not 1 <= level < len(DIFFICULTIES)
+            or DIFFICULTIES[level] not in difficulty_options(int(area))
+        ):
+            raise ValueError("Invalid route difficulty level")
+
+
+def load_route_settings(name, *, path=None):
+    plan = _read_plans(path or ROUTE_PLANS_FILE)[name]
+    _validate_plan(plan)
+    return plan
 
 
 def load_route_plan(name, *, path=None, include_cycle_time=False):
-    plan = _read_plans(path or ROUTE_PLANS_FILE)[name]
-    _validate_plan(plan)
+    plan = load_route_settings(name, path=path)
     if include_cycle_time:
         return plan["queue"], plan["repeat"], plan.get("min_cycle_ms", 0)
     return plan["queue"], plan["repeat"]
 
 
-def save_route_plan(name, queue, repeat, *, overwrite=False, path=None, min_cycle_ms=None):
+def save_route_plan(name, queue, repeat, *, overwrite=False, path=None, min_cycle_ms=None, map_difficulties=None):
     """Return False when replacing an existing plan needs confirmation."""
     name = name.strip()
     if not name:
@@ -344,6 +387,8 @@ def save_route_plan(name, queue, repeat, *, overwrite=False, path=None, min_cycl
     plan = {"queue": queue, "repeat": repeat}
     if min_cycle_ms is not None:
         plan["min_cycle_ms"] = min_cycle_ms
+    if map_difficulties:
+        plan["map_difficulties"] = {str(area): level for area, level in map_difficulties.items()}
     _validate_plan(plan)
     path = path or ROUTE_PLANS_FILE
     path.parent.mkdir(parents=True, exist_ok=True)

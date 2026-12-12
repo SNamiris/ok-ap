@@ -588,8 +588,47 @@ msgstr "方案名稱"
 msgid "输入新方案名称，或选择要覆盖的方案。"
 msgstr "輸入新方案名稱，或選擇要覆寫的方案。"
 
-msgid "读取后将替换当前路线队列和循环设置。"
-msgstr "讀取後將取代目前的路線佇列和循環設定。"
+msgid "读取后将替换当前路线队列、地图难度和循环设置。"
+msgstr "讀取後將取代目前的路線佇列、地圖難度與循環設定。"
+
+msgid "新芽山谷难度"
+msgstr "新芽山谷難度"
+
+msgid "弗利斯城邦难度"
+msgstr "弗利斯城邦難度"
+
+msgid "每次任务首次到达时检查。保持当前则跳过检查。"
+msgstr "每次任務首次抵達時檢查。選擇「保持目前難度」可略過檢查。"
+
+msgid "保持当前"
+msgstr "保持目前難度"
+
+msgid "{map}「{level}」尚未解锁，已停止路线。"
+msgstr "{map}「{level}」尚未解鎖，已停止路線。"
+
+msgid "无法确认{map}「{level}」，已停止路线。"
+msgstr "無法確認{map}「{level}」，已停止路線。"
+
+msgid "I · 初之星溯"
+msgstr "I · 初之星溯"
+
+msgid "II · 启之星泉"
+msgstr "II · 啟之星泉"
+
+msgid "III · 跃之星涌"
+msgstr "III · 躍之星湧"
+
+msgid "IV · 莹之星洄"
+msgstr "IV · 瑩之星洄"
+
+msgid "V · 灵之星流"
+msgstr "V · 靈之星流"
+
+msgid "VI · 幽之星洋"
+msgstr "VI · 幽之星洋"
+
+msgid "VII · 恒之星渊"
+msgstr "VII · 恆之星淵"
 
 msgid "尚未保存路线方案。"
 msgstr "尚未儲存路線方案。"

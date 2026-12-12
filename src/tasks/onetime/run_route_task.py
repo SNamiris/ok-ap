@@ -7,14 +7,24 @@ from time import monotonic
 from ok import TaskDisabledException
 
 from src.combat import CombatTeamError
+from src.core.base_mixin.map_mixin import MapLocalizationError
 from src.core.config_migration import single_route_to_queue
+from src.data.game_map import map_catalog
 from src.image.challenge_failure import revive_button
 from src.image.combat_hud import party_member_downed
 from src.route.base_scheduler import RoutePause
+from src.route.map_difficulty import ensure_difficulty
 from src.route.navigation import RouteNavigationError, party_and_minimap_visible
 from src.route.recovery import RouteRecoveryMixin, RouteRetriesExhausted
 from src.route.registry import route_labels
-from src.route.store import MAX_CYCLE_TIME_MS, route_store
+from src.route.store import (
+    DIFFICULTIES,
+    MAP_DIFFICULTY_KEYS,
+    MAX_CYCLE_TIME_MS,
+    configured_difficulties,
+    difficulty_options,
+    route_store,
+)
 from src.route.task import BaseRouteTask
 
 
@@ -38,15 +48,18 @@ class RunRouteTask(RouteRecoveryMixin, BaseRouteTask):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._checking_route_start = False
+        self._pending_difficulties: dict[int, int] = {}
         self.name = self.tr("运行路线")
         self.description = self.tr("按队列顺序运行已录制的路线，同一条路线可以多次添加。")
         self.support_schedule_task = True
         self.default_config = {
             self.route_config_key: [],
+            **dict.fromkeys(MAP_DIFFICULTY_KEYS.values(), DIFFICULTIES[0]),
             self.repeat_config_key: False,
             self.cycle_time_config_key: 0,
         }
         self.config_description = {
+            **dict.fromkeys(MAP_DIFFICULTY_KEYS.values(), "每次任务首次到达时检查。保持当前则跳过检查。"),
             self.repeat_config_key: "全部路线完成后，从第一条重新开始。",
             self.cycle_time_config_key: "从本轮开始计时。跑完整个队列后，等满设定时间再开始下一轮。0 表示不等待。",
         }
@@ -56,6 +69,10 @@ class RunRouteTask(RouteRecoveryMixin, BaseRouteTask):
                 "options_provider": self.route_choices,
                 "repeat_key": self.repeat_config_key,
                 "cycle_time_key": self.cycle_time_config_key,
+            },
+            **{
+                key: {"type": "drop_down", "options": difficulty_options(area)}
+                for area, key in MAP_DIFFICULTY_KEYS.items()
             },
             self.repeat_config_key: {"sub_configs": {True: [self.cycle_time_config_key]}},
             self.cycle_time_config_key: {"min": 0, "max": MAX_CYCLE_TIME_MS, "step": 1000, "indent": False},
@@ -175,6 +192,13 @@ class RunRouteTask(RouteRecoveryMixin, BaseRouteTask):
         self.single_route_key = None
         queue = (single,) if single else self._configured_queue()
         repeat = not single and self.config.get(self.repeat_config_key, False)
+        self._pending_difficulties = {} if single else configured_difficulties(self.config)
+        try:
+            self._run_queue(queue, repeat)
+        finally:
+            self._pending_difficulties.clear()
+
+    def _run_queue(self, queue, repeat):
         cycle_ms = self._minimum_cycle_time() if repeat else 0
         for cycle, _ in enumerate(self.loop(time_out=math.inf, yield_frame=False), 1):
             try:
@@ -186,6 +210,29 @@ class RunRouteTask(RouteRecoveryMixin, BaseRouteTask):
                 return
             if not repeat:
                 return
+
+    def _on_arrival_map(self, position):
+        if position.area_id in self._pending_difficulties:
+            self._check_difficulty(map_catalog()[position.area_id])
+
+    def teleport_to(self, area_id, waypoint):
+        try:
+            return super().teleport_to(area_id, waypoint)
+        except MapLocalizationError:
+            # The scheduler may continue with minimap verification when the arrow is covered.
+            # Still verify the terrain and difficulty before letting it start moving.
+            areas = map_catalog()
+            scene = areas[area_id].waypoint(waypoint).target_scene_id
+            for key in self._pending_difficulties:
+                if areas[key].scene_id == scene:
+                    self._check_difficulty(areas[key], reopen=True)
+                    break
+            raise
+
+    def _check_difficulty(self, area, *, reopen=False):
+        target = self._pending_difficulties[area.id]
+        ensure_difficulty(self, area, target, reopen=reopen)
+        del self._pending_difficulties[area.id]
 
     def _run_cycle(self, queue, cycle, *, repeat=False) -> float:
         if not queue:

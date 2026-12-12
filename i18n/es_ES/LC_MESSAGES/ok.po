@@ -588,8 +588,47 @@ msgstr "Nombre del plan"
 msgid "输入新方案名称，或选择要覆盖的方案。"
 msgstr "Escribe un nombre nuevo o selecciona el plan que quieres sobrescribir."
 
-msgid "读取后将替换当前路线队列和循环设置。"
-msgstr "Al cargar un plan, se sustituirán la cola de rutas y el ajuste de repetición actuales."
+msgid "读取后将替换当前路线队列、地图难度和循环设置。"
+msgstr "Al cargar un plan se sustituyen la cola de rutas, la dificultad de cada mapa y los ajustes de repetición."
+
+msgid "新芽山谷难度"
+msgstr "Dificultad del Valle de los Brotes"
+
+msgid "弗利斯城邦难度"
+msgstr "Dificultad de la ciudad estado de Fris"
+
+msgid "每次任务首次到达时检查。保持当前则跳过检查。"
+msgstr "Se comprueba en la primera visita de cada ejecución. Selecciona «Mantener actual» para omitir la comprobación."
+
+msgid "保持当前"
+msgstr "Mantener actual"
+
+msgid "{map}「{level}」尚未解锁，已停止路线。"
+msgstr "{map} ({level}) aún está bloqueada. Se ha detenido la ruta."
+
+msgid "无法确认{map}「{level}」，已停止路线。"
+msgstr "No se pudo verificar {map} ({level}). Se ha detenido la ruta."
+
+msgid "I · 初之星溯"
+msgstr "Nivel I"
+
+msgid "II · 启之星泉"
+msgstr "Nivel II"
+
+msgid "III · 跃之星涌"
+msgstr "Nivel III"
+
+msgid "IV · 莹之星洄"
+msgstr "Nivel IV"
+
+msgid "V · 灵之星流"
+msgstr "Nivel V"
+
+msgid "VI · 幽之星洋"
+msgstr "Nivel VI"
+
+msgid "VII · 恒之星渊"
+msgstr "Nivel VII"
 
 msgid "尚未保存路线方案。"
 msgstr "Todavía no hay planes de rutas guardados."

@@ -379,6 +379,54 @@
       "height": 2160
     },
     {
+      "id": 85,
+      "file_name": "2.png",
+      "width": 3840,
+      "height": 2160
+    },
+    {
+      "id": 86,
+      "file_name": "map_difficulty_1.png",
+      "width": 3840,
+      "height": 2160
+    },
+    {
+      "id": 87,
+      "file_name": "map_difficulty_2.png",
+      "width": 3840,
+      "height": 2160
+    },
+    {
+      "id": 88,
+      "file_name": "map_difficulty_3.png",
+      "width": 3840,
+      "height": 2160
+    },
+    {
+      "id": 89,
+      "file_name": "map_difficulty_4.png",
+      "width": 3840,
+      "height": 2160
+    },
+    {
+      "id": 90,
+      "file_name": "map_difficulty_5.png",
+      "width": 3840,
+      "height": 2160
+    },
+    {
+      "id": 91,
+      "file_name": "map_difficulty_6.png",
+      "width": 3840,
+      "height": 2160
+    },
+    {
+      "id": 92,
+      "file_name": "map_difficulty_7.png",
+      "width": 3840,
+      "height": 2160
+    },
+    {
       "id": 93,
       "file_name": "料理菜单.png",
       "width": 3840,
@@ -1724,6 +1772,175 @@
       ],
       "area": 14784.0,
       "iscrowd": 0
+    },
+    {
+      "id": 169,
+      "image_id": 85,
+      "category_id": 114,
+      "bbox": [
+        572.0,
+        316.0,
+        56.0,
+        54.0
+      ],
+      "area": 3024.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 170,
+      "image_id": 86,
+      "category_id": 115,
+      "bbox": [
+        1780.0,
+        702.0,
+        280.0,
+        78.0
+      ],
+      "area": 21840.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 171,
+      "image_id": 86,
+      "category_id": 116,
+      "bbox": [
+        1806.0,
+        1628.0,
+        228.0,
+        54.0
+      ],
+      "area": 12312.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 172,
+      "image_id": 86,
+      "category_id": 117,
+      "bbox": [
+        3690.0,
+        1136.0,
+        102.0,
+        104.0
+      ],
+      "area": 10608.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 173,
+      "image_id": 87,
+      "category_id": 118,
+      "bbox": [
+        1780.0,
+        702.0,
+        280.0,
+        78.0
+      ],
+      "area": 21840.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 174,
+      "image_id": 87,
+      "category_id": 119,
+      "bbox": [
+        1776.0,
+        1718.0,
+        288.0,
+        72.0
+      ],
+      "area": 20736.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 175,
+      "image_id": 87,
+      "category_id": 120,
+      "bbox": [
+        48.0,
+        1136.0,
+        102.0,
+        104.0
+      ],
+      "area": 10608.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 176,
+      "image_id": 88,
+      "category_id": 121,
+      "bbox": [
+        1780.0,
+        702.0,
+        280.0,
+        78.0
+      ],
+      "area": 21840.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 177,
+      "image_id": 89,
+      "category_id": 122,
+      "bbox": [
+        1780.0,
+        702.0,
+        280.0,
+        78.0
+      ],
+      "area": 21840.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 178,
+      "image_id": 89,
+      "category_id": 123,
+      "bbox": [
+        1962.0,
+        1630.0,
+        356.0,
+        52.0
+      ],
+      "area": 18512.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 179,
+      "image_id": 90,
+      "category_id": 124,
+      "bbox": [
+        1780.0,
+        702.0,
+        280.0,
+        78.0
+      ],
+      "area": 21840.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 180,
+      "image_id": 91,
+      "category_id": 125,
+      "bbox": [
+        1780.0,
+        702.0,
+        280.0,
+        78.0
+      ],
+      "area": 21840.0,
+      "iscrowd": 0
+    },
+    {
+      "id": 181,
+      "image_id": 92,
+      "category_id": 126,
+      "bbox": [
+        1780.0,
+        702.0,
+        280.0,
+        78.0
+      ],
+      "area": 21840.0,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -2234,6 +2451,71 @@
     {
       "id": 113,
       "name": "food_golden_wheat_ham_sandwich",
+      "supercategory": ""
+    },
+    {
+      "id": 114,
+      "name": "map_difficulty_entry",
+      "supercategory": ""
+    },
+    {
+      "id": 115,
+      "name": "map_difficulty_1",
+      "supercategory": ""
+    },
+    {
+      "id": 116,
+      "name": "map_difficulty_current",
+      "supercategory": ""
+    },
+    {
+      "id": 117,
+      "name": "map_difficulty_next",
+      "supercategory": ""
+    },
+    {
+      "id": 118,
+      "name": "map_difficulty_2",
+      "supercategory": ""
+    },
+    {
+      "id": 119,
+      "name": "map_difficulty_enable",
+      "supercategory": ""
+    },
+    {
+      "id": 120,
+      "name": "map_difficulty_previous",
+      "supercategory": ""
+    },
+    {
+      "id": 121,
+      "name": "map_difficulty_3",
+      "supercategory": ""
+    },
+    {
+      "id": 122,
+      "name": "map_difficulty_4",
+      "supercategory": ""
+    },
+    {
+      "id": 123,
+      "name": "map_difficulty_locked",
+      "supercategory": ""
+    },
+    {
+      "id": 124,
+      "name": "map_difficulty_5",
+      "supercategory": ""
+    },
+    {
+      "id": 125,
+      "name": "map_difficulty_6",
+      "supercategory": ""
+    },
+    {
+      "id": 126,
+      "name": "map_difficulty_7",
       "supercategory": ""
     }
   ]

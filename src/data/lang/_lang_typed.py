@@ -403,6 +403,9 @@ class MapNamesModule(_LangModuleBaseT):
 class MapUiModule(_LangModuleBaseT):
     """map_ui — OCR 语言节点（值取自 zh_CN）"""
 
+    difficulty_change: re.Pattern[str]
+    """难度|地图等级|地图等阶"""
+
     mount: re.Pattern[str]
     """^骑乘$"""
 

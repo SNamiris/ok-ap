@@ -588,8 +588,47 @@ msgstr "Plan name"
 msgid "输入新方案名称，或选择要覆盖的方案。"
 msgstr "Enter a new plan name or select a plan to overwrite."
 
-msgid "读取后将替换当前路线队列和循环设置。"
-msgstr "Loading a plan replaces the current route queue and repeat setting."
+msgid "读取后将替换当前路线队列、地图难度和循环设置。"
+msgstr "Loading a plan replaces the current route queue, map difficulties and repeat settings."
+
+msgid "新芽山谷难度"
+msgstr "Sprout Valley difficulty"
+
+msgid "弗利斯城邦难度"
+msgstr "Fris City-State difficulty"
+
+msgid "每次任务首次到达时检查。保持当前则跳过检查。"
+msgstr "Checked on the first visit of each run. Select Keep current to skip the check."
+
+msgid "保持当前"
+msgstr "Keep current"
+
+msgid "{map}「{level}」尚未解锁，已停止路线。"
+msgstr "{map} ({level}) is locked. Route stopped."
+
+msgid "无法确认{map}「{level}」，已停止路线。"
+msgstr "Could not verify {map} ({level}). Route stopped."
+
+msgid "I · 初之星溯"
+msgstr "Level I"
+
+msgid "II · 启之星泉"
+msgstr "Level II"
+
+msgid "III · 跃之星涌"
+msgstr "Level III"
+
+msgid "IV · 莹之星洄"
+msgstr "Level IV"
+
+msgid "V · 灵之星流"
+msgstr "Level V"
+
+msgid "VI · 幽之星洋"
+msgstr "Level VI"
+
+msgid "VII · 恒之星渊"
+msgstr "Level VII"
 
 msgid "尚未保存路线方案。"
 msgstr "No route plans saved yet."

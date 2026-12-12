@@ -588,8 +588,47 @@ msgstr "계획 이름"
 msgid "输入新方案名称，或选择要覆盖的方案。"
 msgstr "새 계획 이름을 입력하거나 덮어쓸 계획을 선택하세요."
 
-msgid "读取后将替换当前路线队列和循环设置。"
-msgstr "계획을 불러오면 현재 경로 대기열과 반복 설정이 바뀝니다."
+msgid "读取后将替换当前路线队列、地图难度和循环设置。"
+msgstr "계획을 불러오면 현재 경로 대기열, 지도 난이도 및 반복 설정이 바뀝니다."
+
+msgid "新芽山谷难度"
+msgstr "새싹 계곡 난이도"
+
+msgid "弗利斯城邦难度"
+msgstr "도시 국가 프리스 난이도"
+
+msgid "每次任务首次到达时检查。保持当前则跳过检查。"
+msgstr "작업마다 처음 도착할 때 확인합니다. 현재 난이도 유지를 선택하면 확인을 건너뜁니다."
+
+msgid "保持当前"
+msgstr "현재 난이도 유지"
+
+msgid "{map}「{level}」尚未解锁，已停止路线。"
+msgstr "{map} 「{level}」이 잠겨 있어 경로를 중지했습니다."
+
+msgid "无法确认{map}「{level}」，已停止路线。"
+msgstr "{map} 「{level}」을 확인할 수 없어 경로를 중지했습니다."
+
+msgid "I · 初之星溯"
+msgstr "난이도 I"
+
+msgid "II · 启之星泉"
+msgstr "난이도 II"
+
+msgid "III · 跃之星涌"
+msgstr "난이도 III"
+
+msgid "IV · 莹之星洄"
+msgstr "난이도 IV"
+
+msgid "V · 灵之星流"
+msgstr "난이도 V"
+
+msgid "VI · 幽之星洋"
+msgstr "난이도 VI"
+
+msgid "VII · 恒之星渊"
+msgstr "난이도 VII"
 
 msgid "尚未保存路线方案。"
 msgstr "저장된 경로 계획이 없습니다."

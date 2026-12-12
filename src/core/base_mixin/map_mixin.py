@@ -9,7 +9,7 @@ from ok import Box
 from opencc import OpenCC
 
 from src.core.base_mixin._typing import TaskMixinBase
-from src.data.game_map import map_catalog
+from src.data.game_map import Waypoint, map_catalog
 from src.data.page import page_main
 from src.image.button_detector import ButtonThresholds
 from src.image.map_location import MapView, PlayerPosition, locate_map_view, locate_player, player_arrow
@@ -197,11 +197,16 @@ class MapMixin(TaskMixinBase):
                     zoomed = True
         raise MapLocalizationError("Player arrow and terrain did not yield two consistent observations")
 
-    def get_player_position(self) -> PlayerPosition:
+    def _on_arrival_map(self, position: PlayerPosition) -> None:
+        """Optional task actions on the destination map before returning to the HUD."""
+
+    def get_player_position(self, *, arriving_at: Waypoint | None = None) -> PlayerPosition:
         """Read the player's actual area, X/Z and world yaw. Finish on the game HUD."""
         try:
             self._open_player_map()
             position = self._read_map_position()
+            if arriving_at is not None and map_catalog()[position.area_id].scene_id == arriving_at.target_scene_id:
+                self._on_arrival_map(position)
         except MapUnavailableError:
             with suppress(MapUnavailableError):
                 self._return_map_hud()
@@ -499,7 +504,7 @@ class MapMixin(TaskMixinBase):
                 button = self._select_waypoint(area, point)
                 self.click(button, after_sleep=0.6)
             self._wait_arrival_hud()
-            position = self.get_player_position()
+            position = self.get_player_position(arriving_at=point)
             arrived = map_catalog()[position.area_id]
             if arrived.scene_id != point.target_scene_id or math.dist((position.x, position.z), point.spawn_xz) > 3:
                 raise MapUnavailableError(f"Arrival at waypoint {point.id} did not match its spawn")

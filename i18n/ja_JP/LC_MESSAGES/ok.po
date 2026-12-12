@@ -684,8 +684,47 @@ msgstr "プラン名"
 msgid "输入新方案名称，或选择要覆盖的方案。"
 msgstr "新しいプラン名を入力するか、上書きするプランを選択してください。"
 
-msgid "读取后将替换当前路线队列和循环设置。"
-msgstr "読み込むと、現在のルートの実行順と繰り返し設定が置き換わります。"
+msgid "读取后将替换当前路线队列、地图难度和循环设置。"
+msgstr "読み込むと、現在のルートの実行順、マップ難易度、繰り返し設定が置き換わります。"
+
+msgid "新芽山谷难度"
+msgstr "芽吹の谷の難易度"
+
+msgid "弗利斯城邦难度"
+msgstr "都市国家フリスの難易度"
+
+msgid "每次任务首次到达时检查。保持当前则跳过检查。"
+msgstr "タスクごとに初回到着時のみ確認します。「現在のまま」を選ぶと確認を省略します。"
+
+msgid "保持当前"
+msgstr "現在のまま"
+
+msgid "{map}「{level}」尚未解锁，已停止路线。"
+msgstr "{map}「{level}」が未解放のため、ルートを停止しました。"
+
+msgid "无法确认{map}「{level}」，已停止路线。"
+msgstr "{map}「{level}」を確認できなかったため、ルートを停止しました。"
+
+msgid "I · 初之星溯"
+msgstr "難易度 I"
+
+msgid "II · 启之星泉"
+msgstr "難易度 II"
+
+msgid "III · 跃之星涌"
+msgstr "難易度 III"
+
+msgid "IV · 莹之星洄"
+msgstr "難易度 IV"
+
+msgid "V · 灵之星流"
+msgstr "難易度 V"
+
+msgid "VI · 幽之星洋"
+msgstr "難易度 VI"
+
+msgid "VII · 恒之星渊"
+msgstr "難易度 VII"
 
 msgid "尚未保存路线方案。"
 msgstr "保存済みのルートプランはありません。"
