@@ -15,6 +15,10 @@ from src.patrol.progress import Discoveries, Progress, marker_position, save_rep
 from src.route.navigation import DIRECTIONS, FlightControl, RouteKeys, RouteNavigationError
 from src.route.store import RoutePose
 
+_ARRIVAL_RADIUS = 10.0
+_MAX_CORRECTIONS = 99
+_POSITION_TOLERANCE = 0.35
+
 
 @dataclass
 class PatrolCheckpoint:
@@ -285,44 +289,87 @@ class PatrolScheduler:
 
     def approach(self, point):
         """Fly to the horizontal target and confirm the resting position before any lift."""
-        if self.locator is None:
+        locator = self.locator
+        if locator is None:
             raise ValueError("Start the patrol before approaching a point")
-        sub = self._current_subroute()
+        x, z = locator.position
+        here = x, z
+        target = point.xz
+        realign = False
+        nudge_speed = None
         with RouteKeys(self.task.executor.interaction, self._can_move) as keys:
-            for _ in range(6):
-                x, z = self.locator.position
-                distance = math.dist((x, z), point.xz)
-                if distance > 8:
-                    poses = [RoutePose((x, z), True), RoutePose(point.xz, True)]
-                    self.task._follow_line(
-                        self.locator,
-                        poses,
-                        keys,
-                        FlightControl(),
-                        align_departure=True,
-                        stop_at_end=True,
-                        coast_seconds=self.coast_seconds,
-                    )
-                elif distance > 2:
-                    # Translate briefly, then measure again. Sustained steering at this
-                    # range can make a fast mount orbit the destination indefinitely.
-                    bearing = math.degrees(math.atan2(point.x - x, point.z - z))
-                    camera = minimap_heading(self.task.next_frame(), camera=True)
-                    if camera is None:
-                        self.task._face_departure(self.locator, direction=bearing)
-                        direction = ("w",)
-                    else:
-                        relative = bearing - camera + sub.area.projection.rotation_deg
-                        direction = DIRECTIONS[round(relative / 45) % 8]
-                    duration = min(0.6, distance / 10)
-                    keys.set(*direction, max_hold=duration)
-                    self.wait(duration)
+            if math.dist(here, target) > _ARRIVAL_RADIUS:
+                self.task._follow_line(
+                    locator,
+                    [RoutePose(here, True), RoutePose(target, True)],
+                    keys,
+                    FlightControl(),
+                    align_departure=True,
+                    stop_at_end=True,
+                    coast_seconds=self.coast_seconds,
+                )
                 keys.set()
-                here = self.task._resting_position(self.locator)
-                if math.dist(here, point.xz) <= 2:
+            here = self.task._resting_position(locator)
+            distance = math.dist(here, target)
+            if distance <= _ARRIVAL_RADIUS:
+                return
+
+            # Once stationary, close the remaining gap with short corrections.
+            for attempt in range(_MAX_CORRECTIONS):
+                held_seconds = self._nudge_towards(locator, here, target, keys, realign=realign, speed=nudge_speed)
+                stopped = self.task._resting_position(locator)
+                remaining = math.dist(stopped, target)
+                self.task.logger.debug(
+                    f"Patrol approach {attempt + 1}: {distance:.2f} m before, {remaining:.2f} m settled"
+                )
+                if remaining <= _ARRIVAL_RADIUS:
+                    return
+                realign = remaining >= distance - _POSITION_TOLERANCE
+                travelled = math.dist(here, stopped)
+                if held_seconds > 0 and travelled > _POSITION_TOLERANCE:
+                    nudge_speed = min(35.0, max(2.5, travelled / held_seconds))
+                here, distance = stopped, remaining
+        raise RouteNavigationError(self.task.tr("停稳后偏离巡游途径点。"))
+
+    def _nudge_towards(self, locator, origin, target, keys, *, realign, speed):
+        bearing = math.degrees(math.atan2(target[0] - origin[0], target[1] - origin[1]))
+        camera = None if realign else minimap_heading(self.task.next_frame(), camera=True)
+        if camera is None:
+            if not self.task._face_departure(locator, direction=bearing):
+                self.task.logger.debug("Patrol correction skipped: camera alignment unconfirmed")
+                return 0.0
+            direction = ("w",)
+        else:
+            relative = bearing - camera + locator.area.projection.rotation_deg
+            direction = DIRECTIONS[round(relative / 45) % 8]
+
+        distance = math.dist(locator.position, target)
+        if distance <= _ARRIVAL_RADIUS:
+            return 0.0
+        # Leave room for movement after key-up. A frame showing divergence ends the pulse early.
+        speed_estimate = max(10.0, self.cruise_speed) if speed is None else speed
+        duration = min(0.30 if speed is None else 0.60, max(0.075, distance / (2 * speed_estimate)))
+        release_distance = max(_ARRIVAL_RADIUS, distance / 2)
+        best = distance
+        self.task.logger.debug(
+            f"Patrol correction: {direction}, bearing {bearing:.0f}, camera {camera}, {duration:.2f} s"
+        )
+        started = self.task.active_time()
+        try:
+            keys.set(*direction, max_hold=duration)
+            if not all(key in keys.held for key in direction):
+                return 0.0
+            for frame in self.task.loop(time_out=duration, raise_if_time_out=False):
+                here = locator.locate(frame)
+                if here is None or not self._can_move():
                     break
-            else:
-                raise RouteNavigationError(self.task.tr("停稳后偏离巡游途径点。"))
+                remaining = math.dist(here, target)
+                if remaining <= release_distance or remaining > best + _POSITION_TOLERANCE:
+                    break
+                best = min(best, remaining)
+        finally:
+            keys.set()
+        return min(duration, self.task.active_time() - started)
 
     def change_height(self, height):
         """Approximate relative metres from calibrated mount speed. Release all horizontal keys first."""

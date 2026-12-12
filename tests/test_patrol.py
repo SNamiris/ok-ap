@@ -642,9 +642,9 @@ class PatrolTest(unittest.TestCase):
         stops = []
 
         def coast(locator):
-            if stops:
-                self.assertFalse(self.held)
-                self.position = self.position[0] + 1, self.z
+            self.assertFalse(self.held)
+            if len(stops) == 1:
+                self.position = self.position[0] - 12, self.z
             stops.append(self.position)
             return locator.locate(None)
 
@@ -666,8 +666,113 @@ class PatrolTest(unittest.TestCase):
         ):
             scheduler.execute()
         self.assertGreaterEqual(len(stops), 3)
-        self.assertLess(stops[1][0], self.plan.points[0].x - 2)
-        self.assertLessEqual(math.dist(self.position, self.plan.points[0].xz), 2)
+        self.assertGreater(math.dist(stops[1], self.plan.points[0].xz), 10)
+        self.assertLessEqual(math.dist(self.position, self.plan.points[0].xz), 10)
+        self.assertFalse(self.held)
+
+    def test_arrival_at_ten_meters_only_rechecks_resting_position(self):
+        scheduler = self.flight()
+        scheduler.detect = lambda frame: ()
+        scheduler.go_to_start()
+        self.presses.clear()
+        scheduler.task._resting_position.reset_mock()
+
+        scheduler.approach(PatrolPoint(self.x + 10, self.z))
+
+        scheduler.task._resting_position.assert_called_once_with(scheduler.locator)
+        scheduler.task._follow_line.assert_not_called()
+        self.assertEqual(self.presses, [])
+
+    def test_correction_does_not_move_when_camera_alignment_fails_99_times(self):
+        scheduler = self.flight()
+        scheduler.detect = lambda frame: ()
+        scheduler.go_to_start()
+        self.presses.clear()
+        task = scheduler.task
+        task._follow_line.side_effect = None
+        task._face_departure.return_value = False
+        point = PatrolPoint(self.x + 12, self.z)
+
+        with patch("src.patrol.scheduler.minimap_heading", return_value=None), self.assertRaises(RouteNavigationError):
+            scheduler.approach(point)
+
+        self.assertEqual(task._face_departure.call_args_list, [call(scheduler.locator, direction=90)] * 99)
+        task._follow_line.assert_called_once()
+        self.assertEqual(self.presses, [])
+
+    def test_correction_releases_when_moving_away_then_realigns_from_rest(self):
+        scheduler = self.flight()
+        scheduler.detect = lambda frame: ()
+        scheduler.go_to_start()
+        task = scheduler.task
+        task._face_departure.return_value = True
+        point = PatrolPoint(self.x + 10, self.z)
+        pulse_frames = []
+        stops = []
+
+        def loop(time_out, **kwargs):
+            pulse_frames.append(0)
+            for _ in range(math.ceil(time_out * 20)):
+                self.now += 0.05
+                if "w" in self.held:
+                    dx = -0.65 if len(stops) == 1 else 0.60
+                    self.position = (self.position[0] + dx, self.z)
+                    pulse_frames[-1] += 1
+                yield None
+
+        def settle(locator):
+            self.assertFalse(self.held)
+            if not stops:
+                self.position = (self.position[0] - 1, self.z)
+            elif len(stops) == 1:
+                self.position = (self.position[0] - 6.15, self.z)
+            stops.append(self.position)
+            return locator.locate(None)
+
+        task.loop = loop
+        task._resting_position.side_effect = settle
+        heading = (90 + self.plan.area.projection.rotation_deg) % 360
+        with patch("src.patrol.scheduler.minimap_heading", return_value=heading):
+            scheduler.approach(point)
+
+        self.assertEqual(pulse_frames[0], 1)
+        self.assertAlmostEqual(math.dist(stops[1], point.xz), 17.8)
+        task._face_departure.assert_called_once_with(scheduler.locator, direction=90)
+        task._follow_line.assert_not_called()
+        self.assertLessEqual(math.dist(self.position, point.xz), 10)
+        self.assertFalse(self.held)
+
+    def test_correction_adapts_to_slow_mount_after_the_cruise_brakes(self):
+        scheduler = self.flight()
+        scheduler.detect = lambda frame: ()
+        scheduler.go_to_start()
+        task = scheduler.task
+        point = PatrolPoint(self.x + 20, self.z)
+        durations = []
+
+        def follow(locator, *args, **kwargs):
+            self.position = (point.x - 17.8, point.z)
+            locator.locate(None)
+
+        def loop(time_out, **kwargs):
+            durations.append(time_out)
+            for start in range(math.ceil(time_out * 20)):
+                dt = min(0.05, time_out - start / 20)
+                self.now += dt
+                if "w" in self.held:
+                    self.position = (self.position[0] + 4 * dt, self.z)
+                yield None
+
+        task._follow_line.side_effect = follow
+        task.loop = loop
+        heading = (90 + self.plan.area.projection.rotation_deg) % 360
+        with patch("src.patrol.scheduler.minimap_heading", return_value=heading):
+            scheduler.approach(point)
+
+        task._follow_line.assert_called_once()
+        self.assertEqual(durations[0], 0.3)
+        self.assertGreater(max(durations), durations[0])
+        self.assertLessEqual(math.dist(self.position, point.xz), 10)
         self.assertFalse(self.held)
 
     def test_subroutes_merge_import_cross_map_execution_and_reports(self):
