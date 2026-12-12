@@ -38,6 +38,7 @@ _GOODS_TAB = (0.477, 0.168)
 class HomeWorkshopTask(HomeRecipeTask):
     building_feature = FeatureList.home_building_workshop
     BUILDING_KEY = "workshop"
+    NOT_FOUND = "未在建筑管理中找到工作室。"
     RECIPES = GOODS
     TABS = (_GOODS_TAB,)
     MAX_BUTTON = (0.866, 0.770)
@@ -50,6 +51,7 @@ class HomeWorkshopTask(HomeRecipeTask):
         self.description = "在工作室按顺序制作商品，工位满或队列执行一遍后结束。"
         self.icon = Icons.Task
         self.default_config = {"商品队列": []}
+        self.sub_task_default_config = self.default_config
         self.config_type = {"商品队列": {"type": "goods_queue", "options_provider": self.choices}}
         self.config_description = {"商品队列": "每批取 MAX，成功后继续制作同一商品。连续两次未开工才换下一项。"}
 
@@ -57,8 +59,8 @@ class HomeWorkshopTask(HomeRecipeTask):
     def recipe_lang(self):
         return self.lang.home_workshop
 
-    def run(self):
-        values = self.config.get("商品队列")
+    def _configured_recipes(self):
+        values = self._production_config("商品队列")
         if not isinstance(values, (list, tuple)) or not values:
             raise ValueError(self.tr("请先添加商品。"))
         entries = []
@@ -66,7 +68,7 @@ class HomeWorkshopTask(HomeRecipeTask):
             if not isinstance(value, str) or value not in GOODS:
                 raise ValueError(self.tr("请为队列第 {number} 项选择商品。").format(number=index))
             entries.append(RecipeChoice(FeatureList(value)))
-        self._run_recipes(entries, self.tr("未在建筑管理中找到工作室。"))
+        return entries
 
     def _queue_error(self):
         return RuntimeError(self.tr("无法确认工作室工位，请检查游戏画面和生产队列。"))

@@ -137,6 +137,15 @@ msgstr "Open hatch stations and collect hatched Kibo."
 msgid "领取后孵化符合条件的奇波蛋。"
 msgstr "After collecting, incubate eligible Kibo eggs."
 
+msgid "收菜后按「磨坊生产」设置补满空位，只执行一轮，不等待下一轮。"
+msgstr "After harvesting, fill free slots using Mill Production settings. Run once without waiting for the next batch."
+
+msgid "收菜后按「商品生产」的队列在工作室补产一次。"
+msgstr "After harvesting, fill free workshop slots once using the Goods Production queue."
+
+msgid "收菜后按「料理生产」的队列和食材品质补产一次。"
+msgstr "After harvesting, fill free kitchen slots once using the Cooking queue and each dish’s ingredient quality setting."
+
 msgid "收菜后按「家园每日」设置依次添加种子、处理孵化桩。"
 msgstr "Harvest, then add seeds and check hatch stations according to your Home Daily settings."
 

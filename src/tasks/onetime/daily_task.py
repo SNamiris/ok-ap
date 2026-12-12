@@ -12,6 +12,7 @@
 
 from src.core.base_game_task import BaseGameTask
 from src.core.user_data import REPORTS_DIR
+from src.data.page import page_main
 from src.icons import Icons
 from src.tasks.daily.account_mixin import AccountMixin
 from src.tasks.daily.daily_feature import DailyFeature
@@ -20,6 +21,10 @@ from src.tasks.daily.daily_task_runner import DailyTaskRunner
 from src.tasks.onetime.claim_daily_task import ClaimDailyTask
 from src.tasks.onetime.commission_daily_task import CommissionDailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
+from src.tasks.onetime.home_kitchen_task import HomeKitchenTask
+from src.tasks.onetime.home_mill_task import HomeMillTask
+from src.tasks.onetime.home_production_task import ProductionUnavailable
+from src.tasks.onetime.home_workshop_task import HomeWorkshopTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
 
 
@@ -30,9 +35,6 @@ class DailyTask(AccountMixin, BaseGameTask):
     子任务（如家园每日）经 DailyFeature 组合接入，不继承业务逻辑。
     """
 
-    # 允许「多账户独立配置」按账号覆盖本任务的参数
-    support_multi_account = True
-
     # 这些是全账号共用的开关，按账号覆盖没有意义
     account_config_blacklist = {
         "生成汇总文件",
@@ -42,6 +44,7 @@ class DailyTask(AccountMixin, BaseGameTask):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.support_multi_account = True
         self.name = "一键日常"
         self.icon = Icons.Task
         self.description = "日常任务编排：多账户 + 任务清单 + 汇总报告"
@@ -54,6 +57,13 @@ class DailyTask(AccountMixin, BaseGameTask):
         self._init_default_config()
         # 家园每日子任务：复用独立任务的执行逻辑，经包装器接入
         self.home_daily = DailyFeature(self, HomeDailyTask, switch_key="家园每日")
+        self.harvest = DailyFeature(self, HomeDailyTask, switch_key="家园每日", run_method="claim")
+        self.home_steps = (
+            self.home_daily,
+            DailyFeature(self, HomeMillTask, switch_key="磨坊生产"),
+            DailyFeature(self, HomeWorkshopTask, switch_key="商品生产"),
+            DailyFeature(self, HomeKitchenTask, switch_key="料理生产"),
+        )
         # 每日收菜子任务：邮件、惊喜盒子、日常/周常活跃、大月卡
         self.claim_daily = DailyFeature(self, ClaimDailyTask, switch_key="每日收菜")
         # 委托每日子任务：消耗体力刷选定的每日委托
@@ -65,6 +75,9 @@ class DailyTask(AccountMixin, BaseGameTask):
         self.default_config.update(
             {
                 "家园每日": True,
+                "磨坊生产": False,
+                "商品生产": False,
+                "料理生产": False,
                 "委托每日": False,
                 "每日收菜": False,
                 "自动买种子": False,
@@ -75,6 +88,9 @@ class DailyTask(AccountMixin, BaseGameTask):
         self.config_description.update(
             {
                 "家园每日": "收菜后按「家园每日」设置依次添加种子、处理孵化桩。",
+                "磨坊生产": "收菜后按「磨坊生产」设置补满空位，只执行一轮，不等待下一轮。",
+                "商品生产": "收菜后按「商品生产」的队列在工作室补产一次。",
+                "料理生产": "收菜后按「料理生产」的队列和食材品质补产一次。",
                 "委托每日": "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）",
                 "每日收菜": "执行每日收菜：邮件、惊喜盒子、日常/周常活跃、大月卡",
                 "自动买种子": "购买在「自动买种子」任务中勾选的种子。",
@@ -100,13 +116,37 @@ class DailyTask(AccountMixin, BaseGameTask):
         需要自定义开关判定时追加第三个元素「开关谓词」。
         """
         return [
-            self.home_daily.plan_item(),
+            *(step.plan_item() for step in self.home_steps),
             # 委托每日在前：战斗会推进日常/周常活跃与大月卡任务进度
             self.commission_daily.plan_item(),
             # 委托结束后再领取活跃度和任务进度
             self.claim_daily.plan_item(),
             self.seed_shop.plan_item(),
         ]
+
+    def run_daily_step(self, key, action, ensure_main_kwargs):
+        """按当前账号的开关划定家园访问范围；清单仍逐项记录结果。"""
+        home_keys = [step.switch_key for step in self.home_steps]
+        if key not in home_keys:
+            self.ensure_main(**ensure_main_kwargs)
+            return action()
+
+        enabled = [name for name in home_keys if name == key or self.config.get(name, False)]
+        if key == enabled[0]:
+            self.ensure_main(**ensure_main_kwargs)
+            # 只勾选生产时也收一次菜，不额外触发加种和孵化。
+            if key != self.home_daily.switch_key and self.harvest.run() is False:
+                return False
+        try:
+            result = action(shared_visit=True)
+        except ProductionUnavailable as exc:
+            self.log_warning(str(exc))
+            if self.daily_runner is not None:
+                self.daily_runner.set_task_failure(str(exc), task_name=key)
+            result = False
+        if key == enabled[-1]:
+            self.ui_ensure(page_main)
+        return result
 
     # ── 主执行入口 ────────────────────────────────────────
 

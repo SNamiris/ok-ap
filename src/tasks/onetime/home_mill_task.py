@@ -17,6 +17,7 @@ from src.tasks.home_orders.interface import is_detail, material_choice_info
 from src.tasks.onetime.home_daily_task import HomeDailyTask
 from src.tasks.onetime.home_production_task import (
     HomeProductionTask,
+    ProductionUnavailable,
     Slot,
     _amounts,
     _idle_positions,
@@ -105,6 +106,8 @@ class HomeMillTask(HomeProductionTask):
     """磨坊生产：先收菜，再按配置的优先级把配方排进磨坊队列。"""
 
     MAX_BUILDINGS = 1
+    _single_pass = False
+    account_config_blacklist = {"先执行家园每日收菜", "循环执行", "循环间隔(秒)"}
     building_feature = FeatureList.home_building_mill
     IDLE_SLOT_BOX = (0.105, 0.510, 0.165, 0.866)
 
@@ -125,6 +128,9 @@ class HomeMillTask(HomeProductionTask):
             }
         )
         produce_note = "要在磨坊里生产的产物；按下面的先后顺序排队，原料不够的自动跳过。"
+        self.sub_task_default_config = {
+            k: v for k, v in self.default_config.items() if k not in self.account_config_blacklist
+        }
         self.config_description = {label: produce_note for label, _ in PRODUCTS}
         self.config_description.update(
             {
@@ -193,20 +199,25 @@ class HomeMillTask(HomeProductionTask):
             self.send_key("esc", after_sleep=1)
             self.ui_ensure(page_home_building)
 
-    def run(self) -> None:
+    def run(self, *, shared_visit=False):
         self.total_started = 0
         self._product_offset = 0
         self.info_set(self.tr("已排产"), 0)
-        self._leave_interrupted_mill()
-        if self.config.get("先执行家园每日收菜", True):
-            self._claim_home_daily()
-        self.run_with_queue_recovery(self._run_building_scan)
+        if not shared_visit:
+            self._leave_interrupted_mill()
+            if self.config.get("先执行家园每日收菜", True):
+                self._claim_home_daily()
+        self._single_pass = shared_visit
+        try:
+            self.run_with_queue_recovery(self._run_building_scan)
+        finally:
+            self._single_pass = False
 
     def _run_building_scan(self) -> None:
         self._mill_found = False
-        super().run()
+        super().run(shared_visit=self._single_pass)
         if not self._mill_found:
-            raise RuntimeError(self.tr("未在建筑管理中找到磨坊，请确认磨坊建在「生产建筑」里"))
+            raise ProductionUnavailable(self.tr("未在建筑管理中找到磨坊，请确认磨坊建在「生产建筑」里"))
 
     def run_with_queue_recovery(self, run_once: Callable[[], None], *, owner: BaseGameTask | None = None) -> None:
         """Restart from the game HUD when a mill queue cannot be confirmed."""
@@ -224,11 +235,13 @@ class HomeMillTask(HomeProductionTask):
     def process_building(self) -> None:
         """留在同一座磨坊内完成所有轮次，正常退出由建筑基类负责。"""
         self._mill_found = True
-        keys = [key for label, key in PRODUCTS if self.config.get(label, True)]
+        keys = [key for label, key in PRODUCTS if self._production_config(label, True)]
         try:
             while True:
                 queue = self._collect()
                 started = self._produce(keys, queue.count(Slot.IDLE))
+                if self._single_pass:
+                    break
                 after = self._collect()
                 if not self.config.get("循环执行", False) or not keys:
                     break
@@ -315,7 +328,7 @@ class HomeMillTask(HomeProductionTask):
         if not self._select_recipe(card, key):
             raise self._recipe_error(key)
         if use_max is None:
-            use_max = bool(self.config.get("生产数量取最大", True))
+            use_max = bool(self._production_config("生产数量取最大", True))
         self._set_recipe_amount(use_max)
         before = _idle_positions(self._wait_queue(lambda count: count == free, recipe=key))
         if (remaining := self._start_production(key, before)) is not None:
@@ -376,7 +389,7 @@ class HomeMillTask(HomeProductionTask):
         level = self._card_level(frame, word)
         if level is None:
             return False
-        if self.config.get("灰卡用相对亮度判定", False):
+        if self._production_config("灰卡用相对亮度判定", False):
             peers = self._product_levels(
                 frame,
                 words if words is not None else self._words(frame, _RECIPE_GRID),
@@ -453,7 +466,7 @@ class HomeMillTask(HomeProductionTask):
         height, width = frame.shape[:2]
         words = self._words(frame, _PICKER_COUNTS)
         count = len(choices)
-        indices = range(count - 1, -1, -1) if self.config.get("优先高品质食材", False) else range(count)
+        indices = range(count - 1, -1, -1) if self._production_config("优先高品质食材", False) else range(count)
         ranked = []
         for index in indices:
             if index == selected[0]:

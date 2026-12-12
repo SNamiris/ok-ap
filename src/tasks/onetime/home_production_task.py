@@ -9,6 +9,7 @@ from enum import Enum, auto
 import cv2
 from ok import Box
 
+from src.core.account_override_mixin import AccountOverrideMixin
 from src.data.feature_list import FeatureList
 from src.tasks.home_orders.interface import item_name
 from src.tasks.onetime.home_building_task import HomeBuildingTask
@@ -77,8 +78,22 @@ def _join_words(words: list[Box]) -> list[Box]:
     return lines
 
 
+class ProductionUnavailable(RuntimeError):
+    """队列配置或建筑缺失，尚未开工，日常可以安全地处理下一项。"""
+
+
 class HomeProductionTask(HomeBuildingTask):
     IDLE_SLOT_BOX: tuple[float, float, float, float] | None = None
+    _account_override_provider = None
+
+    def _production_config(self, key, default=None):
+        """日常沿用独立任务设置，存在账号覆盖时只在本次调用中应用。"""
+        value = self.config.get(key, default)
+        if self._account_override_provider is not None:
+            overrides = self._account_override_provider(type(self).__name__) or {}
+            if key in overrides:
+                return AccountOverrideMixin._coerce_override_value(value, overrides[key])
+        return value
 
     def _queue_visible(self, frame, recipe) -> bool:
         """确认当前是对应生产页，有需要时同时核对配方。"""

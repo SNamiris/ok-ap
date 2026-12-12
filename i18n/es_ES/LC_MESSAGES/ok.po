@@ -137,6 +137,15 @@ msgstr "Abre las incubadoras y recoge los Kibo que hayan eclosionado."
 msgid "领取后孵化符合条件的奇波蛋。"
 msgstr "Después de recogerlos, incuba los huevos de Kibo que cumplan los requisitos."
 
+msgid "收菜后按「磨坊生产」设置补满空位，只执行一轮，不等待下一轮。"
+msgstr "Tras la cosecha, llena los espacios libres según la configuración del molino. Solo se hace una ronda, sin esperar al siguiente lote."
+
+msgid "收菜后按「商品生产」的队列在工作室补产一次。"
+msgstr "Tras la cosecha, llena una vez los espacios del taller según la cola de producción de mercancías."
+
+msgid "收菜后按「料理生产」的队列和食材品质补产一次。"
+msgstr "Tras la cosecha, llena una vez los espacios de la cocina según la cola y la calidad de ingredientes de cada plato."
+
 msgid "收菜后按「家园每日」设置依次添加种子、处理孵化桩。"
 msgstr "Después de cosechar, añade semillas y revisa las incubadoras según los ajustes de «Diario del hogar»."
 

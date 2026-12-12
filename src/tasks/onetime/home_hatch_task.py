@@ -64,10 +64,13 @@ class HomeHatchTask(HomeBuildingTask):
         self.description = "领取已孵化的奇波"
         self.icon = Icons.Task
 
-    def run(self) -> None:
+    def run(self, *, shared_visit: bool = False) -> None:
         for attempt in range(self.MAX_CLAIM_RESTARTS + 1):
             try:
-                super().run()
+                if shared_visit:
+                    super().run(shared_visit=True)
+                else:
+                    super().run()
                 return
             except _HatchClaimInterrupted as exc:
                 self.logger.warning(f"孵化领取：{exc}，返回主界面")
@@ -75,11 +78,11 @@ class HomeHatchTask(HomeBuildingTask):
                 if attempt == self.MAX_CLAIM_RESTARTS:
                     raise
 
-    def run_with_egg_hatching(self) -> None:
+    def run_with_egg_hatching(self, *, shared_visit: bool = False) -> None:
         """本轮各桩共用蛋列表，找不到可孵化的蛋后只继续领取。"""
         self._start_eggs = True
         try:
-            self.run()
+            self.run(shared_visit=shared_visit)
         finally:
             self._start_eggs = False
 

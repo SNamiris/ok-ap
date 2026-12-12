@@ -8,7 +8,7 @@ from src.core.detector import TemplateDetector
 from src.data.feature_list import FeatureList
 from src.data.page import page_home_building, page_main
 from src.tasks.home_orders.interface import crop, is_workshop
-from src.tasks.onetime.home_production_task import HomeProductionTask, _idle_positions
+from src.tasks.onetime.home_production_task import HomeProductionTask, ProductionUnavailable, _idle_positions
 
 _TITLE = (0.046, 0.15, 0.182, 0.196)
 _GRID = (0.248, 0.224, 0.633, 0.865)
@@ -25,6 +25,7 @@ class HomeRecipeTask(HomeProductionTask):
     MAX_BUILDINGS = 1
     ROW_BOUNDARIES = (0.12, 0.85)
     BUILDING_KEY: str
+    NOT_FOUND: str
     RECIPES: dict[FeatureList, str]
     TABS: tuple[tuple[float, float], ...]
     MAX_BUTTON: tuple[float, float]
@@ -38,18 +39,27 @@ class HomeRecipeTask(HomeProductionTask):
     def choices(self):
         return {feature.value: self.tr(label) for feature, label in self.RECIPES.items()}
 
-    def _run_recipes(self, entries, not_found):
+    def _configured_recipes(self) -> list[RecipeChoice]:
+        raise NotImplementedError
+
+    def run(self, *, shared_visit=False):
+        try:
+            entries = self._configured_recipes()
+        except ValueError as exc:
+            if not shared_visit:
+                raise
+            raise ProductionUnavailable(str(exc)) from exc
         self._entries = tuple(entries)
         self.info_set(self.tr("已排产"), 0)
         self._found = False
-        if self._in_building(self.next_frame()):
+        if not shared_visit and self._in_building(self.next_frame()):
             self.process_building()
             self.send_key("esc", after_sleep=1)
             self.ui_ensure(page_main)
             return
-        super().run()
+        super().run(shared_visit=shared_visit)
         if not self._found:
-            raise RuntimeError(not_found)
+            raise ProductionUnavailable(self.tr(self.NOT_FOUND))
 
     def _text_matches(self, frame, box, key, *, suffix=False):
         return any(

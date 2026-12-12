@@ -30,6 +30,7 @@ class HomeKitchenTask(HomeRecipeTask):
     config_value_migrations = {"料理队列": kitchen_queue_with_quality}
     building_feature = FeatureList.home_building_kitchen
     BUILDING_KEY = "kitchen"
+    NOT_FOUND = "未在建筑管理中找到料理铺。"
     RECIPES = DISHES
     TABS = (_RECENT, _ALL)
     MAX_BUTTON = _MAX
@@ -44,6 +45,7 @@ class HomeKitchenTask(HomeRecipeTask):
         self.description = "在料理铺按顺序制作料理，工位满或队列执行一遍后结束。"
         self.icon = Icons.Task
         self.default_config = {"料理队列": []}
+        self.sub_task_default_config = self.default_config
         self.config_type = {
             "料理队列": {
                 "type": "kitchen_queue",
@@ -55,8 +57,8 @@ class HomeKitchenTask(HomeRecipeTask):
             "料理队列": "每行单独选择食材品质。每批取 MAX，成功后继续做同一道，连续两次未开工才换下一道。"
         }
 
-    def run(self):
-        values = self.config.get("料理队列")
+    def _configured_recipes(self):
+        values = self._production_config("料理队列")
         if not isinstance(values, (list, tuple)) or not values:
             raise ValueError(self.tr("请先添加料理。"))
         dishes = []
@@ -65,7 +67,7 @@ class HomeKitchenTask(HomeRecipeTask):
             if key not in DISHES or (separator and quality not in ("high", "low")):
                 raise ValueError(self.tr("请为队列第 {number} 项选择料理。").format(number=index))
             dishes.append(RecipeChoice(FeatureList(key), quality != "low"))
-        self._run_recipes(dishes, self.tr("未在建筑管理中找到料理铺。"))
+        return dishes
 
     def _queue_error(self):
         return RuntimeError(self.tr("无法确认料理铺工位，请检查游戏画面和生产队列。"))

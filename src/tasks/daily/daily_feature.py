@@ -46,7 +46,7 @@ class DailyFeature:
                 return task
         return None
 
-    def run(self):
+    def run(self, **kwargs):
         """在子任务实例上执行业务流程，前后注入/恢复宿主的账号上下文。"""
         impl = self._resolve_impl()
         if impl is None:
@@ -68,7 +68,7 @@ class DailyFeature:
             self.host._account_override_for if hasattr(self.host, "_account_override_for") else None
         )
         try:
-            return getattr(impl, self.run_method)()
+            return getattr(impl, self.run_method)(**kwargs)
         finally:
             (
                 impl.current_account_id,

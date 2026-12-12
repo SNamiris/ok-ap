@@ -281,7 +281,7 @@ class HomeDailyTask(BaseGameTask):
             self.click(self.box_of_screen(0.8375, 0.8667, 0.8630, 0.9157))
             self.sleep(0.2)
 
-    def run_home_daily(self):
+    def run_home_daily(self, *, shared_visit=False):
         """家园每日完整流程，独立运行与被日常执行共用。"""
         # 收菜
         self.claim()
@@ -292,7 +292,8 @@ class HomeDailyTask(BaseGameTask):
         if self._sub_task_cfg(self._HATCH_STATION_CONFIG):
             run_method = "run_with_egg_hatching" if self._sub_task_cfg(self._HATCH_EGGS_CONFIG) else "run"
             hatch = DailyFeature(self, HomeHatchTask, switch_key=self._HATCH_STATION_CONFIG, run_method=run_method)
-            if hatch.run() is False:
+            completed = hatch.run(shared_visit=True) if shared_visit else hatch.run()
+            if completed is False:
                 raise RuntimeError("未找到自动孵化任务")
 
         # 做饭
@@ -301,7 +302,8 @@ class HomeDailyTask(BaseGameTask):
         # 喂饭
         # self.feed()
 
-        self.ui_ensure(page_main)
+        if not shared_visit:
+            self.ui_ensure(page_main)
 
-    def run(self):
-        return self.run_home_daily()
+    def run(self, *, shared_visit=False):
+        return self.run_home_daily(shared_visit=shared_visit)

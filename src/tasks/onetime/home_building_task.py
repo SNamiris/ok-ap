@@ -63,6 +63,8 @@ class HomeBuildingTask(BaseGameTask):
                 row = int((station.center()[1] - area.y) * self.ROW_COUNT / area.height)
                 if 0 <= column < self.COLUMN_COUNT and 0 <= row < self.ROW_COUNT and (row, column) not in stations:
                     stations[row, column] = station
+            if self.MAX_BUILDINGS == 1 and stations:
+                break
         return stations
 
     def _visit_building(self, station: Box) -> None:
@@ -94,12 +96,21 @@ class HomeBuildingTask(BaseGameTask):
         after = perceptual_hash(area.crop_frame(self.next_frame()))
         return hamming_distance(before, after) <= 3
 
-    def run(self) -> None:
-        """遍历建筑列表，处理目标建筑并返回主界面。"""
-        self.ui_ensure(page_home)
-        self.wait_click_feature(FeatureList.home_building_manage, time_out=10, raise_if_not_found=True, after_sleep=1)
+    def run(self, *, shared_visit: bool = False) -> None:
+        """日常连做时复用建筑管理，独立运行时从家园中枢进入并在结束后归位。"""
+        if not shared_visit:
+            self.ui_ensure(page_home)
+            self.wait_click_feature(
+                FeatureList.home_building_manage, time_out=10, raise_if_not_found=True, after_sleep=1
+            )
         self.ui_ensure(page_home_building)
         matched = 0
+        if shared_visit:
+            # 上一座建筑可能在列表底部。单座建筑先查当前屏，命中即可省掉整次滚动。
+            if self.MAX_BUILDINGS == 1 and (visible := self._find_row_buildings()):
+                self._visit_building(visible[max(visible)])
+                return
+            self.scroll_relative(0.5, 0.5, 18 * self.MAX_SCROLLS, after_sleep=0.35)
         for scroll_index in range(self.MAX_SCROLLS):
             self.logger.info(f"建筑扫描：检查第 {scroll_index * self.ROW_COUNT + 1} 行起的两行")
             stations = self._find_row_buildings()
@@ -114,4 +125,5 @@ class HomeBuildingTask(BaseGameTask):
                 break
         else:
             self.logger.warning(f"建筑扫描：达到 {self.MAX_SCROLLS} 次滚动上限")
-        self.ui_ensure(page_main)
+        if not shared_visit:
+            self.ui_ensure(page_main)

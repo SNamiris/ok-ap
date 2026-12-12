@@ -13,7 +13,7 @@
 - 保留 Azur Promilia 特有的游戏流程
 
 沿用的约定：
-- 每个任务项执行前调用 ``ensure_main(recheck_time=2, time_out=90)``
+- 默认每项执行前回到主界面。宿主可通过 run_daily_step 让连续的任务共享一次访问。
 - ``ensure_main`` 作为任务项时不做开关判定，恒执行
 - 任务函数返回 ``False`` 记为失败并继续后续任务；抛出异常则中断并向外传播
 """
@@ -221,8 +221,12 @@ class DailyTaskRunner:
         self.failure_screenshot_tasks.discard(key)
         self.final_summary["current_task"] = key
         self.task.log_info(self._tr("开始任务: {key}").format(key=self._tr(key)))
-        self.task.ensure_main(**self.ensure_main_kwargs)
-        result = func()
+        run_step = getattr(self.task, "run_daily_step", None)
+        if callable(run_step):
+            result = run_step(key, func, self.ensure_main_kwargs)
+        else:
+            self.task.ensure_main(**self.ensure_main_kwargs)
+            result = func()
 
         if result is False:
             self.task_status["failed"].append(key)
