@@ -22,6 +22,7 @@ def _by_device(cloud_method):
 class RunRouteTask(CloudRoute):
     run = _by_device(CloudRoute.run)
     run_route = _by_device(CloudRoute.run_route)
+    _window_open = _by_device(CloudRoute._window_open)
     _create_scheduler = _by_device(CloudRoute._create_scheduler)
     _inspect_frame = _by_device(CloudRoute._inspect_frame)
     _open_player_map = _by_device(CloudRoute._open_player_map)

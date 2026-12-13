@@ -22,7 +22,9 @@ from src.core.game_window import ManualCaptureError, capture_manual_frame
 from src.interaction import mouse
 from src.interaction.child_session import GameChildSessionInteraction
 from src.interaction.cloud_game import CloudCapture, CloudInteraction
+from src.route.base_scheduler import RoutePause
 from src.route.navigation import RouteKeys
+from src.route.recovery import RouteRetriesExhausted
 from tests.test_cloud_browser import FIXTURE_ORIGIN, OfflineBrowser
 
 
@@ -155,6 +157,38 @@ class WindowChoiceTests(unittest.TestCase):
             self.manager.interaction = CloudInteraction(None, None)
             self.assertTrue(task._map_hud(None))
             cloud_hud.assert_called_once()
+
+    def test_native_queue_defers_exhausted_route_and_revisits_it_next_cycle(self):
+        executor = Mock(interaction=NativeInteraction(None, None), exit_event=threading.Event())
+        executor.device_manager.hwnd_window.exists = True
+        task = RunRouteTask(executor, self.app)
+        queue = ["a", "b", "c", "d", "e"]
+        task.config = {task.route_config_key: queue, task.repeat_config_key: True}
+        task._can_drive = Mock(return_value=True)
+        blocked = RouteRetriesExhausted("blocked")
+        found = RoutePause("found", None)
+        task._run_entry = Mock(side_effect=[None, None, blocked, None, None, None, None, found])
+
+        task.run()
+
+        self.assertEqual([entry.args[0] for entry in task._run_entry.call_args_list], queue + queue[:3])
+        executor.sleep.assert_called_once_with(1)
+
+    def test_route_window_check_follows_device_switch_and_native_shutdown(self):
+        window = SimpleNamespace(hwnd=101, exists=True)
+        executor = Mock(interaction=NativeInteraction(None, window), exit_event=threading.Event())
+        executor.device_manager.hwnd_window = window
+        task = RunRouteTask(executor, self.app)
+        self.assertTrue(task._window_open())
+        executor.interaction = CloudInteraction(Mock(session=window), window)
+        self.assertFalse(task._window_open())
+        executor.interaction = NativeInteraction(None, window)
+        self.assertTrue(task._window_open())
+        window.exists = False
+        self.assertFalse(task._window_open())
+        window.exists = True
+        executor.exit_event.set()
+        self.assertFalse(task._window_open())
 
     def test_manual_capture_rejects_a_cloud_window_or_device_change(self):
         session = Mock(hwnd=101)
