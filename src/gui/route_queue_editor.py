@@ -1,16 +1,13 @@
-"""一次性任务的有序选择列表，以及路线和巡游的方案管理。"""
+"""Ordered route and patrol queues with named plans."""
 
 from ok import og
-from ok.ui.qt.kit.buttons import Button
-from ok.ui.qt.kit.inputs import ComboBox
 from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.tasks.config_editors import ConfigEditor
 from ok.util.config import Config
-from PySide6.QtCore import QSignalBlocker, Qt
-from PySide6.QtGui import QStandardItemModel
-from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from src.core.user_data import PATROL_PLANS_FILE
+from src.gui.queue_editor import QueueActions, QueueChoice, QueueEditor
 from src.gui.queue_plan_dialogs import choose_plan_name, confirm_overwrite
 from src.route import store
 
@@ -19,104 +16,66 @@ def _tr(text: str) -> str:
     return og.app.tr(text) if og.app is not None else text
 
 
-class _QueueChoice(ComboBox):
-    def __init__(self, editor):
-        super().__init__()
-        self.empty_message = editor.empty_message
-        self.provider = editor.provider
-        self.setPlaceholderText(_tr(editor.placeholder))
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-        self.setMinimumWidth(80)
-
-    def showPopup(self):
-        self.refresh(self.provider(), self.currentData())
-        super().showPopup()
-
-    def refresh(self, choices, selected):
-        # Opening the menu or returning from route management must never silently
-        # substitute the first available route for a missing one.
-        with QSignalBlocker(self):
-            self.clear()
-            for key, label in choices.items():
-                self.addItem(label, key)
-            model = self.model()
-            if selected and selected not in choices:
-                self.addItem(_tr("不可用 · {route}").format(route=selected), selected)
-                if isinstance(model, QStandardItemModel):
-                    item = model.item(self.count() - 1)
-                    if item is not None:
-                        item.setEnabled(False)
-            if not choices:
-                self.addItem(_tr(self.empty_message))
-                if isinstance(model, QStandardItemModel):
-                    item = model.item(self.count() - 1)
-                    if item is not None:
-                        item.setEnabled(False)
-            self.setCurrentIndex(self.findData(selected) if selected else -1)
-            self.setToolTip(self.currentText() or (self.placeholderText() if choices else self.itemText(0)))
-
-
 class _QueueRow(QWidget):
     def __init__(self, editor, index):
         super().__init__()
+        self.index = index
+        self.title = f"{editor.item_label} {index + 1}"
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(Label(str(index + 1), "secondary"))
-        self.combo = _QueueChoice(editor)
-        label = _tr(editor.item_label)
-        self.combo.setAccessibleName(f"{label} {index + 1}")
-        self.combo.currentIndexChanged.connect(lambda: editor._select(index, self))
-        layout.addWidget(self.combo, 1)
+        self.choice = QueueChoice(
+            {},
+            None,
+            editor.placeholder,
+            lambda key: editor._select(self, key),
+            before_open=editor.refresh_choices,
+            empty_message=editor.empty_message,
+        )
+        layout.addWidget(self.choice, 1)
+        self.controls = QueueActions(lambda offset: editor._edit(index, offset))
+        layout.addLayout(self.controls)
 
-        def action(symbol, label, offset):
-            button = Button(symbol, size="small")
-            button.setToolTip(_tr(label))
-            button.setAccessibleName(f"{_tr(label)} {index + 1}")
-            button.clicked.connect(lambda: editor._edit(index, offset))
-            layout.addWidget(button)
-            return button
+    def refresh(self, choices, key, count):
+        missing = _tr("不可用 · {route}").format(route=key) if key and key not in choices else ""
+        self.choice.set_choices(choices, key, unavailable=missing)
+        self.choice.setAccessibleName(f"{self.title} · {self.choice.label}")
+        self.controls.refresh(self.title, self.index, count, removable=bool(key) or count > 1)
 
-        self.up = action("↑", "上移", -1)
-        self.down = action("↓", "下移", 1)
-        self.remove = action("×", "移除", 0)
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.controls.set_compact(self.width() < 300)
 
 
-class OrderedQueueEditor(ConfigEditor):
-    def __init__(self, description, config, key, provider, *, item_label, placeholder, empty_message=""):
-        super().__init__(description, config, key)
+class RouteQueueEditor(QueueEditor):
+    def __init__(self, description, config, key, provider, repeat_key, *, patrol=False, cycle_time_key=None):
+        super().__init__(description, config, key, add_text=_tr("新增"))
         self.provider = provider
-        self.item_label = item_label
-        self.placeholder = placeholder
-        self.empty_message = empty_message
-        # Use the full width below the title so long names can be elided.
-        root_layout = self.layout()
-        first_item = root_layout.itemAt(0) if root_layout is not None else None
-        column = first_item.layout() if first_item is not None else None
-        if root_layout is not None:
-            root_layout.removeItem(self._control_box)
-        self.rows = QVBoxLayout()
-        self.rows.setSpacing(6)
-        actions = QHBoxLayout()
-        self.add_button = Button(_tr("新增"))
+        self.repeat_key = repeat_key
+        self.cycle_time_key = cycle_time_key
+        self.patrol = patrol
+        self.plans_file = PATROL_PLANS_FILE if patrol else store.ROUTE_PLANS_FILE
+        self.item_label = _tr("巡游") if patrol else _tr("路线")
+        self.placeholder = _tr("请选择巡游路线") if patrol else _tr("选择路线")
+        self.empty_message = (
+            _tr("请先在巡游管理中添加途径点。") if patrol else _tr("请先在路线管理中录制路线，再选择路线。")
+        )
+        self._choices = None
+        self._shown = []
         self.add_button.clicked.connect(self._append)
-        actions.addWidget(self.add_button)
-        self._add_plan_actions(actions)
-        actions.addStretch()
-        self.message = Label("", "secondary", word_wrap=True)
-        self.message.setTextFormat(Qt.TextFormat.PlainText)
-        if isinstance(column, QVBoxLayout):
-            column.addLayout(self.rows)
-            column.addLayout(actions)
-            column.addWidget(self.message)
-        self.message.hide()
-        self.update_value()
-
-    def _add_plan_actions(self, actions):
-        """路线类任务额外提供保存和读取方案。"""
 
     def showEvent(self, event):
         super().showEvent(event)
-        self.update_value()
+        self.refresh_choices()
+
+    def refresh_choices(self):
+        # Recheck availability after editing a route or when opening a menu. Local
+        # edits use the same names without re-reading manifests or segment headers.
+        choices = self.provider()
+        changed = choices != self._choices
+        if changed:
+            self._choices = choices
+        self._sync_rows(self._values(), refresh_labels=changed)
 
     def _values(self):
         # Leave a blank selector for the first entry, including after a reset.
@@ -125,35 +84,41 @@ class OrderedQueueEditor(ConfigEditor):
     def _save(self, values):
         self.message.hide()
         self.update_config([] if values == [""] else values)
+        self._sync_rows(self._values())
 
     def _append(self):
         self._save([*self._values(), ""])
-        self.update_value()
         item = self.rows.itemAt(self.rows.count() - 1)
         row = item.widget() if item is not None else None
         if isinstance(row, _QueueRow):
-            row.combo.setFocus()
+            row.choice.setFocus()
 
-    def _select(self, index, row):
+    def _select(self, row, key):
+        item = self.rows.itemAt(row.index)
+        if item is None or item.widget() is not row:
+            return
         values = self._values()
-        value = row.combo.currentData() or ""
-        values[index] = value
-        row.combo.setToolTip(row.combo.currentText())
-        row.remove.setEnabled(bool(values[index]) or len(values) > 1)
+        values[row.index] = key
         self._save(values)
 
     def _edit(self, index, offset):
         values = self._values()
+        if not 0 <= index < len(values) or not 0 <= index + offset < len(values):
+            return
         value = values.pop(index)
         if offset:
             values.insert(index + offset, value)
         self._save(values)
-        self.update_value()
 
     def update_value(self):
         self.message.hide()
-        values = self._values()
-        choices = self.provider()
+        if self._choices is not None:
+            self._sync_rows(self._values())
+
+    def _sync_rows(self, values, *, refresh_labels=False):
+        previous = self._shown
+        if not refresh_labels and previous == values:
+            return
         while self.rows.count() > len(values):
             item = self.rows.takeAt(self.rows.count() - 1)
             row = item.widget() if item is not None else None
@@ -161,44 +126,17 @@ class OrderedQueueEditor(ConfigEditor):
                 row.hide()
                 row.deleteLater()
         for index, value in enumerate(values):
+            # Moving the end of the list changes which row can move down.
+            last_changed = (index == len(previous) - 1) != (index == len(values) - 1)
             if index == self.rows.count():
                 self.rows.addWidget(_QueueRow(self, index))
+            elif not refresh_labels and not last_changed and value == previous[index]:
+                continue
             item = self.rows.itemAt(index)
             row = item.widget() if item is not None else None
             if isinstance(row, _QueueRow):
-                row.combo.refresh(choices, value)
-                row.up.setEnabled(index > 0)
-                row.down.setEnabled(index + 1 < len(values))
-                row.remove.setEnabled(bool(value) or len(values) > 1)
-
-
-class RouteQueueEditor(OrderedQueueEditor):
-    def __init__(self, description, config, key, provider, repeat_key, *, patrol=False, cycle_time_key=None):
-        self.repeat_key = repeat_key
-        self.cycle_time_key = cycle_time_key
-        self.patrol = patrol
-        self.plans_file = PATROL_PLANS_FILE if self.patrol else store.ROUTE_PLANS_FILE
-        super().__init__(
-            description,
-            config,
-            key,
-            provider,
-            item_label="巡游" if patrol else "路线",
-            placeholder="请选择巡游路线" if patrol else "选择路线",
-            empty_message="请先在巡游管理中添加途径点。" if patrol else "请先在路线管理中录制路线，再选择路线。",
-        )
-
-    def _add_plan_actions(self, actions):
-        self.save_button = Button(_tr("保存方案"))
-        self.save_button.clicked.connect(lambda: self._choose_plan(saving=True))
-        actions.addWidget(self.save_button)
-        self.load_button = Button(_tr("读取方案"))
-        self.load_button.clicked.connect(lambda: self._choose_plan(saving=False))
-        actions.addWidget(self.load_button)
-
-    def _show_message(self, text):
-        self.message.setText(text)
-        self.message.show()
+                row.refresh(self._choices, value, len(values))
+        self._shown = list(values)
 
     def _plan_name(self, names, saving):
         prompt = (
@@ -262,7 +200,7 @@ class RouteQueueEditor(OrderedQueueEditor):
         self.config.update(changes)
         if isinstance(self.config, Config):
             self.config.save_file()
-        self.update_value()
+        self.refresh_choices()
         parent = self.parentWidget()
         if parent is not None:
             for editor in parent.findChildren(ConfigEditor):

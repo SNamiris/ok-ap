@@ -361,8 +361,10 @@ class ProductionQueueTests(unittest.TestCase):
             button = mode.reset_progress
             self.assertTrue(mode.isAncestorOf(button))
             self.assertTrue(button.isHidden())
-            mode.combo_box.setCurrentIndex(mode.options.index(TARGET))
+            self.assertFalse(mode.timer.isActive())
+            self._pick(mode.choice, TARGET)
             self.assertFalse(button.isHidden())
+            self.assertTrue(mode.timer.isActive())
             self.assertFalse(button.isEnabled())
             self.assertFalse(form.config_widget_by_key["进度标识"].isHidden())
             queue._append_building(MILL)
@@ -380,20 +382,21 @@ class ProductionQueueTests(unittest.TestCase):
             clear.assert_called_once_with()
             self.assertIn("已重置", mode.message.text())
             for selected in (CONTINUOUS, ONCE):
-                mode.combo_box.setCurrentIndex(mode.options.index(selected))
+                self._pick(mode.choice, selected)
                 self.assertTrue(button.isHidden())
+                self.assertFalse(mode.timer.isActive())
                 self.assertTrue(mode.message.isHidden())
                 self.assertEqual(self.queue_config[QUEUE_KEY][0]["quantity"], 1)
                 mode._reset_target()
                 clear.assert_called_once_with()
             draft.max_button.click()
-            mode.combo_box.setCurrentIndex(mode.options.index(TARGET))
+            self._pick(mode.choice, TARGET)
             self.assertTrue(draft.max_button.isChecked())
             self.assertIsNone(self.queue_config[QUEUE_KEY][0]["quantity"])
-            mode.combo_box.setCurrentIndex(mode.options.index(ONCE))
+            self._pick(mode.choice, ONCE)
             queue._groups[0].add_button.click()
             pending = queue._groups[0].entries[1]
-            mode.combo_box.setCurrentIndex(mode.options.index(TARGET))
+            self._pick(mode.choice, TARGET)
             self._pick(pending.product, "corn_flour")
             self.assertFalse(pending.max_button.isChecked())
             self.assertEqual(self.queue_config[QUEUE_KEY][1]["quantity"], 1)
@@ -421,7 +424,8 @@ class ProductionQueueTests(unittest.TestCase):
         first.add_button.click()
         self.assertFalse(first.contents.isHidden())
         draft = first.entries[1]
-        self.assertFalse(draft.quantity_field.isEnabled())
+        self.assertFalse(draft.quantity.isEnabled())
+        self.assertFalse(draft.max_button.isEnabled())
         self.assertFalse(editor.save_button.isEnabled())
         self.assertEqual(self.queue_config[QUEUE_KEY], [flour, goods, mash])
         self._pick(draft.product, "corn_flour")
@@ -510,22 +514,34 @@ class ProductionQueueTests(unittest.TestCase):
         self.queue_config[QUEUE_KEY] = [
             {"building": MILL, "product": product, "quantity": 10}
             for product in ("wheat_flour", "corn_flour", "moon_potato_mash")
+        ] + [
+            {"building": WORKSHOP, "product": ORNAMENT, "quantity": 12},
+            {"building": COOKING_SHOP, "product": "rolled_omelette", "quantity": 1},
         ]
-        editor = production_queue_editor.ProductionQueueEditor(None, self.task.config, QUEUE_KEY, self.task)
+        description = {QUEUE_KEY: "Choose a building and add recipes by priority. Enter a fixed quantity or use MAX."}
+        editor = production_queue_editor.ProductionQueueEditor(description, self.task.config, QUEUE_KEY, self.task)
         self.addCleanup(app.processEvents)
         self.addCleanup(editor.deleteLater)
         self.addCleanup(editor.hide)
         editor.show()
         group = editor._groups[0]
+        group.name = "Mill"
+        group.add_button.setText("Add")
+        group._update_title()
         for width, compact in ((720, False), (390, True), (720, False)):
             editor.resize(width, 520)
-            for _ in range(10):
+            for _ in range(18):
                 app.processEvents()
+            for building in editor._groups:
+                self.assertGreaterEqual(building.height(), building.minimumSizeHint().height())
             for entry in group.entries:
                 self.assertTrue(group.contents.rect().contains(entry.geometry()))
-                self.assertEqual(entry.controls.more.isVisible(), compact)
+                self.assertEqual(entry.controls.more is not None and entry.controls.more.isVisible(), compact)
                 self.assertTrue(entry.quality.isVisible())
                 self.assertEqual(entry.quality.y() > entry.product.y(), compact)
+                self.assertFalse(entry.quality.geometry().intersects(entry.controls.geometry()))
+                self.assertTrue(entry.rect().contains(entry.controls.geometry()))
+                self.assertTrue(entry.rect().contains(entry.quality.geometry()))
         group.toggle.click()
         self.assertFalse(group.contents.isVisible())
         group.toggle.click()

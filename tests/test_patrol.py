@@ -146,21 +146,23 @@ class PatrolTest(unittest.TestCase):
         app.processEvents()
         self.assertNotIn("循环运行", task.default_config)
         editor = form.config_widget_by_key[task.route_config_key]
-        combo = editor.rows.itemAt(0).widget().combo
+        first = editor.rows.itemAt(0).widget()
         other = self.store.create("New", 200000, 2000001)
         self.store.update(other, points=self.plan.points)
-        combo.showPopup()
-        index = combo.findData(other.directory.name)
-        self.assertGreaterEqual(index, 0)
-        combo.setCurrentIndex(index)
-        combo.hidePopup()
+        menu = first.choice.show_menu()
+        choices = {action.data(): action for action in menu.actions()}
+        self.assertIn(other.directory.name, choices)
+        choices[other.directory.name].trigger()
+        menu.close()
         for key in (self.plan.directory.name, other.directory.name):
             editor.add_button.click()
             row = editor.rows.itemAt(editor.rows.count() - 1).widget()
-            row.combo.setCurrentIndex(row.combo.findData(key))
-        editor.rows.itemAt(1).widget().up.click()
+            menu = row.choice.show_menu()
+            next(action for action in menu.actions() if action.data() == key).trigger()
+            menu.close()
+        editor.rows.itemAt(1).widget().controls.buttons[0].click()
         editor._save_plan("常用")
-        editor.rows.itemAt(0).widget().remove.click()
+        editor.rows.itemAt(0).widget().controls.buttons[2].click()
         editor._load_plan("常用")
         expected = [self.plan.directory.name, other.directory.name, other.directory.name]
         self.assertEqual(task.config[task.route_config_key], expected)
