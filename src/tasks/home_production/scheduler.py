@@ -9,6 +9,8 @@ from src.tasks.home_orders.interface import OrderReadError
 from src.tasks.home_production.handlers import handler_for
 from src.tasks.home_production.navigator import QUEUE_SLOT_CENTERS, QUEUE_SLOT_COUNT, ProductionStation
 
+MAX_COLLECTION_CLICKS = 5
+
 
 class _CollectionUnconfirmed(OrderReadError):
     """The game did not acknowledge a collection on an occupied queue."""
@@ -61,13 +63,13 @@ class ProductionScheduler:
             return frame
         self._checked_station = station
 
-        # One accepted click clears every ready item. Retry only if the game still shows one.
-        for attempt in (1, 2):
+        # Collect once on entry, then retry only while the queue is full and still collectible.
+        for attempt in range(1, MAX_COLLECTION_CLICKS + 1):
             slot = queue.collectible
-            if slot is None:
+            if slot is None or (attempt > 1 and queue.free_slot is not None):
                 break
             number = QUEUE_SLOT_CENTERS.index(slot.y) + 1
-            self.ui.click(*self.ui._collection_point(slot), down_time=0.08, after_sleep=0.5)
+            self.ui.click(*self.ui._collection_point(slot), down_time=0.08, after_sleep=1)
             frame = self.ui._next_production_frame()
             self._require_station(frame, station)
             frame, queue = self._read_station(frame, station)
@@ -81,7 +83,7 @@ class ProductionScheduler:
             return frame
         if queue.collectible is not None:
             self.ui.screenshot(f"production_collection_{station.building}_{station.number}", frame=frame)
-            raise _CollectionUnconfirmed(f"still ready after two clicks: {queue.slots}")
+            raise _CollectionUnconfirmed(f"still ready after {MAX_COLLECTION_CLICKS} clicks: {queue.slots}")
         return None
 
     def _enqueue_on_station(self, entry, station):

@@ -254,7 +254,7 @@ class HomeBuildingNavigator(OrderInterface):
                 targets = self._building_targets(frame, words, station.building)
                 target = next((target for target in targets if 0.19 < target[1] < 0.82), None)
             if target is not None:
-                self.click(*target)
+                self.click(*target, after_sleep=1)
                 selected = self._wait_view(
                     lambda current: self._on_building(current, station.building), station.building
                 )

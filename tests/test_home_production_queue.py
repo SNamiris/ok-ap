@@ -997,18 +997,23 @@ class ProductionQueueTests(unittest.TestCase):
         self.assertIn(WORKSHOP_STATION, self.scheduler._full)
         self.assertNotIn(WORKSHOP_STATION, self.scheduler._blocked_stations)
 
-    def test_collect_all_rechecks_the_queue_and_retries_a_missed_click_once(self):
+    def test_collect_retries_only_when_full_and_still_ready_up_to_five_clicks(self):
         station = ProductionStation(COOKING_SHOP, 26)
         busy = ObservedQueue([QueueSlot(y, 0, 50) for y in QUEUE_SLOT_CENTERS], None)
         ready = ObservedQueue([QueueSlot(0.54, 28, 28), *busy.slots[1:]], None)
         running = ObservedQueue([QueueSlot(0.54, 3, 53), *busy.slots[1:]], None)
         idle = ObservedQueue(busy.slots[:3], 3)
+        ready_with_space = ObservedQueue(ready.slots[:3], 3)
         for states, expected in (
             ([running, busy], "建筑忙碌"),
+            ([ready, ready_with_space], ""),
+            ([ready, ObservedQueue([], 0)], ""),
             ([ready, ready, idle], ""),
-            ([ready] * 3, "成品领取未确认"),
+            ([ready] * 5 + [idle], ""),
+            ([ready] * 5 + [busy], "建筑忙碌"),
+            ([ready] * 6, "成品领取未确认"),
         ):
-            with self.subTest(expected=expected):
+            with self.subTest(clicks=len(states) - 1, expected=expected, free_slot=states[-1].free_slot):
                 task = self.task
                 task._active_station = station
                 task._open_station = Mock()
@@ -1025,7 +1030,9 @@ class ProductionQueueTests(unittest.TestCase):
                     self.assertEqual(station in scheduler._full, expected == "建筑忙碌")
                 else:
                     self.assertIs(scheduler._make_room(station), task._next_production_frame.return_value)
-                self.assertEqual(task.click.call_count, len(states) - 1)
+                self.assertEqual(
+                    task.click.call_args_list, [call(0.132, 0.552, down_time=0.08, after_sleep=1)] * (len(states) - 1)
+                )
                 self.assertEqual(task.screenshot.called, expected == "成品领取未确认")
 
     def test_priority_fills_other_instances_before_next_product(self):
@@ -1155,7 +1162,7 @@ class ProductionQueueTests(unittest.TestCase):
                 task.loop = Mock(return_value=[target])
                 self.assertIs(task._open_station(WORKSHOP_STATION), target)
                 task._building_scroll.assert_called_once_with(down=down)
-                task.click.assert_called_once_with(0.169 + 2 * 0.181, 0.4 + 0.108)
+                task.click.assert_called_once_with(0.169 + 2 * 0.181, 0.4 + 0.108, after_sleep=1)
                 task._on_building.assert_called_once_with(target, WORKSHOP)
                 self.assertEqual(task._active_station, WORKSHOP_STATION)
 
@@ -1174,7 +1181,7 @@ class ProductionQueueTests(unittest.TestCase):
         task._wait_view = Mock()
         task._open_station(ProductionStation(WORKSHOP, None))
         self.assertEqual(task._building_scroll.call_args_list, [call(down=False), call(down=True)])
-        task.click.assert_called_once_with(0.169, 0.4 + 0.077)
+        task.click.assert_called_once_with(0.169, 0.4 + 0.077, after_sleep=1)
         self.assertEqual(task._words.call_count, 2)
 
     def test_opening_management_failure_does_not_scroll_or_click(self):
