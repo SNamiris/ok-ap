@@ -7,6 +7,7 @@ from ok.ui.qt.kit.dialogs import Dialog
 from ok.ui.qt.kit.inputs import require_focus_for_wheel
 from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.kit.theme import MONO_FONT_FAMILY, theme
+from ok.ui.qt.tasks.config_editors import SwitchEditor
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QMenu, QPushButton, QSizePolicy, QSpinBox, QVBoxLayout, QWidget
 
@@ -17,6 +18,7 @@ from src.data.home_products import (
     HOME_PRODUCTS,
     MAX_REQUESTED_QUANTITY,
     MODE_KEY,
+    PLAN_KEY,
     QUEUE_KEY,
     TARGET,
     empty_production_row,
@@ -33,6 +35,82 @@ QUANTITY_STYLE = (
 
 def _tr(text):
     return og.app.tr(text) if og.app is not None else text
+
+
+def _load_plan_choices(choice, selected):
+    try:
+        names = {name: name for name in queue_plans.plan_names(PRODUCTION_PLANS_FILE)}
+    except (OSError, ValueError):
+        names = {}
+    missing = _tr("不可用 · {route}").format(route=selected) if selected and selected not in names else ""
+    choice.set_choices(names, selected, unavailable=missing)
+
+
+class DailyProductionEditor(SwitchEditor):
+    """Keep the production plan beside the daily switch, or under the text on narrow forms."""
+
+    def __init__(self, description, config, key):
+        super().__init__(description, config, key)
+        self.choice = QueueChoice(
+            {},
+            None,
+            _tr("选择生产方案"),
+            self._select,
+            before_open=self._refresh_plans,
+            empty_message=_tr("请先在生产队列保存方案。"),
+        )
+        self.choice.setFixedHeight(32)
+        self.choice.setAccessibleDescription(_tr("生产方案"))
+        text = self._row_layout.itemAt(0)
+        assert text is not None
+        column = text.layout()
+        assert isinstance(column, QVBoxLayout)
+        self._text_column = column
+        self._row_layout.setSpacing(16)
+        self._control_box.setSpacing(12)
+        self._control_box.insertWidget(1, self.choice)
+        self.choice.hide()
+        self._apply_theme()
+        theme.changed.connect(self._apply_theme)
+        self.value_changed.connect(self._sync_plan)
+
+    def _apply_theme(self):
+        self.choice.setStyleSheet(queue_style())
+
+    def _refresh_plans(self):
+        _load_plan_choices(self.choice, self.config.get(PLAN_KEY, ""))
+
+    def _select(self, name):
+        self.config[PLAN_KEY] = name
+        self.choice.select(name)
+
+    def _sync_plan(self):
+        enabled = self.switch_button.isChecked()
+        if enabled and self.isVisible():
+            self._refresh_plans()
+        self.choice.setVisible(enabled)
+
+    def update_value(self):
+        super().update_value()
+        if self.isVisible():
+            self._sync_plan()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._sync_plan()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if event.oldSize().width() == self.width():
+            return
+        if self.width() < 500:
+            if self._text_column.indexOf(self.choice) < 0:
+                self._text_column.addWidget(self.choice, 0, Qt.AlignmentFlag.AlignLeft)
+            self.choice.setFixedWidth(min(240, max(1, self.width() - 110)))
+        else:
+            if self._control_box.indexOf(self.choice) < 0:
+                self._control_box.insertWidget(1, self.choice)
+            self.choice.setFixedWidth(min(208, round(self.width() * 0.28)))
 
 
 class ProductionPlanEditor(QueueOptionEditor):
@@ -54,15 +132,8 @@ class ProductionPlanEditor(QueueOptionEditor):
         self.update_value()
 
     def update_value(self):
-        if not self.isVisible():
-            return
-        selected = self.config.get(self.key, "")
-        try:
-            names = {name: name for name in queue_plans.plan_names(PRODUCTION_PLANS_FILE)}
-        except (OSError, ValueError):
-            names = {}
-        missing = _tr("不可用 · {route}").format(route=selected) if selected and selected not in names else ""
-        self.choice.set_choices(names, selected, unavailable=missing)
+        if self.isVisible():
+            _load_plan_choices(self.choice, self.config.get(self.key, ""))
 
 
 class ProductionModeEditor(QueueOptionEditor):

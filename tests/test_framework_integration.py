@@ -22,9 +22,11 @@ from src.config import config
 from src.core import game_window
 from src.core.base_mixin.map_mixin import WaypointLockedError
 from src.data.game_map import map_catalog
+from src.data.home_products import AUTO_KEY, PLAN_KEY
 from src.gui.account_config_tab import AccountConfigTab, InMemoryConfig
 from src.patches import cascade_dropdown_patch, task_config_lock_patch
 from src.tasks.onetime.commission_daily_task import CommissionDailyTask
+from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.test.test_teleport_task import TestTeleportTask
 from src.tasks.trigger.auto_minigame_task import AutoMinigameTask
 from src.tasks.trigger.auto_pickup_task import AutoPickupTask
@@ -32,6 +34,75 @@ from src.tasks.trigger.auto_sprint_task import AutoSprintTask
 
 
 class TestFrameworkIntegration(unittest.TestCase):
+    def test_daily_production_shares_switch_row_and_preserves_plan(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        self.enterContext(patch.object(og, "app", SimpleNamespace(tr=str)))
+        self.enterContext(patch.object(config_form, "config_editor", config_form.config_editor))
+        self.enterContext(
+            patch.object(config_form.ConfigForm, "_init_config_content", config_form.ConfigForm._init_config_content)
+        )
+        self.enterContext(patch.object(cascade_dropdown_patch, "_PATCH_INSTALLED", False))
+        folder = self.enterContext(TemporaryDirectory())
+        self.enterContext(patch.object(Config, "config_folder", folder))
+        long_name = "日常生产" * 12
+        plans = self.enterContext(
+            patch("src.gui.production_queue_editor.queue_plans.plan_names", return_value=[long_name])
+        )
+        cascade_dropdown_patch.install_cascade_dropdown_patch()
+        task = DailyTask(Mock(), og.app)
+        task.load_config()
+        form = config_form.ConfigForm(task, task.config, task.default_config, task.config_description, task.config_type)
+        self.addCleanup(form.close)
+        form.resize(600, 720)
+        form.show()
+        app.processEvents()
+        rows = form.config_widget_by_key
+        row = rows[AUTO_KEY]
+        self.assertNotIn(PLAN_KEY, rows)
+        self.assertEqual(task.config_type[AUTO_KEY]["sub_configs"], {True: [PLAN_KEY]})
+        self.assertFalse(row.choice.isVisible())
+        plans.assert_not_called()
+        row.switch_button.click()
+        app.processEvents()
+        self.assertTrue(row.choice.isVisible())
+        self.assertEqual(row.choice.label, "选择生产方案")
+        menu = row.choice.show_menu()
+        menu.actions()[0].trigger()
+        menu.close()
+        self.assertEqual(task.config[PLAN_KEY], long_name)
+        self.assertEqual(row.choice.toolTip(), long_name)
+        for width in (600, 390, 600):
+            form.resize(width, 720)
+            for _ in range(5):
+                app.processEvents()
+            self.assertEqual(row.switch_button.x(), rows["委托每日"].switch_button.x())
+            self.assertTrue(row.rect().contains(row.choice.geometry()))
+            self.assertFalse(row.choice.geometry().intersects(row.description_label.geometry()))
+            self.assertFalse(row.choice.geometry().intersects(row.switch_button.geometry()))
+            if width < 500:
+                self.assertGreater(row.choice.y(), row.description_label.geometry().bottom())
+            else:
+                self.assertLess(row.choice.geometry().right(), row.switch_button.x())
+                self.assertEqual(row.choice.geometry().center().y(), row.switch_button.geometry().center().y())
+        row.switch_button.click()
+        self.assertFalse(row.choice.isVisible())
+        self.assertEqual(task.config[PLAN_KEY], long_name)
+        plans.return_value = []
+        row.switch_button.click()
+        self.assertIn("不可用", row.choice.label)
+        self.assertEqual(task.config[PLAN_KEY], long_name)
+        account = InMemoryConfig({AUTO_KEY: True, PLAN_KEY: "账号方案"}, task.default_config)
+        plans.return_value = ["账号方案"]
+        other = config_form.ConfigForm(None, account, task.default_config, task.config_description, task.config_type)
+        self.addCleanup(other.close)
+        other.show()
+        app.processEvents()
+        self.assertEqual(other.config_widget_by_key[AUTO_KEY].choice.label, "账号方案")
+        form.reset_clicked()
+        self.assertFalse(row.choice.isVisible())
+        self.assertEqual(task.config[PLAN_KEY], "")
+        self.assertEqual(account[PLAN_KEY], "账号方案")
+
     def test_minigame_form_shows_options_for_each_enabled_game(self):
         app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
         task = AutoMinigameTask(Mock(), SimpleNamespace(tr=str))
