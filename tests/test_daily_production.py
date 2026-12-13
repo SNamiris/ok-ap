@@ -9,7 +9,7 @@ from ok import Box, TaskDisabledException
 
 from src.config import config
 from src.core import queue_plans
-from src.data.home_products import AUTO_KEY, CONTINUOUS, INTERVAL_KEY, MODE_KEY, PLAN_KEY, QUEUE_KEY, TARGET
+from src.data.home_products import AUTO_KEY, CONTINUOUS, INTERVAL_KEY, MODE_KEY, ONCE, PLAN_KEY, QUEUE_KEY, TARGET
 from src.data.page import page_home, page_home_building, page_main
 from src.tasks.home_orders.interface import OrderReadError
 from src.tasks.home_production.navigator import ProductionStation
@@ -111,6 +111,13 @@ class DailyProductionTests(unittest.TestCase):
         self.run_daily("自动买种子")
         self.assertEqual(self.events, ["shop"])
 
+    def test_standalone_harvests_before_production_without_seeding_or_hatching(self):
+        self.home.config.update({"自动添加种子": True, "自动孵化桩": True, "孵蛋": True})
+        self.queue.config[MODE_KEY] = ONCE
+        self.queue.run()
+        self.home.claim.assert_called_once_with()
+        self.assertEqual(self.events, [page_home, "harvest", page_home_building, ("salt", 10, "high"), page_main])
+
     def test_one_visit_for_harvest_hatch_production_then_shop(self):
         self.home.config.update({"自动添加种子": True, "孵蛋": True})
         status = self.run_daily("家园每日", AUTO_KEY, "自动买种子")
@@ -179,6 +186,7 @@ class DailyProductionTests(unittest.TestCase):
             ["a", ("salt", None, "high"), "b", "c", ("salt", None, "high")],
         )
         self.assertEqual(self.queue.ui_ensure.call_args_list, [call(page_main)] * 2)
+        self.home.claim.assert_not_called()
         task.single_route_key = "test"
         task.loop = Mock(return_value=[None])
         task.run()
@@ -212,7 +220,9 @@ class DailyProductionTests(unittest.TestCase):
             row.scheduled = 10
 
         self.dispatch.side_effect = finish
+        self.navigate(page_main)  # The executor returns to main before restarting a standalone task.
         self.queue.run()
+        self.assertEqual(self.home.claim.call_count, 2)
         self.assertFalse(self.queue._progress(self.queue._configured_entries()).path.exists())
 
     def test_unverified_click_blocks_replay_only_for_identical_target(self):
@@ -220,6 +230,7 @@ class DailyProductionTests(unittest.TestCase):
         checkpoint.save(pending=["salt", 4])
         with self.assertRaisesRegex(OrderReadError, "核对"):
             self.queue.run()
+        self.home.claim.assert_not_called()
         self.queue._discover_stations.assert_not_called()
         self.queue.config["进度标识"] = "second"
         self.assertFalse(self.queue._progress(self.queue._configured_entries()).path.exists())
@@ -231,6 +242,7 @@ class DailyProductionTests(unittest.TestCase):
         self.queue.config[QUEUE_KEY] = self.rows
         with self.assertRaisesRegex(ValueError, "MAX"):
             self.queue.run()
+        self.home.claim.assert_not_called()
         self.queue._discover_stations.assert_not_called()
 
     def test_loop_waits_only_between_rounds_and_stops_when_out(self):
@@ -245,4 +257,5 @@ class DailyProductionTests(unittest.TestCase):
         self.dispatch.side_effect = dispatch
         self.queue.run()
         self.assertEqual(self.dispatch.call_count, 2)
+        self.home.claim.assert_called_once_with()
         self.queue.sleep.assert_called_once_with(540)

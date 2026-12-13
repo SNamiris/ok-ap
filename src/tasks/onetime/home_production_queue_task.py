@@ -16,11 +16,13 @@ from src.data.home_products import (
 )
 from src.data.page import page_main
 from src.icons import Icons
+from src.tasks.daily.daily_feature import DailyFeature
 from src.tasks.home_orders.interface import OrderReadError
 from src.tasks.home_production.interface import ProductionInterface
 from src.tasks.home_production.models import production_entries
 from src.tasks.home_production.progress import ProductionProgress
 from src.tasks.home_production.scheduler import ProductionScheduler
+from src.tasks.onetime.home_daily_task import HomeDailyTask
 
 
 class ProductionUnavailable(RuntimeError):
@@ -118,9 +120,7 @@ class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
         mode = self.config.get(MODE_KEY, ONCE)
         if mode not in (ONCE, TARGET, CONTINUOUS):
             raise ValueError(self.tr("请选择执行模式。"))
-        self._execute(self._configured_entries(), mode)
-
-    def _execute(self, entries, mode, *, shared_visit=False):
+        entries = self._configured_entries()
         progress = None
         if mode == TARGET:
             if any(row.quantity is None for row in entries):
@@ -134,6 +134,13 @@ class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
         interval = self.config.get(INTERVAL_KEY, 15) if mode == CONTINUOUS else 15
         if type(interval) is not int or not 1 <= interval <= 1440:
             raise ValueError(self.tr("补产间隔应为 1 到 1440 分钟。"))
+        # Only standalone runs collect both home rewards before entering the building list.
+        harvest = DailyFeature(self, HomeDailyTask, switch_key="家园每日", run_method="claim")
+        if harvest.run() is False:
+            return False
+        self._execute(entries, mode, progress=progress, interval=interval)
+
+    def _execute(self, entries, mode, *, progress=None, interval=15, shared_visit=False):
         self.info_clear()
         self._active_station = None
         scheduler = ProductionScheduler(self, progress)
