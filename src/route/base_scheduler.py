@@ -33,6 +33,7 @@ class BaseScheduler(ABC):
     """Override run() for full control. Only new-route capture has no route yet."""
 
     inspection_interval: float | None = None
+    jump_on_rejoin = False
 
     def __init__(self, task: BaseRouteTask, route: Route | None):
         self.task = task

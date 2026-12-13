@@ -57,6 +57,7 @@ class ShinyRouteCombat(Combat):
 
 class ShinyScheduler(DefaultScheduler):
     inspection_interval = 0.18
+    jump_on_rejoin = True
     max_start_attempts = 3
 
     def __init__(self, task, route):

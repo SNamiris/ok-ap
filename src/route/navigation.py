@@ -28,10 +28,12 @@ from src.route.store import POINT_RADIUS, Route, RoutePose
 
 if TYPE_CHECKING:
     from src.core.base_game_task import BaseGameTask
+    from src.route.base_scheduler import BaseScheduler
     from src.route.task import RecordingControl
 
     class _RouteNavigationBase(BaseGameTask):
         _control: RecordingControl | None
+        scheduler: BaseScheduler | None
 
         def _inspect_frame(self, frame: np.ndarray | None) -> None: ...
         def has_target_lock(self, frame: np.ndarray | None) -> bool: ...
@@ -72,6 +74,7 @@ def _angle(value):
 
 
 DIRECTIONS = (("w",), ("w", "d"), ("d",), ("s", "d"), ("s",), ("s", "a"), ("a",), ("w", "a"))
+GROUND_JUMP_PRESS_SECONDS = 0.15
 GROUND_SPRINT_TARGET_DISTANCE = 3.0
 GROUND_SPRINT_INTERVAL_SECONDS = (0.45, 0.55)
 GROUND_SPRINT_PRESS_SECONDS = 0.08
@@ -742,6 +745,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
         dismount_at=None,
         coast_seconds=0.0,
         allow_sprint=False,
+        jump_on_stall=False,
     ):
         land_at_release = False
         if flight and dismount_at is not None and not poses[-1].lift:
@@ -844,7 +848,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
             if not flight:
                 for i in (line.edge, line.edge + 1):
                     if poses[i].jump and i not in jumped and math.dist(poses[i].xz, here) <= 1.9:
-                        jump_until = now + 0.15
+                        jump_until = now + GROUND_JUMP_PRESS_SECONDS
                         jumped.add(i)
             a, b = line.xy[line.edge : line.edge + 2]
             passed = flight and (here - b) @ (b - a) >= 0 and remaining <= 2.2
@@ -992,6 +996,18 @@ class RouteNavigationMixin(_RouteNavigationBase):
                     wanted = list(DIRECTIONS[reverse % 8])
             stalled = now - last_motion
             on_course = heading is not None and abs(_angle(bearing - heading)) <= 50
+            if (
+                jump_on_stall
+                and flight is None
+                and wanted
+                and stalled > 1.2
+                and speed < 1.8
+                and self._can_drive()
+                and not self.has_target_lock(frame)
+            ):
+                # Jump once without resetting the stall timer for the detours.
+                jump_on_stall = False
+                jump_until = now + GROUND_JUMP_PRESS_SECONDS
             if flight and (braking or missed_edge is not None or not on_course or cross_track > 3.2 or stalled > 0.55):
                 # A recorded lift belongs to the distance flown. Reusing the same
                 # sample while turning back or stuck would hold Space indefinitely.
@@ -1294,10 +1310,12 @@ class RouteNavigationMixin(_RouteNavigationBase):
                 )
                 path = (*approach, *path[airborne:])
             else:
-                self._join_ground_path(locator, path[0].xz)
+                self._join_ground_path(
+                    locator, path[0].xz, jump_on_stall=self.scheduler is not None and self.scheduler.jump_on_rejoin
+                )
         self.replay_segment(route, index, path, locator=locator, take_off=take_off)
 
-    def _join_ground_path(self, locator, target):
+    def _join_ground_path(self, locator, target, *, jump_on_stall=False):
         # A tree can obstruct the straight approach from where the action ended.
         for sideways in (0, 6, -6):
             here = locator.position
@@ -1313,7 +1331,12 @@ class RouteNavigationMixin(_RouteNavigationBase):
             self._face_departure(locator, direction=bearing)
             try:
                 with RouteKeys(self.executor.interaction, self._can_drive) as keys:
-                    self._follow_line(locator, [RoutePose(p, False) for p in points], keys)
+                    self._follow_line(
+                        locator,
+                        [RoutePose(p, False) for p in points],
+                        keys,
+                        jump_on_stall=jump_on_stall and sideways == 0,
+                    )
                 return
             except RouteNavigationError:
                 if sideways == -6 or not self._can_drive() or locator.locate(self.next_frame()) is None:

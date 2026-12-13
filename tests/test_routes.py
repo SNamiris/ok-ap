@@ -1974,10 +1974,12 @@ class TestMovementObservations(unittest.TestCase):
                 task.active_time.side_effect = iter(range(20))
                 locator.locate.return_value = fix
                 task.find_one.return_value = None
+                task.has_target_lock.return_value = False
                 locator.area.projection.rotation_deg = 0
                 with self.assertRaisesRegex(RouteNavigationError, reason) as stopped:
                     BaseRouteTask._follow_line(task, locator, poses, keys)
                 self.assertEqual(keys.set.call_args, call())
+                self.assertFalse(any("space" in command.args for command in keys.set.call_args_list))
                 if fix is not None:
                     self.assertIsInstance(stopped.exception, RoutePathBlocked)
                     self.assertIn("0.0, 12.0", str(stopped.exception))
@@ -2508,15 +2510,68 @@ class TestHuntSequence(unittest.TestCase):
                 task.replay_segment.assert_called_with(route, 1, approach, locator=locator, take_off=None)
         self.assertEqual(task._join_ground_path.call_count, 2)
 
-    def test_ground_rejoin_detours_around_a_blocked_approach_after_combat(self):
+    def test_ground_rejoin_jumps_only_on_a_stalled_return_after_combat(self):
+        start, target = (0, 0), (0, 15)
+        path = (RoutePose(target, False), RoutePose((0, 30), False))
+        for scheduler, stalled_frames, locked, jumps in (
+            (ShinyScheduler, 6, False, 0),
+            (ShinyScheduler, 16, False, 1),
+            (ShinyScheduler, 16, True, 0),
+            (DefaultScheduler, 16, False, 0),
+        ):
+            with self.subTest(scheduler=scheduler, stalled_frames=stalled_frames, locked=locked):
+                task, keys, locator = Mock(), Mock(), Mock(position=start)
+                task.scheduler = scheduler(task, None)
+                task._join_ground_path = BaseRouteTask._join_ground_path.__get__(task)
+                task._follow_line = BaseRouteTask._follow_line.__get__(task)
+                task.has_target_lock.return_value = locked
+                task.loop.side_effect = [[start], [start] * stalled_frames + [(0, 5), target]]
+                task.active_time.side_effect = iter(np.arange(0, 8, 0.2))
+                locator.area.projection.rotation_deg = 0
+                locator.locate.side_effect = lambda frame, **_: frame
+                with (
+                    patch("src.route.navigation.MinimapLocator", return_value=locator),
+                    patch("src.route.navigation.minimap_heading", return_value=0),
+                    patch("src.route.navigation.RouteKeys", return_value=nullcontext(keys)),
+                ):
+                    BaseRouteTask.rejoin_segment(task, Mock(area_id=100000), 1, path)
+                self.assertEqual(keys.set.call_args_list.count(call("w", "space")), jumps)
+                self.assertEqual(keys.set.call_args, call("w"))
+                task._face_departure.assert_called_once()
+                task.replay_segment.assert_called_once()
+
+    def test_ground_detour_without_combat_does_not_request_a_jump(self):
         task = Mock()
         locator = Mock(position=(0.0, 0.0))
         task._follow_line.side_effect = [RouteNavigationError("obstacle"), None]
         with patch("src.route.navigation.RouteKeys"):
             BaseRouteTask._join_ground_path(task, locator, (0.0, 15.0))
         direct, detour = task._follow_line.call_args_list
+        self.assertFalse(direct.kwargs.get("jump_on_stall"))
+        self.assertFalse(detour.kwargs.get("jump_on_stall"))
         self.assertEqual([p.xz for p in direct.args[1]], [(0.0, 0.0), (0.0, 15.0)])
         self.assertEqual([p.xz for p in detour.args[1]], [(0.0, 0.0), (6.0, 0.0), (6.0, 15.0), (0.0, 15.0)])
+
+    def test_ground_rejoin_tries_both_detours_without_repeating_the_jump(self):
+        task, locator = Mock(tr=str), Mock(position=(0, 0))
+        task.has_target_lock.return_value = False
+        task.loop.return_value = range(36)
+        task.active_time.side_effect = iter(np.arange(0, 25, 0.2))
+        locator.area.projection.rotation_deg = 0
+        locator.locate.return_value = locator.position
+        attempts = [Mock() for _ in range(3)]
+        with (
+            patch("src.route.navigation.minimap_heading", return_value=0),
+            patch("src.route.navigation.RouteKeys", side_effect=[nullcontext(keys) for keys in attempts]),
+        ):
+            task._follow_line.side_effect = BaseRouteTask._follow_line.__get__(task)
+            with self.assertRaises(RoutePathBlocked):
+                BaseRouteTask._join_ground_path(task, locator, (0, 15), jump_on_stall=True)
+        paths = [[p.xz for p in attempt.args[1]] for attempt in task._follow_line.call_args_list]
+        self.assertEqual(paths[0], [(0, 0), (0, 15)])
+        self.assertEqual(paths[1], [(0, 0), (6, 0), (6, 15), (0, 15)])
+        self.assertEqual(paths[2], [(0, 0), (-6, 0), (-6, 15), (0, 15)])
+        self.assertEqual([keys.set.call_args_list.count(call("w", "space")) for keys in attempts], [1, 0, 0])
 
     def test_cramped_takeoff_moves_aside_only_if_the_first_mount_fails(self):
         task = Mock()
