@@ -11,12 +11,11 @@ from src.data.home_products import (
     WORKBENCH,
     WORKSHOP,
 )
-from src.image.stability import perceptual_hash
-from src.tasks.home_orders.interface import OrderReadError, QueueSlot, crop, item_name, ratio
+from src.image.production_queue import split_queue_count
+from src.tasks.home_orders.interface import OrderReadError, QueueSlot, crop, item_name
 from src.tasks.home_production.navigator import (
+    MATCH_HEIGHT,
     QUEUE_SLOT_CENTERS,
-    QUEUE_SLOT_COUNT,
-    QUEUE_WORDS,
     HomeBuildingNavigator,
     ObservedQueue,
 )
@@ -90,7 +89,7 @@ class ProductionInterface(HomeBuildingNavigator):
         if feature is not None:
             threshold = 0.87 if product in ("softwood_board", "hardwood_board") else 0.78
             grid = self.box_of_screen(0.248, 0.224, 0.633, 0.865)
-            card = self.find_one(feature, frame=frame, box=grid, threshold=threshold)
+            card = self.find_one(feature, frame=frame, box=grid, threshold=threshold, target_height=MATCH_HEIGHT)
             if card is not None:
                 self.click(*card.center())
                 try:
@@ -246,7 +245,7 @@ class ProductionInterface(HomeBuildingNavigator):
         assert previous is not None
         return frame, previous
 
-    def _enqueue_batch(self, remaining, *, verify, before_start, queue_ready, after_start):
+    def _enqueue_batch(self, remaining, *, verify, before_start, after_start):
         self.click(0.865, QUANTITY_ROW_Y, after_sleep=0.4)
         frame, actual = self._wait_quantity_preview(verify)
         if remaining is not None and actual > remaining:
@@ -258,56 +257,75 @@ class ProductionInterface(HomeBuildingNavigator):
         if actual == 0:
             return 0
         try:
-            has_free_slot = queue_ready(frame)
+            index = self._free_slot(frame)
         except OrderReadError:
             # Retry a transient queue read only while the same batch is still ready.
-            self._wait_view(
+            frame = self._wait_view(
                 lambda current: (
                     verify(current)
                     and self._quantity(current) == actual
                     and not self._has_red_ingredient_count(current)
-                    and queue_ready(current)
                 ),
-                "the same production quantity with a free slot",
+                "the same production quantity",
             )
-        else:
-            if not has_free_slot:
-                raise OrderReadError("Production queue changed before confirming the batch")
+            index = self._free_slot(frame)
+        if index is None:
+            return None
         before_start(actual)
         self.click(0.820, 0.839)
-        after_start(actual)
+        after_start(actual, index)
         return actual
 
-    @staticmethod
-    def _queue_slot_icon(frame, y):
-        return perceptual_hash(crop(frame, 0.118, y - 0.003, 0.148, y + 0.035))
+    def _read_queue(self, frame, indices, *, read_counts=True):
+        # The position of an idle label is authoritative even when an older
+        # batch's progress is obscured. Keep its screen index, not a row count.
+        fields = []
+        images = []
+        for index in indices:
+            y = QUEUE_SLOT_CENTERS[index]
+            pair = split_queue_count(crop(frame, 0.154, y - 0.017, 0.222, y + 0.018))
+            if pair is None:
+                images.append(crop(frame, 0.150, y - 0.008, 0.222, y + 0.031))
+            elif read_counts:
+                images.extend(image for image, _ in pair)
+            else:
+                continue
+            fields.append((index, pair))
+        if not images:
+            return ObservedQueue([], None)
+
+        reader = self.executor.ocr_lib()
+        results = reader.ocr(images, det=False, cls=False) if reader is not None else None
+        if not results or not results[0] or len(results[0]) != len(images):
+            raise OrderReadError("Could not read the building queue")
+        readings = iter(results[0])
+        slots = []
+        free_slot = None
+        for index, pair in fields:
+            if pair is None:
+                label, confidence = next(readings)
+                if free_slot is None and confidence >= 0.55 and self._matches("queue_idle", label):
+                    free_slot = index
+                continue
+            values = []
+            for _, digits in pair:
+                text, confidence = next(readings)
+                if confidence >= 0.85 and len(text) == digits and text.isascii() and text.isdecimal():
+                    values.append(int(text))
+            if len(values) == 2 and 0 <= values[0] <= values[1] and values[1] > 0:
+                slots.append(QueueSlot(QUEUE_SLOT_CENTERS[index], *values))
+        # A confirmed idle row is sufficient even when another batch is unreadable.
+        # Otherwise only visible progress in every row can establish a full queue.
+        if len(indices) > 1 and free_slot is None and len(slots) != len(indices):
+            raise OrderReadError("Could not read the building queue")
+        return ObservedQueue(slots, free_slot)
 
     def _observed_slot(self, frame, index):
-        y = QUEUE_SLOT_CENTERS[index]
-        counts = {
-            amount
-            for text, _, word_y in self._words(frame, QUEUE_WORDS)
-            if abs(word_y - y) <= 0.027 and (amount := ratio(text)) is not None
-        }
-        if len(counts) != 1:
-            return None
-        ((done, total),) = counts
-        if not done.isdecimal() or int(done) > total:
-            return None
-        return QueueSlot(y, int(done), total), self._queue_slot_icon(frame, y)
+        queue = self._read_queue(frame, (index,))
+        return queue.slots[0] if queue.slots else None
 
     def _observed_queue(self, frame):
-        words = self._words(frame, QUEUE_WORDS)
-        slots = sorted(self._queue(frame, words=words), key=lambda slot: slot.y)
-        if len(slots) > QUEUE_SLOT_COUNT:
-            raise OrderReadError("Could not verify the positions of the production slots")
-        observed = []
-        for slot, y in zip(slots, QUEUE_SLOT_CENTERS, strict=False):
-            if abs(slot.y - y) > 0.027:
-                raise OrderReadError("Could not verify the positions of the production slots")
-            observed.append((slot, self._queue_slot_icon(frame, y)))
-        has_free_slot = len(slots) < QUEUE_SLOT_COUNT and any(
-            abs(y - QUEUE_SLOT_CENTERS[len(slots)]) <= 0.027 and self._matches("queue_idle", label)
-            for label, _, y in words
-        )
-        return ObservedQueue(observed, has_free_slot)
+        return self._read_queue(frame, range(len(QUEUE_SLOT_CENTERS)))
+
+    def _free_slot(self, frame):
+        return self._read_queue(frame, range(len(QUEUE_SLOT_CENTERS)), read_counts=False).free_slot

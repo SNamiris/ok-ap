@@ -2129,11 +2129,17 @@ msgstr "대기열 {number}번째 항목의 제품을 선택하세요."
 msgid "未找到建筑"
 msgstr "건물을 찾을 수 없음"
 
+msgid "成品领取未确认"
+msgstr "완성품 수령을 확인할 수 없음"
+
 msgid "无法读取建筑队列"
 msgstr "건물 대기열을 읽을 수 없음"
 
 msgid "未找到产品"
 msgstr "제품을 찾을 수 없음"
+
+msgid "无法核对原料品质"
+msgstr "재료 품질을 확인할 수 없음"
 
 msgid "无法核对制作数量"
 msgstr "제작 수량을 확인할 수 없음"

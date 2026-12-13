@@ -18,7 +18,7 @@ from src.tasks.home_orders.interface import OrderReadError
 from src.tasks.home_production import mill
 from src.tasks.home_production.handlers import handler_for
 from src.tasks.home_production.models import ProductionEntry
-from src.tasks.home_production.navigator import QUEUE_WORDS, ProductionStation
+from src.tasks.home_production.navigator import MATCH_HEIGHT, ProductionStation
 from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,6 +65,12 @@ class MillScreenTests(unittest.TestCase):
 
     def test_unified_recognition_and_quantity(self):
         task = self.task.ui
+        counts = {
+            "softwood_board": [(10, 20), (0, 100), (0, 100), (0, 100)],
+            "stained_glass_ornament": [(13, 20), (0, 100), (0, 100), (0, 100)],
+            "charcoal_grilled_meat": [(2, 14), (0, 6), (0, 19), (0, 19)],
+            "tomato_sauce": [(1, 1), (1, 1), (0, 1)],
+        }
         for width in (1280, 1920, 2560, 3840):
             height = width * 9 // 16
             task.executor.method.width, task.executor.method.height = width, height
@@ -92,10 +98,47 @@ class MillScreenTests(unittest.TestCase):
                     )
                     self.assertEqual(task._quantity(frame), 1)
                     queue = task._observed_queue(frame)
-                    self.assertEqual(len(queue.slots), 3 if building == "mill" else 4)
-                    self.assertEqual(queue.has_free_slot, building == "mill")
-                    if building == "cooking_shop":
-                        self.assertEqual(queue.slots[1][0].total, 6)
+                    self.assertEqual([(slot.done, slot.total) for slot in queue.slots], counts[product])
+                    self.assertEqual(queue.free_slot, 3 if building == "mill" else None)
+                    self.assertEqual(task._free_slot(frame), queue.free_slot)
+
+    def test_single_cooking_slot_reads_the_real_zero_and_seven_at_each_resolution(self):
+        task = self.task.ui
+        source = np.zeros((2160, 3840, 3), dtype=np.uint8)
+        field = cv2.imread(str(ROOT / "tests/fixtures/home/cooking_count_4k.png"))
+        assert field is not None
+        source[1527:1603, 591:852] = field
+        for width in (1280, 1920, 2560, 3840):
+            with self.subTest(width=width):
+                frame = cv2.resize(source, (width, width * 9 // 16))
+                observed = task._observed_slot(frame, 2)
+                assert observed is not None
+                self.assertEqual((observed.done, observed.total), (0, 7))
+
+    def test_workshop_icon_fallback_matches_without_a_title_and_rejects_other_buildings(self):
+        task = self.task.ui
+        task._text = Mock(return_value="")
+        for width in (1280, 1920, 2560, 3840):
+            height = width * 9 // 16
+            task.executor.method.width, task.executor.method.height = width, height
+            for filename in ("home_workshop_goods_top.png", "home_workshop_goods_bottom.png", "料理菜单.png"):
+                with self.subTest(width=width, filename=filename):
+                    source = cv2.imread(str(ROOT / "ok_templates" / filename))
+                    assert source is not None
+                    frame = cv2.resize(source, (width, height))
+                    self.assertEqual(task._on_building(frame, "workshop"), filename.startswith("home_workshop"))
+
+    def test_4k_building_matches_return_original_screen_positions_without_ocr(self):
+        task = self.task.ui
+        task.executor.method.width, task.executor.method.height = 3840, 2160
+        source = cv2.imread(str(ROOT / "ok_templates" / "home_buildings_idle.png"))
+        assert source is not None
+        frame = cv2.resize(source, (3840, 2160))
+        for building, center in (("mill", (585, 1050)), ("workshop", (2000, 1023)), ("cooking_shop", (1999, 1636))):
+            with self.subTest(building=building):
+                [(x, y)] = task._building_targets(frame, [], building)
+                self.assertAlmostEqual(x * 3840, center[0], delta=2)
+                self.assertAlmostEqual(y * 2160, center[1], delta=2)
 
     def test_template_cards(self):
         task = self.task.ui
@@ -147,6 +190,7 @@ class MillScreenTests(unittest.TestCase):
                             box=grid,
                             threshold=0.87 if key.endswith("_board") else 0.78,
                             frame=frame,
+                            target_height=MATCH_HEIGHT,
                         )
                         if key not in visible:
                             self.assertIsNone(hit)
@@ -176,8 +220,10 @@ class MillScreenTests(unittest.TestCase):
 
     def test_completion_banner_without_progress_fraction(self):
         frame = fixture("home_mill/ja_just_finished.jpg", 280, 535)
-        words = self.task._words(frame, QUEUE_WORDS)
+        words = self.task._words(frame, (0.149, 0.500, 0.237, 0.874))
         self.assertTrue(any(self.task._matches("crafted", word.name) for word in words))
+        with self.assertRaises(OrderReadError):
+            self.task.ui._free_slot(frame)
 
     def test_material_choices_find_real_cards_in_different_layouts_and_resolutions(self):
         for filename, expected in (

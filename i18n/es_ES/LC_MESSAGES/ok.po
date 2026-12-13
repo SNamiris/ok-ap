@@ -2131,11 +2131,17 @@ msgstr "Selecciona un producto para el elemento {number} de la cola."
 msgid "未找到建筑"
 msgstr "Edificio no encontrado"
 
+msgid "成品领取未确认"
+msgstr "No se pudo confirmar la recogida de productos terminados"
+
 msgid "无法读取建筑队列"
 msgstr "No se pudo leer la cola del edificio"
 
 msgid "未找到产品"
 msgstr "Producto no encontrado"
+
+msgid "无法核对原料品质"
+msgstr "No se pudo comprobar la calidad de los ingredientes"
 
 msgid "无法核对制作数量"
 msgstr "No se pudo comprobar la cantidad de producción"

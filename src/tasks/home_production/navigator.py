@@ -3,7 +3,6 @@
 import re
 from dataclasses import dataclass
 
-import cv2
 from ok import WaitFailedException
 
 from src.data.home_products import (
@@ -20,13 +19,16 @@ from src.tasks.home_orders.interface import (
     crop,
     is_workshop,
     item_name,
-    ratio,
 )
 
 BUILDING_GRID = (0.088, 0.121, 0.800, 0.870)
+BUILDING_NUMBERS = (0.090, 0.121, 0.165, 0.870)
+TILE_NUMBER = re.compile(r"no\.?\s*([1-9]\d?)", re.IGNORECASE)
 BUILDING_TITLE = (0.044, 0.144, 0.221, 0.197)
+# The full icon must fit before ok-script scales the search and template together.
+BUILDING_ICON = (0.110, 0.310, 0.212, 0.458)
+MATCH_HEIGHT = 1080
 RECIPE_TITLE = (0.653, 0.185, 0.797, 0.226)
-QUEUE_WORDS = (0.149, 0.500, 0.237, 0.874)
 QUEUE_SLOT_COUNT = 4
 QUEUE_SLOT_CENTERS = tuple(0.540 + index * 0.092 for index in range(QUEUE_SLOT_COUNT))
 MAX_BUILDING_SCROLLS = 10
@@ -40,12 +42,18 @@ class ProductionStation:
 
 @dataclass(frozen=True)
 class ObservedQueue:
-    slots: list[tuple[QueueSlot, int]]
-    has_free_slot: bool
+    slots: list[QueueSlot]
+    free_slot: int | None
+
+    @property
+    def collectible(self) -> QueueSlot | None:
+        """Clicking any ready item collects all finished products."""
+        return next((row for row in self.slots if row.done > 0), None)
 
 
 class HomeBuildingNavigator(OrderInterface):
     _active_station: ProductionStation | None = None
+    _grid_anchors = None
 
     def _production_match(self, key, text, *, suffix=False):
         original = clean(text).casefold()
@@ -65,40 +73,6 @@ class HomeBuildingNavigator(OrderInterface):
                     return True
         return False
 
-    def _words(self, frame, region):
-        words = super()._words(frame, region)
-        if region != QUEUE_WORDS:
-            return words
-
-        recovered = []
-        for y in QUEUE_SLOT_CENTERS:
-            if any(abs(word_y - y) < 0.028 and ratio(word) for word, _, word_y in words):
-                continue
-            finished = any(
-                abs(word_y - (y + 0.029)) < 0.019 and self._production_match("queue_finished", word)
-                for word, _, word_y in words
-            )
-            if finished:
-                number = self._text(frame, (0.154, y - 0.015, 0.207, y + 0.018))
-            elif any(x < 0.196 and abs(word_y - y) < 0.014 and clean(word).isdecimal() for word, x, word_y in words):
-                # The slash in a running count such as 0/9 can be read as a digit.
-                count = crop(frame, 0.150, y - 0.016, 0.196, y + 0.018)
-                enlarged = cv2.resize(count, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
-                number = self._text(enlarged, (0, 0, 1, 1))
-                if not ratio(number):
-                    # In the kitchen, even enlarged 0/6 can look like 016.
-                    # Widen the glyphs and require a real slash before crediting a batch.
-                    wide = cv2.resize(count, None, fx=2, fy=1)
-                    number = self._text(wide, (0, 0, 1, 1))
-            else:
-                continue
-            amount = ratio(number)
-            if not amount and finished and (repeated := re.fullmatch(r"([1-9]\d{0,4})1\1", number)):
-                amount = repeated[1], int(repeated[1])
-            if amount and amount[0].isdecimal() and int(amount[0]) <= amount[1]:
-                recovered.append((f"{amount[0]}/{amount[1]}", 0.18, y))
-        return words + recovered
-
     def _on_building(self, frame, building):
         if frame is None:
             return False
@@ -109,7 +83,9 @@ class HomeBuildingNavigator(OrderInterface):
         if feature is None or not is_workshop(frame):
             return False
         return (
-            self.find_one(feature, box=self.box_of_screen(0.1224, 0.3454, 0.2010, 0.4389), threshold=0.65, frame=frame)
+            self.find_one(
+                feature, box=self.box_of_screen(*BUILDING_ICON), threshold=0.65, frame=frame, target_height=MATCH_HEIGHT
+            )
             is not None
         )
 
@@ -140,24 +116,31 @@ class HomeBuildingNavigator(OrderInterface):
     def _building_scroll(self, *, down):
         self.scroll_relative(0.5, 0.5, -9 if down else 9, after_sleep=0.45)
 
+    def _building_views(self, *, down, after=None):
+        return self._scroll_views(
+            BUILDING_GRID, lambda: self._building_scroll(down=down), MAX_BUILDING_SCROLLS, after=after
+        )
+
     def _next_production_frame(self):
         frame = self.next_frame()
         if frame is None:
             raise OrderReadError("Screenshot timed out while reading home production")
         return frame
 
-    def _scroll_views(self, region, scroll, limit):
-        """Yield the initial view and each changed view, including the last page."""
-        previous = None
-        for index in range(limit + 1):
+    def _scroll_views(self, region, scroll, limit, *, after=None):
+        """Yield the initial view unless already checked, then each changed view."""
+        if after is None:
+            after = self._next_production_frame()
+            yield after
+        previous = perceptual_hash(crop(after, *region))
+        for _ in range(limit):
+            scroll()
             frame = self._next_production_frame()
             fingerprint = perceptual_hash(crop(frame, *region))
-            if previous is not None and hamming_distance(previous, fingerprint) <= 2:
+            if hamming_distance(previous, fingerprint) <= 2:
                 return
             yield frame
             previous = fingerprint
-            if index < limit:
-                scroll()
 
     def _building_icon_center(self, x, y):
         # A tile name sits to the left of its icon. Keep the central artwork,
@@ -167,8 +150,24 @@ class HomeBuildingNavigator(OrderInterface):
 
     def _grid_tile_numbers(self, words):
         for label, _, y in words:
-            if match := re.fullmatch(r"no\.?\s*([1-9]\d?)", label, re.IGNORECASE):
+            if match := TILE_NUMBER.fullmatch(label):
                 yield int(match[1]), y + 0.108
+
+    @staticmethod
+    def _number_pixels(frame, x, y):
+        # A small static label survives changes to the timer and product artwork.
+        return crop(frame, x - 0.028, y - 0.012, x + 0.028, y + 0.012).tobytes()
+
+    def _station_words(self, frame, station):
+        if station.number is not None and self._grid_anchors is not None:
+            for word, pixels in self._grid_anchors.items():
+                if pixels == self._number_pixels(frame, *word[1:]):
+                    return [word]
+            # Any reliable numbered row locates the columns of a known station.
+            words = self._words(frame, BUILDING_NUMBERS)
+            if any(self._grid_tile_numbers(words)):
+                return words
+        return self._words(frame, BUILDING_GRID)
 
     def _grid_tile_target(self, words, number):
         row, column = divmod(number - 1, 4)
@@ -186,17 +185,31 @@ class HomeBuildingNavigator(OrderInterface):
                 return ((number - 1) // 4) * 4 + column + 1
         return None
 
-    def _building_pages(self, *, try_current=False):
+    def _building_pages(self, station=None):
         try:
             self.leave_building()
         except WaitFailedException as exc:
             raise OrderReadError("Could not reach Building Management") from exc
 
-        if try_current:
-            yield self._next_production_frame()
-        for _ in self._scroll_views(BUILDING_GRID, lambda: self._building_scroll(down=False), MAX_BUILDING_SCROLLS):
-            pass
-        yield from self._scroll_views(BUILDING_GRID, lambda: self._building_scroll(down=True), MAX_BUILDING_SCROLLS)
+        if station is None:
+            # Discovery must enumerate all instances, even those with identical icons.
+            for _ in self._building_views(down=False):
+                pass
+            for frame in self._building_views(down=True):
+                yield frame, self._words(frame, BUILDING_GRID)
+            return
+
+        frame = self._next_production_frame()
+        words = self._station_words(frame, station)
+        yield frame, words
+        # A numbered tile tells us which way to scroll. If OCR misses it, search
+        # on the way up as well as down instead of blindly resetting the list.
+        visible = next((number for number, y in self._grid_tile_numbers(words) if 0.19 < y < 0.82), None)
+        down_first = station.number is not None and visible is not None and station.number > visible
+        for down in (down_first, not down_first):
+            views = self._building_views(down=down, after=frame)
+            for frame in views:
+                yield frame, self._station_words(frame, station)
 
     def _building_targets(self, frame, words, building):
         _, feature = BUILDINGS[building]
@@ -207,14 +220,19 @@ class HomeBuildingNavigator(OrderInterface):
             return
         area = self.box_of_screen(*BUILDING_GRID)
         height, width = frame.shape[:2]
-        for match in self.find_feature(feature, frame=frame, box=area, threshold=0.76):
+        for match in self.find_feature(feature, frame=frame, box=area, threshold=0.76, target_height=MATCH_HEIGHT):
             x, y = match.center()
             yield x / width, y / height
 
     def _discover_stations(self, buildings):
+        self._grid_anchors = {}
         numbers = {building: set() for building in buildings}
-        for frame in self._building_pages():
-            words = self._words(frame, BUILDING_GRID)
+        for frame, words in self._building_pages():
+            for word in words:
+                label, x, y = word
+                if TILE_NUMBER.fullmatch(label) and 0.14 < y < 0.81:
+                    self._grid_anchors[word] = self._number_pixels(frame, x, y)
+                    break
             for building in buildings:
                 for x, y in self._building_targets(frame, words, building):
                     if 0.19 < y < 0.82:
@@ -229,14 +247,11 @@ class HomeBuildingNavigator(OrderInterface):
         frame = self._next_production_frame()
         if self._active_station == station and self._on_building(frame, station.building):
             return frame
-        for frame in self._building_pages(try_current=True):
-            words = self._words(frame, BUILDING_GRID)
-            targets = self._building_targets(frame, words, station.building)
+        for frame, words in self._building_pages(station):
             if station.number is not None:
-                fallback = self._grid_tile_target(words, station.number)
-                targets = (target for target in targets if self._grid_tile_at(words, *target) == station.number)
-                target = next((target for target in targets if 0.19 < target[1] < 0.82), fallback)
+                target = self._grid_tile_target(words, station.number)
             else:
+                targets = self._building_targets(frame, words, station.building)
                 target = next((target for target in targets if 0.19 < target[1] < 0.82), None)
             if target is not None:
                 self.click(*target)

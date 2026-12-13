@@ -26,7 +26,11 @@ from src.tasks.onetime.home_daily_task import HomeDailyTask
 
 
 class ProductionUnavailable(RuntimeError):
-    """A plan cannot run, or the visit ended with stations requiring attention."""
+    """This visit could not complete. A later scheduled visit can try again."""
+
+
+class ProductionUnconfirmed(ProductionUnavailable):
+    """Start was requested, but the new batch could not be confirmed."""
 
 
 def production_options(*, route=False):
@@ -67,11 +71,11 @@ class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
             QUEUE_KEY: "先选建筑，再按优先顺序添加配方。MAX 补满空位，定量生产请填写件数。",
             "进度标识": "多账号手动切换时，为每个账号填写不同的标识以分开保存进度。",
         }
-        self.production_progress = ()
+        self.production_progress: list[tuple] = []
 
     def info_clear(self):
         super().info_clear()
-        self.production_progress = ()
+        self.production_progress.clear()
 
     def production_entries(self, rows):
         return production_entries(rows, self.tr)
@@ -87,9 +91,12 @@ class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
         self._progress(self._configured_entries()).clear()
         self.info_clear()
 
-    def _publish_progress(self, entries):
-        progress = []
-        for index, entry in enumerate(entries, 1):
+    def _publish_progress(self, entries, changed=None):
+        if len(self.production_progress) != len(entries):
+            self.production_progress = [()] * len(entries)
+            changed = None
+        for index in range(len(entries)) if changed is None else (changed,):
+            entry = entries[index]
             count = f"{entry.scheduled} / {entry.quantity or 'MAX'}"
             if entry.scheduled == entry.quantity:
                 status = f"✓ {self.tr('已排产')}"
@@ -99,11 +106,11 @@ class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
                 status = self.tr("已排产")
             else:
                 status = self.tr("待生产")
-            progress.append((entry.selection, count, status, entry.reason))
-            if self.production_progress[index - 1 : index] != (progress[-1],):
+            row = (entry.selection, count, status, entry.reason)
+            if self.production_progress[index] != row:
+                self.production_progress[index] = row
                 name = self.tr(HOME_PRODUCTS[entry.product].name)
-                self.info_set(f"{index}. {name}", " · ".join(filter(None, (count, status, entry.reason))))
-        self.production_progress = tuple(progress)
+                self.info_set(f"{index + 1}. {name}", " · ".join(filter(None, (count, status, entry.reason))))
 
     def run_plan(self, name, *, shared_visit=False):
         """Callers never inherit the standalone wait mode or touch its checkpoint."""
@@ -144,20 +151,14 @@ class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
         self.info_clear()
         self._active_station = None
         scheduler = ProductionScheduler(self, progress)
-        try:
-            scheduler.run(entries, mode, interval)
-        except OrderReadError as exc:
-            self._publish_progress(entries)
-            if any(e.uncertain for e in entries):
-                raise ProductionUnavailable(self.tr("批次待核对")) from exc
-            raise
+        scheduler.run(entries, mode, interval)
+        if any(e.uncertain for e in entries):
+            raise ProductionUnconfirmed(self.tr("批次待核对"))
         self.leave_building()
         if not shared_visit:
             self.ui_ensure(page_main)
         if progress and all(e.scheduled == e.quantity for e in entries):
             progress.clear()
-        if any(e.uncertain for e in entries):
-            raise ProductionUnavailable(self.tr("批次待核对"))
         issues = [e.reason for e in entries if e.needs_batch and e.reason and e.reason != self.tr("建筑忙碌")]
         if issues:
             raise ProductionUnavailable("、".join(dict.fromkeys(issues)))

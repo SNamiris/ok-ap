@@ -14,6 +14,7 @@ from src.data.feature_list import FeatureList
 from src.data.page import page_home_building
 from src.tasks.home_orders.interface import OrderReadError, is_detail, item_name, material_choice_info
 from src.tasks.home_production.handlers import BaseProductionHandler
+from src.tasks.home_production.navigator import BUILDING_ICON, MATCH_HEIGHT
 
 _RECIPE_GRID = (0.24, 0.14, 0.63, 0.82)
 # 与家园订单共用的生产界面。只读标题行，排除上方类别和下方库存。
@@ -248,9 +249,10 @@ class MillHandler(BaseProductionHandler):
             return False
         icon = self.ui.find_one(
             self.building_feature,
-            box=self.ui.box_of_screen(0.1224, 0.3454, 0.2010, 0.4389),
+            box=self.ui.box_of_screen(*BUILDING_ICON),
             threshold=0.6,
             frame=frame,
+            target_height=MATCH_HEIGHT,
         )
         return icon is not None and not self.ui._ui_page_appear_in_frame(page_home_building, frame)
 

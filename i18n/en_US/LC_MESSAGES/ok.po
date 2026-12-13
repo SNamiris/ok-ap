@@ -2129,11 +2129,17 @@ msgstr "Select a product for queue item {number}."
 msgid "未找到建筑"
 msgstr "Building not found"
 
+msgid "成品领取未确认"
+msgstr "Could not confirm collection of finished products"
+
 msgid "无法读取建筑队列"
 msgstr "Could not read the building queue"
 
 msgid "未找到产品"
 msgstr "Product not found"
+
+msgid "无法核对原料品质"
+msgstr "Could not verify ingredient quality"
 
 msgid "无法核对制作数量"
 msgstr "Could not verify the production quantity"

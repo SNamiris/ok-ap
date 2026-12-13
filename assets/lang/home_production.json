@@ -59,26 +59,6 @@
       "string": "taller"
     }
   },
-  "queue_finished": {
-    "zh_CN": {
-      "pattern": "^制作完成[!！]?$"
-    },
-    "zh_TW": {
-      "pattern": "^制作完成[!！]?$"
-    },
-    "en_US": {
-      "pattern": "(?i)^(?:Complete|Completed|Done)[!！]?$"
-    },
-    "ja_JP": {
-      "pattern": "^(?:[制製]作完了|完成)[!！]?$"
-    },
-    "ko_KR": {
-      "pattern": "^(?:제작완료|완료)[!！]?$"
-    },
-    "es_ES": {
-      "pattern": "(?i)^(?:Completado|Listo)[!！]?$"
-    }
-  },
   "workbench": {
     "zh_CN": {
       "string": "工作台"

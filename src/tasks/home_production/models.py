@@ -3,8 +3,7 @@
 from dataclasses import dataclass
 
 from src.data.home_products import BUILDINGS, HOME_PRODUCTS, MAX_REQUESTED_QUANTITY
-from src.image.stability import hamming_distance
-from src.tasks.home_orders.interface import OrderReadError, QueueSlot
+from src.tasks.home_orders.interface import OrderReadError
 
 
 @dataclass
@@ -20,27 +19,13 @@ class ProductionEntry:
 
     @property
     def selection(self):
-        return self.building, self.product, self.quantity, self.quality
+        quality = self.quality if HOME_PRODUCTS[self.product].selectable_quality else "high"
+        return self.building, self.product, self.quantity, quality
 
     @property
     def needs_batch(self):
         return not (self.uncertain or self.out_of_materials) and (
             self.quantity is None or self.scheduled < self.quantity
-        )
-
-
-@dataclass
-class TrackedSlot:
-    slot: QueueSlot
-    icon: int
-    owned: bool = False
-
-    def matches(self, observed, *, shifted=False):
-        slot, icon = observed
-        return (
-            self.slot.total == slot.total
-            and self.slot.done <= slot.done
-            and (shifted or hamming_distance(self.icon, icon) <= 12)
         )
 
 

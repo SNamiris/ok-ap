@@ -220,9 +220,6 @@ class HomeProductionModule(_LangModuleBaseT):
     workshop: str
     """工作室"""
 
-    queue_finished: re.Pattern[str]
-    """^制作完成[!！]?$"""
-
     workbench: str
     """工作台"""
 

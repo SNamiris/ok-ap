@@ -2129,11 +2129,17 @@ msgstr "请为队列第 {number} 项选择产品。"
 msgid "未找到建筑"
 msgstr "未找到建筑"
 
+msgid "成品领取未确认"
+msgstr "成品领取未确认"
+
 msgid "无法读取建筑队列"
 msgstr "无法读取建筑队列"
 
 msgid "未找到产品"
 msgstr "未找到产品"
+
+msgid "无法核对原料品质"
+msgstr "无法核对原料品质"
 
 msgid "无法核对制作数量"
 msgstr "无法核对制作数量"

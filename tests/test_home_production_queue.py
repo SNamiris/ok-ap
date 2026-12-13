@@ -35,20 +35,23 @@ from src.data.home_products import (
 )
 from src.data.lang import get_lang_accessor
 from src.gui import production_queue_editor
+from src.image.production_queue import split_queue_count
 from src.patches import cascade_dropdown_patch
-from src.tasks.home_orders.interface import OrderInterface, OrderReadError, QueueSlot
+from src.tasks.home_orders.interface import OrderReadError, QueueSlot, crop
 from src.tasks.home_production.interface import (
     QUANTITY_ROW_Y,
     RECIPE_GRID,
 )
-from src.tasks.home_production.models import ProductionEntry, TrackedSlot
+from src.tasks.home_production.models import ProductionEntry
 from src.tasks.home_production.navigator import (
-    QUEUE_WORDS,
+    BUILDING_GRID,
+    BUILDING_NUMBERS,
+    QUEUE_SLOT_CENTERS,
     ObservedQueue,
     ProductionStation,
 )
 from src.tasks.home_production.scheduler import ProductionScheduler
-from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask
+from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask, ProductionUnconfirmed
 from tests import test_home_order_task as order_fixtures
 
 ORNAMENT = "spirit_horn_ornament"
@@ -117,30 +120,73 @@ class ProductionQueueTests(unittest.TestCase):
         task._has_red_ingredient_count = Mock(return_value=False)
         task.loop = Mock(return_value=[None, None])
         task.sleep = Mock()
-        self.scheduler._make_room = Mock(side_effect=[(None, False), (object(), False), (None, False)])
+        self.scheduler._make_room = Mock(side_effect=[None, object(), None])
         self.scheduler._enqueue_on_station = Mock(return_value=True)
         self.scheduler.run([first, second])
         self.scheduler._enqueue_on_station.assert_called_once_with(second, bench)
         task.sleep.assert_not_called()
 
-    def test_mill_max_rows_rotate_but_numbers_and_workshop_keep_priority(self):
-        mill = ProductionStation(MILL, 14)
+    def test_mill_rotation_finishes_each_station_before_switching_buildings(self):
+        mills = [ProductionStation(MILL, 14), ProductionStation(MILL, 22)]
         rows = [ProductionEntry(MILL, key, None, quality="low") for key in ("wheat_flour", "tomato_sauce")]
         rows.extend([ProductionEntry(WORKSHOP, ORNAMENT, None), ProductionEntry(MILL, "salt", 3)])
-        self.scheduler._schedule_on_station = Mock()
-        self.scheduler._pass(rows, {MILL: [mill], WORKSHOP: [WORKSHOP_STATION]})
-        calls = self.scheduler._schedule_on_station.call_args_list
+        visits = []
+
+        def schedule(entry, station):
+            visits.append((station, entry.product))
+            entry.scheduled += entry.quantity or 100
+            if sum(s == station for s, _ in visits) == 4:
+                self.scheduler._full.add(station)
+
+        self.scheduler._schedule_on_station = Mock(side_effect=schedule)
+        self.scheduler._pass(rows, {MILL: mills, WORKSHOP: [WORKSHOP_STATION]})
         self.assertEqual(
-            calls[:4], [call(rows[0], mill), call(rows[1], mill), call(rows[2], WORKSHOP_STATION), call(rows[3], mill)]
+            visits,
+            [(mills[0], key) for key in ("wheat_flour", "tomato_sauce", "salt", "wheat_flour")]
+            + [(mills[1], key) for key in ("tomato_sauce", "wheat_flour", "tomato_sauce", "wheat_flour")]
+            + [(WORKSHOP_STATION, ORNAMENT)],
         )
-        self.assertEqual(calls[4:], [call(rows[0], mill), call(rows[1], mill)] * 3)
+        self.assertEqual([row.scheduled for row in rows], [400, 300, 100, 3])
+        self.assertEqual([item[0] for item in self.task.production_progress], [row.selection for row in rows])
+
+    def test_mill_fills_with_four_available_recipes_and_never_returns_after_workshop(self):
+        mill = ProductionStation(MILL, 22)
+        recipes = ("wheat_flour", "moon_potato_mash", "wolf_pepper_powder", "tomato_sauce", "corn_flour", "pie_flour")
+        rows = [ProductionEntry(MILL, key, None) for key in recipes] + [ProductionEntry(WORKSHOP, ORNAMENT, None)]
+        task = self.task
+        task._open_station = Mock()
+        task._has_red_ingredient_count = Mock(return_value=False)
+        task._observed_slot = Mock(side_effect=lambda frame, i: QueueSlot(QUEUE_SLOT_CENTERS[i], 0, 100))
+        self.scheduler._require_station = Mock()
+        task._observed_queue = Mock(side_effect=[ObservedQueue([], 0)] * 6 + [ObservedQueue([], None)])
+        available = iter(range(4))
+
+        def enqueue(remaining, *, before_start, after_start, **kwargs):
+            before_start(100)
+            after_start(100, next(available))
+            return 100
+
+        def wait(check, label):
+            self.assertTrue(check(None))
+
+        task._wait_view = Mock(side_effect=wait)
+        task._enqueue_batch = Mock(side_effect=enqueue)
+        handler = Mock()
+        missing = {"wolf_pepper_powder", "corn_flour"}
+        handler.select.side_effect = lambda station, key, frame: None if key in missing else frame
+        with patch("src.tasks.home_production.scheduler.handler_for", return_value=handler):
+            self.scheduler._pass(rows, {MILL: [mill], WORKSHOP: [WORKSHOP_STATION]})
+        self.assertEqual([entry.scheduled for entry in rows], [100, 100, 0, 100, 0, 100, 0])
+        self.assertEqual(task._open_station.call_args_list, [call(mill)] * 6 + [call(WORKSHOP_STATION)])
+        self.assertIn(mill, self.scheduler._full)
+        self.assertEqual(task._observed_slot.call_args_list, [call(None, i) for i in range(4)])
 
     def test_low_quality_row_checks_materials_before_max(self):
         task = self.task
         entry = ProductionEntry(COOKING_SHOP, "tomato_juice", None, quality="low")
         station = ProductionStation(COOKING_SHOP, 12)
         task._open_station = Mock()
-        self.scheduler._make_room = Mock(return_value=(object(), False))
+        self.scheduler._make_room = Mock(return_value=object())
         task._open_product = Mock()
         task._refresh_quality = Mock()
         task._has_red_ingredient_count = Mock(return_value=True)
@@ -150,15 +196,51 @@ class ProductionQueueTests(unittest.TestCase):
         task._enqueue_batch.assert_not_called()
         self.assertTrue(entry.out_of_materials)
 
+    def test_hidden_quality_does_not_split_checkpoints_and_a_real_preference_does(self):
+        def path(product, quality):
+            return self.task._progress([ProductionEntry(MILL, product, 5, quality=quality)]).path
+
+        self.assertEqual(path("salt", "low"), path("salt", "high"))
+        self.assertNotEqual(path("wheat_flour", "low"), path("wheat_flour", "high"))
+
+    def test_progress_only_refreshes_the_affected_row(self):
+        rows = [ProductionEntry(WORKSHOP, ORNAMENT, 2) for _ in range(8)]
+        self.task._publish_progress(rows)
+        self.info_updates.reset_mock()
+        rows[5].scheduled = 1
+        self.task._publish_progress(rows, 5)
+        self.info_updates.assert_called_once()
+        self.assertEqual(self.task.production_progress[5][1], "1 / 2")
+        self.assertEqual(self.task.production_progress[4][1], "0 / 2")
+
+    def test_unconfirmed_start_stops_before_visiting_the_next_building(self):
+        task = self.task
+        task._discover_stations = Mock(return_value={WORKSHOP: [WORKSHOP_STATION], MILL: [ProductionStation(MILL, 22)]})
+        task.loop = Mock(return_value=[None])
+        task._open_station = Mock()
+        task._observed_queue = Mock(return_value=ObservedQueue([], 0))
+        task._open_product = Mock()
+        task._has_red_ingredient_count = Mock(return_value=False)
+
+        def enqueue(remaining, *, before_start, **kwargs):
+            before_start(remaining)
+            raise TimeoutError("lost frame after start")
+
+        task._enqueue_batch = Mock(side_effect=enqueue)
+        rows = [ProductionEntry(WORKSHOP, ORNAMENT, 5), ProductionEntry(MILL, "salt", 1)]
+        with self.assertRaises(ProductionUnconfirmed):
+            task._execute(rows, ONCE)
+        task._open_station.assert_called_once_with(WORKSHOP_STATION)
+        self.assertTrue(rows[0].uncertain)
+        self.assertEqual(rows[0].scheduled, 0)
+
     def test_pending_click_is_journalled_before_confirmation_and_committed_after(self):
         task = self.task
         entry = ProductionEntry(WORKSHOP, ORNAMENT, 9)
         journal = Mock()
         self.scheduler.progress = journal
-        self.scheduler._queues[WORKSHOP_STATION] = []
         self.scheduler._require_station = Mock()
-        task._observed_slot = Mock(return_value=(QueueSlot(0.54, 0, 4), 314))
-        task.active_time = Mock(side_effect=[0.0, 0.7])
+        task._observed_slot = Mock(side_effect=[None, QueueSlot(0.54, 0, 4)])
 
         def wait(check, label):
             self.assertFalse(check(None))
@@ -169,7 +251,7 @@ class ProductionQueueTests(unittest.TestCase):
             before_start(4)
             journal.save.assert_called_once_with(pending=[ORNAMENT, 4])
             self.assertEqual(entry.scheduled, 0)
-            after_start(4)
+            after_start(4, 0)
             return 4
 
         task._wait_view = Mock(side_effect=wait)
@@ -216,7 +298,7 @@ class ProductionQueueTests(unittest.TestCase):
         entry = ProductionEntry(WORKSHOP, ORNAMENT, 10)
         frame = object()
         task._open_station = Mock()
-        self.scheduler._make_room = Mock(return_value=(frame, False))
+        self.scheduler._make_room = Mock(return_value=frame)
         task._open_product = Mock(return_value=frame)
         task._refresh_quality = Mock()
         task._has_red_ingredient_count = Mock(return_value=True)
@@ -318,7 +400,7 @@ class ProductionQueueTests(unittest.TestCase):
             placeholder.quantity.setValue(2)
             path = Path(folder, "HomeProductionQueueTask.json")
             self.assertEqual(json.loads(path.read_text(encoding="utf-8"))[QUEUE_KEY], [])
-            self.assertEqual(self.task.production_progress, ())
+            self.assertFalse(self.task.production_progress)
             self.assertFalse(self.task.info)
             self.assertFalse(editor._groups)
             self.assertTrue(editor.add_button.isEnabled())
@@ -583,7 +665,7 @@ class ProductionQueueTests(unittest.TestCase):
             self.assertEqual(editor._groups[1].entries[0].quantity.value(), 2)
             self.task._publish_progress([ProductionEntry(WORKBENCH, "softwood_board", 5, scheduled=5)])
             editor.load_button.click()
-            self.assertEqual(self.task.production_progress, ())
+            self.assertFalse(self.task.production_progress)
             self.assertEqual(editor._groups[0].entries[0].quantity.value(), 5)
 
             editor.plans_file.write_text('{"常用":{"queue":[]}}', encoding="utf-8")
@@ -679,13 +761,18 @@ class ProductionQueueTests(unittest.TestCase):
     def test_discovery_finds_a_busy_cooking_shop_without_visible_text(self):
         task = self.task
         frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        task._building_pages = Mock(return_value=[frame])
+        task.leave_building = Mock()
+        task._building_views = Mock(side_effect=[[], [frame]])
         task._words = Mock(return_value=[("NO.23", 0.497, 0.488), ("工作中", 0.172, 0.654)])
         task.box_of_screen = Mock()
         task.find_feature = Mock(return_value=[Mock(center=Mock(return_value=(304, 628)))])
         self.assertEqual(task._discover_stations([COOKING_SHOP]), {COOKING_SHOP: [ProductionStation(COOKING_SHOP, 21)]})
         task.find_feature.assert_called_once_with(
-            FeatureList.home_building_kitchen, frame=frame, box=task.box_of_screen.return_value, threshold=0.76
+            FeatureList.home_building_kitchen,
+            frame=frame,
+            box=task.box_of_screen.return_value,
+            threshold=0.76,
+            target_height=1080,
         )
 
     def test_elemental_kiln_prefers_fusion_for_regular_items(self):
@@ -704,146 +791,242 @@ class ProductionQueueTests(unittest.TestCase):
             fusion, station, "bright_tin_ore", tabbed=True, title_checked=False
         )
 
-    def test_collecting_a_finished_row_tracks_shifted_slots_with_different_icons(self):
-        self.scheduler._queues[WORKSHOP_STATION] = [
-            TrackedSlot(QueueSlot(0.540, 3, 3), 123, owned=True),
-            TrackedSlot(QueueSlot(0.632, 1, 4), 123, owned=True),
-            TrackedSlot(QueueSlot(0.724, 0, 2), 456),
-        ]
-        moved_icon = (1 << 24) - 1
-        current = [(QueueSlot(0.540, 3, 4), moved_icon), (QueueSlot(0.632, 2, 2), 456)]
-        with self.assertRaisesRegex(OrderReadError, "recorded production slots"):
-            self.scheduler._align_slots(WORKSHOP_STATION, current)
-        self.scheduler._update_queue(
-            WORKSHOP_STATION, self.scheduler._align_slots(WORKSHOP_STATION, current, collected_index=0)
-        )
-        expected = [TrackedSlot(*current[0], owned=True), TrackedSlot(*current[1])]
-        self.assertEqual(self.scheduler._queues[WORKSHOP_STATION], expected)
-        self.scheduler._update_queue(WORKSHOP_STATION, self.scheduler._align_slots(WORKSHOP_STATION, current))
-        self.assertEqual(self.scheduler._queues[WORKSHOP_STATION], expected)
-
-    def test_unchanged_queue_cannot_confirm_a_new_batch(self):
+    def test_only_the_slot_that_was_idle_before_start_can_confirm_a_batch(self):
         task = self.task
-        task._open_station = Mock()
+        entry = ProductionEntry(WORKSHOP, ORNAMENT, 2)
+        self.scheduler._make_room = Mock(return_value=object())
         task._open_product = Mock()
         task._has_red_ingredient_count = Mock(return_value=False)
-        self.scheduler._make_room = Mock(return_value=(object(), False))
-        previous = [(QueueSlot(0.540, 2, 2), 123)]
-        task._observed_queue = Mock(return_value=ObservedQueue(previous, True))
+        task._wait_quantity_preview = Mock(return_value=(object(), 2))
+        task._free_slot = Mock(return_value=2)
         self.scheduler._require_station = Mock()
-        task._words = Mock(return_value=[("2/2", 0.18, 0.540), ("空闲中", 0.18, 0.632)])
-
-        def wait_for_view(check, label):
-            self.assertEqual(label, "new production slot")
-            self.assertFalse(check(None))
-            raise OrderReadError("Timed out")
-
-        task._wait_view = Mock(side_effect=wait_for_view)
-
-        def enqueue(amount, *, queue_ready, before_start, after_start, **kwargs):
-            self.assertEqual(amount, 2)
-            self.assertTrue(queue_ready(None))
-            before_start(amount)
-            after_start(amount)
-
-        task._enqueue_batch = Mock(side_effect=enqueue)
-        entry = ProductionEntry(WORKSHOP, ORNAMENT, 2)
-        self.scheduler._dispatch(entry, [WORKSHOP_STATION, ProductionStation(WORKSHOP, 20)])
-        self.assertTrue(entry.uncertain)
-        self.assertEqual(entry.scheduled, 0)
-        task._enqueue_batch.assert_called_once()
-        task._observed_queue.assert_called_once_with(None)
-        self.scheduler._require_station.assert_called_once_with(None, WORKSHOP_STATION)
-        task._words.assert_called_once_with(None, QUEUE_WORDS)
-
-    def test_new_batch_waits_for_its_icon_even_if_the_old_slot_is_unreadable(self):
-        task = self.task
-        station = ProductionStation(MILL, 14)
-        entry = ProductionEntry(MILL, "tomato_sauce", 1)
-        older_active = QueueSlot(0.540, 0, 1), 123
-        self.scheduler._queues[station] = [TrackedSlot(*older_active, owned=True)]
-        finished = QueueSlot(0.632, 1, 1)
-        stable_icon = (1 << 20) - 1
-        self.scheduler._require_station = Mock()
-        task._words = Mock(side_effect=[[("O1", 0.18, 0.540), (f"{done}/1", 0.18, 0.632)] for done in (0, 0, 0, 1)])
-        task._queue_slot_icon = Mock(side_effect=[0, stable_icon, stable_icon, stable_icon])
-        task.active_time = Mock(side_effect=[0, 0.2, 0.4, 0.8])
-
-        def wait_for_view(check, label):
-            self.assertEqual(label, "new production slot")
-            self.assertEqual([check(None) for _ in range(4)], [False, False, False, True])
-
-        def enqueue(amount, *, before_start, after_start, **_kwargs):
-            before_start(amount)
-            after_start(amount)
-            return amount
-
-        task._wait_view = Mock(side_effect=wait_for_view)
-        task._enqueue_batch = Mock(side_effect=enqueue)
-        self.assertTrue(self.scheduler._enqueue_on_station(entry, station))
-        self.assertEqual(entry.scheduled, 1)
-        self.assertEqual(
-            self.scheduler._queues[station],
-            [TrackedSlot(*older_active, owned=True), TrackedSlot(finished, stable_icon, owned=True)],
-        )
-
-    def test_queue_reads_progress_and_free_slot_from_the_same_ocr(self):
-        task = self.task
-        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        for idle_y, expected_free in ((0.632, True), (0.724, False)):
-            with self.subTest(idle_y=idle_y):
-                task._words = Mock(return_value=[("0/2", 0.18, 0.540), ("空闲中", 0.18, idle_y)])
-                observation = task._observed_queue(frame)
-                self.assertEqual([slot for slot, _ in observation.slots], [QueueSlot(0.540, 0, 2)])
-                self.assertEqual(observation.has_free_slot, expected_free)
-                task._words.assert_called_once_with(frame, QUEUE_WORDS)
-
-    def test_waits_for_a_preexisting_batch_to_finish_when_the_queue_is_full(self):
-        task = self.task
-        self.scheduler._refresh_queue = Mock(return_value=(object(), False))
-        task.click = Mock()
-        self.scheduler._queues[WORKSHOP_STATION] = [
-            TrackedSlot(QueueSlot(0.540, 1, 3), 123),
-            TrackedSlot(QueueSlot(0.632, 0, 4), 123),
-            TrackedSlot(QueueSlot(0.724, 0, 2), 456),
-            TrackedSlot(QueueSlot(0.816, 0, 6), 789),
-        ]
-        self.assertEqual(self.scheduler._make_room(WORKSHOP_STATION), (None, False))
-        task.click.assert_not_called()
-        self.assertTrue(self.scheduler._can_wait_for_slot(WORKSHOP_STATION))
-
-    def test_one_click_confirms_multiple_finished_batches_collected_at_the_mill(self):
-        task = self.task
-        station = ProductionStation(MILL, 14)
-        slot = QueueSlot(0.540, 3, 3)
-        self.scheduler._queues[station] = [
-            TrackedSlot(slot, 123),
-            TrackedSlot(QueueSlot(0.632, 1, 4), 123, owned=True),
-            TrackedSlot(QueueSlot(0.724, 2, 2), 456, owned=True),
-            TrackedSlot(QueueSlot(0.816, 0, 6), 789),
-        ]
-        full = [(row.slot, row.icon) for row in self.scheduler._queues[station]]
-        remaining = [(QueueSlot(0.540, 2, 4), (1 << 24) - 1), (QueueSlot(0.632, 0, 6), 789)]
-        frames = [object() for _ in range(5)]
-        task.loop = Mock(side_effect=[frames[:1], frames[1:]])
-        self.scheduler._observe_at_station = Mock(
-            side_effect=[
-                ObservedQueue(full, False),
-                ObservedQueue(full, False),
-                ObservedQueue(remaining, False),
-                ObservedQueue(remaining[:1], True),
-                ObservedQueue(remaining, True),
-            ]
-        )
-        task._active_station = station
+        task._observed_slot = Mock(side_effect=[None, QueueSlot(0.724, 0, 8)])
+        task.loop = Mock(return_value=[object(), object()])
         task.sleep = Mock()
         task.click = Mock()
 
-        self.assertEqual(self.scheduler._make_room(station), (frames[-1], True))
-        task.click.assert_called_once_with(0.132, slot.y + 0.012)
-        self.assertEqual(
-            self.scheduler._queues[station], [TrackedSlot(*remaining[0], owned=True), TrackedSlot(*remaining[1])]
+        self.scheduler._dispatch(entry, [WORKSHOP_STATION, ProductionStation(WORKSHOP, 20)])
+        self.assertTrue(entry.uncertain)
+        self.assertEqual(entry.scheduled, 0)
+        self.assertEqual([c.args[1] for c in task._observed_slot.call_args_list], [2, 2])
+        self.scheduler._make_room.assert_called_once_with(WORKSHOP_STATION)
+
+    def test_lost_free_slot_skips_start_without_blocking_the_station(self):
+        task = self.task
+        task._wait_quantity_preview = Mock(return_value=(object(), 5))
+        task._free_slot = Mock(return_value=None)
+        task.click = Mock()
+        self.scheduler.progress = Mock()
+        entry = ProductionEntry(WORKSHOP, ORNAMENT, 5)
+        self.assertFalse(self.scheduler._enqueue_on_station(entry, WORKSHOP_STATION))
+        self.assertEqual(entry.reason, "建筑忙碌")
+        self.assertIn(WORKSHOP_STATION, self.scheduler._full)
+        self.assertNotIn(WORKSHOP_STATION, self.scheduler._blocked_stations)
+        self.scheduler.progress.save.assert_not_called()
+        task.click.assert_called_once_with(0.865, QUANTITY_ROW_Y, after_sleep=0.4)
+
+    def test_fourth_confirmed_slot_ends_a_max_batch_immediately_until_the_next_pass(self):
+        task = self.task
+        entry = ProductionEntry(WORKSHOP, ORNAMENT, None)
+        station = WORKSHOP_STATION
+        self.scheduler._require_station = Mock()
+        self.scheduler._make_room = Mock(side_effect=[object(), None])
+        task._open_station = Mock()
+        task._open_product = Mock()
+        task._has_red_ingredient_count = Mock(return_value=False)
+        task._observed_slot = Mock(return_value=QueueSlot(0.816, 0, 25))
+        task.loop = Mock(return_value=[object(), object()])
+        task.sleep = Mock()
+
+        def enqueue(remaining, *, before_start, after_start, **kwargs):
+            self.assertNotIn(station, self.scheduler._full)
+            before_start(25)
+            self.assertNotIn(station, self.scheduler._full)
+            after_start(25, 3)
+            self.assertIn(station, self.scheduler._full)
+            return 25
+
+        task._enqueue_batch = Mock(side_effect=enqueue)
+        self.scheduler._pass([entry], {WORKSHOP: [station]})
+        self.scheduler._make_room.assert_called_once_with(station)
+        self.assertEqual(entry.scheduled, 25)
+        self.scheduler._pass([entry], {WORKSHOP: [station]})
+        self.assertEqual(self.scheduler._make_room.call_count, 2)
+        task._enqueue_batch.assert_called_once()
+
+    @staticmethod
+    def _count_frame(index, field=None):
+        if field is None:
+            field = cv2.imread("tests/fixtures/home/cooking_count_4k.png")
+            assert field is not None
+        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        y = QUEUE_SLOT_CENTERS[index]
+        target = crop(frame, 0.154, y - 0.017, 0.222, y + 0.018)
+        target[:] = cv2.resize(field, target.shape[1::-1])
+        return frame
+
+    def test_queue_reads_split_numbers_and_next_idle_label_in_one_batch(self):
+        task = self.task
+        frame = self._count_frame(0)
+        reader = task.executor.ocr_lib.return_value.ocr
+        reader.return_value = [[("0", 1.0), ("7", 1.0), ("空闲中", 1.0), ("空闲中", 1.0), ("空闲中", 1.0)]]
+        observation = task._observed_queue(frame)
+        self.assertEqual(observation.slots, [QueueSlot(0.540, 0, 7)])
+        self.assertEqual(observation.free_slot, 1)
+        reader.assert_called_once()
+        self.assertEqual(len(reader.call_args.args[0]), 5)
+        self.assertEqual(reader.call_args.kwargs, {"det": False, "cls": False})
+
+    def test_unreadable_or_inconsistent_progress_never_confirms_a_slot(self):
+        frame = self._count_frame(2)
+        reader = self.task.executor.ocr_lib.return_value.ocr
+        for result in (
+            [("0", 0.4), ("7", 1.0)],
+            [("0", 1.0), ("17", 1.0)],
+            [("O", 1.0), ("7", 1.0)],
+            [("8", 1.0), ("7", 1.0)],
+            [("0", 1.0), ("0", 1.0)],
+        ):
+            reader.return_value = [result]
+            with self.subTest(result=result):
+                self.assertIsNone(self.task._observed_slot(frame, 2))
+        reader.return_value = [[("?", 0.1), ("?", 0.1), ("0", 1.0), ("7", 1.0), ("空闲中", 1.0)]]
+        self.assertEqual(self.task._observed_queue(frame).free_slot, 3)
+
+    def test_missing_or_vertical_divider_is_not_a_fraction_or_an_idle_slot(self):
+        field = cv2.imread("tests/fixtures/home/cooking_count_4k.png")
+        assert field is not None
+        self.assertIsNotNone(split_queue_count(field))
+        field[:, 62:80] = 0
+        self.assertIsNone(split_queue_count(field))
+        field[28:54, 67:71] = (145, 224, 255)
+        self.assertIsNone(split_queue_count(field))
+        frame = self._count_frame(0, field)
+        self.task.executor.ocr_lib.return_value.ocr.return_value = [[("017", 1.0)] * 4]
+        with self.assertRaises(OrderReadError):
+            self.task._free_slot(frame)
+
+    def test_full_queue_with_no_completed_units_skips_without_clicking(self):
+        task = self.task
+        task._open_station = Mock()
+        task._observed_queue = Mock(
+            return_value=ObservedQueue([QueueSlot(y, 0, 100) for y in QUEUE_SLOT_CENTERS], None)
         )
+        task.click = Mock()
+        self.assertIsNone(self.scheduler._make_room(WORKSHOP_STATION))
+        task.click.assert_not_called()
+
+    def test_unknown_queue_is_retried_once_and_never_reported_as_busy(self):
+        task = self.task
+        first, second = object(), object()
+        task._open_station = Mock(return_value=first)
+        task._next_production_frame = Mock(return_value=second)
+        task._on_building = Mock(return_value=True)
+        task.sleep = Mock()
+        error = OrderReadError("no visible labels")
+        task._observed_queue = Mock(side_effect=[error, ObservedQueue([], 0), error, error])
+        self.assertIs(self.scheduler._make_room(WORKSHOP_STATION), second)
+        entry = ProductionEntry(WORKSHOP, ORNAMENT, 1)
+        self.scheduler._dispatch(entry, [WORKSHOP_STATION])
+        self.assertEqual(entry.reason, "无法读取建筑队列")
+        self.assertNotIn(WORKSHOP_STATION, self.scheduler._full)
+        self.assertEqual(task._observed_queue.call_count, 4)
+
+    def test_quality_failure_skips_only_this_recipe_and_retries_next_pass(self):
+        station = ProductionStation(COOKING_SHOP, 26)
+        entries = [ProductionEntry(COOKING_SHOP, product, 1) for product in ("warming_stew", "tomato_juice")]
+        self.scheduler._make_room = Mock(return_value=object())
+        self.task._open_product = Mock()
+        self.task._refresh_quality = Mock(side_effect=[OrderReadError("hidden control"), object(), object()])
+        self.task._has_red_ingredient_count = Mock(return_value=False)
+
+        def enqueue(entry, station):
+            entry.scheduled += 1
+            return True
+
+        self.scheduler._enqueue_on_station = Mock(side_effect=enqueue)
+        self.scheduler._pass(entries, {COOKING_SHOP: [station]})
+        self.assertEqual([row.scheduled for row in entries], [0, 1])
+        self.assertEqual(entries[0].reason, "无法核对原料品质")
+        self.assertNotIn(station, self.scheduler._blocked_stations)
+        self.scheduler._pass(entries, {COOKING_SHOP: [station]})
+        self.assertEqual([row.scheduled for row in entries], [1, 1])
+
+    def test_recipe_search_and_quantity_failures_report_the_failed_step(self):
+        entry = ProductionEntry(WORKSHOP, ORNAMENT, 1)
+        self.scheduler._make_room = Mock(return_value=object())
+        self.task._open_product = Mock(side_effect=[OrderReadError("no card"), object()])
+        self.task._has_red_ingredient_count = Mock(return_value=False)
+        self.scheduler._enqueue_on_station = Mock(side_effect=OrderReadError("no preview"))
+        for reason in ("未找到产品", "无法核对制作数量"):
+            self.scheduler._pass([entry], {WORKSHOP: [WORKSHOP_STATION]})
+            self.assertEqual(entry.reason, reason)
+            self.assertFalse(entry.uncertain)
+
+    def test_only_failing_station_gets_another_pass_without_spinning(self):
+        entry = ProductionEntry(WORKSHOP, ORNAMENT, 1)
+        self.task.loop = Mock(return_value=[None] * 4)
+        self.task._discover_stations = Mock(return_value={WORKSHOP: [WORKSHOP_STATION]})
+        self.scheduler._make_room = Mock(side_effect=OrderReadError("queue unreadable"))
+        self.task.sleep = Mock()
+        self.task.leave_building = Mock()
+        self.scheduler.run([entry], CONTINUOUS, interval=15)
+        self.assertEqual(self.scheduler._make_room.call_count, 2)
+        self.task.sleep.assert_called_once_with(900)
+
+    def test_workshop_collects_once_before_using_the_fourth_slot(self):
+        task = self.task
+        before, after, preview, started = object(), object(), object(), object()
+        task._open_station = Mock(return_value=before)
+        task._observed_queue = Mock(side_effect=[ObservedQueue([QueueSlot(0.54, 2, 93)], 3), ObservedQueue([], 3)])
+        task._on_building = Mock(return_value=True)
+        task._free_slot = Mock(return_value=3)
+        task._next_production_frame = Mock(return_value=after)
+        task.loop = Mock(return_value=[started])
+        task._open_product = Mock(return_value=preview)
+        task._has_red_ingredient_count = Mock(return_value=False)
+        task._wait_quantity_preview = Mock(return_value=(preview, 100))
+        task._observed_slot = Mock(return_value=QueueSlot(0.816, 0, 100))
+        task.click = Mock()
+        entry = ProductionEntry(WORKSHOP, ORNAMENT, 100)
+        self.scheduler._dispatch(entry, [WORKSHOP_STATION])
+        self.assertEqual(task._observed_queue.call_args_list, [call(before), call(after)])
+        task._free_slot.assert_called_once_with(preview)
+        task._observed_slot.assert_called_once_with(started, 3)
+        self.assertEqual(entry.scheduled, 100)
+        self.assertIn(WORKSHOP_STATION, self.scheduler._full)
+        self.assertNotIn(WORKSHOP_STATION, self.scheduler._blocked_stations)
+
+    def test_collect_all_rechecks_the_queue_and_retries_a_missed_click_once(self):
+        station = ProductionStation(COOKING_SHOP, 26)
+        busy = ObservedQueue([QueueSlot(y, 0, 50) for y in QUEUE_SLOT_CENTERS], None)
+        ready = ObservedQueue([QueueSlot(0.54, 28, 28), *busy.slots[1:]], None)
+        running = ObservedQueue([QueueSlot(0.54, 3, 53), *busy.slots[1:]], None)
+        idle = ObservedQueue(busy.slots[:3], 3)
+        for states, expected in (
+            ([running, busy], "建筑忙碌"),
+            ([ready, ready, idle], ""),
+            ([ready] * 3, "成品领取未确认"),
+        ):
+            with self.subTest(expected=expected):
+                task = self.task
+                task._active_station = station
+                task._open_station = Mock()
+                task._next_production_frame = Mock()
+                task._observed_queue = Mock(side_effect=states)
+                task._on_building = Mock(return_value=True)
+                task.click = Mock()
+                task.screenshot = Mock()
+                scheduler = ProductionScheduler(task)
+                if expected:
+                    entry = ProductionEntry(COOKING_SHOP, "warming_stew", None)
+                    scheduler._dispatch(entry, [station])
+                    self.assertEqual(entry.reason, expected)
+                    self.assertEqual(station in scheduler._full, expected == "建筑忙碌")
+                else:
+                    self.assertIs(scheduler._make_room(station), task._next_production_frame.return_value)
+                self.assertEqual(task.click.call_count, len(states) - 1)
+                self.assertEqual(task.screenshot.called, expected == "成品领取未确认")
 
     def test_priority_fills_other_instances_before_next_product(self):
         task = self.task
@@ -857,9 +1040,7 @@ class ProductionQueueTests(unittest.TestCase):
         task._open_station = Mock()
         task._open_product = Mock()
         task._has_red_ingredient_count = Mock(return_value=False)
-        self.scheduler._make_room = Mock(
-            side_effect=[(object(), False), (None, False), (object(), False), (object(), False)]
-        )
+        self.scheduler._make_room = Mock(side_effect=[object(), None, object(), object()])
 
         def enqueue(entry, _station):
             entry.scheduled += 1
@@ -891,7 +1072,6 @@ class ProductionQueueTests(unittest.TestCase):
         task = self.task
         self.queue_config[QUEUE_KEY] = [{"building": WORKSHOP, "product": ORNAMENT, "quantity": 2}]
         task._discover_stations = Mock(return_value={WORKSHOP: [WORKSHOP_STATION]})
-        self.scheduler._refresh_queue = Mock()
         task.sleep = Mock()
         task.loop = Mock(return_value=[None, None, None])
 
@@ -901,9 +1081,6 @@ class ProductionQueueTests(unittest.TestCase):
                 def dispatch(entry, _stations):
                     self.assertTrue(entry.needs_batch)
                     entry.scheduled += batch_size
-                    self.scheduler._queues[WORKSHOP_STATION] = [
-                        TrackedSlot(QueueSlot(0.54, 0, batch_size), 123, owned=True)
-                    ]
 
                 self.scheduler._dispatch = Mock(side_effect=dispatch)
                 self.info_updates.reset_mock()
@@ -914,7 +1091,6 @@ class ProductionQueueTests(unittest.TestCase):
                     [event.args[1] for event in self.info_updates.call_args_list],
                     ["0 / 2 · 待生产", *partial_updates, "2 / 2 · ✓ 已排产"],
                 )
-        self.scheduler._refresh_queue.assert_not_called()
 
     def test_run_retries_a_full_queue_with_preexisting_progress(self):
         task = self.task
@@ -927,12 +1103,7 @@ class ProductionQueueTests(unittest.TestCase):
 
         def dispatch(current, _stations):
             if not current.scheduled:
-                self.scheduler._queues[station] = [
-                    TrackedSlot(QueueSlot(0.540, 4, 31), 123),
-                    TrackedSlot(QueueSlot(0.632, 0, 5), 123, owned=True),
-                    TrackedSlot(QueueSlot(0.724, 0, 32), 456, owned=True),
-                    TrackedSlot(QueueSlot(0.816, 0, 42), 789, owned=True),
-                ]
+                self.scheduler._full.add(station)
                 current.scheduled = 79
             else:
                 current.scheduled += 1
@@ -955,14 +1126,56 @@ class ProductionQueueTests(unittest.TestCase):
         task = self.task
         page = object()
         task.next_frame = Mock(return_value=page)
+        task._words = Mock(return_value=[])
         task._active_station = None
         task.ui_ensure = Mock(return_value=True)
         task._scroll_views = Mock()
         with patch("src.tasks.home_production.navigator.is_workshop", return_value=False):
-            pages = task._building_pages(try_current=True)
-            self.assertIs(next(pages), page)
+            pages = task._building_pages(WORKSHOP_STATION)
+            self.assertEqual(next(pages), (page, []))
             pages.close()
         task._scroll_views.assert_not_called()
+
+    def test_switch_searches_the_scroll_toward_the_requested_number_and_stops_on_the_first_hit(self):
+        task = self.task
+        current = np.zeros((180, 320, 3), dtype=np.uint8)
+        target = current.copy()
+        target[50:100, 50:100] = 255
+        for numbers, down in ((["NO.25"], False), (["NO.5"], True), ([], False)):
+            with self.subTest(numbers=numbers):
+                task._active_station = ProductionStation(MILL, 22)
+                task.leave_building = Mock()
+                task.next_frame = Mock(side_effect=[object(), current, target])
+                task._words = Mock(side_effect=[[(n, 0.13, 0.4) for n in numbers], [("NO.17", 0.13, 0.4)]])
+                task.find_feature = Mock(return_value=[])
+                task.box_of_screen = Mock()
+                task._building_scroll = Mock()
+                task.click = Mock()
+                task._on_building = Mock(return_value=True)
+                task.loop = Mock(return_value=[target])
+                self.assertIs(task._open_station(WORKSHOP_STATION), target)
+                task._building_scroll.assert_called_once_with(down=down)
+                task.click.assert_called_once_with(0.169 + 2 * 0.181, 0.4 + 0.108)
+                task._on_building.assert_called_once_with(target, WORKSHOP)
+                self.assertEqual(task._active_station, WORKSHOP_STATION)
+
+    def test_unnumbered_building_search_reverses_at_the_top_and_finds_the_visible_name(self):
+        task = self.task
+        top = np.zeros((180, 320, 3), dtype=np.uint8)
+        next_page = top.copy()
+        next_page[50:100, 50:100] = 255
+        task.leave_building = Mock()
+        task.next_frame = Mock(side_effect=[object(), top, top, next_page])
+        task._words = Mock(side_effect=[[], [("工作室", 0.13, 0.4)]])
+        task.find_feature = Mock(return_value=[])
+        task.box_of_screen = Mock()
+        task._building_scroll = Mock()
+        task.click = Mock()
+        task._wait_view = Mock()
+        task._open_station(ProductionStation(WORKSHOP, None))
+        self.assertEqual(task._building_scroll.call_args_list, [call(down=False), call(down=True)])
+        task.click.assert_called_once_with(0.169, 0.4 + 0.077)
+        self.assertEqual(task._words.call_count, 2)
 
     def test_opening_management_failure_does_not_scroll_or_click(self):
         task = self.task
@@ -1021,10 +1234,10 @@ class ProductionQueueTests(unittest.TestCase):
                 task.click = Mock()
                 task.send_key = Mock()
                 before, after = Mock(), Mock()
+                task._free_slot = Mock(return_value=0)
                 actual = task._enqueue_batch(
                     remaining,
                     verify=Mock(return_value=True),
-                    queue_ready=Mock(return_value=True),
                     before_start=before,
                     after_start=after,
                 )
@@ -1033,7 +1246,7 @@ class ProductionQueueTests(unittest.TestCase):
                 if expected:
                     clicks.append(call(0.820, 0.839))
                     before.assert_called_once_with(expected)
-                    after.assert_called_once_with(expected)
+                    after.assert_called_once_with(expected, 0)
                 else:
                     before.assert_not_called()
                     after.assert_not_called()
@@ -1050,23 +1263,22 @@ class ProductionQueueTests(unittest.TestCase):
         task._wait_quantity_preview = Mock(return_value=(preview, 3))
         task._quantity = Mock(return_value=3)
         task._has_red_ingredient_count = Mock(return_value=False)
-        queue_ready = Mock(side_effect=[OrderReadError("Could not read an occupied queue slot"), True])
+        task._free_slot = Mock(side_effect=[OrderReadError("Could not read the building queue"), 1])
         before, after = Mock(), Mock()
 
         result = task._enqueue_batch(
             3,
             verify=lambda frame: frame is retry,
             before_start=before,
-            queue_ready=queue_ready,
             after_start=after,
         )
 
         self.assertEqual(result, 3)
         task.loop.assert_called_once()
-        self.assertEqual(queue_ready.call_args_list, [call(preview), call(retry)])
+        self.assertEqual(task._free_slot.call_args_list, [call(preview), call(retry)])
         self.assertEqual(task.click.call_args_list, [call(0.865, QUANTITY_ROW_Y, after_sleep=0.4), call(0.820, 0.839)])
         before.assert_called_once_with(3)
-        after.assert_called_once_with(3)
+        after.assert_called_once_with(3, 1)
 
     def test_queue_retry_cannot_start_a_batch_when_the_preview_quantity_changes(self):
         task = self.task
@@ -1077,7 +1289,7 @@ class ProductionQueueTests(unittest.TestCase):
         task._wait_quantity_preview = Mock(return_value=(preview, 3))
         task._quantity = Mock(return_value=2)
         task._has_red_ingredient_count = Mock(return_value=False)
-        queue_ready = Mock(side_effect=OrderReadError("Could not read an occupied queue slot"))
+        task._free_slot = Mock(side_effect=OrderReadError("Could not read the building queue"))
         before, after = Mock(), Mock()
 
         with self.assertRaisesRegex(OrderReadError, "same production quantity"):
@@ -1085,11 +1297,10 @@ class ProductionQueueTests(unittest.TestCase):
                 3,
                 verify=lambda _frame: True,
                 before_start=before,
-                queue_ready=queue_ready,
                 after_start=after,
             )
 
-        queue_ready.assert_called_once_with(preview)
+        task._free_slot.assert_called_once_with(preview)
         task.click.assert_called_once_with(0.865, QUANTITY_ROW_Y, after_sleep=0.4)
         before.assert_not_called()
         after.assert_not_called()
@@ -1122,34 +1333,6 @@ class ProductionQueueTests(unittest.TestCase):
         frame[492:522, 1280:1420] = 0
         self.assertFalse(self.task._has_red_ingredient_count(frame))
 
-    def test_completed_count_recovery_is_scoped_to_the_production_queue(self):
-        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        words = [("92192", 0.18, 0.540), ("制作完成！", 0.19, 0.569), ("空闲中", 0.19, 0.633)]
-
-        def read_words(_frame, region):
-            return words if region == QUEUE_WORDS else [("92192", 0.18, 0.540)]
-
-        with patch.object(OrderInterface, "_words", side_effect=read_words):
-            self.assertEqual(self.task._queue(frame), [QueueSlot(0.540, 92, 92)])
-            words[1] = ("01分22秒", 0.19, 0.569)
-            self.assertNotIn(("92/92", 0.18, 0.540), self.task._words(frame, QUEUE_WORDS))
-
-    def test_busy_slot_with_a_misread_slash_is_read_again_at_a_larger_size(self):
-        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        words = [("5/12", 0.17, 0.540), ("0/28", 0.17, 0.632), ("019", 0.17, 0.724), ("空闲中", 0.18, 0.828)]
-
-        def read_words(image, region):
-            if region == QUEUE_WORDS:
-                return words
-            self.assertEqual(region, (0, 0, 1, 1))
-            self.assertEqual(image.shape, (72, 176, 3))
-            return [("0/9", 0.5, 0.5)]
-
-        with patch.object(OrderInterface, "_words", side_effect=read_words):
-            observation = self.task._observed_queue(frame)
-        self.assertEqual([slot.total for slot, _ in observation.slots], [12, 28, 9])
-        self.assertTrue(observation.has_free_slot)
-
 
 class ProductionScreenTest(unittest.TestCase):
     @classmethod
@@ -1165,10 +1348,27 @@ class ProductionScreenTest(unittest.TestCase):
     def test_building_discovery_reads_workshop_number_on_the_original_management_screen(self):
         task = self.task
         frame = cv2.imread("ok_templates/home_buildings_idle.png")
-        task._building_pages = Mock(return_value=[frame])
+        task.leave_building = Mock()
+        task._building_views = Mock(side_effect=[[], [frame]])
         task.find_feature = Mock(return_value=[])
         station = ProductionStation(WORKSHOP, 7)
         self.assertEqual(task._discover_stations([WORKSHOP]), {WORKSHOP: [station]})
+        task._words = Mock(wraps=task._words)
+        words = task._station_words(frame, station)
+        task._words.assert_not_called()
+        x, y = task._grid_tile_target(words, station.number)
+        self.assertAlmostEqual(x, 0.53, delta=0.01)
+        self.assertAlmostEqual(y, 0.48, delta=0.01)
+        # A changed viewport must not be clicked using a stale position.
+        changed = np.zeros_like(frame)
+        task._words.side_effect = [[], [("NO.21", 0.13, 0.4)]]
+        fresh = task._station_words(changed, station)
+        self.assertIsNone(task._grid_tile_target(fresh, station.number))
+        self.assertEqual([c.args[1] for c in task._words.call_args_list], [BUILDING_NUMBERS, BUILDING_GRID])
+        task._words.reset_mock()
+        task._words.side_effect = [[("NO.5", 0.13, 0.4)]]
+        self.assertIsNotNone(task._grid_tile_target(task._station_words(changed, station), station.number))
+        task._words.assert_called_once_with(changed, BUILDING_NUMBERS)
 
     def test_furnace_recipes_use_the_first_card_row_without_a_tab(self):
         task = self.task
