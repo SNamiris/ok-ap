@@ -131,8 +131,13 @@ class ProductionInterface(HomeBuildingNavigator):
             frame = self._open_station(station)
         if self._on_product(frame, station, product):
             return frame
-        tabs = self._recipe_tab_positions(frame, station.building)
         cooking = station.building in (COOKING_POT, COOKING_SHOP)
+        if cooking:
+            # Recent dishes can be selected without reading or changing tabs.
+            selected = self._select_visible_recipe(frame, station, product, tabbed=True)
+            if selected is not None:
+                return selected
+        tabs = self._recipe_tab_positions(frame, station.building)
         preferred_tab = "all_recipes" if cooking else HOME_PRODUCTS[product].preferred_tab
         preferred = tabs.pop(preferred_tab, None)
         if preferred is None and station.building == WORKSHOP and preferred_tab == "merchandise":
@@ -176,9 +181,7 @@ class ProductionInterface(HomeBuildingNavigator):
             value = self._text(cv2.resize(digits, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC), (0, 0, 1, 1))
         return int(value) if value.isdecimal() else None
 
-    def _refresh_quality(self, station, product, target):
-        control = None
-
+    def _refresh_quality(self, station, product, target, frame, control=None):
         def at_priority(frame, priority=None):
             nonlocal control
             if not self._on_product(frame, station, product):
@@ -189,8 +192,13 @@ class ProductionInterface(HomeBuildingNavigator):
             control = found
             return True
 
-        frame = self._wait_view(at_priority, "ingredient quality control")
+        control = control or self._quality_control(frame)
+        if control is None:
+            frame = self._wait_view(at_priority, "ingredient quality control")
         assert control is not None
+        # Only force a material refresh if the current preference shows a shortage.
+        if control[0] == target and not self._has_red_ingredient_count(frame):
+            return frame
         opposite = "low" if target == "high" else "high"
         priorities = (opposite, target) if control[0] == target else (target,)
         for priority in priorities:

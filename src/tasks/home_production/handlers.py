@@ -19,8 +19,7 @@ class BaseProductionHandler:
 
 class CookingHandler(BaseProductionHandler):
     def prepare(self, station, entry, frame):
-        # Always restore the requested preference. A second row can choose the opposite quality.
-        return self.ui._refresh_quality(station, entry.product, entry.quality)
+        return self.ui._refresh_quality(station, entry.product, entry.quality, frame)
 
     def verify(self, station, entry, frame):
         if not super().verify(station, entry, frame):

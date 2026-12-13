@@ -38,7 +38,6 @@ from src.gui import production_queue_editor
 from src.patches import cascade_dropdown_patch
 from src.tasks.home_orders.interface import OrderInterface, OrderReadError, QueueSlot
 from src.tasks.home_production.interface import (
-    QUALITY_SWITCH,
     QUANTITY_ROW_Y,
     RECIPE_GRID,
 )
@@ -147,7 +146,7 @@ class ProductionQueueTests(unittest.TestCase):
         task._has_red_ingredient_count = Mock(return_value=True)
         task._enqueue_batch = Mock()
         self.scheduler._dispatch(entry, [station])
-        task._refresh_quality.assert_called_once_with(station, entry.product, "low")
+        task._refresh_quality.assert_called_once_with(station, entry.product, "low", task._open_product.return_value)
         task._enqueue_batch.assert_not_called()
         self.assertTrue(entry.out_of_materials)
 
@@ -191,35 +190,26 @@ class ProductionQueueTests(unittest.TestCase):
                 self.task._text = Mock(return_value=title)
                 self.assertTrue(self.task._on_product(None, station, product))
 
-    def test_quality_switch_refreshes_without_changing_quantity(self):
+    def test_quality_only_refreshes_for_shortage_or_wrong_preference(self):
         task = self.task
-        task.click = Mock()
-        task.sleep = Mock()
-        task._on_product = Mock(return_value=True)
-        task._quantity = Mock(side_effect=AssertionError("Refreshing quality should leave the quantity alone"))
         station = ProductionStation(COOKING_POT, 3)
-        high = [("优先高品质食材", 0.685, 0.510)]
-        low = [("低品質食材を優先", 0.686, 0.510)]
-        for target, frames, clicks in (
-            ("high", [[low], [low, high]], [call(0.686, 0.510, after_sleep=0.30)]),
-            (
-                "high",
-                [[high], [high, low], [low, high]],
-                [call(0.685, 0.510, after_sleep=0.30), call(0.686, 0.510, after_sleep=0.30)],
-            ),
-            ("low", [[high], [high, low]], [call(0.685, 0.510, after_sleep=0.30)]),
-            (
-                "low",
-                [[low], [high], [low]],
-                [call(0.686, 0.510, after_sleep=0.30), call(0.685, 0.510, after_sleep=0.30)],
-            ),
-        ):
-            with self.subTest(target=target, initial=frames[0]):
-                task.click.reset_mock()
-                task.loop = Mock(side_effect=frames)
-                task._words = Mock(side_effect=lambda frame, region: frame if region == QUALITY_SWITCH else [])
-                task._refresh_quality(station, "golden_wheat_bread", target)
-                self.assertEqual(task.click.call_args_list, clicks)
+        task._on_product = Mock(return_value=True)
+        task.sleep = Mock()
+        task._quality_control = Mock(side_effect=lambda frame: (frame, 0.685, 0.51))
+        task._quantity = Mock(side_effect=AssertionError("Quality must leave the quantity alone"))
+        for target, opposite in (("high", "low"), ("low", "high")):
+            for initial, shortage, changes in (
+                (target, False, []),
+                (target, True, [opposite, target]),
+                (opposite, False, [target]),
+            ):
+                with self.subTest(target=target, initial=initial, shortage=shortage):
+                    task.click = Mock()
+                    task._has_red_ingredient_count = Mock(return_value=shortage)
+                    task.loop = Mock(side_effect=[[change] for change in changes])
+                    result = task._refresh_quality(station, "golden_wheat_bread", target, initial)
+                    self.assertEqual(result, target)
+                    self.assertEqual(task.click.call_count, len(changes))
 
     def test_ordinary_recipe_with_red_ingredients_skips_max(self):
         task = self.task
@@ -642,17 +632,23 @@ class ProductionQueueTests(unittest.TestCase):
         )
         self.assertEqual(list(self.task._recipe_cards(None, "soft_fleece_scarf", tabbed=True)), [(0.440, 0.389)])
 
-    def test_cooking_searches_all_instead_of_recent(self):
+    def test_cooking_uses_visible_cards_before_searching_all(self):
         task = self.task
         station = ProductionStation(COOKING_SHOP, 21)
         product = "wheat_and_thigh_layers"
         recent, all_recipes, selected = object(), object(), object()
         task._open_station = Mock(return_value=recent)
         task._on_product = Mock(return_value=False)
+        task._select_visible_recipe = Mock(return_value=selected)
         task._words = Mock(return_value=[("近期", 0.294, 0.204), ("全部", 0.370, 0.204)])
         task.click = Mock()
         task.next_frame = Mock(return_value=all_recipes)
         task._search_recipe_panel = Mock(return_value=selected)
+        self.assertIs(task._open_product(station, product, frame=recent), selected)
+        task._select_visible_recipe.assert_called_once_with(recent, station, product, tabbed=True)
+        task._search_recipe_panel.assert_not_called()
+        task.click.assert_not_called()
+        task._select_visible_recipe.return_value = None
         self.assertIs(task._open_product(station, product, frame=recent), selected)
         task._open_station.assert_not_called()
         task.click.assert_called_once_with(0.370, 0.204 - 0.033, after_sleep=0.45)

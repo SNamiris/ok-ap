@@ -14,6 +14,7 @@ from onnxocr.onnx_paddleocr import ONNXPaddleOcr
 from src.config import config
 from src.data.home_products import HOME_PRODUCTS
 from src.data.lang import get_lang_accessor
+from src.tasks.home_orders.interface import OrderReadError
 from src.tasks.home_production import mill
 from src.tasks.home_production.handlers import handler_for
 from src.tasks.home_production.models import ProductionEntry
@@ -195,9 +196,9 @@ class MillScreenTests(unittest.TestCase):
     def test_real_picker_stock_is_associated_with_its_own_quality(self):
         frame = fixture("home_mill/ja_picker.jpg", 300, 246)
         task = self.task
-        task.quality = "high"
         # 第一张已选中，第四、第五档的库存低于单份用量。
-        self.assertEqual(task._rank_material_choices(frame, mill._material_choices(frame), 100), [2, 1])
+        choices = mill._material_choices(frame)
+        self.assertEqual(task._rank_material_choices(frame, choices, 100, 0, True, "high"), [2, 1, 0])
 
     def test_red_material_warning_ignores_the_red_ingredient_icon(self):
         frame = fixture("home_mill/ja_mill.jpg", 176, 144)
@@ -300,20 +301,49 @@ class MillProductionTests(unittest.TestCase):
         self.task.ui.send_key.assert_not_called()
         self.task.ui.click.assert_called_once_with(*mill._INGREDIENT)
 
+    def test_unreadable_selection_closes_the_picker_before_the_next_recipe(self):
+        task = self.task
+        task.ui._quality_control = Mock(return_value=None)
+        task._wait_material_recipe = Mock(return_value=self.frame)
+        task._in_picker.side_effect = [True, True, False]
+        with self.assertRaises(OrderReadError):
+            task.prepare(ProductionStation("mill", 22), ProductionEntry("mill", "wheat_flour", None), self.frame)
+        self.assertEqual(
+            task.ui.click.call_args_list,
+            [call(*mill._QUANTITY_MIN), call(*mill._INGREDIENT), call(*mill._PICKER_CLOSE)],
+        )
+
+    def test_material_read_failure_is_not_reported_as_missing_stock(self):
+        task = self.task
+        task.ui._quality_control = Mock(return_value=None)
+        task._open_material_picker = Mock(return_value=None)
+        task._wait_material_recipe = Mock(side_effect=[self.frame, None])
+        with self.assertRaises(OrderReadError):
+            task.prepare(ProductionStation("mill", 22), ProductionEntry("mill", "wheat_flour", None), self.frame)
+
+    def test_prepare_uses_the_ranked_order_even_when_the_current_material_is_available(self):
+        task = self.task
+        choices = [(658, 490), (805, 490), (953, 490)]
+        task.ui._quality_control = Mock(return_value=None)
+        task._open_material_picker = Mock(return_value=(self.frame, choices, 0))
+        task._wait_material_recipe = Mock(return_value=self.frame)
+        task._words = Mock(side_effect=[[], [Box(795, 480, 20, 20, name="120/3")]])
+        task._confirm_material_choice = Mock(return_value=self.frame)
+        task.prepare(ProductionStation("mill", 22), ProductionEntry("mill", "wheat_flour", None), self.frame)
+        task._confirm_material_choice.assert_called_once_with("product_wheat_flour", *choices[1])
+
     def test_material_ranking_prioritizes_known_stock_and_skips_shortages(self):
         task = self.task
         choices = [(658, 490), (805, 490), (953, 490), (1101, 490), (1248, 490)]
-        task._slot_selected = Mock(side_effect=lambda frame, x, y: x == choices[0][0])
         task._words = Mock(
             return_value=[
                 Box(choices[index][0] - 10, 480, 20, 20, name=stock)
                 for index, stock in ((0, "30"), (1, "1/3"), (3, "7"), (4, "3/3"))
             ]
         )
-        for prefer_high, expected in ((False, [3, 4, 2]), (True, [4, 3, 2])):
-            with self.subTest(prefer_high=prefer_high):
-                task.quality = "high" if prefer_high else "low"
-                self.assertEqual(task._rank_material_choices(self.frame, choices, 3), expected)
+        for quality, expected in (("low", [0, 3, 4, 2]), ("high", [4, 3, 0, 2])):
+            with self.subTest(quality=quality):
+                self.assertEqual(task._rank_material_choices(self.frame, choices, 3, 0, True, quality), expected)
 
     def test_unreadable_stock_falls_back_to_actual_quality_positions(self):
         task = self.task
@@ -322,11 +352,12 @@ class MillProductionTests(unittest.TestCase):
             ([(878, 490), (1026, 490)], 0),
             ([(658, 490), (805, 490), (953, 490), (1101, 490), (1248, 490)], 2),
         ):
-            task._slot_selected = Mock(side_effect=lambda frame, x, y: x == choices[selected_index][0])
             for prefer_high in (False, True):
                 with self.subTest(count=len(choices), prefer_high=prefer_high):
-                    task.quality = "high" if prefer_high else "low"
+                    quality = "high" if prefer_high else "low"
                     expected = [i for i in range(len(choices)) if i != selected_index]
                     if prefer_high:
                         expected.reverse()
-                    self.assertEqual(task._rank_material_choices(self.frame, choices, None), expected)
+                    self.assertEqual(
+                        task._rank_material_choices(self.frame, choices, None, selected_index, False, quality), expected
+                    )

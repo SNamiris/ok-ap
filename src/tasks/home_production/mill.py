@@ -150,60 +150,64 @@ class MillHandler(BaseProductionHandler):
         return self.ui._next_production_frame()
 
     def prepare(self, station, entry, frame):
-        self.quality = entry.quality
         if entry.product == "salt":
             return frame
-        if self.ui._quality_control(frame) is not None:
-            return self.ui._refresh_quality(station, entry.product, entry.quality)
+        if control := self.ui._quality_control(frame):
+            return self.ui._refresh_quality(station, entry.product, entry.quality, frame, control)
         key = MILL_KEYS[entry.product]
         self._tap(*_QUANTITY_MIN)
         self.ui.sleep(0.3)
-        frame = self._wait_material_recipe(key)
-        if frame is None:
-            raise self._recipe_error(key)
+        frame = self._require_material_recipe(key)
+        try:
+            return self._choose_material(key, entry.quality, frame)
+        except OrderReadError:
+            # A failed selection must not leave a dialog over the next recipe.
+            self._close_picker()
+            raise
+
+    def _choose_material(self, key, quality, frame):
         costs = {
             amounts[1]
             for word in self._words(frame, _INGREDIENT_COUNT)
             if (amounts := _amounts(restore_ocr_slash(normalize(word.name), 3)))
         }
         unit_cost = costs.pop() if len(costs) == 1 else None
-        picker, choices = self._open_material_picker(key)
-        if picker is None:
-            return self._wait_material_recipe(key)
-        order = self._rank_material_choices(picker, choices, unit_cost)
-        if order is None:
-            self._close_picker()
-            raise self._recipe_error(key)
-        selected = next(i for i, point in enumerate(choices) if self._slot_selected(picker, *point))
-        if not _material_insufficient(frame):
-            order.append(selected)
-            order.sort(reverse=entry.quality == "high")
+        opened = self._open_material_picker(key)
+        if opened is None:
+            return self._require_material_recipe(key)
+        picker, choices, selected = opened
+        order = self._rank_material_choices(
+            picker, choices, unit_cost, selected, not _material_insufficient(frame), quality
+        )
         if not order:
             self._close_picker()
             return None
         original_count = len(choices)
         for attempt, index in enumerate(order):
             if attempt:
-                _, choices = self._open_material_picker(key)
-                if len(choices) != original_count:
+                reopened = self._open_material_picker(key)
+                if reopened is None or len(reopened[1]) != original_count:
                     raise self._recipe_error(key)
+                _, choices, selected = reopened
             if index == selected:
                 self._close_picker()
-                frame = self._wait_material_recipe(key)
+                frame = self._require_material_recipe(key)
             else:
                 frame = self._confirm_material_choice(key, *choices[index])
             if frame is not None and not _material_insufficient(frame):
                 return frame
+        if frame is None:
+            raise self._recipe_error(key)
         return None
 
     def verify(self, station, entry, frame):
         if self._in_picker(frame) or not self._detail_matches(frame, MILL_KEYS[entry.product]):
             return False
-        control = self.ui._quality_control(frame)
+        control = self.ui._quality_control(frame) if entry.product != "salt" else None
         return (
             self.ui._active_station == station
             and self._in_mill(frame)
-            and (entry.product == "salt" or control is None or control[0] == entry.quality)
+            and (control is None or control[0] == entry.quality)
         )
 
     def _words(self, frame, box, *, enlarge=False):
@@ -352,17 +356,18 @@ class MillHandler(BaseProductionHandler):
             self.ui.sleep(0.15)
         raise self._recipe_error(key)
 
-    def _open_material_picker(self, key) -> tuple[np.ndarray | None, list[tuple[int, int]]]:
+    def _open_material_picker(self, key):
         self._tap(*_INGREDIENT)
         for frame in self.ui.loop(2, raise_if_time_out=False):
             if frame is not None and self._in_picker(frame):
                 choices = _material_choices(frame)
-                if any(self._slot_selected(frame, x, y) for x, y in choices):
-                    return frame, choices
+                selected = [i for i, point in enumerate(choices) if self._slot_selected(frame, *point)]
+                if len(selected) == 1:
+                    return frame, choices, selected[0]
             # 盐等固定原料打开物品详情。未识别到任何弹窗时不能默认选料成功。
             elif frame is not None and is_detail(frame):
                 self.ui.send_key("esc", after_sleep=0.4)
-                return None, []
+                return None
             self.ui.sleep(0.15)
         raise self._recipe_error(key)
 
@@ -393,25 +398,25 @@ class MillHandler(BaseProductionHandler):
             self.ui.sleep(0.15)
         return None
 
-    def _rank_material_choices(self, frame, choices, unit_cost: int | None) -> list[int] | None:
-        selected = [index for index, (x, y) in enumerate(choices) if self._slot_selected(frame, x, y)]
-        if len(selected) != 1:
-            return None
+    def _require_material_recipe(self, key):
+        frame = self._wait_material_recipe(key)
+        if frame is None:
+            raise self._recipe_error(key)
+        return frame
 
+    def _rank_material_choices(self, frame, choices, unit_cost, selected, selected_available, quality):
         height, width = frame.shape[:2]
         words = self._words(frame, _PICKER_COUNTS)
-        count = len(choices)
-        indices = range(count - 1, -1, -1) if self.quality == "high" else range(count)
         ranked = []
-        for index in indices:
-            if index == selected[0]:
-                continue
-            x, y = choices[index]
-            nearby = {word.name for word in words if _stock_label_near(word, x, y, width, height)}
-            rank = _material_stock_rank(nearby.pop(), unit_cost) if len(nearby) == 1 else 2
+        for index, (x, y) in enumerate(choices):
+            if index == selected:
+                rank = 0 if selected_available else None
+            else:
+                nearby = {word.name for word in words if _stock_label_near(word, x, y, width, height)}
+                rank = _material_stock_rank(nearby.pop(), unit_cost) if len(nearby) == 1 else 2
             if rank is not None:
                 ranked.append((rank, index))
-        ranked.sort(key=lambda choice: choice[0])
+        ranked.sort(key=lambda choice: (choice[0], -choice[1] if quality == "high" else choice[1]))
         return [index for _, index in ranked]
 
     @staticmethod
