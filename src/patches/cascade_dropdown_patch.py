@@ -10,8 +10,9 @@ from ok.ui.qt.tasks import config_form
 from ok.ui.qt.tasks.config_editors import ConfigEditor, NumberEditor
 from PySide6.QtWidgets import QMenu
 
+from src.data.home_products import MODE_KEY, QUEUE_KEY
 from src.gui.collapsible_text_editor import CollapsibleTextEditor
-from src.gui.production_queue_editor import ProductionPlanEditor, ProductionQueueEditor
+from src.gui.production_queue_editor import ProductionModeEditor, ProductionPlanEditor, ProductionQueueEditor
 from src.gui.route_queue_editor import RouteQueueEditor
 
 _PATCH_INSTALLED = False
@@ -70,6 +71,13 @@ def install_cascade_dropdown_patch():
             return ProductionPlanEditor(config_desc, config, key)
         if isinstance(spec, dict) and spec.get("type") == "home_production_queue":
             return ProductionQueueEditor(config_desc, config, key, task)
+        if (
+            key == MODE_KEY
+            and isinstance(spec, dict)
+            and spec.get("type") == "drop_down"
+            and (config_type.get(QUEUE_KEY) or {}).get("type") == "home_production_queue"
+        ):
+            return ProductionModeEditor(config_desc, spec["options"], config, key, task)
         if isinstance(spec, dict) and spec.get("type") in ("route_queue", "patrol_queue"):
             return RouteQueueEditor(
                 config_desc,

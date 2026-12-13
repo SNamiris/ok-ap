@@ -4,12 +4,12 @@ from ok import og
 from ok.core.events import communicate
 from ok.ui.qt.kit.buttons import Button
 from ok.ui.qt.kit.dialogs import Dialog
-from ok.ui.qt.kit.inputs import ComboBox, NumberBox
+from ok.ui.qt.kit.inputs import ComboBox, require_focus_for_wheel
 from ok.ui.qt.kit.labels import Label
-from ok.ui.qt.kit.theme import MONO_FONT_FAMILY
-from ok.ui.qt.tasks.config_editors import ConfigEditor
+from ok.ui.qt.kit.theme import MONO_FONT_FAMILY, theme
+from ok.ui.qt.tasks.config_editors import ConfigEditor, DropDownEditor
 from PySide6.QtCore import QCoreApplication, QSignalBlocker, Qt, QTimer
-from PySide6.QtWidgets import QHBoxLayout, QMenu, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QMenu, QSizePolicy, QSpinBox, QVBoxLayout, QWidget
 
 from src.core import queue_plans
 from src.core.user_data import PRODUCTION_PLANS_FILE
@@ -17,6 +17,9 @@ from src.data.home_products import (
     BUILDINGS,
     HOME_PRODUCTS,
     MAX_REQUESTED_QUANTITY,
+    MODE_KEY,
+    QUEUE_KEY,
+    TARGET,
     empty_production_row,
 )
 from src.gui.queue_plan_dialogs import choose_plan_name, confirm_overwrite
@@ -24,7 +27,7 @@ from src.tasks.home_orders.interface import OrderReadError
 
 QUANTITY_STYLE = (
     f"QSpinBox, QLineEdit {{ font-family: {MONO_FONT_FAMILY}; font-size: 16px; font-weight: 600; }}"
-    "QLineEdit { padding: 0; }"
+    "QSpinBox { padding: 0 3px; } QLineEdit { padding: 0; }"
 )
 
 
@@ -70,6 +73,79 @@ class ProductionPlanEditor(ConfigEditor):
     def _select(self):
         if self.choice.currentData():
             self.update_config(self.choice.currentData())
+
+
+class ProductionModeEditor(DropDownEditor):
+    """Keep checkpoint controls with the mode that uses them."""
+
+    def __init__(self, description, options, config, key, task):
+        self.task = task
+        panel = QWidget()
+        column = QVBoxLayout(panel)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(6)
+        self.reset_progress = Button(_tr("重置定量进度"), size="small")
+        column.addWidget(self.reset_progress, 0, Qt.AlignmentFlag.AlignRight)
+        self.message = Label("", "secondary", word_wrap=True)
+        self.message.setTextFormat(Qt.TextFormat.PlainText)
+        column.addWidget(self.message)
+        super().__init__(description, options, config, key)
+        self._control_box.removeWidget(self.combo_box)
+        column.insertWidget(0, self.combo_box)
+        panel.setFixedWidth(self.combo_box.width())
+        self._control_box.addWidget(panel)
+        self.reset_progress.clicked.connect(self._reset_target)
+        self.value_changed.connect(self._mode_changed)
+        self.timer = QTimer(self, interval=350)
+        self.timer.timeout.connect(self._refresh_reset)
+
+    def update_value(self):
+        super().update_value()
+        self._mode_changed()
+
+    def _mode_changed(self):
+        self.message.hide()
+        self.reset_progress.setVisible(self.config.get(self.key) == TARGET)
+        self._refresh_reset()
+
+    def _can_reset(self):
+        return self.config.get(self.key) == TARGET and not self.task.enabled and bool(self.config.get(QUEUE_KEY))
+
+    def _refresh_reset(self):
+        self.reset_progress.setEnabled(self._can_reset())
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._refresh_reset()
+        self.timer.start()
+
+    def hideEvent(self, event):
+        self.timer.stop()
+        super().hideEvent(event)
+
+    def _show_message(self, text):
+        self.message.setText(text)
+        self.message.show()
+
+    def _reset_target(self):
+        if not self._can_reset():
+            return
+        dialog = Dialog(
+            self,
+            _tr("重置定量进度"),
+            _tr("确认已核对游戏内的批次？下次将从零排产。"),
+            ok_text=_tr("确认"),
+            cancel_text=_tr("取消"),
+            danger=True,
+        )
+        try:
+            if dialog.exec() and self._can_reset():
+                self.task.clear_progress()
+                self._show_message(_tr("已重置当前队列的定量进度。"))
+        except (OrderReadError, OSError, ValueError) as exc:
+            self._show_message(str(exc))
+        finally:
+            dialog.deleteLater()
 
 
 class _QueueActions(QWidget):
@@ -145,32 +221,34 @@ class _RecipeRow(QWidget):
         self.product.currentIndexChanged.connect(lambda: self._edit(product=self.product.currentData()))
         self.selection.addWidget(self.product, 1)
 
-        amount = row.get("quantity")
-        self.quantity_field = NumberBox(amount if type(amount) is int else 0, minimum=0, maximum=MAX_REQUESTED_QUANTITY)
-        self.quantity_field.setFixedWidth(144)
-        self.quantity = self.quantity_field.spin_box
-        self.quantity.setSpecialValueText("MAX")
+        self.quantity_field = QWidget()
+        self.quantity_field.setFixedWidth(124)
+        amount_layout = QHBoxLayout(self.quantity_field)
+        amount_layout.setContentsMargins(0, 0, 0, 0)
+        amount_layout.setSpacing(5)
+        self.quantity = QSpinBox()
+        require_focus_for_wheel(self.quantity)
+        self.quantity.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+        self.quantity.setKeyboardTracking(False)
+        self.quantity.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.quantity.setMaximum(MAX_REQUESTED_QUANTITY)
         self.quantity.setAccessibleName(_tr("生产数量"))
         self.quantity.setToolTip(_tr("生产数量"))
         self.quantity.setStyleSheet(QUANTITY_STYLE)
-        # Use the NumberBox buttons as presets instead of single-step controls.
-        for button, label, limit in (
-            (self.quantity_field.minus_button, "MIN", 1),
-            (self.quantity_field.plus_button, "MAX", 0),
-        ):
-            button.clicked.disconnect()
-            button.clicked.connect(lambda checked=False, value=limit: self.quantity.setValue(value))
-            button.set_icon(None)
-            button.setText(label)
-            button.setStyleSheet("QLabel#buttonText { font-size: 11px; }")
-            button.setFixedSize(40, 34)
-            if (layout := button.layout()) is not None:
-                layout.setContentsMargins(4, 0, 4, 0)
-            button.setToolTip(f"{label} · {limit}" if limit else "MAX")
-            button.setAccessibleName(button.toolTip())
-            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-            button.setAutoRepeat(False)
-        self.quantity_field.valueChanged.connect(lambda quantity: self._edit(quantity=quantity or None))
+        amount_layout.addWidget(self.quantity, 1)
+        self.max_button = Button("MAX", size="small")
+        self.max_button.setObjectName("productionMax")
+        self.max_button.setCheckable(True)
+        self.max_button.setFixedSize(50, 26)
+        self.max_button.setStyleSheet("QPushButton { border-radius: 13px; } QLabel#buttonText { font-size: 11px; }")
+        self.max_button.setAccessibleName(f"{_tr('生产数量')} · MAX")
+        amount_layout.addWidget(self.max_button)
+        amount = row.get("quantity")
+        self._last_quantity = amount if type(amount) is int else 1
+        self.max_button.setChecked(amount is None)
+        self._display_quantity()
+        self.max_button.toggled.connect(self._toggle_max)
+        self.quantity.valueChanged.connect(lambda quantity: self._edit(quantity=quantity))
         if (number_input := self.quantity.lineEdit()) is not None:
             number_input.textChanged.connect(group.editor._refresh_add_buttons)
         self.selection.addWidget(self.quantity_field)
@@ -185,14 +263,43 @@ class _RecipeRow(QWidget):
         self.controls = _QueueActions(lambda offset: self.group.move_recipe(self, offset))
         self.selection.addWidget(self.controls)
 
+    def _display_quantity(self):
+        if self.value is None:
+            with QSignalBlocker(self.max_button):
+                self.max_button.setChecked(self.group.editor.config.get(MODE_KEY) != TARGET)
+        maximum = self.max_button.isChecked()
+        self.max_button.set_variant("primary" if maximum else "secondary")
+        with QSignalBlocker(self.quantity):
+            self.quantity.setSpecialValueText("—" if maximum else "")
+            self.quantity.setMinimum(0 if maximum else 1)
+            self.quantity.setValue(0 if maximum else self._last_quantity)
+        self.quantity.setEnabled(not maximum)
+
+    def _toggle_max(self, maximum):
+        if maximum:
+            self._last_quantity = self.quantity.value()
+        self._display_quantity()
+        self._edit(quantity=None if maximum else self.quantity.value())
+        if not maximum:
+            self.quantity.setFocus()
+            self.quantity.selectAll()
+
     def _edit(self, **changes):
         if not self.group.can_edit() or self not in self.group.entries or self.product.currentIndex() < 0:
             return
-        self.value = {**(self.value or empty_production_row()), "building": self.group.key, **changes}
+        if self.value is None:
+            # The user can change mode between adding a draft and choosing its recipe.
+            self._display_quantity()
+            self.value = {
+                **empty_production_row(),
+                "building": self.group.key,
+                "quantity": self.quantity.value() or None,
+            }
+        self.value = {**self.value, **changes}
         self.group.editor._commit()
 
     def is_complete(self):
-        return self.product.currentIndex() >= 0 and self.quantity.hasAcceptableInput()
+        return self.product.currentIndex() >= 0 and (self.max_button.isChecked() or self.quantity.hasAcceptableInput())
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -219,9 +326,6 @@ class _RecipeRow(QWidget):
         self.product.setToolTip(name)
         self.product.setEnabled(editable)
         self.quantity_field.setEnabled(editable and self.product.currentIndex() >= 0)
-        # NumberBox normally disables the decrement button at zero. Here zero is MAX.
-        self.quantity_field.minus_button.setEnabled(self.quantity.value() != 1)
-        self.quantity_field.plus_button.setEnabled(self.quantity.value() != 0)
         self.quality.setEnabled(editable)
         self.controls.refresh(name, index, len(self.group.entries), editable)
         self._arrange()
@@ -241,16 +345,19 @@ def _move_item(items, layout, item, offset):
         item.deleteLater()
 
 
-class _BuildingGroup(QWidget):
+class _BuildingGroup(QFrame):
     def __init__(self, editor, key):
         super().__init__()
+        self.setObjectName("productionBuilding")
+        self._apply_theme()
+        theme.changed.connect(self._apply_theme)
         self.editor = editor
         self.key = key
         self.name = _tr(BUILDINGS[key][0]) if key in BUILDINGS else key or _tr("选择建筑")
         self.entries = []
         body = QVBoxLayout(self)
-        body.setContentsMargins(0, 0, 0, 0)
-        body.setSpacing(5)
+        body.setContentsMargins(10, 10, 10, 10)
+        body.setSpacing(8)
         header = QHBoxLayout()
         header.setSpacing(6)
         body.addLayout(header)
@@ -266,9 +373,18 @@ class _BuildingGroup(QWidget):
         header.addWidget(self.controls)
         self.contents = QWidget()
         self.rows = QVBoxLayout(self.contents)
-        self.rows.setContentsMargins(14, 0, 0, 0)
-        self.rows.setSpacing(4)
+        self.rows.setContentsMargins(0, 0, 0, 0)
+        self.rows.setSpacing(6)
         body.addWidget(self.contents)
+
+    def _apply_theme(self):
+        background = theme.color("control_pressed").name() if theme.is_dark() else "#F7F8FA"
+        border = theme.color("border").name()
+        accent = theme.accent().name()
+        self.setStyleSheet(
+            f"QFrame#productionBuilding {{ background: {background}; border: 1px solid {border}; border-radius: 12px; }}"
+            f"QPushButton#productionMax:checked:enabled {{ background: {accent}; border-color: {accent}; }}"
+        )
 
     def can_edit(self):
         return not self.editor.task.enabled and self in self.editor._groups
@@ -283,7 +399,7 @@ class _BuildingGroup(QWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.controls.set_compact(
-            self.width() < self.toggle.sizeHint().width() + self.add_button.sizeHint().width() + 124
+            self.contentsRect().width() - 20 < self.toggle.sizeHint().width() + self.add_button.sizeHint().width() + 124
         )
 
     def append(self, value):
@@ -324,7 +440,7 @@ class ProductionQueueEditor(ConfigEditor):
         self.title_label.setText(_tr("产品队列"))
         column.setSpacing(7)
         self.rows = QVBoxLayout()
-        self.rows.setSpacing(14)
+        self.rows.setSpacing(10)
         actions = QHBoxLayout()
         self.add_button = Button(_tr("新增建筑"), variant="tonal")
         self.building_menu = QMenu(self.add_button)
@@ -342,13 +458,10 @@ class ProductionQueueEditor(ConfigEditor):
         self.load_button.clicked.connect(lambda: self._choose_plan(saving=False))
         actions.addWidget(self.load_button)
         actions.addStretch()
-        self.reset_progress = Button(_tr("重置定量进度"), size="small")
-        self.reset_progress.clicked.connect(self._reset_target)
         self.message = Label("", "secondary", word_wrap=True)
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         column.addLayout(self.rows)
         column.addLayout(actions)
-        column.addWidget(self.reset_progress, 0, Qt.AlignmentFlag.AlignLeft)
         column.addWidget(self.message)
         self.timer = QTimer(self, interval=350)
         self.timer.timeout.connect(self._refresh_controls)
@@ -366,26 +479,6 @@ class ProductionQueueEditor(ConfigEditor):
     def _show_message(self, text):
         self.message.setText(text)
         self.message.show()
-
-    def _reset_target(self):
-        if self.task.enabled:
-            return
-        dialog = Dialog(
-            self,
-            _tr("重置定量进度"),
-            _tr("确认已核对游戏内的批次？下次将从零排产。"),
-            ok_text=_tr("确认"),
-            cancel_text=_tr("取消"),
-            danger=True,
-        )
-        try:
-            if dialog.exec() and not self.task.enabled:
-                self.task.clear_progress()
-                self._show_message(_tr("已重置当前队列的定量进度。"))
-        except (OrderReadError, OSError, ValueError) as exc:
-            self._show_message(str(exc))
-        finally:
-            dialog.deleteLater()
 
     def _choose_plan(self, *, saving):
         if self.task.enabled:
@@ -519,7 +612,6 @@ class ProductionQueueEditor(ConfigEditor):
         editable = not self.task.enabled
         self._refresh_add_buttons()
         self.load_button.setEnabled(editable)
-        self.reset_progress.setEnabled(editable and bool(self._saved_rows))
         for index, group in enumerate(self._groups):
             group.refresh(index, editable)
 

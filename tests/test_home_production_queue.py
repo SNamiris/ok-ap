@@ -16,6 +16,7 @@ from src.config import config
 from src.data.feature_list import FeatureList
 from src.data.home_products import (
     BUILDINGS,
+    CONTINUOUS,
     COOKING_POT,
     COOKING_SHOP,
     ELEMENTAL_KILN,
@@ -23,6 +24,8 @@ from src.data.home_products import (
     HOME_PRODUCTS,
     MAX_REQUESTED_QUANTITY,
     MILL,
+    MODE_KEY,
+    ONCE,
     QUEUE_KEY,
     SMELTERY,
     TARGET,
@@ -293,10 +296,21 @@ class ProductionQueueTests(unittest.TestCase):
             self.assertEqual(placeholder.product.currentText(), "灵角摆饰")
             self.assertTrue(placeholder.quality.isHidden())
             self.assertEqual(placeholder.quantity.buttonSymbols(), QSpinBox.ButtonSymbols.NoButtons)
-            placeholder.quantity_field.plus_button.click()
+            self.assertTrue(placeholder.max_button.isChecked())
+            self.assertFalse(placeholder.quantity.isEnabled())
             self.assertIsNone(self.queue_config[QUEUE_KEY][0]["quantity"])
-            placeholder.quantity_field.minus_button.click()
+            placeholder.max_button.click()
+            self.assertTrue(placeholder.quantity.isEnabled())
+            self.assertEqual(placeholder.quantity.minimum(), 1)
             self.assertEqual(self.queue_config[QUEUE_KEY][0]["quantity"], 1)
+            placeholder.quantity.setValue(MAX_REQUESTED_QUANTITY)
+            placeholder.max_button.click()
+            self.assertTrue(placeholder.max_button.isChecked())
+            self.assertFalse(placeholder.quantity.isEnabled())
+            self.assertIsNone(self.queue_config[QUEUE_KEY][0]["quantity"])
+            placeholder.max_button.click()
+            self.assertEqual(placeholder.quantity.value(), MAX_REQUESTED_QUANTITY)
+            self.assertEqual(self.queue_config[QUEUE_KEY][0]["quantity"], MAX_REQUESTED_QUANTITY)
             self.task._publish_progress([ProductionEntry(WORKSHOP, ORNAMENT, 1, scheduled=1)])
             self.task.info["1. 灵角摆饰"] = "1 / 1"
             detail.reset_button.click()
@@ -307,6 +321,72 @@ class ProductionQueueTests(unittest.TestCase):
             self.assertFalse(self.task.info)
             self.assertFalse(editor._groups)
             self.assertTrue(editor.add_button.isEnabled())
+
+    def test_progress_reset_lives_in_target_mode_and_respects_confirmation(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        with (
+            TemporaryDirectory() as folder,
+            patch.object(Config, "config_folder", folder),
+            patch.object(config_form, "config_editor", config_form.config_editor),
+            patch.object(cascade_dropdown_patch, "_PATCH_INSTALLED", False),
+            patch.object(production_queue_editor, "Dialog") as dialog,
+            patch.object(self.task, "clear_progress") as clear,
+        ):
+            cascade_dropdown_patch.install_cascade_dropdown_patch()
+            self.task.load_config()
+            form = config_form.ConfigForm(
+                self.task,
+                self.task.config,
+                self.task.default_config,
+                self.task.config_description,
+                self.task.config_type,
+            )
+            self.addCleanup(app.processEvents)
+            self.addCleanup(form.deleteLater)
+            mode = form.config_widget_by_key[MODE_KEY]
+            queue = form.config_widget_by_key[QUEUE_KEY]
+            button = mode.reset_progress
+            self.assertTrue(mode.isAncestorOf(button))
+            self.assertTrue(button.isHidden())
+            mode.combo_box.setCurrentIndex(mode.options.index(TARGET))
+            self.assertFalse(button.isHidden())
+            self.assertFalse(button.isEnabled())
+            self.assertFalse(form.config_widget_by_key["进度标识"].isHidden())
+            queue._append_building(MILL)
+            draft = queue._groups[0].entries[0]
+            draft.product.setCurrentIndex(draft.product.findData("wheat_flour"))
+            self.assertFalse(draft.max_button.isChecked())
+            self.assertEqual(self.queue_config[QUEUE_KEY][0]["quantity"], 1)
+            mode._refresh_reset()
+            self.assertTrue(button.isEnabled())
+            dialog.return_value.exec.return_value = False
+            button.click()
+            clear.assert_not_called()
+            dialog.return_value.exec.return_value = True
+            button.click()
+            clear.assert_called_once_with()
+            self.assertIn("已重置", mode.message.text())
+            for selected in (CONTINUOUS, ONCE):
+                mode.combo_box.setCurrentIndex(mode.options.index(selected))
+                self.assertTrue(button.isHidden())
+                self.assertTrue(mode.message.isHidden())
+                self.assertEqual(self.queue_config[QUEUE_KEY][0]["quantity"], 1)
+                mode._reset_target()
+                clear.assert_called_once_with()
+            draft.max_button.click()
+            mode.combo_box.setCurrentIndex(mode.options.index(TARGET))
+            self.assertTrue(draft.max_button.isChecked())
+            self.assertIsNone(self.queue_config[QUEUE_KEY][0]["quantity"])
+            mode.combo_box.setCurrentIndex(mode.options.index(ONCE))
+            queue._groups[0].add_button.click()
+            pending = queue._groups[0].entries[1]
+            mode.combo_box.setCurrentIndex(mode.options.index(TARGET))
+            pending.product.setCurrentIndex(pending.product.findData("corn_flour"))
+            self.assertFalse(pending.max_button.isChecked())
+            self.assertEqual(self.queue_config[QUEUE_KEY][1]["quantity"], 1)
+            form.reset_clicked()
+            self.assertTrue(button.isHidden())
+            self.assertFalse(queue._groups)
 
     def test_grouped_recipe_editing_preserves_order_and_scopes_actions(self):
         app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
@@ -330,6 +410,7 @@ class ProductionQueueTests(unittest.TestCase):
         self.assertFalse(editor.save_button.isEnabled())
         self.assertEqual(self.queue_config[QUEUE_KEY], [flour, goods, mash])
         draft.product.setCurrentIndex(draft.product.findData("corn_flour"))
+        draft.max_button.click()
         draft.quantity.setValue(23)
         draft.quality.setCurrentIndex(draft.quality.findData("low"))
         corn = {"building": MILL, "product": "corn_flour", "quantity": 23, "quality": "low"}
