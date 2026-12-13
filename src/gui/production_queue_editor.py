@@ -1,4 +1,4 @@
-"""Edit product priorities and production quantities in the task settings."""
+"""Edit the production queue by building and recipe in task settings."""
 
 from ok import og
 from ok.core.events import communicate
@@ -9,7 +9,6 @@ from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.kit.theme import MONO_FONT_FAMILY
 from ok.ui.qt.tasks.config_editors import ConfigEditor
 from PySide6.QtCore import QCoreApplication, QSignalBlocker, Qt, QTimer
-from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import QHBoxLayout, QMenu, QSizePolicy, QVBoxLayout, QWidget
 
 from src.core import queue_plans
@@ -73,75 +72,80 @@ class ProductionPlanEditor(ConfigEditor):
             self.update_config(self.choice.currentData())
 
 
-class _ProductChoice(ComboBox):
-    def __init__(self, building, product):
+class _QueueActions(QWidget):
+    """Use the same three actions for buildings and their recipes."""
+
+    def __init__(self, move):
         super().__init__()
-        self.setPlaceholderText(_tr("选择产品"))
-        self.setAccessibleName(self.placeholderText())
-        self.setMinimumWidth(68)
-        self.setStyleSheet("QComboBox { padding-left: 7px; } QComboBox::drop-down { width: 22px; }")
-        self.setSizeAdjustPolicy(ComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.menu = QMenu(self)
-        self.menu.aboutToHide.connect(self.hidePopup)
-        self.action_group = QActionGroup(self)
-        self.actions_by_product = {}
-        for key, (name, _) in BUILDINGS.items():
-            submenu = self.menu.addMenu(_tr(name))
-            for product_key, recipe in HOME_PRODUCTS.items():
-                if key in recipe.buildings:
-                    action = submenu.addAction(_tr(recipe.name))
-                    action.setData((key, product_key))
-                    action.setCheckable(True)
-                    self.action_group.addAction(action)
-                    self.actions_by_product[key, product_key] = action
-        self.addItem("")
-        self.select_product(building, product)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(4)
+        self.more = Button("⋯", size="small")
+        self.more.setFixedWidth(30)
+        self.more.setToolTip(QCoreApplication.translate("TasksPage", "More actions"))
+        self.menu = QMenu(self.more)
+        self.more.clicked.connect(lambda: self.menu.popup(self.more.mapToGlobal(self.more.rect().bottomLeft())))
+        layout.addWidget(self.more)
+        self.buttons = []
+        for symbol, label, offset in (("↑", "上移", -1), ("↓", "下移", 1), ("×", "移除", 0)):
+            button = Button(symbol, size="small")
+            button.setFixedWidth(30)
+            button.setToolTip(_tr(label))
+            button.clicked.connect(lambda checked=False, step=offset: move(step))
+            self.menu.addAction(button.toolTip(), button.click)
+            layout.addWidget(button)
+            self.buttons.append(button)
+        self.set_compact(False)
 
-    def showPopup(self):
-        self.menu.popup(self.mapToGlobal(self.rect().bottomLeft()))
+    def set_compact(self, compact):
+        self.more.setVisible(compact)
+        for button in self.buttons:
+            button.setVisible(not compact)
 
-    def select_product(self, building, product):
-        self.selection = (building, product)
-        building_name = _tr(BUILDINGS[building][0]) if building in BUILDINGS else building
-        action = self.actions_by_product.get(self.selection)
-        if action is not None:
-            action.setChecked(True)
-            name = action.text()
-        elif product:
-            recipe = HOME_PRODUCTS.get(product)
-            name = _tr("不可用 · {product}").format(product=_tr(recipe.name) if recipe else product)
-        else:
-            name = self.placeholderText()
-        label = f"{building_name} / {name}" if building_name else name
-        self.setItemText(0, label)
-        self.setCurrentIndex(0 if building or product else -1)
-        self.setToolTip(label)
-        self.setAccessibleDescription(label)
+    def refresh(self, name, index, count, editable):
+        self.more.setAccessibleName(f"{self.more.toolTip()} · {name}")
+        for button, action, enabled in zip(
+            self.buttons, self.menu.actions(), (index > 0, index + 1 < count, True), strict=True
+        ):
+            button.setAccessibleName(f"{button.toolTip()} · {name}")
+            button.setEnabled(editable and enabled)
+            action.setEnabled(editable and enabled)
+        self.more.setEnabled(editable)
 
 
-class _ProductionRow(QWidget):
-    def __init__(self, editor, index, value, length):
+class _RecipeRow(QWidget):
+    def __init__(self, group, value):
         super().__init__()
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self.editor = editor
-        self.index = index
-        product = value.get("product")
-        self.product = _ProductChoice(value.get("building", ""), product if isinstance(product, str) else "")
-        self.product.action_group.triggered.connect(self._select_product)
-
-        body = QVBoxLayout(self)
-        body.setContentsMargins(0, 0, 0, 0)
-        body.setSpacing(3)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.group = group
+        self.value = value  # None is a draft. It never enters the task config or a saved plan.
+        row = value or {}
+        self.body = QVBoxLayout(self)
+        self.body.setContentsMargins(0, 0, 0, 0)
+        self.body.setSpacing(3)
         self.selection = QHBoxLayout()
-        body.addLayout(self.selection)
-        self.selection.setContentsMargins(0, 0, 0, 0)
-        self.selection.setSpacing(6)
-        self.rank = Label(str(index + 1), "secondary")
-        self.rank.setFixedWidth(max(16, self.rank.fontMetrics().horizontalAdvance(str(length))))
-        self.selection.addWidget(self.rank)
+        self.selection.setSpacing(5)
+        self.body.addLayout(self.selection)
+        self.product = ComboBox()
+        self.product.setPlaceholderText(_tr("选择配方"))
+        self.product.setAccessibleName(self.product.placeholderText())
+        self.product.setStyleSheet("QComboBox { padding-left: 7px; } QComboBox::drop-down { width: 22px; }")
+        self.product.setSizeAdjustPolicy(ComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.product.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        for key, recipe in HOME_PRODUCTS.items():
+            if group.key in recipe.buildings:
+                self.product.addItem(_tr(recipe.name), key)
+        product = row.get("product")
+        index = self.product.findData(product) if isinstance(product, str) else -1
+        if index < 0 and product:
+            recipe = HOME_PRODUCTS.get(product) if isinstance(product, str) else None
+            label = _tr("不可用 · {product}").format(product=_tr(recipe.name) if recipe else product)
+            self.product.setPlaceholderText(label)
+        self.product.setCurrentIndex(index)
+        self.product.currentIndexChanged.connect(lambda: self._edit(product=self.product.currentData()))
         self.selection.addWidget(self.product, 1)
-        amount = value.get("quantity")
+
+        amount = row.get("quantity")
         self.quantity_field = NumberBox(amount if type(amount) is int else 0, minimum=0, maximum=MAX_REQUESTED_QUANTITY)
         self.quantity_field.setFixedWidth(144)
         self.quantity = self.quantity_field.spin_box
@@ -166,97 +170,142 @@ class _ProductionRow(QWidget):
             button.setAccessibleName(button.toolTip())
             button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             button.setAutoRepeat(False)
-        self.quantity_field.valueChanged.connect(lambda quantity: editor._edit(self, quantity=quantity or None))
+        self.quantity_field.valueChanged.connect(lambda quantity: self._edit(quantity=quantity or None))
         if (number_input := self.quantity.lineEdit()) is not None:
-            number_input.textChanged.connect(editor._refresh_add_button)
+            number_input.textChanged.connect(group.editor._refresh_add_buttons)
         self.selection.addWidget(self.quantity_field)
 
-        self.row_actions = QWidget()
-        actions = QHBoxLayout(self.row_actions)
-        actions.setContentsMargins(0, 0, 0, 0)
-        actions.setSpacing(self.selection.spacing())
-        self.move_up = self._action(actions, "↑", "上移", -1)
-        self.move_down = self._action(actions, "↓", "下移", 1)
-        self.remove = self._action(actions, "×", "移除", 0)
-        self.selection.addWidget(self.row_actions)
-
-        self.more_button = Button("⋯", size="small")
-        self.more_button.setFixedWidth(30)
-        if (layout := self.more_button.layout()) is not None:
-            layout.setContentsMargins(5, 0, 5, 0)
-        more_label = QCoreApplication.translate("TasksPage", "More actions")
-        self.more_button.setToolTip(more_label)
-        self.more_button.setAccessibleName(f"{more_label} {self.index + 1}")
-        self.more_menu = QMenu(self.more_button)
-        self.menu_actions = tuple(
-            (button, self.more_menu.addAction(button.toolTip(), button.click))
-            for button in (self.move_up, self.move_down, self.remove)
-        )
-        self.more_button.clicked.connect(
-            lambda: self.more_menu.exec(self.more_button.mapToGlobal(self.more_button.rect().bottomLeft()))
-        )
-        self.selection.addWidget(self.more_button)
-        self.more_button.hide()
-
         self.quality = ComboBox()
-        self.quality.setAccessibleName(f"{_tr('食材品质')} {index + 1}")
+        self.quality.setAccessibleName(_tr("食材品质"))
         self.quality.addItem(_tr("优先高品质"), "high")
         self.quality.addItem(_tr("优先低品质"), "low")
-        self.quality.setCurrentIndex(self.quality.findData(value.get("quality", "high")))
-        self.quality.currentIndexChanged.connect(lambda: editor._edit(self, quality=self.quality.currentData()))
-        body.addWidget(self.quality, 0, Qt.AlignmentFlag.AlignLeft)
+        self.quality.setCurrentIndex(self.quality.findData(row.get("quality", "high")))
+        self.quality.currentIndexChanged.connect(lambda: self._edit(quality=self.quality.currentData()))
+        self.selection.addWidget(self.quality)
+        self.controls = _QueueActions(lambda offset: self.group.move_recipe(self, offset))
+        self.selection.addWidget(self.controls)
 
-    def has_product(self):
-        return self.product.selection in self.product.actions_by_product
+    def _edit(self, **changes):
+        if not self.group.can_edit() or self not in self.group.entries or self.product.currentIndex() < 0:
+            return
+        self.value = {**(self.value or empty_production_row()), "building": self.group.key, **changes}
+        self.group.editor._commit()
 
     def is_complete(self):
-        return self.has_product() and self.quantity.hasAcceptableInput()
+        return self.product.currentIndex() >= 0 and self.quantity.hasAcceptableInput()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        preferred_width = 136
-        fixed_width = self.rank.width() + self.quantity_field.width()
-        actions_width = self.row_actions.minimumSizeHint().width()
-        actions_inline = self.width() >= fixed_width + preferred_width + actions_width + 3 * 6
-        self.selection.setSpacing(6 if actions_inline else 4)
-        self.row_actions.setVisible(actions_inline)
-        self.more_button.setVisible(not actions_inline)
-        if actions_inline:
-            self.product.setMinimumWidth(preferred_width)
-        else:
-            available = self.width() - fixed_width - self.more_button.width() - 3 * self.selection.spacing()
-            self.product.setMinimumWidth(min(preferred_width, max(44, available)))
+        if event.oldSize().width() != self.width():
+            # Wait until the parent layout has finished positioning the other rows.
+            QTimer.singleShot(0, self, self._arrange)
 
-    def _action(self, layout, symbol, label, offset):
-        button = Button(symbol, size="small")
-        button.setFixedWidth(32)
-        button.setToolTip(_tr(label))
-        button.setAccessibleName(f"{_tr(label)} {self.index + 1}")
-        button.clicked.connect(lambda: self.editor._move(self, offset))
-        layout.addWidget(button)
-        return button
+    def _arrange(self):
+        recipe = HOME_PRODUCTS.get(self.product.currentData())
+        show_quality = bool(recipe and recipe.selectable_quality)
+        # Keep the recipe legible when the task sidebar gets narrow.
+        available = self.width() - self.quantity_field.width() - 124 - 2 * self.selection.spacing()
+        quality_width = self.quality.sizeHint().width() + self.selection.spacing()
+        inline = not show_quality or available >= quality_width + 30
+        if inline and self.selection.indexOf(self.quality) < 0:
+            self.selection.insertWidget(2, self.quality)
+        elif not inline and self.body.indexOf(self.quality) < 0:
+            self.body.addWidget(self.quality, 0, Qt.AlignmentFlag.AlignLeft)
+        self.quality.setVisible(show_quality)
+        self.controls.set_compact(available - (quality_width if show_quality and inline else 0) < 98)
 
-    def _select_product(self, action):
-        if self.editor._can_edit(self):
-            building, product = action.data()
-            self.product.select_product(building, product)
-            self.editor._edit(self, building=building, product=product)
-
-    def refresh(self, editable):
-        recipe = HOME_PRODUCTS.get(self.product.selection[1])
-        self.quality.setVisible(bool(recipe and recipe.selectable_quality))
-        self.quality.setEnabled(editable)
+    def refresh(self, index, editable):
+        name = self.product.currentText() or self.product.placeholderText()
+        self.product.setToolTip(name)
         self.product.setEnabled(editable)
-        self.quantity_field.setEnabled(editable and self.has_product())
+        self.quantity_field.setEnabled(editable and self.product.currentIndex() >= 0)
         # NumberBox normally disables the decrement button at zero. Here zero is MAX.
         self.quantity_field.minus_button.setEnabled(self.quantity.value() != 1)
         self.quantity_field.plus_button.setEnabled(self.quantity.value() != 0)
-        self.move_up.setEnabled(editable and 0 < self.index < len(self.editor._saved_rows))
-        self.move_down.setEnabled(editable and self.index + 1 < len(self.editor._saved_rows))
-        self.remove.setEnabled(editable and (len(self.editor._entries) > 1 or any(self.product.selection)))
-        for button, action in self.menu_actions:
-            action.setEnabled(button.isEnabled())
-        self.more_button.setEnabled(any(action.isEnabled() for _, action in self.menu_actions))
+        self.quality.setEnabled(editable)
+        self.controls.refresh(name, index, len(self.group.entries), editable)
+        self._arrange()
+
+
+def _move_item(items, layout, item, offset):
+    index = items.index(item)
+    if offset and not 0 <= index + offset < len(items):
+        return
+    items.pop(index)
+    layout.removeWidget(item)
+    if offset:
+        items.insert(index + offset, item)
+        layout.insertWidget(index + offset, item)
+    else:
+        item.hide()
+        item.deleteLater()
+
+
+class _BuildingGroup(QWidget):
+    def __init__(self, editor, key):
+        super().__init__()
+        self.editor = editor
+        self.key = key
+        self.name = _tr(BUILDINGS[key][0]) if key in BUILDINGS else key or _tr("选择建筑")
+        self.entries = []
+        body = QVBoxLayout(self)
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(5)
+        header = QHBoxLayout()
+        header.setSpacing(6)
+        body.addLayout(header)
+        self.toggle = Button(icon="chevron-down", variant="tonal", size="small")
+        self.toggle.setCheckable(True)
+        self.toggle.toggled.connect(self._collapse)
+        header.addWidget(self.toggle)
+        header.addStretch()
+        self.add_button = Button(_tr("新增配方"), size="small")
+        self.add_button.clicked.connect(lambda: editor._append_recipe(self))
+        header.addWidget(self.add_button)
+        self.controls = _QueueActions(lambda offset: editor._move_group(self, offset))
+        header.addWidget(self.controls)
+        self.contents = QWidget()
+        self.rows = QVBoxLayout(self.contents)
+        self.rows.setContentsMargins(14, 0, 0, 0)
+        self.rows.setSpacing(4)
+        body.addWidget(self.contents)
+
+    def can_edit(self):
+        return not self.editor.task.enabled and self in self.editor._groups
+
+    def _collapse(self, collapsed):
+        self.contents.setVisible(not collapsed)
+        self.toggle.set_icon("chevron-right" if collapsed else "chevron-down")
+
+    def _update_title(self):
+        self.toggle.setText(f"{self.name}  ({len(self.entries)})")
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.controls.set_compact(
+            self.width() < self.toggle.sizeHint().width() + self.add_button.sizeHint().width() + 124
+        )
+
+    def append(self, value):
+        entry = _RecipeRow(self, value)
+        self.entries.append(entry)
+        self.rows.addWidget(entry)
+        return entry
+
+    def move_recipe(self, entry, offset):
+        if not self.can_edit() or entry not in self.entries:
+            return
+        if len(self.entries) == 1 and offset == 0:
+            self.editor._move_group(self, 0)
+            return
+        _move_item(self.entries, self.rows, entry, offset)
+        self.editor._commit()
+
+    def refresh(self, index, editable):
+        self._update_title()
+        self.controls.refresh(self.name, index, len(self.editor._groups), editable)
+        for position, entry in enumerate(self.entries):
+            entry.refresh(position, editable)
 
 
 class ProductionQueueEditor(ConfigEditor):
@@ -264,9 +313,8 @@ class ProductionQueueEditor(ConfigEditor):
         super().__init__(description, config, key)
         self.task = task
         self.plans_file = PRODUCTION_PLANS_FILE
-        self._entries = []
+        self._groups = []
         self._saved_rows = list(config.get(key) or [])
-        self._adding_row = False
         root = self._row_layout
         text = root.itemAt(0)
         assert text is not None
@@ -274,11 +322,18 @@ class ProductionQueueEditor(ConfigEditor):
         assert isinstance(column, QVBoxLayout)
         root.removeItem(self._control_box)
         self.title_label.setText(_tr("产品队列"))
+        column.setSpacing(7)
         self.rows = QVBoxLayout()
-        self.rows.setSpacing(6)
+        self.rows.setSpacing(14)
         actions = QHBoxLayout()
-        self.add_button = Button(_tr("新增"))
-        self.add_button.clicked.connect(self._append)
+        self.add_button = Button(_tr("新增建筑"), variant="tonal")
+        self.building_menu = QMenu(self.add_button)
+        for key_name, (name, _) in BUILDINGS.items():
+            self.building_menu.addAction(_tr(name)).setData(key_name)
+        self.building_menu.triggered.connect(lambda action: self._append_building(action.data()))
+        self.add_button.clicked.connect(
+            lambda: self.building_menu.popup(self.add_button.mapToGlobal(self.add_button.rect().bottomLeft()))
+        )
         actions.addWidget(self.add_button)
         self.save_button = Button(_tr("保存方案"))
         self.save_button.clicked.connect(lambda: self._choose_plan(saving=True))
@@ -339,8 +394,6 @@ class ProductionQueueEditor(ConfigEditor):
         try:
             rows = list(self._saved_rows)
             if saving:
-                if self._adding_row:
-                    rows.append(empty_production_row())
                 self.task.production_entries(rows)
             names = queue_plans.plan_names(self.plans_file)
             if not saving and not names:
@@ -393,80 +446,93 @@ class ProductionQueueEditor(ConfigEditor):
             self.message.hide()
             self._clear_progress()
 
-    def _append(self):
-        if not self._can_append():
-            return
-        self.message.hide()
-        self._adding_row = True
-        self._rebuild_rows()
-        self._entries[-1].product.setFocus()
-
-    def _can_edit(self, row):
-        return not self.task.enabled and row.index < len(self._entries) and self._entries[row.index] is row
-
-    def _edit(self, entry, **changes):
-        if not self._can_edit(entry):
-            return
-        rows = list(self._saved_rows)
-        index = entry.index
-        if index == len(rows):
-            rows.append(empty_production_row())
-            self._adding_row = False
-        row = rows[index] if isinstance(rows[index], dict) else {}
-        rows[index] = {**row, **changes}
-        self.update_config(rows)
-        self._sync_config()
-        self._refresh_controls()
-
-    def _move(self, entry, offset):
-        if not self._can_edit(entry):
-            return
-        rows = list(self._saved_rows)
-        index = entry.index
-        if index == len(rows):
-            if offset:
-                return
-            self._adding_row = False
-        elif not offset or 0 <= index + offset < len(rows):
-            row = rows.pop(index)
-            if offset:
-                rows.insert(index + offset, row)
+    def _commit(self):
+        # Only consecutive recipes share a header. Never sort by building, since
+        # the flat order is also the priority and part of the progress key.
+        rows = [entry.value for group in self._groups for entry in group.entries if entry.value is not None]
+        if rows != self._saved_rows:
             self.update_config(rows)
             self._sync_config()
-        self._rebuild_rows()
+        self._refresh_controls()
+
+    def _group_for_append(self, key):
+        if not self._groups or self._groups[-1].key != key:
+            group = _BuildingGroup(self, key)
+            self._groups.append(group)
+            self.rows.addWidget(group)
+        return self._groups[-1]
+
+    def _append_building(self, key):
+        if self._can_append():
+            self._append_recipe(self._group_for_append(key))
+
+    def _append_recipe(self, group):
+        if not group.can_edit() or not self._can_append():
+            return
+        self.message.hide()
+        group.toggle.setChecked(False)
+        entry = group.append(None)
+        self._refresh_controls()
+        entry.product.setFocus()
+
+    def _move_group(self, group, offset):
+        if not group.can_edit():
+            return
+        if not offset and sum(entry.value is not None for entry in group.entries) > 1:
+            dialog = Dialog(
+                self,
+                _tr("移除建筑"),
+                _tr("确认移除「{building}」下的所有配方？").format(building=group.name),
+                ok_text=_tr("移除"),
+                cancel_text=_tr("取消"),
+                danger=True,
+            )
+            try:
+                if not dialog.exec() or not group.can_edit():
+                    return
+            finally:
+                dialog.deleteLater()
+        _move_item(self._groups, self.rows, group, offset)
+        # Moving/removing a group can bring two sections of the same building together.
+        for index in range(len(self._groups) - 1, 0, -1):
+            left, right = self._groups[index - 1], self._groups[index]
+            if left.key == right.key:
+                for entry in right.entries:
+                    entry.group = left
+                    left.entries.append(entry)
+                    left.rows.addWidget(entry)
+                left.toggle.setChecked(False)
+                _move_item(self._groups, self.rows, right, 0)
+        self._commit()
 
     def _can_append(self):
-        return not self.task.enabled and all(entry.is_complete() for entry in self._entries)
+        return not self.task.enabled and all(entry.is_complete() for group in self._groups for entry in group.entries)
 
-    def _refresh_add_button(self):
-        self.add_button.setEnabled(self._can_append())
+    def _refresh_add_buttons(self):
+        ready = self._can_append()
+        self.add_button.setEnabled(ready)
+        self.save_button.setEnabled(ready and bool(self._saved_rows))
+        for group in self._groups:
+            group.add_button.setEnabled(ready)
 
     def _refresh_controls(self):
         editable = not self.task.enabled
-        self._refresh_add_button()
-        self.save_button.setEnabled(editable)
+        self._refresh_add_buttons()
         self.load_button.setEnabled(editable)
         self.reset_progress.setEnabled(editable and bool(self._saved_rows))
-        for entry in self._entries:
-            entry.refresh(editable)
+        for index, group in enumerate(self._groups):
+            group.refresh(index, editable)
 
     def update_value(self):
         self.message.hide()
-        self._adding_row = False
         self._sync_config()
-        self._rebuild_rows()
-
-    def _rebuild_rows(self):
-        self._entries.clear()
+        self._groups.clear()
         while (item := self.rows.takeAt(0)) is not None:
             if (widget := item.widget()) is not None:
                 widget.hide()
                 widget.deleteLater()
-        values = list(self._saved_rows)
-        if self._adding_row or not values:
-            values.append(empty_production_row())
-        for index, value in enumerate(values):
-            entry = _ProductionRow(self, index, value if isinstance(value, dict) else {}, len(values))
-            self._entries.append(entry)
-            self.rows.addWidget(entry)
+        for value in self._saved_rows:
+            row = value if isinstance(value, dict) else {}
+            key = row.get("building")
+            self._group_for_append(key if isinstance(key, str) else "").append(row)
         self._refresh_controls()

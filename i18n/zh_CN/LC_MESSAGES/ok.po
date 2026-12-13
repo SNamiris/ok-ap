@@ -2096,8 +2096,20 @@ msgstr "完成数"
 msgid "选择建筑"
 msgstr "选择建筑"
 
-msgid "选择产品"
-msgstr "选择产品"
+msgid "选择配方"
+msgstr "选择配方"
+
+msgid "新增建筑"
+msgstr "新增建筑"
+
+msgid "新增配方"
+msgstr "新增配方"
+
+msgid "移除建筑"
+msgstr "移除建筑"
+
+msgid "确认移除「{building}」下的所有配方？"
+msgstr "确认移除「{building}」下的所有配方？"
 
 msgid "不可用 · {product}"
 msgstr "不可用 · {product}"
@@ -2516,8 +2528,8 @@ msgstr "定量生产需要为每项填写件数，不能使用 MAX。"
 msgid "单轮只补空位。定量按件数续排。循环按间隔重复补产。"
 msgstr "单轮只补空位。定量按件数续排。循环按间隔重复补产。"
 
-msgid "按顺序选择建筑和产品。MAX 填满空位，定量生产请填写件数。"
-msgstr "按顺序选择建筑和产品。MAX 填满空位，定量生产请填写件数。"
+msgid "先选建筑，再按优先顺序添加配方。MAX 补满空位，定量生产请填写件数。"
+msgstr "先选建筑，再按优先顺序添加配方。MAX 补满空位，定量生产请填写件数。"
 
 msgid "重置定量进度"
 msgstr "重置定量进度"

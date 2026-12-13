@@ -2192,8 +2192,20 @@ msgstr "完成数"
 msgid "选择建筑"
 msgstr "施設を選択"
 
-msgid "选择产品"
-msgstr "製品を選択"
+msgid "选择配方"
+msgstr "レシピを選択"
+
+msgid "新增建筑"
+msgstr "施設を追加"
+
+msgid "新增配方"
+msgstr "レシピを追加"
+
+msgid "移除建筑"
+msgstr "施設を削除"
+
+msgid "确认移除「{building}」下的所有配方？"
+msgstr "「{building}」のレシピをすべて削除しますか？"
 
 msgid "不可用 · {product}"
 msgstr "利用不可 · {product}"
@@ -2565,82 +2577,82 @@ msgid "金麦奶早餐"
 msgstr "金麦とミルクの朝食"
 
 msgid "自动生产"
-msgstr "Producción automática"
+msgstr "自動生産"
 
 msgid "生产方案"
-msgstr "Plan de producción"
+msgstr "生産プラン"
 
 msgid "选择生产方案"
-msgstr "Seleccionar plan de producción"
+msgstr "生産プランを選択"
 
 msgid "请先在生产队列保存方案。"
-msgstr "Primero guarda un plan en la cola de producción."
+msgstr "先に生産キューでプランを保存してください。"
 
 msgid "请选择有效的生产方案。"
-msgstr "Selecciona un plan de producción válido."
+msgstr "有効な生産プランを選択してください。"
 
 msgid "执行模式"
-msgstr "Modo"
+msgstr "実行モード"
 
 msgid "请选择执行模式。"
-msgstr "Selecciona un modo."
+msgstr "実行モードを選択してください。"
 
 msgid "单轮补产"
-msgstr "Rellenar una vez"
+msgstr "空き枠を一度補充"
 
 msgid "定量生产"
-msgstr "Cantidad objetivo"
+msgstr "指定数量を生産"
 
 msgid "循环生产"
-msgstr "Producción continua"
+msgstr "繰り返し生産"
 
 msgid "补产间隔(分钟)"
-msgstr "Intervalo de reposición (min)"
+msgstr "補充間隔（分）"
 
 msgid "补产间隔应为 1 到 1440 分钟。"
-msgstr "El intervalo debe ser de 1 a 1440 minutos."
+msgstr "補充間隔は1～1440分で設定してください。"
 
 msgid "进度标识"
-msgstr "ID de progreso"
+msgstr "進捗ID"
 
 msgid "多账号手动切换时，为每个账号填写不同的标识以分开保存进度。"
-msgstr "Al cambiar de cuenta manualmente, usa un ID distinto para guardar cada progreso por separado."
+msgstr "手動でアカウントを切り替える場合は、進捗を個別に保存するために別のIDを指定してください。"
 
 msgid "定量生产需要为每项填写件数，不能使用 MAX。"
-msgstr "Introduce una cantidad para cada objetivo. Este modo no admite MAX."
+msgstr "指定数量モードでは各行に個数を入力してください。MAX は使用できません。"
 
 msgid "单轮只补空位。定量按件数续排。循环按间隔重复补产。"
-msgstr "Rellena una vez, reanuda una cantidad objetivo o repite a intervalos."
+msgstr "空き枠を一度補充するか、指定数量まで再開するか、定期的に補充します。"
 
-msgid "按顺序选择建筑和产品。MAX 填满空位，定量生产请填写件数。"
-msgstr "Elige edificios y productos por prioridad. Usa MAX para llenar huecos o fija una cantidad."
+msgid "先选建筑，再按优先顺序添加配方。MAX 补满空位，定量生产请填写件数。"
+msgstr "施設を選び、優先順にレシピを追加します。空き枠を埋める場合は MAX、数量指定の場合は個数を入力してください。"
 
 msgid "重置定量进度"
-msgstr "Restablecer progreso"
+msgstr "指定数量の進捗をリセット"
 
 msgid "确认已核对游戏内的批次？下次将从零排产。"
-msgstr "¿Has comprobado los lotes en el juego? La próxima vez se empezará desde cero."
+msgstr "ゲーム内の生産枠を確認しましたか？次回はゼロから開始します。"
 
 msgid "确认"
-msgstr "Confirmar"
+msgstr "確認"
 
 msgid "已重置当前队列的定量进度。"
-msgstr "Se ha restablecido el progreso de esta cola."
+msgstr "このキューの進捗をリセットしました。"
 
 msgid "上次开工结果待核对，请检查游戏后重置此队列进度。"
-msgstr "El último lote no se confirmó. Compruébalo en el juego antes de restablecer el progreso."
+msgstr "前回の生産結果が未確認です。ゲーム内で確認してから進捗をリセットしてください。"
 
 msgid "生产进度无效，请检查后重置。"
-msgstr "Progreso inválido. Comprueba la producción antes de reiniciarlo."
+msgstr "進捗が無効です。確認してからリセットしてください。"
 
 msgid "未找到生产队列任务。"
-msgstr "No se encontró la tarea de producción."
+msgstr "生産キューのタスクが見つかりません。"
 
 msgid "收菜后按所选方案补产一轮，工位满时继续日常。"
-msgstr "Tras cosechar, ejecuta el plan una vez. Continúa las tareas diarias si no hay huecos."
+msgstr "収穫後にプランを一度実行します。空き枠がない場合は次の日課に進みます。"
 
 msgid "每条路线结束后检查间隔，到时按所选方案补产一轮。单条调试不触发。"
-msgstr "Comprueba el intervalo tras cada ruta y rellena una vez cuando toque. No se aplica a pruebas del editor."
+msgstr "各ルート終了時に間隔を確認し、時間になれば一度補充します。単体テスト時は実行しません。"
 
 msgid "本次路线已暂停自动生产。{error}"
-msgstr "Producción automática pausada durante esta ejecución. {error}"
+msgstr "今回のルート実行中は自動生産を停止します。{error}"

@@ -256,40 +256,42 @@ class ProductionQueueTests(unittest.TestCase):
             self.addCleanup(detail.deleteLater)
             assert detail.form is not None
             editor = detail.form.config_widget_by_key[QUEUE_KEY]
-            self.assertEqual(editor._entries[0].quantity.value(), 0)
-            editor.add_button.click()
-            self.assertEqual(len(editor._entries), 2)
+            group = editor._groups[0]
+            self.assertEqual(group.entries[0].quantity.value(), 0)
+            group.add_button.click()
+            self.assertEqual(len(group.entries), 2)
             self.assertEqual(self.queue_config[QUEUE_KEY], [row])
             self.assertFalse(editor.add_button.isEnabled())
-            editor._entries[1].remove.click()
+            self.assertFalse(editor.save_button.isEnabled())
+            group.entries[1].controls.buttons[2].click()
             self.assertEqual(self.task.info["1. 灵角摆饰"], "1 / 1")
 
-            editor._entries[0].remove.click()
+            group.entries[0].controls.buttons[2].click()
             self.assertEqual(self.queue_config[QUEUE_KEY], [])
             self.assertFalse(self.task.info)
-            placeholder = editor._entries[0]
-            submenu = {action.text(): action.menu() for action in placeholder.product.menu.actions()}
-            workbench, workshop = submenu["工作台"], submenu["工作室"]
-            self.assertEqual([workbench.title(), workshop.title()], ["工作台", "工作室"])
-            self.assertEqual(len(submenu["磨坊"].actions()), 7)
-            self.assertIn(
-                (COOKING_POT, "golden_wheat_bread"), [action.data() for action in submenu["烹饪锅"].actions()]
-            )
-            self.assertIn((COOKING_SHOP, "rolled_omelette"), [action.data() for action in submenu["料理铺"].actions()])
-            self.assertEqual(
-                {action.data()[1] for action in submenu["熔炉"].actions()},
-                {"charcoal", "wind_copper_ingot", "bronze_ingot", "dust_stone_brick"},
-            )
-            self.assertNotIn((WORKBENCH, ORNAMENT), [action.data() for action in workbench.actions()])
-            ornament = next(action for action in workshop.actions() if action.data() == (WORKSHOP, ORNAMENT))
-            workshop.menuAction().hover()
-            self.assertEqual(self.queue_config[QUEUE_KEY], [])
+            self.assertFalse(editor._groups)
+            buildings = {action.data(): action for action in editor.building_menu.actions()}
+            self.assertEqual(list(buildings), list(BUILDINGS))
+            self.assertEqual([buildings[key].text() for key in (WORKBENCH, WORKSHOP)], ["工作台", "工作室"])
+            for key in (MILL, COOKING_POT, COOKING_SHOP, FURNACE, WORKBENCH):
+                buildings[key].trigger()
+                draft = editor._groups[0].entries[0]
+                choices = draft.product
+                self.assertEqual(
+                    {choices.itemData(i) for i in range(choices.count())},
+                    {product for product, recipe in HOME_PRODUCTS.items() if key in recipe.buildings},
+                )
+                draft.controls.buttons[2].click()
             changes = []
             editor.value_changed.connect(changes.append)
-            ornament.trigger()
+            buildings[WORKSHOP].trigger()
+            placeholder = editor._groups[0].entries[0]
+            self.assertEqual(placeholder.product.currentIndex(), -1)
+            self.assertEqual(self.queue_config[QUEUE_KEY], [])
+            placeholder.product.setCurrentIndex(placeholder.product.findData(ORNAMENT))
             self.assertEqual(changes, [[row]])
-            self.assertEqual(placeholder.product.currentText(), "工作室 / 灵角摆饰")
-            self.assertTrue(ornament.isChecked())
+            self.assertEqual(placeholder.product.currentText(), "灵角摆饰")
+            self.assertTrue(placeholder.quality.isHidden())
             self.assertEqual(placeholder.quantity.buttonSymbols(), QSpinBox.ButtonSymbols.NoButtons)
             placeholder.quantity_field.plus_button.click()
             self.assertIsNone(self.queue_config[QUEUE_KEY][0]["quantity"])
@@ -303,8 +305,101 @@ class ProductionQueueTests(unittest.TestCase):
             self.assertEqual(json.loads(path.read_text(encoding="utf-8"))[QUEUE_KEY], [])
             self.assertEqual(self.task.production_progress, ())
             self.assertFalse(self.task.info)
-            self.assertEqual(len(editor._entries), 1)
-            self.assertEqual(editor._entries[0].product.currentIndex(), -1)
+            self.assertFalse(editor._groups)
+            self.assertTrue(editor.add_button.isEnabled())
+
+    def test_grouped_recipe_editing_preserves_order_and_scopes_actions(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        flour = {"building": MILL, "product": "wheat_flour", "quantity": 4, "quality": "low"}
+        goods = {"building": WORKSHOP, "product": ORNAMENT, "quantity": 5}
+        mash = {"building": MILL, "product": "moon_potato_mash", "quantity": None}
+        self.queue_config[QUEUE_KEY] = [flour, goods, mash]
+        editor = production_queue_editor.ProductionQueueEditor(None, self.task.config, QUEUE_KEY, self.task)
+        self.addCleanup(app.processEvents)
+        self.addCleanup(editor.deleteLater)
+        first, second, last = editor._groups
+        self.assertEqual([g.key for g in editor._groups], [MILL, WORKSHOP, MILL])
+        self.assertEqual(first.entries[0].quality.currentData(), "low")
+        first.toggle.click()
+        self.assertTrue(first.contents.isHidden())
+        self.assertEqual(self.queue_config[QUEUE_KEY], [flour, goods, mash])
+        first.add_button.click()
+        self.assertFalse(first.contents.isHidden())
+        draft = first.entries[1]
+        self.assertFalse(draft.quantity_field.isEnabled())
+        self.assertFalse(editor.save_button.isEnabled())
+        self.assertEqual(self.queue_config[QUEUE_KEY], [flour, goods, mash])
+        draft.product.setCurrentIndex(draft.product.findData("corn_flour"))
+        draft.quantity.setValue(23)
+        draft.quality.setCurrentIndex(draft.quality.findData("low"))
+        corn = {"building": MILL, "product": "corn_flour", "quantity": 23, "quality": "low"}
+        self.assertEqual(self.queue_config[QUEUE_KEY], [flour, corn, goods, mash])
+        self.assertFalse(draft.controls.buttons[1].isEnabled())
+        draft.controls.buttons[0].click()
+        self.assertEqual(self.queue_config[QUEUE_KEY], [corn, flour, goods, mash])
+        last.controls.buttons[0].click()
+        self.assertEqual(editor._groups, [first, second])
+        self.assertEqual(len(first.entries), 3)
+        self.assertEqual(self.queue_config[QUEUE_KEY], [corn, flour, mash, goods])
+        first.entries[2].controls.buttons[0].click()
+        self.assertEqual(self.queue_config[QUEUE_KEY], [corn, mash, flour, goods])
+        first.controls.buttons[1].click()
+        self.assertEqual(self.queue_config[QUEUE_KEY], [goods, corn, mash, flour])
+        with patch.object(production_queue_editor, "Dialog") as dialog:
+            dialog.return_value.exec.return_value = False
+            first.controls.buttons[2].click()
+            self.assertEqual(self.queue_config[QUEUE_KEY], [goods, corn, mash, flour])
+            dialog.return_value.exec.return_value = True
+            first.controls.buttons[2].click()
+            self.assertEqual(self.queue_config[QUEUE_KEY], [goods])
+            self.assertEqual(editor._groups, [second])
+
+    def test_swapping_middle_buildings_merges_both_pairs_and_keeps_recipes_editable(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        rows = [
+            {"building": MILL, "product": "wheat_flour", "quantity": 4},
+            {"building": WORKSHOP, "product": ORNAMENT, "quantity": 5},
+            {"building": MILL, "product": "moon_potato_mash", "quantity": None},
+            {"building": WORKSHOP, "product": "softwood_board", "quantity": 7},
+        ]
+        self.queue_config[QUEUE_KEY] = rows
+        editor = production_queue_editor.ProductionQueueEditor(None, self.task.config, QUEUE_KEY, self.task)
+        self.addCleanup(app.processEvents)
+        self.addCleanup(editor.deleteLater)
+        editor._groups[1].controls.buttons[1].click()
+        mill, workshop = editor._groups
+        self.assertEqual([len(mill.entries), len(workshop.entries)], [2, 2])
+        self.assertEqual(self.queue_config[QUEUE_KEY], [rows[0], rows[2], rows[1], rows[3]])
+        workshop.entries[1].quantity.setValue(12)
+        self.assertEqual(self.queue_config[QUEUE_KEY][-1], {**rows[3], "quantity": 12})
+        editor.update_value()
+        self.assertEqual([len(group.entries) for group in editor._groups], [2, 2])
+
+    def test_grouped_recipes_fit_after_narrow_and_wide_resizes(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        self.queue_config[QUEUE_KEY] = [
+            {"building": MILL, "product": product, "quantity": 10}
+            for product in ("wheat_flour", "corn_flour", "moon_potato_mash")
+        ]
+        editor = production_queue_editor.ProductionQueueEditor(None, self.task.config, QUEUE_KEY, self.task)
+        self.addCleanup(app.processEvents)
+        self.addCleanup(editor.deleteLater)
+        self.addCleanup(editor.hide)
+        editor.show()
+        group = editor._groups[0]
+        for width, compact in ((720, False), (390, True), (720, False)):
+            editor.resize(width, 520)
+            for _ in range(10):
+                app.processEvents()
+            for entry in group.entries:
+                self.assertTrue(group.contents.rect().contains(entry.geometry()))
+                self.assertEqual(entry.controls.more.isVisible(), compact)
+                self.assertTrue(entry.quality.isVisible())
+                self.assertEqual(entry.quality.y() > entry.product.y(), compact)
+        group.toggle.click()
+        self.assertFalse(group.contents.isVisible())
+        group.toggle.click()
+        self.assertTrue(group.contents.isVisible())
 
     def test_named_plan_restores_priority_and_quantity_after_reset(self):
         app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
@@ -324,13 +419,13 @@ class ProductionQueueTests(unittest.TestCase):
             self.addCleanup(editor.deleteLater)
             editor.load_button.click()
             self.assertEqual(editor.message.text(), "尚未保存生产方案。")
-            editor._entries[1].more_menu.actions()[0].trigger()
+            editor._groups[1].controls.menu.actions()[0].trigger()
             saved = list(self.queue_config[QUEUE_KEY])
             self.assertEqual(saved[0]["product"], "softwood_board")
             editor.save_button.click()
             self.assertEqual(json.loads(editor.plans_file.read_text(encoding="utf-8")), {"常用": {"queue": saved}})
 
-            editor._entries[0].quantity.setValue(10)
+            editor._groups[0].entries[0].quantity.setValue(10)
             with patch.object(production_queue_editor, "confirm_overwrite", return_value=False) as confirm:
                 editor.save_button.click()
                 confirm.assert_called_once_with(editor, "常用")
@@ -340,12 +435,12 @@ class ProductionQueueTests(unittest.TestCase):
             self.assertEqual(self.queue_config[QUEUE_KEY], [])
             editor.load_button.click()
             self.assertEqual(self.queue_config[QUEUE_KEY], saved)
-            self.assertEqual(editor._entries[0].quantity.value(), 5)
-            self.assertEqual(editor._entries[1].quantity.value(), 2)
+            self.assertEqual(editor._groups[0].entries[0].quantity.value(), 5)
+            self.assertEqual(editor._groups[1].entries[0].quantity.value(), 2)
             self.task._publish_progress([ProductionEntry(WORKBENCH, "softwood_board", 5, scheduled=5)])
             editor.load_button.click()
             self.assertEqual(self.task.production_progress, ())
-            self.assertEqual(editor._entries[0].quantity.value(), 5)
+            self.assertEqual(editor._groups[0].entries[0].quantity.value(), 5)
 
             editor.plans_file.write_text('{"常用":{"queue":[]}}', encoding="utf-8")
             editor.load_button.click()

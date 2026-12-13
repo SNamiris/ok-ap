@@ -62,7 +62,7 @@ class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
         }
         self.config_description = {
             MODE_KEY: "单轮只补空位。定量按件数续排。循环按间隔重复补产。",
-            QUEUE_KEY: "按顺序选择建筑和产品。MAX 填满空位，定量生产请填写件数。",
+            QUEUE_KEY: "先选建筑，再按优先顺序添加配方。MAX 补满空位，定量生产请填写件数。",
             "进度标识": "多账号手动切换时，为每个账号填写不同的标识以分开保存进度。",
         }
         self.production_progress = ()

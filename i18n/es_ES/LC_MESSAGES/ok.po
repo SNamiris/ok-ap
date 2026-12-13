@@ -2098,8 +2098,20 @@ msgstr "Completados"
 msgid "选择建筑"
 msgstr "Seleccionar edificio"
 
-msgid "选择产品"
-msgstr "Seleccionar producto"
+msgid "选择配方"
+msgstr "Elegir receta"
+
+msgid "新增建筑"
+msgstr "Añadir edificio"
+
+msgid "新增配方"
+msgstr "Añadir receta"
+
+msgid "移除建筑"
+msgstr "Quitar edificio"
+
+msgid "确认移除「{building}」下的所有配方？"
+msgstr "¿Quitar todas las recetas de «{building}»?"
 
 msgid "不可用 · {product}"
 msgstr "No disponible · {product}"
@@ -2471,82 +2483,82 @@ msgid "金麦奶早餐"
 msgstr "Desayuno de trigo dorado y leche"
 
 msgid "自动生产"
-msgstr "Automatic production"
+msgstr "Producción automática"
 
 msgid "生产方案"
-msgstr "Production plan"
+msgstr "Plan de producción"
 
 msgid "选择生产方案"
-msgstr "Select a production plan"
+msgstr "Seleccionar plan de producción"
 
 msgid "请先在生产队列保存方案。"
-msgstr "Save a plan in Production Queue first."
+msgstr "Primero guarda un plan en la cola de producción."
 
 msgid "请选择有效的生产方案。"
-msgstr "Select a valid production plan."
+msgstr "Selecciona un plan de producción válido."
 
 msgid "执行模式"
-msgstr "Mode"
+msgstr "Modo"
 
 msgid "请选择执行模式。"
-msgstr "Select a mode."
+msgstr "Selecciona un modo."
 
 msgid "单轮补产"
-msgstr "Fill slots once"
+msgstr "Rellenar una vez"
 
 msgid "定量生产"
-msgstr "Target quantity"
+msgstr "Cantidad objetivo"
 
 msgid "循环生产"
-msgstr "Repeat production"
+msgstr "Producción continua"
 
 msgid "补产间隔(分钟)"
-msgstr "Refill interval (minutes)"
+msgstr "Intervalo de reposición (min)"
 
 msgid "补产间隔应为 1 到 1440 分钟。"
-msgstr "The interval must be 1–1440 minutes."
+msgstr "El intervalo debe ser de 1 a 1440 minutos."
 
 msgid "进度标识"
-msgstr "Progress ID"
+msgstr "ID de progreso"
 
 msgid "多账号手动切换时，为每个账号填写不同的标识以分开保存进度。"
-msgstr "When switching accounts manually, use a different ID for each account to keep progress separate."
+msgstr "Al cambiar de cuenta manualmente, usa un ID distinto para guardar cada progreso por separado."
 
 msgid "定量生产需要为每项填写件数，不能使用 MAX。"
-msgstr "Enter a number for each target. MAX is unavailable in this mode."
+msgstr "Introduce una cantidad para cada objetivo. Este modo no admite MAX."
 
 msgid "单轮只补空位。定量按件数续排。循环按间隔重复补产。"
-msgstr "Fill open slots once, resume a quantity target, or refill periodically."
+msgstr "Rellena una vez, reanuda una cantidad objetivo o repite a intervalos."
 
-msgid "按顺序选择建筑和产品。MAX 填满空位，定量生产请填写件数。"
-msgstr "Select buildings and products in priority order. Use MAX to fill slots or enter a fixed quantity."
+msgid "先选建筑，再按优先顺序添加配方。MAX 补满空位，定量生产请填写件数。"
+msgstr "Elige un edificio y añade recetas por orden de prioridad. Usa MAX para llenar los huecos o indica una cantidad fija."
 
 msgid "重置定量进度"
-msgstr "Reset target progress"
+msgstr "Restablecer progreso"
 
 msgid "确认已核对游戏内的批次？下次将从零排产。"
-msgstr "Have you checked the in-game batches? Next time scheduling will start from zero."
+msgstr "¿Has comprobado los lotes en el juego? La próxima vez se empezará desde cero."
 
 msgid "确认"
-msgstr "Confirm"
+msgstr "Confirmar"
 
 msgid "已重置当前队列的定量进度。"
-msgstr "Target progress reset for this queue."
+msgstr "Se ha restablecido el progreso de esta cola."
 
 msgid "上次开工结果待核对，请检查游戏后重置此队列进度。"
-msgstr "The previous batch is unconfirmed. Check it in game before resetting progress."
+msgstr "El último lote no se confirmó. Compruébalo en el juego antes de restablecer el progreso."
 
 msgid "生产进度无效，请检查后重置。"
-msgstr "Invalid progress. Check production before resetting."
+msgstr "Progreso inválido. Comprueba la producción antes de reiniciarlo."
 
 msgid "未找到生产队列任务。"
-msgstr "Production Queue task not found."
+msgstr "No se encontró la tarea de producción."
 
 msgid "收菜后按所选方案补产一轮，工位满时继续日常。"
-msgstr "After harvesting, run the plan once. Continue daily tasks when slots are full."
+msgstr "Tras cosechar, ejecuta el plan una vez. Continúa las tareas diarias si no hay huecos."
 
 msgid "每条路线结束后检查间隔，到时按所选方案补产一轮。单条调试不触发。"
-msgstr "Check after each route and refill once when due. Editor test runs are excluded."
+msgstr "Comprueba el intervalo tras cada ruta y rellena una vez cuando toque. No se aplica a pruebas del editor."
 
 msgid "本次路线已暂停自动生产。{error}"
-msgstr "Automatic production paused for this route run. {error}"
+msgstr "Producción automática pausada durante esta ejecución. {error}"
