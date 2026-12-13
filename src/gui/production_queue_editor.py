@@ -142,7 +142,6 @@ class ProductionModeEditor(QueueOptionEditor):
     def __init__(self, description, options, config, key, task):
         super().__init__(description, config, key, options)
         self.task = task
-        self.timer = QTimer(self, interval=350)
         self.reset_progress = Button(_tr("重置定量进度"), size="small")
         self.column.addWidget(self.reset_progress, 0, Qt.AlignmentFlag.AlignRight)
         self.message = Label("", "secondary", word_wrap=True)
@@ -150,7 +149,6 @@ class ProductionModeEditor(QueueOptionEditor):
         self.column.addWidget(self.message)
         self.reset_progress.clicked.connect(self._reset_target)
         self.value_changed.connect(self._mode_changed)
-        self.timer.timeout.connect(self._refresh_reset)
         self._mode_changed()
 
     def update_value(self):
@@ -161,24 +159,21 @@ class ProductionModeEditor(QueueOptionEditor):
         self.message.hide()
         target = self.config.get(self.key) == TARGET
         self.reset_progress.setVisible(target)
-        if target and self.isVisible():
-            self.timer.start()
-        else:
-            self.timer.stop()
         self._refresh_reset()
 
     def _can_reset(self):
         return self.config.get(self.key) == TARGET and not self.task.enabled and bool(self.config.get(QUEUE_KEY))
 
-    def _refresh_reset(self):
+    def _refresh_reset(self, *_):
         self.reset_progress.setEnabled(self._can_reset())
 
     def showEvent(self, event):
         super().showEvent(event)
+        communicate.task.connect(self._refresh_reset)  # ty: ignore[missing-attribute]
         self._mode_changed()
 
     def hideEvent(self, event):
-        self.timer.stop()
+        communicate.task.disconnect(self._refresh_reset)  # ty: ignore[missing-attribute]
         super().hideEvent(event)
 
     def _show_message(self, text):
@@ -445,8 +440,6 @@ class ProductionQueueEditor(QueueEditor):
         self.add_button.clicked.connect(
             lambda: self.building_menu.popup(self.add_button.mapToGlobal(self.add_button.rect().bottomLeft()))
         )
-        self.timer = QTimer(self, interval=350)
-        self.timer.timeout.connect(self._check_running)
 
     def _apply_theme(self):
         colors = theme.tokens()
@@ -462,21 +455,23 @@ class ProductionQueueEditor(QueueEditor):
             """
         )
 
-    def _check_running(self):
+    def _check_running(self, task=None):
+        if task is not None and task is not self.task:
+            return
         if self._running != self.task.enabled:
             self._refresh_controls()
 
     def showEvent(self, event):
         super().showEvent(event)
+        communicate.task.connect(self._check_running)  # ty: ignore[missing-attribute]
         # The framework builds forms even when the running task opens on the info tab.
         if self._running is None:
             self.update_value()
         else:
             self._check_running()
-        self.timer.start()
 
     def hideEvent(self, event):
-        self.timer.stop()
+        communicate.task.disconnect(self._check_running)  # ty: ignore[missing-attribute]
         super().hideEvent(event)
 
     def _choose_plan(self, *, saving):
@@ -539,8 +534,7 @@ class ProductionQueueEditor(QueueEditor):
             self._clear_progress()
 
     def _commit(self, *, structural=True):
-        # Only consecutive recipes share a header. Never sort by building, since
-        # the flat order is also the priority and part of the progress key.
+        # Keep the saved row order for progress keys. The scheduler groups visits at runtime.
         rows = [entry.value for group in self._groups for entry in group.entries if entry.value is not None]
         if rows != self._saved_rows:
             self.update_config(rows)

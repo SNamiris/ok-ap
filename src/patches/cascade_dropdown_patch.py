@@ -91,7 +91,11 @@ def install_cascade_dropdown_patch():
 
     @wraps(original_init)
     def init_content(self, task, config, default_config, config_description, config_type):
-        return original_init(self, task, config, default_config, config_description, _daily_form_types(config_type))
+        original_init(self, task, config, default_config, config_description, _daily_form_types(config_type))
+        mode = self.config_widget_by_key.get(MODE_KEY)
+        queue = self.config_widget_by_key.get(QUEUE_KEY)
+        if isinstance(mode, ProductionModeEditor) and isinstance(queue, ProductionQueueEditor):
+            queue.value_changed.connect(mode._refresh_reset)
 
     @wraps(original)
     def config_editor(config_type, config_desc, config, key, value, task):

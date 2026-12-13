@@ -361,10 +361,8 @@ class ProductionQueueTests(unittest.TestCase):
             button = mode.reset_progress
             self.assertTrue(mode.isAncestorOf(button))
             self.assertTrue(button.isHidden())
-            self.assertFalse(mode.timer.isActive())
             self._pick(mode.choice, TARGET)
             self.assertFalse(button.isHidden())
-            self.assertTrue(mode.timer.isActive())
             self.assertFalse(button.isEnabled())
             self.assertFalse(form.config_widget_by_key["进度标识"].isHidden())
             queue._append_building(MILL)
@@ -372,8 +370,15 @@ class ProductionQueueTests(unittest.TestCase):
             self._pick(draft.product, "wheat_flour")
             self.assertFalse(draft.max_button.isChecked())
             self.assertEqual(self.queue_config[QUEUE_KEY][0]["quantity"], 1)
-            mode._refresh_reset()
             self.assertTrue(button.isEnabled())
+            notify = production_queue_editor.communicate.task.emit  # ty: ignore[missing-attribute]
+            with patch.object(HomeProductionQueueTask, "enabled", True):
+                notify(self.task)
+                self.assertFalse(button.isEnabled())
+                self.assertFalse(queue.add_button.isEnabled())
+            notify(self.task)
+            self.assertTrue(button.isEnabled())
+            self.assertTrue(queue.add_button.isEnabled())
             dialog.return_value.exec.return_value = False
             button.click()
             clear.assert_not_called()
@@ -384,7 +389,6 @@ class ProductionQueueTests(unittest.TestCase):
             for selected in (CONTINUOUS, ONCE):
                 self._pick(mode.choice, selected)
                 self.assertTrue(button.isHidden())
-                self.assertFalse(mode.timer.isActive())
                 self.assertTrue(mode.message.isHidden())
                 self.assertEqual(self.queue_config[QUEUE_KEY][0]["quantity"], 1)
                 mode._reset_target()
