@@ -1,5 +1,7 @@
 """One queue for manual, daily and between-route production."""
 
+from ok import WaitFailedException
+
 from src.core import queue_plans
 from src.core.base_game_task import BaseGameTask
 from src.core.user_data import PRODUCTION_PLANS_FILE
@@ -121,7 +123,10 @@ class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
             entries = self.production_entries(plan.get("queue"))
         except (OSError, ValueError, OrderReadError) as exc:
             raise ProductionUnavailable(str(exc)) from exc
-        self._execute(entries, ONCE, shared_visit=shared_visit)
+        try:
+            self._execute(entries, ONCE, shared_visit=shared_visit)
+        except (OrderReadError, WaitFailedException, TimeoutError) as exc:
+            raise ProductionUnavailable(str(exc)) from exc
 
     def run(self):
         mode = self.config.get(MODE_KEY, ONCE)

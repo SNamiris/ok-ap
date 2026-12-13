@@ -17,7 +17,11 @@ from src.tasks.home_production.scheduler import ProductionScheduler
 from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
-from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask, ProductionUnavailable
+from src.tasks.onetime.home_production_queue_task import (
+    HomeProductionQueueTask,
+    ProductionUnavailable,
+    ProductionUnconfirmed,
+)
 from src.tasks.onetime.run_route_task import RunRouteTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
 
@@ -192,13 +196,34 @@ class DailyProductionTests(unittest.TestCase):
         task.run()
         self.assertEqual(self.queue._discover_stations.call_count, 2)
 
+    def test_production_navigation_failure_does_not_stop_daily_tasks(self):
+        self.queue._discover_stations.side_effect = OrderReadError("unreadable building list")
+        status = self.run_daily(AUTO_KEY, "自动买种子")
+        self.assertEqual(status["failed"], [AUTO_KEY])
+        self.assertEqual(status["success"], ["自动买种子"])
+        self.assertEqual(self.events[-1], "shop")
+
+    def test_route_defers_ordinary_failure_until_next_production_interval(self):
+        task = self.task(RunRouteTask)
+        task.config.update({AUTO_KEY: True, PLAN_KEY: "mill", INTERVAL_KEY: 2})
+        task.get_task_by_class = Mock(return_value=self.queue)
+        self.queue.run_plan = Mock(side_effect=[ProductionUnavailable("recipe not visible"), None])
+        with patch("src.tasks.onetime.run_route_task.monotonic", return_value=100) as clock:
+            self.assertTrue(task._produce_if_due())
+            clock.return_value = 219
+            self.assertFalse(task._produce_if_due())
+            clock.return_value = 220
+            self.assertTrue(task._produce_if_due())
+        self.assertEqual(self.queue.run_plan.call_count, 2)
+
     def test_route_does_not_retry_production_after_uncertain_batch(self):
         task = self.task(RunRouteTask)
         task.config.update({AUTO_KEY: True, PLAN_KEY: "mill"})
         task.get_task_by_class = Mock(return_value=self.queue)
-        self.queue.run_plan = Mock(side_effect=ProductionUnavailable("check"))
+        self.queue.run_plan = Mock(side_effect=ProductionUnconfirmed("check"))
         self.assertTrue(task._produce_if_due())
-        self.assertFalse(task._produce_if_due())
+        with patch("src.tasks.onetime.run_route_task.monotonic", return_value=10**12):
+            self.assertFalse(task._produce_if_due())
         self.queue.run_plan.assert_called_once()
         task._next_production = 0
         self.queue.run_plan.side_effect = TaskDisabledException()

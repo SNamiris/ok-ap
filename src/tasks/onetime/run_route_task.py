@@ -4,7 +4,7 @@ import math
 from functools import partial
 from time import monotonic
 
-from ok import TaskDisabledException
+from ok import TaskDisabledException, WaitFailedException
 from ok.task.exceptions import FinishedException
 
 from src.combat import CombatTeamError
@@ -28,10 +28,10 @@ from src.route.store import (
     route_store,
 )
 from src.route.task import BaseRouteTask
-from src.tasks.home_orders.interface import OrderReadError
 from src.tasks.onetime.home_production_queue_task import (
     HomeProductionQueueTask,
     ProductionUnavailable,
+    ProductionUnconfirmed,
     production_options,
 )
 
@@ -289,7 +289,6 @@ class RunRouteTask(RouteRecoveryMixin, BaseRouteTask):
         interval = self.config.get(INTERVAL_KEY, 15)
         if type(interval) is not int or not 1 <= interval <= 1440:
             raise ValueError(self.tr("补产间隔应为 1 到 1440 分钟。"))
-        self._next_production = math.inf
         try:
             task = self.get_task_by_class(HomeProductionQueueTask)
             if task is None:
@@ -298,11 +297,18 @@ class RunRouteTask(RouteRecoveryMixin, BaseRouteTask):
             task.run_plan(name=self.config.get(PLAN_KEY, ""))
         except (TaskDisabledException, FinishedException):
             raise
-        except (ProductionUnavailable, OrderReadError, TimeoutError, RuntimeError) as exc:
+        except ProductionUnconfirmed as exc:
+            self._next_production = math.inf
             self.log_warning(self.tr("本次路线已暂停自动生产。{error}").format(error=exc))
             self.ensure_main(time_out=30)
-        else:
+            return True
+        except (TimeoutError, RuntimeError, WaitFailedException) as exc:
+            # Arm the next interval before recovery so it cannot replay this visit.
             self._next_production = monotonic() + interval * 60
+            self.log_warning(self.tr("本轮自动生产已跳过，下个补产间隔重试。{error}").format(error=exc))
+            self.ensure_main(time_out=30)
+            return True
+        self._next_production = monotonic() + interval * 60
         return True
 
     def _run_entry(self, key, position, total, cycle):

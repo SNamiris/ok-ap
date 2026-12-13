@@ -2564,5 +2564,8 @@ msgstr "After harvesting, run the plan once. Continue daily tasks when slots are
 msgid "每条路线结束后检查间隔，到时按所选方案补产一轮。单条调试不触发。"
 msgstr "Check after each route and refill once when due. Editor test runs are excluded."
 
+msgid "本轮自动生产已跳过，下个补产间隔重试。{error}"
+msgstr "Automatic production was skipped this round. It will retry at the next scheduled interval. {error}"
+
 msgid "本次路线已暂停自动生产。{error}"
 msgstr "Automatic production paused for this route run. {error}"

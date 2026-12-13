@@ -2566,5 +2566,8 @@ msgstr "Tras cosechar, ejecuta el plan una vez. Continúa las tareas diarias si 
 msgid "每条路线结束后检查间隔，到时按所选方案补产一轮。单条调试不触发。"
 msgstr "Comprueba el intervalo tras cada ruta y rellena una vez cuando toque. No se aplica a pruebas del editor."
 
+msgid "本轮自动生产已跳过，下个补产间隔重试。{error}"
+msgstr "Se omitió la producción automática de esta ronda. Se volverá a intentar en el próximo intervalo. {error}"
+
 msgid "本次路线已暂停自动生产。{error}"
 msgstr "Producción automática pausada durante esta ejecución. {error}"
