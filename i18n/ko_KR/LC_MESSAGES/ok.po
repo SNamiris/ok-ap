@@ -1975,3 +1975,576 @@ msgstr "노란 섬광 공격 신호가 감지되면 자동으로 패리 키를 �
 #: cloud/launcher.py
 msgid "官方云游戏"
 msgstr "공식 클라우드 게임"
+
+msgid "生产队列"
+msgstr "생산 대기열"
+
+msgid "家园生产队列"
+msgstr "홈 생산 대기열"
+
+msgid "在家园建筑中为指定产品安排生产。"
+msgstr "홈 시설에서 선택한 제품의 생산을 예약합니다."
+
+msgid "生产数量"
+msgstr "생산 수량"
+
+msgid "灵角摆饰"
+msgstr "영혼뿔 장식"
+
+msgid "请先添加家园产品和数量。"
+msgstr "홈 생산품과 수량을 먼저 추가하세요."
+
+msgid "生产队列含有无效的产品或数量。"
+msgstr "생산 대기열에 잘못된 제품 또는 수량이 있습니다."
+
+msgid "建筑忙碌"
+msgstr "시설 사용 중"
+
+msgid "批次待核对"
+msgstr "생산분 확인 필요"
+
+msgid "原材料不足以再制作 1 件"
+msgstr "한 개 더 제작할 재료가 부족합니다"
+
+msgid "软木板"
+msgstr "연목 판자"
+
+msgid "苗鸡木雕"
+msgstr "묘닭 목조각"
+
+msgid "迷你狼神石俑"
+msgstr "작은 늑대신 석상"
+
+msgid "皮制加多利摆件"
+msgstr "가죽 카도리 장식"
+
+msgid "森镜木鼓"
+msgstr "숲거울 나무 북"
+
+msgid "浮音风铃"
+msgstr "떠도는 소리 풍경"
+
+msgid "雕花首饰盒"
+msgstr "꽃무늬 보석함"
+
+msgid "轻羽冠"
+msgstr "가벼운 깃털 주석관"
+
+msgid "密文环饰"
+msgstr "암호 고리 장식"
+
+msgid "凝质晶球"
+msgstr "응축 수정구"
+
+msgid "软绒围巾"
+msgstr "부드러운 양털 목도리"
+
+msgid "斑斓羽冠"
+msgstr "화려한 깃털 왕관"
+
+msgid "硬木板"
+msgstr "경목 판자"
+
+msgid "旋转小马音乐盒"
+msgstr "회전목마 오르골"
+
+msgid "拼色皮革风景画"
+msgstr "조각 가죽 풍경화"
+
+msgid "铁艺花园雕塑"
+msgstr "은제 정원 조각상"
+
+msgid "古力炉"
+msgstr "굴리 화로"
+
+msgid "公正之仪摆件"
+msgstr "정의의 의식 장식"
+
+msgid "木关节岩蹄玩具"
+msgstr "관절 달린 나무 바위발굽 장난감"
+
+msgid "彩窗装饰"
+msgstr "색유리 창 장식"
+
+msgid "凝辉吊坠"
+msgstr "응축된 빛 펜던트"
+
+msgid "新芽塔香"
+msgstr "새싹 원뿔 향"
+
+msgid "锋喙契印"
+msgstr "날카로운 부리 인장"
+
+msgid "工作台"
+msgstr "작업대"
+
+msgid "工作室"
+msgstr "작업실"
+
+msgid "建筑"
+msgstr "건물"
+
+msgid "产品"
+msgstr "제품"
+
+msgid "数量"
+msgstr "수량"
+
+msgid "完成数"
+msgstr "완료 수량"
+
+msgid "选择建筑"
+msgstr "건물 선택"
+
+msgid "选择产品"
+msgstr "제품 선택"
+
+msgid "不可用 · {product}"
+msgstr "사용 불가 · {product}"
+
+msgid "待生产"
+msgstr "제작 대기"
+
+msgid "制作中"
+msgstr "제작 중"
+
+msgid "请为队列第 {number} 项选择建筑。"
+msgstr "대기열 {number}번째 항목의 건물을 선택하세요."
+
+msgid "请为队列第 {number} 项选择产品。"
+msgstr "대기열 {number}번째 항목의 제품을 선택하세요."
+
+msgid "未找到建筑"
+msgstr "건물을 찾을 수 없음"
+
+msgid "无法读取建筑队列"
+msgstr "건물 대기열을 읽을 수 없음"
+
+msgid "未找到产品"
+msgstr "제품을 찾을 수 없음"
+
+msgid "无法核对制作数量"
+msgstr "제작 수량을 확인할 수 없음"
+
+msgid "顺序"
+msgstr "우선순위"
+
+msgid "产品队列"
+msgstr "제품 대기열"
+
+msgid "读取后将替换当前生产队列。"
+msgstr "불러오면 현재 제작 대기열을 바꿉니다."
+
+msgid "尚未保存生产方案。"
+msgstr "저장된 제작 계획이 없습니다."
+
+msgid "生产方案格式有误，请检查 {path}。"
+msgstr "제작 계획의 형식이 올바르지 않습니다. {path}을(를) 확인하세요."
+
+msgid "无法访问生产方案。{error}"
+msgstr "제작 계획에 접근할 수 없습니다. {error}"
+
+msgid "熔炉"
+msgstr "용광로"
+
+msgid "熔炼铺"
+msgstr "제련소"
+
+msgid "制革台"
+msgstr "무두질 작업대"
+
+msgid "制革铺"
+msgstr "가죽 공방"
+
+msgid "纺车"
+msgstr "물레"
+
+msgid "纺织铺"
+msgstr "방직 공방"
+
+msgid "元素石炉"
+msgstr "원소 가마"
+
+msgid "炼金台"
+msgstr "연금술 작업대"
+
+msgid "共鸣石台"
+msgstr "공명의 석대"
+
+msgid "寻识图腾（大）"
+msgstr "탐지 토템(대)"
+
+msgid "寻识图腾（小）"
+msgstr "탐지 토템(소)"
+
+msgid "感应行灯（大）"
+msgstr "감응 등불(대)"
+
+msgid "感应行灯（小）"
+msgstr "감응 등불(소)"
+
+msgid "恩赞星律罗盘"
+msgstr "은찬 별율 나침반"
+
+msgid "丰壤星律罗盘"
+msgstr "풍양 별율 나침반"
+
+msgid "夏露露村祭祀武器"
+msgstr "샤루루 마을 제례 무기"
+
+msgid "夏露露村仪式篝火"
+msgstr "샤루루 마을 의식 모닥불"
+
+msgid "世界树圣楔"
+msgstr "세계수 성스러운 쐐기"
+
+msgid "木炭"
+msgstr "숯"
+
+msgid "风铜锭"
+msgstr "풍동 주괴"
+
+msgid "青铜锭"
+msgstr "청동 주괴"
+
+msgid "尘石砖"
+msgstr "먼지돌 벽돌"
+
+msgid "镜铁锭"
+msgstr "경철 주괴"
+
+msgid "空铁锭"
+msgstr "공철 주괴"
+
+msgid "坚岩砖"
+msgstr "단단한 바위 벽돌"
+
+msgid "粗糙皮革"
+msgstr "거친 가죽"
+
+msgid "精鞣皮革"
+msgstr "정제 가죽"
+
+msgid "月麻布"
+msgstr "달삼 베"
+
+msgid "云棉布"
+msgstr "구름솜 천"
+
+msgid "硬木"
+msgstr "단단한 목재"
+
+msgid "闪锡矿"
+msgstr "섬석 광석"
+
+msgid "镜铁矿"
+msgstr "경철 광석"
+
+msgid "空铁矿"
+msgstr "공철 광석"
+
+msgid "细碎的星结之辉"
+msgstr "잘게 부서진 별인연의 빛"
+
+msgid "坚岩"
+msgstr "단단한 바위"
+
+msgid "完整的兽皮"
+msgstr "온전한 짐승 가죽"
+
+msgid "祖灵水滴"
+msgstr "선조령 물방울"
+
+msgid "祖灵之雨"
+msgstr "선조령의 비"
+
+msgid "珍贵的星结卡"
+msgstr "귀중한 별인연 카드"
+
+msgid "出众的星结卡"
+msgstr "뛰어난 별인연 카드"
+
+msgid "闪耀的星结卡"
+msgstr "빛나는 별인연 카드"
+
+msgid "卓然的星结卡"
+msgstr "탁월한 별인연 카드"
+
+msgid "鎏光的星结卡"
+msgstr "금빛 별인연 카드"
+
+msgid "无瑕的星结卡"
+msgstr "흠 없는 별인연 카드"
+
+msgid "未开封的平凡记忆"
+msgstr "미개봉 평범한 기억"
+
+msgid "未开封的特别记忆"
+msgstr "미개봉 특별한 기억"
+
+msgid "未开封的珍贵记忆"
+msgstr "미개봉 귀중한 기억"
+
+msgid "磨坊"
+msgstr "제분소"
+
+msgid "烹饪锅"
+msgstr "요리 냄비"
+
+msgid "料理铺"
+msgstr "요리 공방"
+
+msgid "盐"
+msgstr "소금"
+
+msgid "金麦面粉"
+msgstr "금밀가루"
+
+msgid "新月薯泥"
+msgstr "초승달감자 퓌레"
+
+msgid "狼椒粉"
+msgstr "늑대고추 가루"
+
+msgid "红茄酱"
+msgstr "토마토 소스"
+
+msgid "玉米粉"
+msgstr "옥수수 가루"
+
+msgid "派派粉"
+msgstr "파이 가루"
+
+msgid "金麦面包"
+msgstr "황금밀 빵"
+
+msgid "玉米煎饼"
+msgstr "옥수수 팬케이크"
+
+msgid "惊奇爆谷"
+msgstr "깜짝 팝콘"
+
+msgid "禽肉卷饼"
+msgstr "가금류 고기 랩"
+
+msgid "大块头炭烤肉"
+msgstr "커다란 숯불구이"
+
+msgid "卷卷蛋饼"
+msgstr "돌돌 달걀말이"
+
+msgid "奶香薯泥"
+msgstr "우유향 감자 퓌레"
+
+msgid "红茄汁"
+msgstr "토마토 주스"
+
+msgid "茄红肉丸"
+msgstr "토마토 미트볼"
+
+msgid "暖洋洋炖菜"
+msgstr "따끈한 스튜"
+
+msgid "红烩肉排"
+msgstr "토마토 소스 고기 스테이크"
+
+msgid "新月炖肉"
+msgstr "초승달감자 고기 스튜"
+
+msgid "狼牙月薯"
+msgstr "늑대 이빨 달감자"
+
+msgid "夏露露风味烤串"
+msgstr "샤루루풍 꼬치구이"
+
+msgid "甘味酱菜"
+msgstr "달콤한 절임"
+
+msgid "浓郁茄汁烩面"
+msgstr "진한 토마토 소스 면"
+
+msgid "红萝排骨汤"
+msgstr "당근 갈비탕"
+
+msgid "金麦腿扒千层"
+msgstr "황금밀과 닭다리 겹구이"
+
+msgid "蛋烧满味"
+msgstr "감칠맛 달걀구이"
+
+msgid "小份波波饼"
+msgstr "작은 포포구이"
+
+msgid "璐璐卡爱心药膳(改)"
+msgstr "루루카의 사랑의 약선 (개량)"
+
+msgid "璐璐卡营养餐"
+msgstr "루루카의 영양 식사"
+
+msgid "星临者素肉丸"
+msgstr "별의 여행자의 채식 미트볼"
+
+msgid "清爽沙拉"
+msgstr "상큼한 샐러드"
+
+msgid "风拂麦田"
+msgstr "밀밭을 스치는 바람"
+
+msgid "丰获恩典"
+msgstr "풍작의 축복"
+
+msgid "南瓜杰克蛋糕"
+msgstr "잭의 호박 케이크"
+
+msgid "浮浮云朵糖"
+msgstr "폭신한 구름 사탕"
+
+msgid "秋日田园派"
+msgstr "가을 전원 파이"
+
+msgid "圆滚滚南瓜包"
+msgstr "동글동글 호박빵"
+
+msgid "双色派派糖"
+msgstr "두 가지 색 파이파이 사탕"
+
+msgid "友爱团子"
+msgstr "우정 경단"
+
+msgid "幸运甜糕"
+msgstr "행운의 달콤한 떡"
+
+msgid "红茄蜜"
+msgstr "토마토 꿀"
+
+msgid "金红蜜语"
+msgstr "금빛과 붉은빛 꿀"
+
+msgid "汁汁炖肉"
+msgstr "육즙 가득 고기 스튜"
+
+msgid "飞燕舒芙蕾"
+msgstr "날제비 수플레"
+
+msgid "派派酥"
+msgstr "바삭한 파이파이 과자"
+
+msgid "珍珠薯泥"
+msgstr "진주 감자 퓌레"
+
+msgid "跑得快"
+msgstr "달리기 일등"
+
+msgid "蜜汁新月薯"
+msgstr "꿀을 입힌 초승달감자"
+
+msgid "三花露"
+msgstr "세 꽃의 이슬"
+
+msgid "火辣辣辣红果"
+msgstr "아주 매운 붉은 열매"
+
+msgid "谷仓满溢"
+msgstr "가득 찬 곡물 창고"
+
+msgid "滋滋盐焗肉"
+msgstr "지글지글 소금구이"
+
+msgid "隔夜金麦"
+msgstr "하룻밤 숙성한 황금밀"
+
+msgid "中份波波饼"
+msgstr "중간 포포구이"
+
+msgid "大份波波饼"
+msgstr "큰 포포구이"
+
+msgid "红茄烘蛋"
+msgstr "토마토 달걀구이"
+
+msgid "蜂蜜松饼"
+msgstr "꿀 팬케이크"
+
+msgid "金麦奶早餐"
+msgstr "황금밀 우유 아침 식사"
+
+msgid "自动生产"
+msgstr "自動生産"
+
+msgid "生产方案"
+msgstr "生産プラン"
+
+msgid "选择生产方案"
+msgstr "生産プランを選択"
+
+msgid "请先在生产队列保存方案。"
+msgstr "先に生産キューでプランを保存してください。"
+
+msgid "请选择有效的生产方案。"
+msgstr "有効な生産プランを選択してください。"
+
+msgid "执行模式"
+msgstr "実行モード"
+
+msgid "请选择执行模式。"
+msgstr "実行モードを選択してください。"
+
+msgid "单轮补产"
+msgstr "空き枠を一度補充"
+
+msgid "定量生产"
+msgstr "指定数量を生産"
+
+msgid "循环生产"
+msgstr "繰り返し生産"
+
+msgid "补产间隔(分钟)"
+msgstr "補充間隔（分）"
+
+msgid "补产间隔应为 1 到 1440 分钟。"
+msgstr "補充間隔は1～1440分で設定してください。"
+
+msgid "进度标识"
+msgstr "進捗ID"
+
+msgid "多账号手动切换时，为每个账号填写不同的标识以分开保存进度。"
+msgstr "手動でアカウントを切り替える場合は、進捗を個別に保存するために別のIDを指定してください。"
+
+msgid "定量生产需要为每项填写件数，不能使用 MAX。"
+msgstr "指定数量モードでは各行に個数を入力してください。MAX は使用できません。"
+
+msgid "单轮只补空位。定量按件数续排。循环按间隔重复补产。"
+msgstr "空き枠を一度補充するか、指定数量まで再開するか、定期的に補充します。"
+
+msgid "按顺序选择建筑和产品。MAX 填满空位，定量生产请填写件数。"
+msgstr "優先順に施設と製品を選びます。空き枠を埋めるなら MAX、指定数量なら個数を入力します。"
+
+msgid "重置定量进度"
+msgstr "指定数量の進捗をリセット"
+
+msgid "确认已核对游戏内的批次？下次将从零排产。"
+msgstr "ゲーム内の生産枠を確認しましたか？次回はゼロから開始します。"
+
+msgid "确认"
+msgstr "確認"
+
+msgid "已重置当前队列的定量进度。"
+msgstr "このキューの進捗をリセットしました。"
+
+msgid "上次开工结果待核对，请检查游戏后重置此队列进度。"
+msgstr "前回の生産結果が未確認です。ゲーム内で確認してから進捗をリセットしてください。"
+
+msgid "生产进度无效，请检查后重置。"
+msgstr "進捗が無効です。確認してからリセットしてください。"
+
+msgid "未找到生产队列任务。"
+msgstr "生産キューのタスクが見つかりません。"
+
+msgid "收菜后按所选方案补产一轮，工位满时继续日常。"
+msgstr "収穫後にプランを一度実行します。空き枠がない場合は次の日課に進みます。"
+
+msgid "每条路线结束后检查间隔，到时按所选方案补产一轮。单条调试不触发。"
+msgstr "各ルート終了時に間隔を確認し、時間になれば一度補充します。単体テスト時は実行しません。"
+
+msgid "本次路线已暂停自动生产。{error}"
+msgstr "今回のルート実行中は自動生産を停止します。{error}"

@@ -1,0 +1,332 @@
+"""Real production panels and mill ingredient selection at several resolutions."""
+
+import logging
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, call
+
+import cv2
+import numpy as np
+from ok import Box
+from ok.feature.FeatureSet import FeatureSet
+from onnxocr.onnx_paddleocr import ONNXPaddleOcr
+
+from src.config import config
+from src.data.home_products import HOME_PRODUCTS
+from src.data.lang import get_lang_accessor
+from src.tasks.home_production import mill
+from src.tasks.home_production.handlers import handler_for
+from src.tasks.home_production.models import ProductionEntry
+from src.tasks.home_production.navigator import QUEUE_WORDS, ProductionStation
+from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def fixture(filename, x, y):
+    frame = np.zeros((1080, 1920, 3), np.uint8)
+    section = cv2.imread(str(ROOT / "tests/fixtures" / filename))
+    assert section is not None
+    h, w = section.shape[:2]
+    frame[y : y + h, x : x + w] = section
+    return frame
+
+
+def task_for_test():
+    executor = Mock(config=config, locale="en_US", pause_start=None, text_fix={}, ocr_po_translation=None)
+    executor.method.width, executor.method.height = 1920, 1080
+    executor.device_manager.supported_ratio = 16 / 9
+    executor.blocked_by_pause.return_value = False
+    task = HomeProductionQueueTask(executor, Mock())
+    task.lang = get_lang_accessor("en_US")
+    task.config = dict(task.default_config)
+    task.tr = lambda message: message
+    task.click = Mock()
+    task.send_key = Mock()
+    task.sleep = Mock()
+    task.info_set = Mock()
+    return mill.MillHandler(task)
+
+
+class MillScreenTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ocr = ONNXPaddleOcr(
+            logger=logging.getLogger(__name__), use_angle_cls=False, use_npu=False, use_openvino=True
+        )
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 允许拆分模板不传 COCO。
+        cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
+
+    def setUp(self):
+        self.task = task_for_test()
+        self.task.ui.executor.ocr_lib.return_value = self.ocr
+        self.task.ui.executor.feature_set = self.templates
+
+    def test_unified_recognition_and_quantity(self):
+        task = self.task.ui
+        for width in (1280, 1920, 2560, 3840):
+            height = width * 9 // 16
+            task.executor.method.width, task.executor.method.height = width, height
+            for building, filename, product in (
+                ("workshop", "home_workshop_goods_top.png", "softwood_board"),
+                ("workshop", "home_workshop_goods_bottom.png", "stained_glass_ornament"),
+                ("cooking_shop", "料理菜单.png", "charcoal_grilled_meat"),
+                ("mill", "", "tomato_sauce"),
+            ):
+                with self.subTest(product=product, width=width):
+                    source = (
+                        cv2.imread(str(ROOT / "ok_templates" / filename))
+                        if filename
+                        else fixture("home_mill/ja_mill.jpg", 176, 144)
+                    )
+                    assert source is not None
+                    frame = cv2.resize(source, (width, height))
+                    station = task._active_station = ProductionStation(building, None)
+                    self.assertTrue(task._on_building(frame, building))
+                    self.assertTrue(task._on_product(frame, station, product))
+                    self.assertTrue(
+                        handler_for(task, building).verify(
+                            station, ProductionEntry(building, product, 1, quality="low"), frame
+                        )
+                    )
+                    self.assertEqual(task._quantity(frame), 1)
+                    queue = task._observed_queue(frame)
+                    self.assertEqual(len(queue.slots), 3 if building == "mill" else 4)
+                    self.assertEqual(queue.has_free_slot, building == "mill")
+                    if building == "cooking_shop":
+                        self.assertEqual(queue.slots[1][0].total, 6)
+
+    def test_template_cards(self):
+        task = self.task.ui
+        keys = [
+            "softwood_board",
+            "chick_woodcarving",
+            "mini_wolf_god_figurine",
+            "leather_kadori_ornament",
+            "floating_tone_wind_chime",
+            "cipher_ring_ornament",
+            "condensed_crystal_orb",
+            "soft_fleece_scarf",
+            "colorful_feather_crown",
+            "hardwood_board",
+            "forest_mirror_wooden_drum",
+            "carved_jewelry_box",
+            "light_feather_tin_crown",
+            "patchwork_leather_landscape",
+            "guli_stove",
+            "rite_of_justice_ornament",
+            "jointed_rockhoof_toy",
+            "condensed_glow_pendant",
+            "new_sprout_incense",
+            "spirit_horn_ornament",
+            "sharp_beak_seal",
+            "carousel_music_box",
+            "silver_garden_sculpture",
+            "stained_glass_ornament",
+        ]
+        dishes = [k for k, v in HOME_PRODUCTS.items() if v.feature and v.feature.value.startswith("food_")]
+        self.assertEqual(len(dishes), 8)
+        self.assertEqual(len(keys), 24)
+        for width in (1280, 1920, 2560, 3840):
+            height = width * 9 // 16
+            task.executor.method.width, task.executor.method.height = width, height
+            grid = task.box_of_screen(0.248, 0.224, 0.633, 0.865)
+            for filename, all_keys, visible in (
+                ("home_workshop_goods_top.png", keys, keys[:20]),
+                ("home_workshop_goods_bottom.png", keys, keys[5:]),
+                ("料理菜单.png", dishes, dishes),
+            ):
+                source = cv2.imread(str(ROOT / "ok_templates" / filename))
+                assert source is not None
+                frame = cv2.resize(source, (width, height))
+                for key in all_keys:
+                    with self.subTest(width=width, filename=filename, key=key):
+                        hit = task.find_one(
+                            HOME_PRODUCTS[key].feature,
+                            box=grid,
+                            threshold=0.87 if key.endswith("_board") else 0.78,
+                            frame=frame,
+                        )
+                        if key not in visible:
+                            self.assertIsNone(hit)
+                            continue
+                        self.assertIsNotNone(hit)
+                        if key in keys:
+                            row, col = divmod(visible.index(key), 5)
+                            x, y = hit.center()
+                            self.assertAlmostEqual(x / width, (1178 + 254 * col) / 3840, delta=0.007)
+                            self.assertAlmostEqual(
+                                y / height, ((648 if visible[0] == keys[0] else 713) + 311 * row) / 2160, delta=0.01
+                            )
+
+    def test_japanese_mill_cards_detail_and_mixed_queue(self):
+        frame = fixture("home_mill/ja_mill.jpg", 176, 144)
+        task = self.task
+        self.assertTrue(task._in_mill(frame))
+        cards = task._words(frame, mill._RECIPE_GRID)
+        for _, key in mill.PRODUCTS:
+            with self.subTest(key=key):
+                matches = [word for word in cards if task._matches(key, word.name)]
+                self.assertEqual(len(matches), 1)
+                self.assertFalse(task._card_dimmed(frame, matches[0]))
+        self.assertTrue(task._detail_matches(frame, "product_tomato_sauce"))
+        self.assertEqual(len(task.ui._observed_queue(frame).slots), 3)
+        self.assertFalse(mill._material_insufficient(frame))
+
+    def test_completion_banner_without_progress_fraction(self):
+        frame = fixture("home_mill/ja_just_finished.jpg", 280, 535)
+        words = self.task._words(frame, QUEUE_WORDS)
+        self.assertTrue(any(self.task._matches("crafted", word.name) for word in words))
+
+    def test_material_choices_find_real_cards_in_different_layouts_and_resolutions(self):
+        for filename, expected in (
+            ("home_mill/ja_picker.jpg", (658, 805, 953, 1101, 1248)),
+            ("home_orders/ja_material_choice.jpg", (878, 1026)),
+        ):
+            source = fixture(filename, 300, 246)
+            for width in (1280, 1920, 3840):
+                with self.subTest(filename=filename, width=width):
+                    frame = cv2.resize(source, (width, width * 9 // 16))
+                    slots = mill._material_choices(frame)
+                    self.assertEqual(len(slots), len(expected))
+                    for (x, _), center in zip(slots, expected, strict=True):
+                        self.assertAlmostEqual(x * 1920 / width, center, delta=5)
+
+    def test_real_picker_stock_is_associated_with_its_own_quality(self):
+        frame = fixture("home_mill/ja_picker.jpg", 300, 246)
+        task = self.task
+        task.quality = "high"
+        # 第一张已选中，第四、第五档的库存低于单份用量。
+        self.assertEqual(task._rank_material_choices(frame, mill._material_choices(frame), 100), [2, 1])
+
+    def test_red_material_warning_ignores_the_red_ingredient_icon(self):
+        frame = fixture("home_mill/ja_mill.jpg", 176, 144)
+        self.assertFalse(mill._material_insufficient(frame))
+        frame[389:418, 1264:1331] = 230
+        cv2.putText(frame, "1", (1280, 412), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (65, 75, 230), 2)
+        self.assertTrue(mill._material_insufficient(frame))
+
+    def test_picker_confirms_only_the_highlighted_slot(self):
+        picker = fixture("home_orders/ja_material_choice.jpg", 300, 246)
+        closed = fixture("home_mill/ja_mill.jpg", 176, 144)
+        task = self.task
+        self.assertTrue(task._in_picker(picker))
+        current = picker
+
+        def click(*coordinates):
+            nonlocal current
+            if coordinates == mill._PICKER_CONFIRM:
+                current = closed
+
+        task.ui.click.side_effect = click
+        task.ui.next_frame = Mock(side_effect=lambda: current)
+        task.ui.loop = Mock(side_effect=lambda *args, **kwargs: iter((current,)))
+        task._detail_matches = Mock(return_value=True)
+        task.ui.ocr = Mock(side_effect=AssertionError("确认所选品质时不需要识别库存"))
+        left, right = mill._material_choices(picker)
+        self.assertIs(task._confirm_material_choice("product_wheat_flour", *left), closed)
+        self.assertAlmostEqual(task.ui.click.call_args_list[0].args[0], 878, delta=4)
+        self.assertEqual(task.ui.click.call_args_list[-1], call(*mill._PICKER_CONFIRM))
+        task.ui.click.reset_mock()
+        current = picker
+        # 画面仍选中左边，不能替用户确认错误品质。
+        with self.assertRaises(RuntimeError):
+            task._confirm_material_choice("product_wheat_flour", *right)
+        self.assertAlmostEqual(task.ui.click.call_args_list[0].args[0], 1026, delta=4)
+        self.assertNotIn(call(*mill._PICKER_CONFIRM), task.ui.click.call_args_list)
+
+    def test_picker_closes_unchanged_highlighted_quality_after_unaccepted_confirm(self):
+        picker = fixture("home_mill/ja_picker.jpg", 300, 246)
+        x, y = mill._material_choices(picker)[0]
+        task = self.task
+        task.ui.loop = Mock(return_value=[picker])
+        task.ui.next_frame = Mock(return_value=picker)
+        task._wait_material_recipe = Mock(return_value=None)
+        task._close_picker = Mock()
+
+        self.assertIsNone(task._confirm_material_choice("product_wheat_flour", x, y))
+        task._close_picker.assert_called_once_with()
+        self.assertEqual(task.ui.click.call_args_list, [call(x, y - 54), call(*mill._PICKER_CONFIRM)])
+
+
+class MillProductionTests(unittest.TestCase):
+    def setUp(self):
+        self.task = task_for_test()
+        self.frame = np.full((1080, 1920, 3), 230, np.uint8)
+        self.task.ui.next_frame = Mock(return_value=self.frame)
+        self.task.ui.loop = Mock(return_value=[self.frame])
+        self.task._in_mill = Mock(return_value=True)
+        self.task._in_picker = Mock(return_value=False)
+        self.task.ui.ocr = Mock(return_value=[])
+
+    def test_split_recipe_and_quality_title_match_across_locales_without_crossing_columns(self):
+        task = self.task
+        task.ui.ocr.return_value = [
+            Box(551, 250, 40, 20, name="面粉"),
+            Box(504, 249, 44, 20, name="金麥"),
+            Box(900, 250, 20, 20, name="盐"),
+        ]
+        self.assertEqual(task._find_recipe("product_wheat_flour").name, "金麥面粉")
+        self.assertEqual(task._find_recipe("product_salt").name, "盐")
+        task.ui.ocr.return_value = [Box(1270, 214, 55, 23, name="优质"), Box(1325, 215, 55, 22, name="紅茄醬")]
+        self.assertTrue(task._detail_matches(self.frame, "product_tomato_sauce"))
+        self.assertFalse(task._matches("product_salt", "石盐"))
+        self.assertFalse(task._matches("product_salt", "Salsa de tomate", suffix=True))
+        self.assertTrue(task._matches("product_wheat_flour", "Ｇｏｌｄ Wheat Flour"))
+
+    def test_gray_card_skips_but_missing_card_retries_then_reports_failure(self):
+        task = self.task
+        self.frame[:] = 195
+        task.ui.ocr.return_value = [Box(510, 250, 22, 22, name="盐")]
+        self.assertIsNone(task._find_recipe("product_salt"))
+        task.ui.ocr.return_value = []
+        task.ui.loop.return_value = [None, self.frame, self.frame]
+        task._in_mill.side_effect = lambda f: f is not None
+        with self.assertRaises(RuntimeError):
+            task._find_recipe("product_salt")
+        self.assertGreater(task.ui.ocr.call_args.kwargs["frame"].shape[0], self.frame.shape[0])
+        task.ui.click.assert_not_called()
+
+    def test_enlarged_ocr_maps_split_card_back_to_screen(self):
+        task = self.task
+        task.ui.ocr.side_effect = [[], [Box(100, 200, 80, 40, name="金麦"), Box(182, 200, 80, 40, name="面粉")]]
+        task.ui.loop.return_value = [self.frame, self.frame]
+        card = task._find_recipe("product_wheat_flour")
+        self.assertEqual(card.center(), (552, 261))
+
+    def test_unrecognized_material_popup_does_not_confirm_the_default_quality(self):
+        with self.assertRaises(RuntimeError):
+            self.task._open_material_picker("product_wheat_flour")
+        self.task.ui.send_key.assert_not_called()
+        self.task.ui.click.assert_called_once_with(*mill._INGREDIENT)
+
+    def test_material_ranking_prioritizes_known_stock_and_skips_shortages(self):
+        task = self.task
+        choices = [(658, 490), (805, 490), (953, 490), (1101, 490), (1248, 490)]
+        task._slot_selected = Mock(side_effect=lambda frame, x, y: x == choices[0][0])
+        task._words = Mock(
+            return_value=[
+                Box(choices[index][0] - 10, 480, 20, 20, name=stock)
+                for index, stock in ((0, "30"), (1, "1/3"), (3, "7"), (4, "3/3"))
+            ]
+        )
+        for prefer_high, expected in ((False, [3, 4, 2]), (True, [4, 3, 2])):
+            with self.subTest(prefer_high=prefer_high):
+                task.quality = "high" if prefer_high else "low"
+                self.assertEqual(task._rank_material_choices(self.frame, choices, 3), expected)
+
+    def test_unreadable_stock_falls_back_to_actual_quality_positions(self):
+        task = self.task
+        task._words = Mock(return_value=[])
+        for choices, selected_index in (
+            ([(878, 490), (1026, 490)], 0),
+            ([(658, 490), (805, 490), (953, 490), (1101, 490), (1248, 490)], 2),
+        ):
+            task._slot_selected = Mock(side_effect=lambda frame, x, y: x == choices[selected_index][0])
+            for prefer_high in (False, True):
+                with self.subTest(count=len(choices), prefer_high=prefer_high):
+                    task.quality = "high" if prefer_high else "low"
+                    expected = [i for i in range(len(choices)) if i != selected_index]
+                    if prefer_high:
+                        expected.reverse()
+                    self.assertEqual(task._rank_material_choices(self.frame, choices, None), expected)

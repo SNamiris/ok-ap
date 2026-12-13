@@ -5,11 +5,13 @@ from functools import partial
 from time import monotonic
 
 from ok import TaskDisabledException
+from ok.task.exceptions import FinishedException
 
 from src.combat import CombatTeamError
 from src.core.base_mixin.map_mixin import MapLocalizationError
 from src.core.config_migration import single_route_to_queue
 from src.data.game_map import map_catalog
+from src.data.home_products import AUTO_KEY, INTERVAL_KEY, PLAN_KEY
 from src.image.challenge_failure import revive_button
 from src.image.combat_hud import party_member_downed
 from src.route.base_scheduler import RoutePause
@@ -26,6 +28,12 @@ from src.route.store import (
     route_store,
 )
 from src.route.task import BaseRouteTask
+from src.tasks.home_orders.interface import OrderReadError
+from src.tasks.onetime.home_production_queue_task import (
+    HomeProductionQueueTask,
+    ProductionUnavailable,
+    production_options,
+)
 
 
 class _RouteChallengeFailed(TaskDisabledException):
@@ -42,6 +50,8 @@ class RunRouteTask(RouteRecoveryMixin, BaseRouteTask):
     route_config_key = "路线队列"
     repeat_config_key = "循环运行"
     cycle_time_config_key = "最短循环时间 (ms)"
+    _from_editor = False
+    _next_production = 0.0
     _revive_timeout = 30
     _wait_for_wipe_timeout = 60
 
@@ -57,13 +67,18 @@ class RunRouteTask(RouteRecoveryMixin, BaseRouteTask):
             **dict.fromkeys(MAP_DIFFICULTY_KEYS.values(), DIFFICULTIES[0]),
             self.repeat_config_key: False,
             self.cycle_time_config_key: 0,
+            AUTO_KEY: False,
+            PLAN_KEY: "",
+            INTERVAL_KEY: 15,
         }
         self.config_description = {
+            AUTO_KEY: "每条路线结束后检查间隔，到时按所选方案补产一轮。单条调试不触发。",
             **dict.fromkeys(MAP_DIFFICULTY_KEYS.values(), "每次任务首次到达时检查。保持当前则跳过检查。"),
             self.repeat_config_key: "全部路线完成后，从第一条重新开始。",
             self.cycle_time_config_key: "从本轮开始计时。跑完整个队列后，等满设定时间再开始下一轮。0 表示不等待。",
         }
         self.config_type = {
+            **production_options(route=True),
             self.route_config_key: {
                 "type": "route_queue",
                 "options_provider": self.route_choices,
@@ -183,6 +198,8 @@ class RunRouteTask(RouteRecoveryMixin, BaseRouteTask):
             remaining = deadline - monotonic()
             if remaining <= 0:
                 return
+            if self._produce_if_due():
+                continue
             # Recheck the deadline on early wakeups and keep stops responsive.
             self.executor.sleep(min(remaining, 1.0))
 
@@ -192,11 +209,13 @@ class RunRouteTask(RouteRecoveryMixin, BaseRouteTask):
         self.single_route_key = None
         queue = (single,) if single else self._configured_queue()
         repeat = not single and self.config.get(self.repeat_config_key, False)
+        self._from_editor = bool(single)
         self._pending_difficulties = {} if single else configured_difficulties(self.config)
         try:
             self._run_queue(queue, repeat)
         finally:
             self._pending_difficulties.clear()
+            self._from_editor = False
 
     def _run_queue(self, queue, repeat):
         cycle_ms = self._minimum_cycle_time() if repeat else 0
@@ -241,6 +260,8 @@ class RunRouteTask(RouteRecoveryMixin, BaseRouteTask):
             if not isinstance(key, str) or not key:
                 raise RouteNavigationError(self.tr("请为队列第 {number} 项选择路线。").format(number=position))
 
+        if cycle == 1:
+            self._next_production = 0.0
         cycle_started_at = 0.0
         for position, key in enumerate(queue, 1):
             # Custom schedulers can return without taking frames. Honor stop and
@@ -250,12 +271,39 @@ class RunRouteTask(RouteRecoveryMixin, BaseRouteTask):
                 self.executor.sleep(0.1)
             if position == 1:
                 cycle_started_at = monotonic()
-            self._run_with_recovery(
+            completed = self._run_with_recovery(
                 partial(self._run_entry, key, position, len(queue), cycle),
                 can_defer=repeat and len(queue) > 1,
                 restore_hud=True,
             )
+            if completed is not False:
+                self._produce_if_due()
         return cycle_started_at
+
+    def _produce_if_due(self):
+        # Called only between routes or while waiting out the cycle timer. Never retry
+        # an entire production pass through route recovery after an ambiguous click.
+        if self._from_editor or not self.config.get(AUTO_KEY, False) or monotonic() < self._next_production:
+            return False
+        self.executor.check_enabled()
+        interval = self.config.get(INTERVAL_KEY, 15)
+        if type(interval) is not int or not 1 <= interval <= 1440:
+            raise ValueError(self.tr("补产间隔应为 1 到 1440 分钟。"))
+        self._next_production = math.inf
+        try:
+            task = self.get_task_by_class(HomeProductionQueueTask)
+            if task is None:
+                raise ProductionUnavailable(self.tr("未找到生产队列任务。"))
+            self.ensure_main(time_out=30)
+            task.run_plan(name=self.config.get(PLAN_KEY, ""))
+        except (TaskDisabledException, FinishedException):
+            raise
+        except (ProductionUnavailable, OrderReadError, TimeoutError, RuntimeError) as exc:
+            self.log_warning(self.tr("本次路线已暂停自动生产。{error}").format(error=exc))
+            self.ensure_main(time_out=30)
+        else:
+            self._next_production = monotonic() + interval * 60
+        return True
 
     def _run_entry(self, key, position, total, cycle):
         try:

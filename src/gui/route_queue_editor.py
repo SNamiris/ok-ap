@@ -2,16 +2,16 @@
 
 from ok import og
 from ok.ui.qt.kit.buttons import Button
-from ok.ui.qt.kit.dialogs import Dialog
 from ok.ui.qt.kit.inputs import ComboBox
 from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.tasks.config_editors import ConfigEditor
 from ok.util.config import Config
-from PySide6.QtCore import QSignalBlocker, Qt, QTimer
+from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtGui import QStandardItemModel
 from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 
 from src.core.user_data import PATROL_PLANS_FILE
+from src.gui.queue_plan_dialogs import choose_plan_name, confirm_overwrite
 from src.route import store
 
 
@@ -67,14 +67,6 @@ class _QueueRow(QWidget):
         self.combo.setAccessibleName(f"{label} {index + 1}")
         self.combo.currentIndexChanged.connect(lambda: editor._select(index, self))
         layout.addWidget(self.combo, 1)
-        self.quality = None
-        if editor.quality_labels:
-            self.quality = ComboBox()
-            self.quality.setAccessibleName(f"{_tr('食材品质')} {index + 1}")
-            for key, text in editor.quality_labels.items():
-                self.quality.addItem(_tr(text), key)
-            self.quality.currentIndexChanged.connect(lambda: editor._select(index, self))
-            layout.addWidget(self.quality)
 
         def action(symbol, label, offset):
             button = Button(symbol, size="small")
@@ -90,12 +82,9 @@ class _QueueRow(QWidget):
 
 
 class OrderedQueueEditor(ConfigEditor):
-    def __init__(
-        self, description, config, key, provider, *, item_label, placeholder, empty_message="", quality_labels=None
-    ):
+    def __init__(self, description, config, key, provider, *, item_label, placeholder, empty_message=""):
         super().__init__(description, config, key)
         self.provider = provider
-        self.quality_labels = quality_labels
         self.item_label = item_label
         self.placeholder = placeholder
         self.empty_message = empty_message
@@ -148,10 +137,6 @@ class OrderedQueueEditor(ConfigEditor):
     def _select(self, index, row):
         values = self._values()
         value = row.combo.currentData() or ""
-        if row.quality is not None:
-            row.quality.setEnabled(bool(value))
-            if value:
-                value = f"{value}:{row.quality.currentData()}"
         values[index] = value
         row.combo.setToolTip(row.combo.currentText())
         row.remove.setEnabled(bool(values[index]) or len(values) > 1)
@@ -181,12 +166,6 @@ class OrderedQueueEditor(ConfigEditor):
             item = self.rows.itemAt(index)
             row = item.widget() if item is not None else None
             if isinstance(row, _QueueRow):
-                if row.quality is not None:
-                    # 菜名和食材偏好作为一个队列项移动，重复的菜名可以有不同偏好。
-                    value, separator, quality = value.partition(":")
-                    with QSignalBlocker(row.quality):
-                        row.quality.setCurrentIndex(row.quality.findData(quality if separator else "high"))
-                        row.quality.setEnabled(bool(value))
                 row.combo.refresh(choices, value)
                 row.up.setEnabled(index > 0)
                 row.down.setEnabled(index + 1 < len(values))
@@ -222,28 +201,10 @@ class RouteQueueEditor(OrderedQueueEditor):
         self.message.show()
 
     def _plan_name(self, names, saving):
-        title = self.save_button.text() if saving else self.load_button.text()
-        if saving:
-            prompt = _tr("输入新方案名称，或选择要覆盖的方案。")
-        elif self.patrol:
-            prompt = _tr("读取后将替换当前巡游队列。")
-        else:
-            prompt = _tr("读取后将替换当前路线队列、地图难度和循环设置。")
-        dialog = Dialog(self, title, prompt, ok_text=title, cancel_text=_tr("取消"))
-        choice = ComboBox(names)
-        choice.setAccessibleName(_tr("方案名称"))
-        if saving:
-            choice.setEditable(True)
-            choice.setInsertPolicy(ComboBox.InsertPolicy.NoInsert)
-            choice.setCurrentIndex(-1)
-            dialog.ok_button.setEnabled(False)
-            choice.currentTextChanged.connect(lambda text: dialog.ok_button.setEnabled(bool(text.strip())))
-        dialog.body.addWidget(choice)
-        QTimer.singleShot(0, choice.setFocus)
-        try:
-            return choice.currentText().strip() if dialog.exec() else ""
-        finally:
-            dialog.deleteLater()
+        prompt = (
+            _tr("读取后将替换当前巡游队列。") if self.patrol else _tr("读取后将替换当前路线队列、地图难度和循环设置。")
+        )
+        return choose_plan_name(self, names, saving=saving, load_prompt=prompt)
 
     def _choose_plan(self, *, saving):
         self.message.hide()
@@ -281,20 +242,8 @@ class RouteQueueEditor(OrderedQueueEditor):
         levels = None if self.patrol else store.configured_difficulties(self.config)
         options = {"path": self.plans_file, "min_cycle_ms": min_cycle_ms, "map_difficulties": levels}
         if not store.save_route_plan(name, queue, repeat, **options):
-            dialog = Dialog(
-                self,
-                _tr("保存方案"),
-                _tr("覆盖已有方案「{name}」？").format(name=name),
-                ok_text=_tr("覆盖"),
-                cancel_text=_tr("取消"),
-                danger=True,
-            )
-            dialog.message_label.setTextFormat(Qt.TextFormat.PlainText)
-            try:
-                if not dialog.exec():
-                    return
-            finally:
-                dialog.deleteLater()
+            if not confirm_overwrite(self, name):
+                return
             store.save_route_plan(name, queue, repeat, overwrite=True, **options)
         self._show_message(_tr("已保存方案「{name}」。").format(name=name))
 

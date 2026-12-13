@@ -12,6 +12,7 @@
 
 from src.core.base_game_task import BaseGameTask
 from src.core.user_data import REPORTS_DIR
+from src.data.home_products import AUTO_KEY, PLAN_KEY
 from src.data.page import page_main
 from src.icons import Icons
 from src.tasks.daily.account_mixin import AccountMixin
@@ -21,10 +22,11 @@ from src.tasks.daily.daily_task_runner import DailyTaskRunner
 from src.tasks.onetime.claim_daily_task import ClaimDailyTask
 from src.tasks.onetime.commission_daily_task import CommissionDailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
-from src.tasks.onetime.home_kitchen_task import HomeKitchenTask
-from src.tasks.onetime.home_mill_task import HomeMillTask
-from src.tasks.onetime.home_production_task import ProductionUnavailable
-from src.tasks.onetime.home_workshop_task import HomeWorkshopTask
+from src.tasks.onetime.home_production_queue_task import (
+    HomeProductionQueueTask,
+    ProductionUnavailable,
+    production_options,
+)
 from src.tasks.onetime.seed_shop_task import SeedShopTask
 
 
@@ -60,9 +62,7 @@ class DailyTask(AccountMixin, BaseGameTask):
         self.harvest = DailyFeature(self, HomeDailyTask, switch_key="家园每日", run_method="claim")
         self.home_steps = (
             self.home_daily,
-            DailyFeature(self, HomeMillTask, switch_key="磨坊生产"),
-            DailyFeature(self, HomeWorkshopTask, switch_key="商品生产"),
-            DailyFeature(self, HomeKitchenTask, switch_key="料理生产"),
+            DailyFeature(self, HomeProductionQueueTask, switch_key=AUTO_KEY, run_method="run_plan"),
         )
         # 每日收菜子任务：邮件、惊喜盒子、日常/周常活跃、大月卡
         self.claim_daily = DailyFeature(self, ClaimDailyTask, switch_key="每日收菜")
@@ -72,12 +72,12 @@ class DailyTask(AccountMixin, BaseGameTask):
 
     def _init_default_config(self):
         """注册日常任务的配置项。"""
+        self.config_type.update(production_options())
         self.default_config.update(
             {
                 "家园每日": True,
-                "磨坊生产": False,
-                "商品生产": False,
-                "料理生产": False,
+                AUTO_KEY: False,
+                PLAN_KEY: "",
                 "委托每日": False,
                 "每日收菜": False,
                 "自动买种子": False,
@@ -88,9 +88,7 @@ class DailyTask(AccountMixin, BaseGameTask):
         self.config_description.update(
             {
                 "家园每日": "收菜后按「家园每日」设置依次添加种子、处理孵化桩。",
-                "磨坊生产": "收菜后按「磨坊生产」设置补满空位，只执行一轮，不等待下一轮。",
-                "商品生产": "收菜后按「商品生产」的队列在工作室补产一次。",
-                "料理生产": "收菜后按「料理生产」的队列和食材品质补产一次。",
+                AUTO_KEY: "收菜后按所选方案补产一轮，工位满时继续日常。",
                 "委托每日": "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）",
                 "每日收菜": "执行每日收菜：邮件、惊喜盒子、日常/周常活跃、大月卡",
                 "自动买种子": "购买在「自动买种子」任务中勾选的种子。",
@@ -138,7 +136,11 @@ class DailyTask(AccountMixin, BaseGameTask):
             if key != self.home_daily.switch_key and self.harvest.run() is False:
                 return False
         try:
-            result = action(shared_visit=True)
+            result = (
+                action(name=self.config.get(PLAN_KEY, ""), shared_visit=True)
+                if key == AUTO_KEY
+                else action(shared_visit=True)
+            )
         except ProductionUnavailable as exc:
             self.log_warning(str(exc))
             if self.daily_runner is not None:

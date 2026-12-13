@@ -35,6 +35,7 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/image/` | 图像算法：`rotated_template`（旋转模板匹配）、`stability`（图像指纹）、`frame_processes`、`hsv_config`、`button_detector`（固定 Box 按钮检测，无 OCR）、`glow_target_detector`（可射击光圈，HSV+圆弧拟合）、`treasure_band_detector`（开锁颜色带，HSV+连通域）、`rhythm_detector`（音游音符及长条头尾）、`jenga_detector`（祖赞卡之梯的悬挂图腾与塔顶） |
 | `src/yolo/` | YOLO 模型注册（`models.py`）与 OpenVINO 推理 |
 | `src/tasks/onetime/` | 一次性任务 |
+| `src/tasks/home_production/` | 生产队列共用的建筑导航、配方选择、原料品质、批次确认、进度和调度。产品目录在 `src/data/home_products.py`，日常与路线只调用 `run_plan` |
 | `src/tasks/home_orders/` | 家园订单看板、材料来源和制作队列的识别与导航，整单材料预留和多建筑排产 |
 | `src/route/` | 路线与运行方案存储、分段录制、导航回放、每条路线的配置加载与调度器（含刷闪） |
 | `src/patrol/` | 巡游计划存储、飞行调度、发现定位、进度快照和报告。复用路线的定位、转向、停稳和按键释放 |
@@ -98,6 +99,8 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 `should_ensure_main_on_start()` 自动执行 `ensure_main()` 完成登录、领取小月卡并回到主界面。
 多账户日常（先在登录页切号）与仅调试当前画面的测试任务可显式关闭该前置步骤；
 经 `DailyFeature` 调用的子任务不经过执行器入口，不会重复归位。
+
+生产队列的目录、编辑器、建筑编号识别及批次核验改编自 [Pelom777 的 PR #253](https://github.com/longer-sausage/ok-ap/pull/253)，基于 [18a3c5e](https://github.com/Pelom777/ok-ap/tree/18a3c5e1ca981601826516a93ac8953d633973a8)。家园任务共享建筑管理页面，路线仅在安全间隔执行生产。新增产品优先绑定图标并保留详情标题复核，新增建筑差异集中在生产操作类。
 仅启动游戏或仅运行触发任务时，执行器会在首次调度前检查是否刚拉起游戏或处于登录、加载、小月卡阶段，
 仅在这些状态下完成登录并返回主界面，避免在游戏内误触返回。
 

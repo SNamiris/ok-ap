@@ -1,0 +1,2842 @@
+{
+  "all_recipes": {
+    "zh_CN": {
+      "string": "全部"
+    },
+    "zh_TW": {
+      "string": "全部"
+    },
+    "en_US": {
+      "pattern": "(?i)^(?:all|allrecipes)$"
+    },
+    "ja_JP": {
+      "pattern": "^(?:すべて|全て|全部)$"
+    },
+    "ko_KR": {
+      "string": "전체"
+    },
+    "es_ES": {
+      "pattern": "(?i)^(?:todo|todas|todos|todaslasrecetas)$"
+    }
+  },
+  "merchandise": {
+    "zh_CN": {
+      "string": "商品"
+    },
+    "zh_TW": {
+      "string": "商品"
+    },
+    "en_US": {
+      "pattern": "(?:goods|merchandise)"
+    },
+    "ja_JP": {
+      "string": "商品"
+    },
+    "ko_KR": {
+      "string": "상품"
+    },
+    "es_ES": {
+      "pattern": "(?:productos|mercancías)"
+    }
+  },
+  "workshop": {
+    "zh_CN": {
+      "string": "工作室"
+    },
+    "zh_TW": {
+      "string": "工作室"
+    },
+    "en_US": {
+      "pattern": "(?:workshop|studio)"
+    },
+    "ja_JP": {
+      "pattern": "(?:工作工房|工房|作業場)"
+    },
+    "ko_KR": {
+      "pattern": "(?:작업실|공방)"
+    },
+    "es_ES": {
+      "string": "taller"
+    }
+  },
+  "queue_finished": {
+    "zh_CN": {
+      "pattern": "^制作完成[!！]?$"
+    },
+    "zh_TW": {
+      "pattern": "^制作完成[!！]?$"
+    },
+    "en_US": {
+      "pattern": "(?i)^(?:Complete|Completed|Done)[!！]?$"
+    },
+    "ja_JP": {
+      "pattern": "^(?:[制製]作完了|完成)[!！]?$"
+    },
+    "ko_KR": {
+      "pattern": "^(?:제작완료|완료)[!！]?$"
+    },
+    "es_ES": {
+      "pattern": "(?i)^(?:Completado|Listo)[!！]?$"
+    }
+  },
+  "workbench": {
+    "zh_CN": {
+      "string": "工作台"
+    },
+    "zh_TW": {
+      "string": "工作台"
+    },
+    "en_US": {
+      "pattern": "(?:workbench|craftingtable)"
+    },
+    "ja_JP": {
+      "string": "作業台"
+    },
+    "ko_KR": {
+      "pattern": "(?:작업대|제작대)"
+    },
+    "es_ES": {
+      "pattern": "(?:bancodetrabajo|mesadetrabajo)"
+    }
+  },
+  "softwood_board": {
+    "zh_CN": {
+      "string": "软木板"
+    },
+    "zh_TW": {
+      "string": "軟木板"
+    },
+    "en_US": {
+      "string": "Softwood Board"
+    },
+    "ja_JP": {
+      "string": "軟木の板"
+    },
+    "ko_KR": {
+      "string": "연목 판자"
+    },
+    "es_ES": {
+      "string": "Tabla de madera blanda"
+    }
+  },
+  "chick_woodcarving": {
+    "zh_CN": {
+      "string": "苗鸡木雕"
+    },
+    "zh_TW": {
+      "string": "苗雞木雕"
+    },
+    "en_US": {
+      "string": "Chick Woodcarving"
+    },
+    "ja_JP": {
+      "string": "苗鶏の木彫り"
+    },
+    "ko_KR": {
+      "string": "묘닭 목조각"
+    },
+    "es_ES": {
+      "string": "Talla de polluelo"
+    }
+  },
+  "mini_wolf_god_figurine": {
+    "zh_CN": {
+      "string": "迷你狼神石俑"
+    },
+    "zh_TW": {
+      "string": "迷你狼神石俑"
+    },
+    "en_US": {
+      "string": "Mini Wolf God Figurine"
+    },
+    "ja_JP": {
+      "string": "小さな狼神の石像"
+    },
+    "ko_KR": {
+      "string": "작은 늑대신 석상"
+    },
+    "es_ES": {
+      "string": "Estatuilla del dios lobo"
+    }
+  },
+  "leather_kadori_ornament": {
+    "zh_CN": {
+      "string": "皮制加多利摆件"
+    },
+    "zh_TW": {
+      "string": "皮製加多利擺件"
+    },
+    "en_US": {
+      "string": "Leather Kadori Ornament"
+    },
+    "ja_JP": {
+      "string": "革製カドリの置物"
+    },
+    "ko_KR": {
+      "string": "가죽 카도리 장식"
+    },
+    "es_ES": {
+      "string": "Adorno de cuero de Kadori"
+    }
+  },
+  "forest_mirror_wooden_drum": {
+    "zh_CN": {
+      "string": "森镜木鼓"
+    },
+    "zh_TW": {
+      "string": "森鏡木鼓"
+    },
+    "en_US": {
+      "string": "Forest Mirror Wooden Drum"
+    },
+    "ja_JP": {
+      "string": "森鏡の木太鼓"
+    },
+    "ko_KR": {
+      "string": "숲거울 나무 북"
+    },
+    "es_ES": {
+      "string": "Tambor de madera del bosque espejo"
+    }
+  },
+  "floating_tone_wind_chime": {
+    "zh_CN": {
+      "string": "浮音风铃"
+    },
+    "zh_TW": {
+      "string": "浮音風鈴"
+    },
+    "en_US": {
+      "string": "Floating Tone Wind Chime"
+    },
+    "ja_JP": {
+      "string": "浮音の風鈴"
+    },
+    "ko_KR": {
+      "string": "떠도는 소리 풍경"
+    },
+    "es_ES": {
+      "string": "Campanilla de sonido flotante"
+    }
+  },
+  "carved_jewelry_box": {
+    "zh_CN": {
+      "string": "雕花首饰盒"
+    },
+    "zh_TW": {
+      "string": "雕花首飾盒"
+    },
+    "en_US": {
+      "string": "Carved Jewelry Box"
+    },
+    "ja_JP": {
+      "string": "花彫りの宝飾箱"
+    },
+    "ko_KR": {
+      "string": "꽃무늬 보석함"
+    },
+    "es_ES": {
+      "string": "Joyero tallado"
+    }
+  },
+  "light_feather_tin_crown": {
+    "zh_CN": {
+      "string": "轻羽冠"
+    },
+    "zh_TW": {
+      "pattern": "(?:轻羽冠|轻羽锡冠)"
+    },
+    "en_US": {
+      "string": "Light Feather Tin Crown"
+    },
+    "ja_JP": {
+      "string": "軽羽のスズ冠"
+    },
+    "ko_KR": {
+      "string": "가벼운 깃털 주석관"
+    },
+    "es_ES": {
+      "string": "Corona de estaño con plumas ligeras"
+    }
+  },
+  "cipher_ring_ornament": {
+    "zh_CN": {
+      "string": "密文环饰"
+    },
+    "zh_TW": {
+      "string": "密文環飾"
+    },
+    "en_US": {
+      "string": "Cipher Ring Ornament"
+    },
+    "ja_JP": {
+      "string": "暗号の環飾り"
+    },
+    "ko_KR": {
+      "string": "암호 고리 장식"
+    },
+    "es_ES": {
+      "string": "Adorno de anillo cifrado"
+    }
+  },
+  "condensed_crystal_orb": {
+    "zh_CN": {
+      "string": "凝质晶球"
+    },
+    "zh_TW": {
+      "string": "凝質晶球"
+    },
+    "en_US": {
+      "string": "Condensed Crystal Orb"
+    },
+    "ja_JP": {
+      "string": "凝質の水晶球"
+    },
+    "ko_KR": {
+      "string": "응축 수정구"
+    },
+    "es_ES": {
+      "string": "Orbe de cristal condensado"
+    }
+  },
+  "soft_fleece_scarf": {
+    "zh_CN": {
+      "string": "软绒围巾"
+    },
+    "zh_TW": {
+      "string": "軟絨圍巾"
+    },
+    "en_US": {
+      "string": "Soft Fleece Scarf"
+    },
+    "ja_JP": {
+      "string": "やわらかな起毛マフラー"
+    },
+    "ko_KR": {
+      "string": "부드러운 양털 목도리"
+    },
+    "es_ES": {
+      "string": "Bufanda suave de lana"
+    }
+  },
+  "colorful_feather_crown": {
+    "zh_CN": {
+      "string": "斑斓羽冠"
+    },
+    "zh_TW": {
+      "string": "斑斕羽冠"
+    },
+    "en_US": {
+      "string": "Colorful Feather Crown"
+    },
+    "ja_JP": {
+      "string": "色鮮やかな羽冠"
+    },
+    "ko_KR": {
+      "string": "화려한 깃털 왕관"
+    },
+    "es_ES": {
+      "string": "Corona de plumas de colores"
+    }
+  },
+  "hardwood_board": {
+    "zh_CN": {
+      "string": "硬木板"
+    },
+    "zh_TW": {
+      "string": "硬木板"
+    },
+    "en_US": {
+      "string": "Hardwood Board"
+    },
+    "ja_JP": {
+      "string": "硬木の板"
+    },
+    "ko_KR": {
+      "string": "경목 판자"
+    },
+    "es_ES": {
+      "string": "Tabla de madera dura"
+    }
+  },
+  "carousel_music_box": {
+    "zh_CN": {
+      "string": "旋转小马音乐盒"
+    },
+    "zh_TW": {
+      "string": "旋轉小馬音樂盒"
+    },
+    "en_US": {
+      "string": "Carousel Music Box"
+    },
+    "ja_JP": {
+      "string": "小馬が回るオルゴール"
+    },
+    "ko_KR": {
+      "string": "회전목마 오르골"
+    },
+    "es_ES": {
+      "string": "Caja musical de carrusel"
+    }
+  },
+  "patchwork_leather_landscape": {
+    "zh_CN": {
+      "string": "拼色皮革风景画"
+    },
+    "zh_TW": {
+      "string": "拼色皮革風景畫"
+    },
+    "en_US": {
+      "string": "Patchwork Leather Landscape"
+    },
+    "ja_JP": {
+      "string": "色革を組み合わせた風景画"
+    },
+    "ko_KR": {
+      "string": "조각 가죽 풍경화"
+    },
+    "es_ES": {
+      "string": "Paisaje de retales de cuero"
+    }
+  },
+  "silver_garden_sculpture": {
+    "zh_CN": {
+      "string": "铁艺花园雕塑"
+    },
+    "zh_TW": {
+      "pattern": "(?:铁艺花园雕塑|银质花园雕塑)"
+    },
+    "en_US": {
+      "string": "Silver Garden Sculpture"
+    },
+    "ja_JP": {
+      "string": "庭園の銀製彫像"
+    },
+    "ko_KR": {
+      "string": "은제 정원 조각상"
+    },
+    "es_ES": {
+      "string": "Escultura de jardín de plata"
+    }
+  },
+  "guli_stove": {
+    "zh_CN": {
+      "string": "古力炉"
+    },
+    "zh_TW": {
+      "string": "古力爐"
+    },
+    "en_US": {
+      "string": "Guli Stove"
+    },
+    "ja_JP": {
+      "string": "グーリーの炉"
+    },
+    "ko_KR": {
+      "string": "굴리 화로"
+    },
+    "es_ES": {
+      "string": "Estufa de Guli"
+    }
+  },
+  "rite_of_justice_ornament": {
+    "zh_CN": {
+      "string": "公正之仪摆件"
+    },
+    "zh_TW": {
+      "string": "公正之儀擺件"
+    },
+    "en_US": {
+      "string": "Rite of Justice Ornament"
+    },
+    "ja_JP": {
+      "string": "公正の儀の置物"
+    },
+    "ko_KR": {
+      "string": "정의의 의식 장식"
+    },
+    "es_ES": {
+      "string": "Adorno del Rito de Justicia"
+    }
+  },
+  "jointed_rockhoof_toy": {
+    "zh_CN": {
+      "string": "木关节岩蹄玩具"
+    },
+    "zh_TW": {
+      "string": "木關節巖蹄玩具"
+    },
+    "en_US": {
+      "string": "Jointed Rockhoof Toy"
+    },
+    "ja_JP": {
+      "string": "関節が動く木製の岩蹄人形"
+    },
+    "ko_KR": {
+      "string": "관절 달린 나무 바위발굽 장난감"
+    },
+    "es_ES": {
+      "string": "Juguete articulado de Pezuña Pétrea"
+    }
+  },
+  "stained_glass_ornament": {
+    "zh_CN": {
+      "string": "彩窗装饰"
+    },
+    "zh_TW": {
+      "string": "彩窗裝飾"
+    },
+    "en_US": {
+      "string": "Stained Glass Ornament"
+    },
+    "ja_JP": {
+      "string": "色ガラスの窓飾り"
+    },
+    "ko_KR": {
+      "string": "색유리 창 장식"
+    },
+    "es_ES": {
+      "string": "Adorno de vidriera"
+    }
+  },
+  "condensed_glow_pendant": {
+    "zh_CN": {
+      "string": "凝辉吊坠"
+    },
+    "zh_TW": {
+      "string": "凝輝吊墜"
+    },
+    "en_US": {
+      "string": "Condensed Glow Pendant"
+    },
+    "ja_JP": {
+      "string": "凝輝のペンダント"
+    },
+    "ko_KR": {
+      "string": "응축된 빛 펜던트"
+    },
+    "es_ES": {
+      "string": "Colgante de luz condensada"
+    }
+  },
+  "new_sprout_incense": {
+    "zh_CN": {
+      "string": "新芽塔香"
+    },
+    "zh_TW": {
+      "string": "新芽塔香"
+    },
+    "en_US": {
+      "string": "New Sprout Incense"
+    },
+    "ja_JP": {
+      "string": "新芽の円すい香"
+    },
+    "ko_KR": {
+      "string": "새싹 원뿔 향"
+    },
+    "es_ES": {
+      "string": "Incienso de brote nuevo"
+    }
+  },
+  "spirit_horn_ornament": {
+    "zh_CN": {
+      "string": "灵角摆饰"
+    },
+    "zh_TW": {
+      "string": "靈角擺飾"
+    },
+    "en_US": {
+      "string": "Spirit Horn Ornament"
+    },
+    "ja_JP": {
+      "string": "霊角の置物"
+    },
+    "ko_KR": {
+      "string": "영혼뿔 장식"
+    },
+    "es_ES": {
+      "string": "Adorno de cuerno espiritual"
+    }
+  },
+  "sharp_beak_seal": {
+    "zh_CN": {
+      "string": "锋喙契印"
+    },
+    "zh_TW": {
+      "string": "鋒喙契印"
+    },
+    "en_US": {
+      "string": "Sharp Beak Seal"
+    },
+    "ja_JP": {
+      "string": "鋭いくちばしの契印"
+    },
+    "ko_KR": {
+      "string": "날카로운 부리 인장"
+    },
+    "es_ES": {
+      "string": "Sello de pico afilado"
+    }
+  },
+  "furnace": {
+    "zh_CN": {
+      "pattern": "(?:熔炉|家园熔炉)"
+    },
+    "zh_TW": {
+      "string": "熔爐"
+    },
+    "en_US": {
+      "string": "Furnace"
+    },
+    "ja_JP": {
+      "pattern": "(?:溶鉱炉|溶炉)"
+    },
+    "ko_KR": {
+      "string": "용광로"
+    },
+    "es_ES": {
+      "string": "Horno de fundición"
+    }
+  },
+  "smeltery": {
+    "zh_CN": {
+      "string": "熔炼铺"
+    },
+    "zh_TW": {
+      "string": "熔鍊鋪"
+    },
+    "en_US": {
+      "pattern": "(?:smeltery|advancedfurnace)"
+    },
+    "ja_JP": {
+      "pattern": "(?:精錬所|制錬所)"
+    },
+    "ko_KR": {
+      "string": "제련소"
+    },
+    "es_ES": {
+      "string": "Fundición"
+    }
+  },
+  "tanning_table": {
+    "zh_CN": {
+      "string": "制革台"
+    },
+    "zh_TW": {
+      "string": "製革臺"
+    },
+    "en_US": {
+      "string": "Tanning Table"
+    },
+    "ja_JP": {
+      "string": "製革台"
+    },
+    "ko_KR": {
+      "string": "무두질 작업대"
+    },
+    "es_ES": {
+      "string": "Mesa de curtido"
+    }
+  },
+  "tannery": {
+    "zh_CN": {
+      "string": "制革铺"
+    },
+    "zh_TW": {
+      "string": "製革鋪"
+    },
+    "en_US": {
+      "string": "Tannery"
+    },
+    "ja_JP": {
+      "pattern": "(?:制革所|制革工房)"
+    },
+    "ko_KR": {
+      "string": "가죽 공방"
+    },
+    "es_ES": {
+      "string": "Curtiduría"
+    }
+  },
+  "spinning_wheel": {
+    "zh_CN": {
+      "string": "纺车"
+    },
+    "zh_TW": {
+      "string": "紡車"
+    },
+    "en_US": {
+      "string": "Spinning Wheel"
+    },
+    "ja_JP": {
+      "string": "紡ぎ車"
+    },
+    "ko_KR": {
+      "string": "물레"
+    },
+    "es_ES": {
+      "string": "Rueca"
+    }
+  },
+  "weavery": {
+    "zh_CN": {
+      "string": "纺织铺"
+    },
+    "zh_TW": {
+      "string": "紡織鋪"
+    },
+    "en_US": {
+      "pattern": "(?:weavingworkshop|weavery|weavingmill)"
+    },
+    "ja_JP": {
+      "string": "織物工房"
+    },
+    "ko_KR": {
+      "string": "방직 공방"
+    },
+    "es_ES": {
+      "string": "Taller textil"
+    }
+  },
+  "elemental_kiln": {
+    "zh_CN": {
+      "string": "元素石炉"
+    },
+    "zh_TW": {
+      "string": "元素石爐"
+    },
+    "en_US": {
+      "string": "Elemental Kiln"
+    },
+    "ja_JP": {
+      "string": "元素石炉"
+    },
+    "ko_KR": {
+      "string": "원소 가마"
+    },
+    "es_ES": {
+      "string": "Horno elemental"
+    }
+  },
+  "alchemy": {
+    "zh_CN": {
+      "string": "炼金台"
+    },
+    "zh_TW": {
+      "string": "鍊金臺"
+    },
+    "en_US": {
+      "string": "Alchemy Table"
+    },
+    "ja_JP": {
+      "string": "錬金台"
+    },
+    "ko_KR": {
+      "string": "연금술 작업대"
+    },
+    "es_ES": {
+      "string": "Mesa de alquimia"
+    }
+  },
+  "resonance": {
+    "zh_CN": {
+      "string": "共鸣石台"
+    },
+    "zh_TW": {
+      "string": "共鳴石臺"
+    },
+    "en_US": {
+      "string": "Resonance Altar"
+    },
+    "ja_JP": {
+      "pattern": "(?:共鸣の石台|共鸣石台)"
+    },
+    "ko_KR": {
+      "string": "공명의 석대"
+    },
+    "es_ES": {
+      "string": "Altar de resonancia"
+    }
+  },
+  "large_seeking_totem": {
+    "zh_CN": {
+      "string": "寻识图腾（大）"
+    },
+    "zh_TW": {
+      "string": "尋識圖騰（大）"
+    },
+    "en_US": {
+      "string": "Large Seeking Totem"
+    },
+    "ja_JP": {
+      "string": "探知のトーテム（大）"
+    },
+    "ko_KR": {
+      "string": "탐지 토템(대)"
+    },
+    "es_ES": {
+      "string": "Tótem de búsqueda grande"
+    }
+  },
+  "small_seeking_totem": {
+    "zh_CN": {
+      "string": "寻识图腾（小）"
+    },
+    "zh_TW": {
+      "string": "尋識圖騰（小）"
+    },
+    "en_US": {
+      "string": "Small Seeking Totem"
+    },
+    "ja_JP": {
+      "string": "探知のトーテム（小）"
+    },
+    "ko_KR": {
+      "string": "탐지 토템(소)"
+    },
+    "es_ES": {
+      "string": "Tótem de búsqueda pequeño"
+    }
+  },
+  "large_sensing_lantern": {
+    "zh_CN": {
+      "string": "感应行灯（大）"
+    },
+    "zh_TW": {
+      "string": "感應行燈（大）"
+    },
+    "en_US": {
+      "string": "Large Sensing Lantern"
+    },
+    "ja_JP": {
+      "string": "感応の行灯（大）"
+    },
+    "ko_KR": {
+      "string": "감응 등불(대)"
+    },
+    "es_ES": {
+      "string": "Farol de detección grande"
+    }
+  },
+  "small_sensing_lantern": {
+    "zh_CN": {
+      "string": "感应行灯（小）"
+    },
+    "zh_TW": {
+      "string": "感應行燈（小）"
+    },
+    "en_US": {
+      "string": "Small Sensing Lantern"
+    },
+    "ja_JP": {
+      "string": "感応の行灯（小）"
+    },
+    "ko_KR": {
+      "string": "감응 등불(소)"
+    },
+    "es_ES": {
+      "string": "Farol de detección pequeño"
+    }
+  },
+  "enzan_compass": {
+    "zh_CN": {
+      "string": "恩赞星律罗盘"
+    },
+    "zh_TW": {
+      "string": "恩贊星律羅盤"
+    },
+    "en_US": {
+      "string": "Enzan Starlaw Compass"
+    },
+    "ja_JP": {
+      "string": "恩賛の星律コンパス"
+    },
+    "ko_KR": {
+      "string": "은찬 별율 나침반"
+    },
+    "es_ES": {
+      "string": "Brújula estelar de Enzan"
+    }
+  },
+  "fengrang_compass": {
+    "zh_CN": {
+      "string": "丰壤星律罗盘"
+    },
+    "zh_TW": {
+      "string": "豐壤星律羅盤"
+    },
+    "en_US": {
+      "string": "Fengrang Starlaw Compass"
+    },
+    "ja_JP": {
+      "string": "豊壌の星律コンパス"
+    },
+    "ko_KR": {
+      "string": "풍양 별율 나침반"
+    },
+    "es_ES": {
+      "string": "Brújula estelar de Fengrang"
+    }
+  },
+  "charcoal": {
+    "zh_CN": {
+      "string": "木炭"
+    },
+    "zh_TW": {
+      "string": "木炭"
+    },
+    "en_US": {
+      "string": "Charcoal"
+    },
+    "ja_JP": {
+      "string": "木炭"
+    },
+    "ko_KR": {
+      "string": "숯"
+    },
+    "es_ES": {
+      "string": "Carbón vegetal"
+    }
+  },
+  "wind_copper_ingot": {
+    "zh_CN": {
+      "string": "风铜锭"
+    },
+    "zh_TW": {
+      "string": "風銅錠"
+    },
+    "en_US": {
+      "string": "Wind Copper Ingot"
+    },
+    "ja_JP": {
+      "pattern": "(?:风铜インゴット|风铜のインゴット)"
+    },
+    "ko_KR": {
+      "string": "풍동 주괴"
+    },
+    "es_ES": {
+      "string": "Lingote de cobre del viento"
+    }
+  },
+  "bronze_ingot": {
+    "zh_CN": {
+      "string": "青铜锭"
+    },
+    "zh_TW": {
+      "string": "青銅錠"
+    },
+    "en_US": {
+      "string": "Bronze Ingot"
+    },
+    "ja_JP": {
+      "pattern": "(?:青铜のインゴット|青铜インゴット)"
+    },
+    "ko_KR": {
+      "string": "청동 주괴"
+    },
+    "es_ES": {
+      "string": "Lingote de bronce"
+    }
+  },
+  "dust_stone_brick": {
+    "zh_CN": {
+      "string": "尘石砖"
+    },
+    "zh_TW": {
+      "string": "塵石磚"
+    },
+    "en_US": {
+      "string": "Duststone Brick"
+    },
+    "ja_JP": {
+      "string": "片塵石のブロック"
+    },
+    "ko_KR": {
+      "string": "먼지돌 벽돌"
+    },
+    "es_ES": {
+      "string": "Ladrillo de piedra de polvo"
+    }
+  },
+  "mirror_iron_ingot": {
+    "zh_CN": {
+      "string": "镜铁锭"
+    },
+    "zh_TW": {
+      "string": "鏡鐵錠"
+    },
+    "en_US": {
+      "string": "Mirror Iron Ingot"
+    },
+    "ja_JP": {
+      "pattern": "(?:镜鉄インゴット|镜鉄のインゴット)"
+    },
+    "ko_KR": {
+      "string": "경철 주괴"
+    },
+    "es_ES": {
+      "string": "Lingote de hierro espejo"
+    }
+  },
+  "void_iron_ingot": {
+    "zh_CN": {
+      "string": "空铁锭"
+    },
+    "zh_TW": {
+      "string": "空鐵錠"
+    },
+    "en_US": {
+      "string": "Void Iron Ingot"
+    },
+    "ja_JP": {
+      "pattern": "(?:空鉄インゴット|空鉄のインゴット|白银のインゴット|白银インゴット)"
+    },
+    "ko_KR": {
+      "string": "공철 주괴"
+    },
+    "es_ES": {
+      "string": "Lingote de hierro del vacío"
+    }
+  },
+  "hard_stone_brick": {
+    "zh_CN": {
+      "string": "坚岩砖"
+    },
+    "zh_TW": {
+      "string": "堅巖磚"
+    },
+    "en_US": {
+      "string": "Hardstone Brick"
+    },
+    "ja_JP": {
+      "string": "堅岩のブロック"
+    },
+    "ko_KR": {
+      "string": "단단한 바위 벽돌"
+    },
+    "es_ES": {
+      "string": "Ladrillo de roca dura"
+    }
+  },
+  "rough_leather": {
+    "zh_CN": {
+      "string": "粗糙皮革"
+    },
+    "zh_TW": {
+      "string": "粗糙皮革"
+    },
+    "en_US": {
+      "string": "Rough Leather"
+    },
+    "ja_JP": {
+      "pattern": "(?:粗い革|粗い皮革|粗皮革)"
+    },
+    "ko_KR": {
+      "string": "거친 가죽"
+    },
+    "es_ES": {
+      "string": "Cuero tosco"
+    }
+  },
+  "fine_leather": {
+    "zh_CN": {
+      "string": "精鞣皮革"
+    },
+    "zh_TW": {
+      "string": "精鞣皮革"
+    },
+    "en_US": {
+      "string": "Fine Tanned Leather"
+    },
+    "ja_JP": {
+      "pattern": "(?:上质ななめし革|上质な革|精制革)"
+    },
+    "ko_KR": {
+      "string": "정제 가죽"
+    },
+    "es_ES": {
+      "string": "Cuero curtido fino"
+    }
+  },
+  "moon_hemp_cloth": {
+    "zh_CN": {
+      "string": "月麻布"
+    },
+    "zh_TW": {
+      "string": "月麻布"
+    },
+    "en_US": {
+      "string": "Moon Hemp Cloth"
+    },
+    "ja_JP": {
+      "string": "月麻布"
+    },
+    "ko_KR": {
+      "string": "달삼 베"
+    },
+    "es_ES": {
+      "string": "Tela de cáñamo lunar"
+    }
+  },
+  "cloud_cotton_cloth": {
+    "zh_CN": {
+      "string": "云棉布"
+    },
+    "zh_TW": {
+      "string": "雲棉布"
+    },
+    "en_US": {
+      "string": "Cloud Cotton Cloth"
+    },
+    "ja_JP": {
+      "string": "雲綿布"
+    },
+    "ko_KR": {
+      "string": "구름솜 천"
+    },
+    "es_ES": {
+      "string": "Tela de algodón de nube"
+    }
+  },
+  "hardwood": {
+    "zh_CN": {
+      "string": "硬木"
+    },
+    "zh_TW": {
+      "string": "硬木"
+    },
+    "en_US": {
+      "string": "Hardwood"
+    },
+    "ja_JP": {
+      "string": "硬木"
+    },
+    "ko_KR": {
+      "string": "단단한 목재"
+    },
+    "es_ES": {
+      "string": "Madera dura"
+    }
+  },
+  "bright_tin_ore": {
+    "zh_CN": {
+      "string": "闪锡矿"
+    },
+    "zh_TW": {
+      "string": "閃錫礦"
+    },
+    "en_US": {
+      "string": "Bright Tin Ore"
+    },
+    "ja_JP": {
+      "string": "閃錫鉱"
+    },
+    "ko_KR": {
+      "string": "섬석 광석"
+    },
+    "es_ES": {
+      "string": "Mineral de estaño brillante"
+    }
+  },
+  "mirror_iron_ore": {
+    "zh_CN": {
+      "string": "镜铁矿"
+    },
+    "zh_TW": {
+      "string": "鏡鐵礦"
+    },
+    "en_US": {
+      "string": "Mirror Iron Ore"
+    },
+    "ja_JP": {
+      "string": "鏡鉄鉱"
+    },
+    "ko_KR": {
+      "string": "경철 광석"
+    },
+    "es_ES": {
+      "string": "Mineral de hierro espejo"
+    }
+  },
+  "void_iron_ore": {
+    "zh_CN": {
+      "string": "空铁矿"
+    },
+    "zh_TW": {
+      "string": "空鐵礦"
+    },
+    "en_US": {
+      "string": "Void Iron Ore"
+    },
+    "ja_JP": {
+      "pattern": "(?:空鉄鉱|白银鉱)"
+    },
+    "ko_KR": {
+      "string": "공철 광석"
+    },
+    "es_ES": {
+      "string": "Mineral de hierro del vacío"
+    }
+  },
+  "starbond_shard": {
+    "zh_CN": {
+      "string": "细碎的星结之辉"
+    },
+    "zh_TW": {
+      "string": "細碎的星結之輝"
+    },
+    "en_US": {
+      "string": "Fine Starbond Shard"
+    },
+    "ja_JP": {
+      "string": "細かな星絆の輝き"
+    },
+    "ko_KR": {
+      "string": "잘게 부서진 별인연의 빛"
+    },
+    "es_ES": {
+      "string": "Fragmento de brillo estelar"
+    }
+  },
+  "hard_stone": {
+    "zh_CN": {
+      "string": "坚岩"
+    },
+    "zh_TW": {
+      "string": "堅巖"
+    },
+    "en_US": {
+      "string": "Hardstone"
+    },
+    "ja_JP": {
+      "pattern": "(?:坚岩|坚い岩)"
+    },
+    "ko_KR": {
+      "string": "단단한 바위"
+    },
+    "es_ES": {
+      "string": "Roca dura"
+    }
+  },
+  "intact_hide": {
+    "zh_CN": {
+      "string": "完整的兽皮"
+    },
+    "zh_TW": {
+      "string": "完整的獸皮"
+    },
+    "en_US": {
+      "string": "Intact Beast Hide"
+    },
+    "ja_JP": {
+      "pattern": "(?:完全な獣皮|伤のない獣皮|完全な獣の皮)"
+    },
+    "ko_KR": {
+      "string": "온전한 짐승 가죽"
+    },
+    "es_ES": {
+      "string": "Piel de bestia intacta"
+    }
+  },
+  "ancestral_spirit_droplet": {
+    "zh_CN": {
+      "string": "祖灵水滴"
+    },
+    "zh_TW": {
+      "string": "祖靈水滴"
+    },
+    "en_US": {
+      "string": "Ancestral Spirit Droplet"
+    },
+    "ja_JP": {
+      "string": "祖霊の雫"
+    },
+    "ko_KR": {
+      "string": "선조령 물방울"
+    },
+    "es_ES": {
+      "string": "Gota del espíritu ancestral"
+    }
+  },
+  "ancestral_spirit_rain": {
+    "zh_CN": {
+      "string": "祖灵之雨"
+    },
+    "zh_TW": {
+      "string": "祖靈之雨"
+    },
+    "en_US": {
+      "string": "Ancestral Spirit Rain"
+    },
+    "ja_JP": {
+      "string": "祖霊の雨"
+    },
+    "ko_KR": {
+      "string": "선조령의 비"
+    },
+    "es_ES": {
+      "string": "Lluvia del espíritu ancestral"
+    }
+  },
+  "precious_starbond_card": {
+    "zh_CN": {
+      "string": "珍贵的星结卡"
+    },
+    "zh_TW": {
+      "string": "珍貴的星結卡"
+    },
+    "en_US": {
+      "string": "Precious Starbond Card"
+    },
+    "ja_JP": {
+      "string": "貴重な星絆カード"
+    },
+    "ko_KR": {
+      "string": "귀중한 별인연 카드"
+    },
+    "es_ES": {
+      "string": "Carta preciosa de vínculo estelar"
+    }
+  },
+  "distinguished_starbond_card": {
+    "zh_CN": {
+      "string": "出众的星结卡"
+    },
+    "zh_TW": {
+      "string": "出衆的星結卡"
+    },
+    "en_US": {
+      "string": "Distinguished Starbond Card"
+    },
+    "ja_JP": {
+      "string": "秀逸な星絆カード"
+    },
+    "ko_KR": {
+      "string": "뛰어난 별인연 카드"
+    },
+    "es_ES": {
+      "string": "Carta distinguida de vínculo estelar"
+    }
+  },
+  "radiant_starbond_card": {
+    "zh_CN": {
+      "string": "闪耀的星结卡"
+    },
+    "zh_TW": {
+      "string": "閃耀的星結卡"
+    },
+    "en_US": {
+      "string": "Radiant Starbond Card"
+    },
+    "ja_JP": {
+      "string": "輝く星絆カード"
+    },
+    "ko_KR": {
+      "string": "빛나는 별인연 카드"
+    },
+    "es_ES": {
+      "string": "Carta radiante de vínculo estelar"
+    }
+  },
+  "exceptional_starbond_card": {
+    "zh_CN": {
+      "string": "卓然的星结卡"
+    },
+    "zh_TW": {
+      "string": "卓然的星結卡"
+    },
+    "en_US": {
+      "string": "Exceptional Starbond Card"
+    },
+    "ja_JP": {
+      "string": "卓越した星絆カード"
+    },
+    "ko_KR": {
+      "string": "탁월한 별인연 카드"
+    },
+    "es_ES": {
+      "string": "Carta excepcional de vínculo estelar"
+    }
+  },
+  "gilded_starbond_card": {
+    "zh_CN": {
+      "string": "鎏光的星结卡"
+    },
+    "zh_TW": {
+      "string": "鎏光的星結卡"
+    },
+    "en_US": {
+      "string": "Gilded Starbond Card"
+    },
+    "ja_JP": {
+      "string": "金色に輝く星絆カード"
+    },
+    "ko_KR": {
+      "string": "금빛 별인연 카드"
+    },
+    "es_ES": {
+      "string": "Carta dorada de vínculo estelar"
+    }
+  },
+  "flawless_starbond_card": {
+    "zh_CN": {
+      "string": "无瑕的星结卡"
+    },
+    "zh_TW": {
+      "string": "無瑕的星結卡"
+    },
+    "en_US": {
+      "string": "Flawless Starbond Card"
+    },
+    "ja_JP": {
+      "pattern": "(?:无瑕の星绊カード|无伤の星绊カード|无欠の星绊カード)"
+    },
+    "ko_KR": {
+      "string": "흠 없는 별인연 카드"
+    },
+    "es_ES": {
+      "string": "Carta impecable de vínculo estelar"
+    }
+  },
+  "unopened_ordinary_memory": {
+    "zh_CN": {
+      "string": "未开封的平凡记忆"
+    },
+    "zh_TW": {
+      "string": "未開封的平凡記憶"
+    },
+    "en_US": {
+      "string": "Unopened Ordinary Memory"
+    },
+    "ja_JP": {
+      "string": "未開封のありふれた記憶"
+    },
+    "ko_KR": {
+      "string": "미개봉 평범한 기억"
+    },
+    "es_ES": {
+      "string": "Recuerdo común sin abrir"
+    }
+  },
+  "unopened_special_memory": {
+    "zh_CN": {
+      "string": "未开封的特别记忆"
+    },
+    "zh_TW": {
+      "string": "未開封的特別記憶"
+    },
+    "en_US": {
+      "string": "Unopened Special Memory"
+    },
+    "ja_JP": {
+      "string": "未開封の特別な記憶"
+    },
+    "ko_KR": {
+      "string": "미개봉 특별한 기억"
+    },
+    "es_ES": {
+      "string": "Recuerdo especial sin abrir"
+    }
+  },
+  "unopened_precious_memory": {
+    "zh_CN": {
+      "string": "未开封的珍贵记忆"
+    },
+    "zh_TW": {
+      "string": "未開封的珍貴記憶"
+    },
+    "en_US": {
+      "string": "Unopened Precious Memory"
+    },
+    "ja_JP": {
+      "string": "未開封の貴重な記憶"
+    },
+    "ko_KR": {
+      "string": "미개봉 귀중한 기억"
+    },
+    "es_ES": {
+      "string": "Recuerdo precioso sin abrir"
+    }
+  },
+  "exploration_tools": {
+    "zh_CN": {
+      "pattern": "(?:探索道具|探索工具|探索|冒险道具|工具)"
+    },
+    "zh_TW": {
+      "pattern": "(?:探索道具|探索工具|探索|冒险道具|工具)"
+    },
+    "en_US": {
+      "pattern": "(?:explorationtools|explorationitems|tools|adventureitems)"
+    },
+    "ja_JP": {
+      "pattern": "(?:探索道具|探索アイテム|道具)"
+    },
+    "ko_KR": {
+      "pattern": "(?:탐험도구|탐험아이템)"
+    },
+    "es_ES": {
+      "pattern": "(?:herramientasdeexploración|objetosdeexploración)"
+    }
+  },
+  "other_recipes": {
+    "zh_CN": {
+      "pattern": "(?:道具|物品|其他|其它|材料|加工)"
+    },
+    "zh_TW": {
+      "pattern": "(?:道具|物品|其他|其它|材料|加工)"
+    },
+    "en_US": {
+      "pattern": "(?:items|others|other|materials)"
+    },
+    "ja_JP": {
+      "pattern": "(?:道具|アイテム|その他|素材)"
+    },
+    "ko_KR": {
+      "pattern": "(?:도구|아이템|기타|재료)"
+    },
+    "es_ES": {
+      "pattern": "(?:objetos|otros|materiales)"
+    }
+  },
+  "elemental_fusion": {
+    "zh_CN": {
+      "pattern": "(?:融合|合成|元素融合|材料融合|素材融合)"
+    },
+    "zh_TW": {
+      "pattern": "(?:融合|合成|元素融合|材料融合|素材融合)"
+    },
+    "en_US": {
+      "pattern": "(?:fusion|elementalfusion|synthesis)"
+    },
+    "ja_JP": {
+      "pattern": "(?:融合|合成|元素融合|素材融合)"
+    },
+    "ko_KR": {
+      "pattern": "(?:융합|합성|원소융합)"
+    },
+    "es_ES": {
+      "pattern": "(?:fusión|fusiónelemental|síntesis)"
+    }
+  },
+  "elemental_conversion": {
+    "zh_CN": {
+      "pattern": "(?:转化|转换|元素转化|元素转换|元素)"
+    },
+    "zh_TW": {
+      "pattern": "(?:转化|转换|元素转化|元素转换|元素)"
+    },
+    "en_US": {
+      "pattern": "(?:conversion|elementalconversion|elements)"
+    },
+    "ja_JP": {
+      "pattern": "(?:変换|転换|元素変换|元素)"
+    },
+    "ko_KR": {
+      "pattern": "(?:변환|원소변환|원소)"
+    },
+    "es_ES": {
+      "pattern": "(?:conversión|conversiónelemental|elementos)"
+    }
+  },
+  "starbond_cards": {
+    "zh_CN": {
+      "pattern": "(?:星结卡|星结)"
+    },
+    "zh_TW": {
+      "pattern": "(?:星结卡|星结)"
+    },
+    "en_US": {
+      "pattern": "(?:starbondcards|starbond)"
+    },
+    "ja_JP": {
+      "pattern": "(?:星绊カード|ステラカード)"
+    },
+    "ko_KR": {
+      "pattern": "(?:별인연카드)"
+    },
+    "es_ES": {
+      "pattern": "(?:cartasdevínculoestelar)"
+    }
+  },
+  "memories": {
+    "zh_CN": {
+      "pattern": "(?:灵子|记忆|未开封的记忆)"
+    },
+    "zh_TW": {
+      "pattern": "(?:灵子|记忆|未开封的记忆)"
+    },
+    "en_US": {
+      "pattern": "(?:anima|memories|memory)"
+    },
+    "ja_JP": {
+      "pattern": "(?:アニマ|记忆|未开封の记忆)"
+    },
+    "ko_KR": {
+      "pattern": "(?:기억|영자)"
+    },
+    "es_ES": {
+      "pattern": "(?:recuerdos|ánima)"
+    }
+  },
+  "mill": {
+    "zh_CN": {
+      "string": "磨坊"
+    },
+    "zh_TW": {
+      "string": "磨坊"
+    },
+    "en_US": {
+      "string": "Mill"
+    },
+    "ja_JP": {
+      "pattern": "(?:製粉所|製粉場|製粉機)"
+    },
+    "ko_KR": {
+      "string": "제분소"
+    },
+    "es_ES": {
+      "string": "Molino"
+    }
+  },
+  "cooking_pot": {
+    "zh_CN": {
+      "string": "烹饪锅"
+    },
+    "zh_TW": {
+      "string": "烹飪鍋"
+    },
+    "en_US": {
+      "string": "Cooking Pot"
+    },
+    "ja_JP": {
+      "string": "調理鍋"
+    },
+    "ko_KR": {
+      "string": "요리 냄비"
+    },
+    "es_ES": {
+      "string": "Olla de cocina"
+    }
+  },
+  "cooking_shop": {
+    "zh_CN": {
+      "string": "料理铺"
+    },
+    "zh_TW": {
+      "string": "料理鋪"
+    },
+    "en_US": {
+      "string": "Cooking Shop"
+    },
+    "ja_JP": {
+      "pattern": "(?:料理店|料理工房|調理場)"
+    },
+    "ko_KR": {
+      "string": "요리 공방"
+    },
+    "es_ES": {
+      "string": "Taller de cocina"
+    }
+  },
+  "salt": {
+    "zh_CN": {
+      "string": "盐"
+    },
+    "zh_TW": {
+      "string": "鹽"
+    },
+    "en_US": {
+      "string": "Salt"
+    },
+    "ja_JP": {
+      "string": "塩"
+    },
+    "ko_KR": {
+      "string": "소금"
+    },
+    "es_ES": {
+      "string": "Sal"
+    }
+  },
+  "wheat_flour": {
+    "zh_CN": {
+      "string": "金麦面粉"
+    },
+    "zh_TW": {
+      "string": "金麥麪粉"
+    },
+    "en_US": {
+      "string": "Golden Wheat Flour"
+    },
+    "ja_JP": {
+      "pattern": "(?:金麦粉|金小麦粉)"
+    },
+    "ko_KR": {
+      "string": "금밀가루"
+    },
+    "es_ES": {
+      "string": "Harina de trigo"
+    }
+  },
+  "moon_potato_mash": {
+    "zh_CN": {
+      "string": "新月薯泥"
+    },
+    "zh_TW": {
+      "string": "新月薯泥"
+    },
+    "en_US": {
+      "pattern": "(?:crescentpotatomash|moonpotatomash|potatomash)"
+    },
+    "ja_JP": {
+      "string": "イモペースト"
+    },
+    "ko_KR": {
+      "string": "초승달감자 퓌레"
+    },
+    "es_ES": {
+      "string": "Puré de patata lunar"
+    }
+  },
+  "wolf_pepper_powder": {
+    "zh_CN": {
+      "string": "狼椒粉"
+    },
+    "zh_TW": {
+      "string": "狼椒粉"
+    },
+    "en_US": {
+      "string": "Wolf Pepper Powder"
+    },
+    "ja_JP": {
+      "string": "レッチルフの粉"
+    },
+    "ko_KR": {
+      "string": "늑대고추 가루"
+    },
+    "es_ES": {
+      "string": "Pimienta de lobo en polvo"
+    }
+  },
+  "tomato_sauce": {
+    "zh_CN": {
+      "string": "红茄酱"
+    },
+    "zh_TW": {
+      "string": "紅茄醬"
+    },
+    "en_US": {
+      "pattern": "(?:tomatosauce|tomatopaste)"
+    },
+    "ja_JP": {
+      "string": "潤いトマトソース"
+    },
+    "ko_KR": {
+      "string": "토마토 소스"
+    },
+    "es_ES": {
+      "string": "Salsa de tomate"
+    }
+  },
+  "corn_flour": {
+    "zh_CN": {
+      "string": "玉米粉"
+    },
+    "zh_TW": {
+      "string": "玉米粉"
+    },
+    "en_US": {
+      "pattern": "(?:cornflour|cornmeal)"
+    },
+    "ja_JP": {
+      "string": "コーンミール"
+    },
+    "ko_KR": {
+      "string": "옥수수 가루"
+    },
+    "es_ES": {
+      "string": "Harina de maíz"
+    }
+  },
+  "pie_flour": {
+    "zh_CN": {
+      "string": "派派粉"
+    },
+    "zh_TW": {
+      "string": "派派粉"
+    },
+    "en_US": {
+      "pattern": "(?:pieflour|paiflour)"
+    },
+    "ja_JP": {
+      "string": "ペペパウダー"
+    },
+    "ko_KR": {
+      "string": "파이 가루"
+    },
+    "es_ES": {
+      "string": "Harina de Pai Pai"
+    }
+  },
+  "golden_wheat_bread": {
+    "zh_CN": {
+      "string": "金麦面包"
+    },
+    "zh_TW": {
+      "string": "金麥麪包"
+    },
+    "en_US": {
+      "string": "Golden Wheat Bread"
+    },
+    "ja_JP": {
+      "pattern": "(?:金麦のパン|金麦パン)"
+    },
+    "ko_KR": {
+      "string": "황금밀 빵"
+    },
+    "es_ES": {
+      "string": "Pan de trigo dorado"
+    }
+  },
+  "corn_pancake": {
+    "zh_CN": {
+      "string": "玉米煎饼"
+    },
+    "zh_TW": {
+      "string": "玉米煎餅"
+    },
+    "en_US": {
+      "string": "Corn Pancake"
+    },
+    "ja_JP": {
+      "string": "トウモロコシの薄焼き"
+    },
+    "ko_KR": {
+      "string": "옥수수 팬케이크"
+    },
+    "es_ES": {
+      "string": "Tortita de maíz"
+    }
+  },
+  "surprise_popcorn": {
+    "zh_CN": {
+      "string": "惊奇爆谷"
+    },
+    "zh_TW": {
+      "string": "驚奇爆谷"
+    },
+    "en_US": {
+      "string": "Surprise Popcorn"
+    },
+    "ja_JP": {
+      "string": "びっくりポップコーン"
+    },
+    "ko_KR": {
+      "string": "깜짝 팝콘"
+    },
+    "es_ES": {
+      "string": "Palomitas sorpresa"
+    }
+  },
+  "poultry_wrap": {
+    "zh_CN": {
+      "string": "禽肉卷饼"
+    },
+    "zh_TW": {
+      "string": "禽肉捲餅"
+    },
+    "en_US": {
+      "string": "Poultry Wrap"
+    },
+    "ja_JP": {
+      "string": "鶏肉のラップサンド"
+    },
+    "ko_KR": {
+      "string": "가금류 고기 랩"
+    },
+    "es_ES": {
+      "string": "Wrap de ave"
+    }
+  },
+  "charcoal_grilled_meat": {
+    "zh_CN": {
+      "string": "大块头炭烤肉"
+    },
+    "zh_TW": {
+      "string": "大塊頭炭烤肉"
+    },
+    "en_US": {
+      "string": "Charcoal-Grilled Meat"
+    },
+    "ja_JP": {
+      "string": "大きな塊肉の炭火焼き"
+    },
+    "ko_KR": {
+      "string": "커다란 숯불구이"
+    },
+    "es_ES": {
+      "string": "Carne grande a la brasa"
+    }
+  },
+  "rolled_omelette": {
+    "zh_CN": {
+      "string": "卷卷蛋饼"
+    },
+    "zh_TW": {
+      "string": "卷卷蛋餅"
+    },
+    "en_US": {
+      "string": "Rolled Omelette"
+    },
+    "ja_JP": {
+      "string": "くるくる卵焼き"
+    },
+    "ko_KR": {
+      "string": "돌돌 달걀말이"
+    },
+    "es_ES": {
+      "string": "Tortilla enrollada"
+    }
+  },
+  "creamy_mashed_potatoes": {
+    "zh_CN": {
+      "string": "奶香薯泥"
+    },
+    "zh_TW": {
+      "string": "奶香薯泥"
+    },
+    "en_US": {
+      "string": "Creamy Mashed Potatoes"
+    },
+    "ja_JP": {
+      "string": "ミルク香るマッシュポテト"
+    },
+    "ko_KR": {
+      "string": "우유향 감자 퓌레"
+    },
+    "es_ES": {
+      "string": "Puré cremoso de patatas"
+    }
+  },
+  "tomato_juice": {
+    "zh_CN": {
+      "string": "红茄汁"
+    },
+    "zh_TW": {
+      "string": "紅茄汁"
+    },
+    "en_US": {
+      "string": "Tomato Juice"
+    },
+    "ja_JP": {
+      "string": "赤トマトジュース"
+    },
+    "ko_KR": {
+      "string": "토마토 주스"
+    },
+    "es_ES": {
+      "string": "Zumo de tomate"
+    }
+  },
+  "tomato_meatballs": {
+    "zh_CN": {
+      "string": "茄红肉丸"
+    },
+    "zh_TW": {
+      "string": "茄紅肉丸"
+    },
+    "en_US": {
+      "string": "Tomato Meatballs"
+    },
+    "ja_JP": {
+      "string": "赤トマトのミートボール"
+    },
+    "ko_KR": {
+      "string": "토마토 미트볼"
+    },
+    "es_ES": {
+      "string": "Albóndigas con tomate"
+    }
+  },
+  "warming_stew": {
+    "zh_CN": {
+      "string": "暖洋洋炖菜"
+    },
+    "zh_TW": {
+      "string": "暖洋洋燉菜"
+    },
+    "en_US": {
+      "string": "Warming Stew"
+    },
+    "ja_JP": {
+      "string": "ぽかぽか煮込み"
+    },
+    "ko_KR": {
+      "string": "따끈한 스튜"
+    },
+    "es_ES": {
+      "string": "Estofado reconfortante"
+    }
+  },
+  "tomato_braised_steak": {
+    "zh_CN": {
+      "string": "红烩肉排"
+    },
+    "zh_TW": {
+      "string": "紅燴肉排"
+    },
+    "en_US": {
+      "string": "Tomato-Braised Steak"
+    },
+    "ja_JP": {
+      "string": "肉のトマト煮込み"
+    },
+    "ko_KR": {
+      "string": "토마토 소스 고기 스테이크"
+    },
+    "es_ES": {
+      "string": "Filete guisado con tomate"
+    }
+  },
+  "moon_potato_stew": {
+    "zh_CN": {
+      "string": "新月炖肉"
+    },
+    "zh_TW": {
+      "string": "新月燉肉"
+    },
+    "en_US": {
+      "string": "Moon Potato Stew"
+    },
+    "ja_JP": {
+      "string": "新月いもと肉の煮込み"
+    },
+    "ko_KR": {
+      "string": "초승달감자 고기 스튜"
+    },
+    "es_ES": {
+      "string": "Estofado con patatas lunares"
+    }
+  },
+  "wolffang_moon_potato": {
+    "zh_CN": {
+      "string": "狼牙月薯"
+    },
+    "zh_TW": {
+      "string": "狼牙月薯"
+    },
+    "en_US": {
+      "string": "Wolffang Moon Potato"
+    },
+    "ja_JP": {
+      "string": "狼牙風の月いも"
+    },
+    "ko_KR": {
+      "string": "늑대 이빨 달감자"
+    },
+    "es_ES": {
+      "string": "Patata lunar colmillo de lobo"
+    }
+  },
+  "shalulu_skewers": {
+    "zh_CN": {
+      "string": "夏露露风味烤串"
+    },
+    "zh_TW": {
+      "string": "夏露露風味烤串"
+    },
+    "en_US": {
+      "string": "Shalulu-Style Skewers"
+    },
+    "ja_JP": {
+      "string": "シャルル風の串焼き"
+    },
+    "ko_KR": {
+      "string": "샤루루풍 꼬치구이"
+    },
+    "es_ES": {
+      "string": "Brochetas al estilo Shalulu"
+    }
+  },
+  "sweet_pickles": {
+    "zh_CN": {
+      "string": "甘味酱菜"
+    },
+    "zh_TW": {
+      "string": "甘味醬菜"
+    },
+    "en_US": {
+      "string": "Sweet Pickles"
+    },
+    "ja_JP": {
+      "string": "甘口の漬物"
+    },
+    "ko_KR": {
+      "string": "달콤한 절임"
+    },
+    "es_ES": {
+      "string": "Encurtidos dulces"
+    }
+  },
+  "rich_tomato_noodles": {
+    "zh_CN": {
+      "string": "浓郁茄汁烩面"
+    },
+    "zh_TW": {
+      "string": "濃郁茄汁燴麪"
+    },
+    "en_US": {
+      "string": "Rich Tomato Noodles"
+    },
+    "ja_JP": {
+      "string": "濃厚トマトソースの煮込み麺"
+    },
+    "ko_KR": {
+      "string": "진한 토마토 소스 면"
+    },
+    "es_ES": {
+      "string": "Fideos en salsa espesa de tomate"
+    }
+  },
+  "carrot_rib_soup": {
+    "zh_CN": {
+      "string": "红萝排骨汤"
+    },
+    "zh_TW": {
+      "string": "紅蘿排骨湯"
+    },
+    "en_US": {
+      "string": "Carrot and Rib Soup"
+    },
+    "ja_JP": {
+      "string": "ニンジンとスペアリブのスープ"
+    },
+    "ko_KR": {
+      "string": "당근 갈비탕"
+    },
+    "es_ES": {
+      "string": "Sopa de zanahoria y costillas"
+    }
+  },
+  "wheat_and_thigh_layers": {
+    "zh_CN": {
+      "string": "金麦腿扒千层"
+    },
+    "zh_TW": {
+      "string": "金麥腿扒千層"
+    },
+    "en_US": {
+      "string": "Golden Wheat and Drumstick Bake"
+    },
+    "ja_JP": {
+      "string": "金麦ともも肉の重ね焼き"
+    },
+    "ko_KR": {
+      "string": "황금밀과 닭다리 겹구이"
+    },
+    "es_ES": {
+      "string": "Pastel de capas de trigo y muslo"
+    }
+  },
+  "savory_omelette": {
+    "zh_CN": {
+      "string": "蛋烧满味"
+    },
+    "zh_TW": {
+      "string": "蛋燒滿味"
+    },
+    "en_US": {
+      "string": "Savory Omelette"
+    },
+    "ja_JP": {
+      "string": "うまみたっぷりの卵焼き"
+    },
+    "ko_KR": {
+      "string": "감칠맛 달걀구이"
+    },
+    "es_ES": {
+      "string": "Tortilla sabrosa"
+    }
+  },
+  "small_popo_cake": {
+    "zh_CN": {
+      "string": "小份波波饼"
+    },
+    "zh_TW": {
+      "string": "小份波波餅"
+    },
+    "en_US": {
+      "string": "Small Popo Cake"
+    },
+    "ja_JP": {
+      "string": "ポポ焼き（小）"
+    },
+    "ko_KR": {
+      "string": "작은 포포구이"
+    },
+    "es_ES": {
+      "string": "Torta Popo pequeña"
+    }
+  },
+  "luluca_remedy": {
+    "zh_CN": {
+      "string": "璐璐卡爱心药膳(改)"
+    },
+    "zh_TW": {
+      "string": "璐璐卡愛心藥膳(改)"
+    },
+    "en_US": {
+      "string": "Luluka's Remedy (Improved)"
+    },
+    "ja_JP": {
+      "string": "ルルカの愛情薬膳（改）"
+    },
+    "ko_KR": {
+      "string": "루루카의 사랑의 약선 (개량)"
+    },
+    "es_ES": {
+      "string": "Remedio de Luluka (mejorado)"
+    }
+  },
+  "luluca_nutritious_meal": {
+    "zh_CN": {
+      "string": "璐璐卡营养餐"
+    },
+    "zh_TW": {
+      "string": "璐璐卡營養餐"
+    },
+    "en_US": {
+      "string": "Luluka's Nutritious Meal"
+    },
+    "ja_JP": {
+      "string": "ルルカの栄養ごはん"
+    },
+    "ko_KR": {
+      "string": "루루카의 영양 식사"
+    },
+    "es_ES": {
+      "string": "Comida nutritiva de Luluka"
+    }
+  },
+  "starborn_vegetable_meatballs": {
+    "zh_CN": {
+      "string": "星临者素肉丸"
+    },
+    "zh_TW": {
+      "string": "星臨者素肉丸"
+    },
+    "en_US": {
+      "string": "Starborn Vegetable Meatballs"
+    },
+    "ja_JP": {
+      "string": "星臨者の植物性ミートボール"
+    },
+    "ko_KR": {
+      "string": "별의 여행자의 채식 미트볼"
+    },
+    "es_ES": {
+      "string": "Albóndigas vegetales del Caminante Estelar"
+    }
+  },
+  "refreshing_salad": {
+    "zh_CN": {
+      "string": "清爽沙拉"
+    },
+    "zh_TW": {
+      "string": "清爽沙拉"
+    },
+    "en_US": {
+      "string": "Refreshing Salad"
+    },
+    "ja_JP": {
+      "string": "さっぱりサラダ"
+    },
+    "ko_KR": {
+      "string": "상큼한 샐러드"
+    },
+    "es_ES": {
+      "string": "Ensalada refrescante"
+    }
+  },
+  "wheatfield_breeze": {
+    "zh_CN": {
+      "string": "风拂麦田"
+    },
+    "zh_TW": {
+      "string": "風拂麥田"
+    },
+    "en_US": {
+      "string": "Wheatfield Breeze"
+    },
+    "ja_JP": {
+      "string": "風わたる麦畑"
+    },
+    "ko_KR": {
+      "string": "밀밭을 스치는 바람"
+    },
+    "es_ES": {
+      "string": "Brisa del trigal"
+    }
+  },
+  "harvest_blessing": {
+    "zh_CN": {
+      "string": "丰获恩典"
+    },
+    "zh_TW": {
+      "string": "豐獲恩典"
+    },
+    "en_US": {
+      "string": "Harvest Blessing"
+    },
+    "ja_JP": {
+      "string": "豊穣の恵み"
+    },
+    "ko_KR": {
+      "string": "풍작의 축복"
+    },
+    "es_ES": {
+      "string": "Bendición de la cosecha"
+    }
+  },
+  "jack_pumpkin_cake": {
+    "zh_CN": {
+      "string": "南瓜杰克蛋糕"
+    },
+    "zh_TW": {
+      "string": "南瓜傑克蛋糕"
+    },
+    "en_US": {
+      "string": "Jack's Pumpkin Cake"
+    },
+    "ja_JP": {
+      "string": "ジャックのかぼちゃケーキ"
+    },
+    "ko_KR": {
+      "string": "잭의 호박 케이크"
+    },
+    "es_ES": {
+      "string": "Pastel de calabaza de Jack"
+    }
+  },
+  "fluffy_cloud_candy": {
+    "zh_CN": {
+      "string": "浮浮云朵糖"
+    },
+    "zh_TW": {
+      "string": "浮浮雲朵糖"
+    },
+    "en_US": {
+      "string": "Fluffy Cloud Candy"
+    },
+    "ja_JP": {
+      "string": "ふわふわ雲キャンディ"
+    },
+    "ko_KR": {
+      "string": "폭신한 구름 사탕"
+    },
+    "es_ES": {
+      "string": "Dulce de nube esponjosa"
+    }
+  },
+  "autumn_country_pie": {
+    "zh_CN": {
+      "string": "秋日田园派"
+    },
+    "zh_TW": {
+      "string": "秋日田園派"
+    },
+    "en_US": {
+      "string": "Autumn Country Pie"
+    },
+    "ja_JP": {
+      "string": "秋の田園パイ"
+    },
+    "ko_KR": {
+      "string": "가을 전원 파이"
+    },
+    "es_ES": {
+      "string": "Tarta campestre de otoño"
+    }
+  },
+  "round_pumpkin_bun": {
+    "zh_CN": {
+      "string": "圆滚滚南瓜包"
+    },
+    "zh_TW": {
+      "string": "圓滾滾南瓜包"
+    },
+    "en_US": {
+      "string": "Round Pumpkin Bun"
+    },
+    "ja_JP": {
+      "string": "まんまるかぼちゃパン"
+    },
+    "ko_KR": {
+      "string": "동글동글 호박빵"
+    },
+    "es_ES": {
+      "string": "Bollo redondo de calabaza"
+    }
+  },
+  "two_tone_pie_candy": {
+    "zh_CN": {
+      "string": "双色派派糖"
+    },
+    "zh_TW": {
+      "string": "雙色派派糖"
+    },
+    "en_US": {
+      "string": "Two-Tone Pie Candy"
+    },
+    "ja_JP": {
+      "string": "二色のパイパイキャンディ"
+    },
+    "ko_KR": {
+      "string": "두 가지 색 파이파이 사탕"
+    },
+    "es_ES": {
+      "string": "Dulce bicolor de Pai Pai"
+    }
+  },
+  "friendship_dumplings": {
+    "zh_CN": {
+      "string": "友爱团子"
+    },
+    "zh_TW": {
+      "string": "友愛糰子"
+    },
+    "en_US": {
+      "string": "Friendship Dumplings"
+    },
+    "ja_JP": {
+      "string": "友情だんご"
+    },
+    "ko_KR": {
+      "string": "우정 경단"
+    },
+    "es_ES": {
+      "string": "Bollitos de la amistad"
+    }
+  },
+  "lucky_sweet_cake": {
+    "zh_CN": {
+      "string": "幸运甜糕"
+    },
+    "zh_TW": {
+      "string": "幸運甜糕"
+    },
+    "en_US": {
+      "string": "Lucky Sweet Cake"
+    },
+    "ja_JP": {
+      "string": "幸運の甘い蒸し菓子"
+    },
+    "ko_KR": {
+      "string": "행운의 달콤한 떡"
+    },
+    "es_ES": {
+      "string": "Pastel dulce de la suerte"
+    }
+  },
+  "tomato_honey": {
+    "zh_CN": {
+      "string": "红茄蜜"
+    },
+    "zh_TW": {
+      "string": "紅茄蜜"
+    },
+    "en_US": {
+      "string": "Tomato Honey"
+    },
+    "ja_JP": {
+      "string": "赤トマトの蜜"
+    },
+    "ko_KR": {
+      "string": "토마토 꿀"
+    },
+    "es_ES": {
+      "string": "Miel de tomate"
+    }
+  },
+  "golden_red_honey": {
+    "zh_CN": {
+      "string": "金红蜜语"
+    },
+    "zh_TW": {
+      "string": "金紅蜜語"
+    },
+    "en_US": {
+      "string": "Golden-Red Honey"
+    },
+    "ja_JP": {
+      "string": "金と紅の蜜のささやき"
+    },
+    "ko_KR": {
+      "string": "금빛과 붉은빛 꿀"
+    },
+    "es_ES": {
+      "string": "Miel dorada y roja"
+    }
+  },
+  "juicy_meat_stew": {
+    "zh_CN": {
+      "string": "汁汁炖肉"
+    },
+    "zh_TW": {
+      "string": "汁汁燉肉"
+    },
+    "en_US": {
+      "string": "Juicy Meat Stew"
+    },
+    "ja_JP": {
+      "string": "ジューシーな肉の煮込み"
+    },
+    "ko_KR": {
+      "string": "육즙 가득 고기 스튜"
+    },
+    "es_ES": {
+      "string": "Estofado jugoso de carne"
+    }
+  },
+  "flying_swallow_souffle": {
+    "zh_CN": {
+      "string": "飞燕舒芙蕾"
+    },
+    "zh_TW": {
+      "string": "飛燕舒芙蕾"
+    },
+    "en_US": {
+      "string": "Flying Swallow Soufflé"
+    },
+    "ja_JP": {
+      "string": "飛燕のスフレ"
+    },
+    "ko_KR": {
+      "string": "날제비 수플레"
+    },
+    "es_ES": {
+      "string": "Suflé de la golondrina"
+    }
+  },
+  "crispy_pie_pastry": {
+    "zh_CN": {
+      "string": "派派酥"
+    },
+    "zh_TW": {
+      "string": "派派酥"
+    },
+    "en_US": {
+      "string": "Crispy Pie Pastry"
+    },
+    "ja_JP": {
+      "string": "パイパイのサクサク焼き菓子"
+    },
+    "ko_KR": {
+      "string": "바삭한 파이파이 과자"
+    },
+    "es_ES": {
+      "string": "Pastelillo crujiente de Pai Pai"
+    }
+  },
+  "pearl_mashed_potato": {
+    "zh_CN": {
+      "string": "珍珠薯泥"
+    },
+    "zh_TW": {
+      "string": "珍珠薯泥"
+    },
+    "en_US": {
+      "string": "Pearl Mashed Potatoes"
+    },
+    "ja_JP": {
+      "string": "真珠のマッシュポテト"
+    },
+    "ko_KR": {
+      "string": "진주 감자 퓌레"
+    },
+    "es_ES": {
+      "string": "Puré de patatas perlado"
+    }
+  },
+  "swift_runner": {
+    "zh_CN": {
+      "string": "跑得快"
+    },
+    "zh_TW": {
+      "string": "跑得快"
+    },
+    "en_US": {
+      "string": "Swift Runner"
+    },
+    "ja_JP": {
+      "string": "かけっこ一番"
+    },
+    "ko_KR": {
+      "string": "달리기 일등"
+    },
+    "es_ES": {
+      "string": "Corredor veloz"
+    }
+  },
+  "honey_moon_potato": {
+    "zh_CN": {
+      "string": "蜜汁新月薯"
+    },
+    "zh_TW": {
+      "string": "蜜汁新月薯"
+    },
+    "en_US": {
+      "string": "Honey-Glazed Moon Potato"
+    },
+    "ja_JP": {
+      "string": "蜜だれの新月いも"
+    },
+    "ko_KR": {
+      "string": "꿀을 입힌 초승달감자"
+    },
+    "es_ES": {
+      "string": "Patata lunar glaseada con miel"
+    }
+  },
+  "three_flower_dew": {
+    "zh_CN": {
+      "string": "三花露"
+    },
+    "zh_TW": {
+      "string": "三花露"
+    },
+    "en_US": {
+      "string": "Three-Flower Dew"
+    },
+    "ja_JP": {
+      "string": "三花のしずく"
+    },
+    "ko_KR": {
+      "string": "세 꽃의 이슬"
+    },
+    "es_ES": {
+      "string": "Rocío de tres flores"
+    }
+  },
+  "fiery_red_fruit": {
+    "zh_CN": {
+      "string": "火辣辣辣红果"
+    },
+    "zh_TW": {
+      "string": "火辣辣辣紅果"
+    },
+    "en_US": {
+      "string": "Fiery Red Fruit"
+    },
+    "ja_JP": {
+      "string": "激辛の赤い実"
+    },
+    "ko_KR": {
+      "string": "아주 매운 붉은 열매"
+    },
+    "es_ES": {
+      "string": "Fruto rojo muy picante"
+    }
+  },
+  "overflowing_granary": {
+    "zh_CN": {
+      "string": "谷仓满溢"
+    },
+    "zh_TW": {
+      "string": "穀倉滿溢"
+    },
+    "en_US": {
+      "string": "Overflowing Granary"
+    },
+    "ja_JP": {
+      "string": "実りあふれる穀物庫"
+    },
+    "ko_KR": {
+      "string": "가득 찬 곡물 창고"
+    },
+    "es_ES": {
+      "string": "Granero rebosante"
+    }
+  },
+  "sizzling_salt_baked_meat": {
+    "zh_CN": {
+      "string": "滋滋盐焗肉"
+    },
+    "zh_TW": {
+      "string": "滋滋鹽焗肉"
+    },
+    "en_US": {
+      "string": "Sizzling Salt-Baked Meat"
+    },
+    "ja_JP": {
+      "string": "じゅうじゅう塩焼き肉"
+    },
+    "ko_KR": {
+      "string": "지글지글 소금구이"
+    },
+    "es_ES": {
+      "string": "Carne chisporroteante a la sal"
+    }
+  },
+  "overnight_wheat": {
+    "zh_CN": {
+      "string": "隔夜金麦"
+    },
+    "zh_TW": {
+      "string": "隔夜金麥"
+    },
+    "en_US": {
+      "string": "Overnight Golden Wheat"
+    },
+    "ja_JP": {
+      "string": "一晩寝かせた金麦"
+    },
+    "ko_KR": {
+      "string": "하룻밤 숙성한 황금밀"
+    },
+    "es_ES": {
+      "string": "Trigo dorado reposado"
+    }
+  },
+  "medium_popo_cake": {
+    "zh_CN": {
+      "string": "中份波波饼"
+    },
+    "zh_TW": {
+      "string": "中份波波餅"
+    },
+    "en_US": {
+      "string": "Medium Popo Cake"
+    },
+    "ja_JP": {
+      "string": "ポポ焼き（中）"
+    },
+    "ko_KR": {
+      "string": "중간 포포구이"
+    },
+    "es_ES": {
+      "string": "Torta Popo mediana"
+    }
+  },
+  "large_popo_cake": {
+    "zh_CN": {
+      "string": "大份波波饼"
+    },
+    "zh_TW": {
+      "string": "大份波波餅"
+    },
+    "en_US": {
+      "string": "Large Popo Cake"
+    },
+    "ja_JP": {
+      "string": "ポポ焼き（大）"
+    },
+    "ko_KR": {
+      "string": "큰 포포구이"
+    },
+    "es_ES": {
+      "string": "Torta Popo grande"
+    }
+  },
+  "tomato_baked_eggs": {
+    "zh_CN": {
+      "string": "红茄烘蛋"
+    },
+    "zh_TW": {
+      "string": "紅茄烘蛋"
+    },
+    "en_US": {
+      "string": "Tomato-Baked Eggs"
+    },
+    "ja_JP": {
+      "string": "赤トマトの卵焼き"
+    },
+    "ko_KR": {
+      "string": "토마토 달걀구이"
+    },
+    "es_ES": {
+      "string": "Huevos al horno con tomate"
+    }
+  },
+  "honey_pancakes": {
+    "zh_CN": {
+      "string": "蜂蜜松饼"
+    },
+    "zh_TW": {
+      "string": "蜂蜜鬆餅"
+    },
+    "en_US": {
+      "string": "Honey Pancakes"
+    },
+    "ja_JP": {
+      "string": "はちみつパンケーキ"
+    },
+    "ko_KR": {
+      "string": "꿀 팬케이크"
+    },
+    "es_ES": {
+      "string": "Tortitas de miel"
+    }
+  },
+  "wheat_milk_breakfast": {
+    "zh_CN": {
+      "string": "金麦奶早餐"
+    },
+    "zh_TW": {
+      "string": "金麥奶早餐"
+    },
+    "en_US": {
+      "string": "Golden Wheat and Milk Breakfast"
+    },
+    "ja_JP": {
+      "string": "金麦とミルクの朝食"
+    },
+    "ko_KR": {
+      "string": "황금밀 우유 아침 식사"
+    },
+    "es_ES": {
+      "string": "Desayuno de trigo dorado y leche"
+    }
+  },
+  "prefer_low_quality": {
+    "zh_CN": {
+      "pattern": "(?:优先低品质食材|优先低星(?:级)?食材)"
+    },
+    "zh_TW": {
+      "pattern": "(?:优先低品质食材|优先低星(?:级)?食材)"
+    },
+    "en_US": {
+      "pattern": "(?:(?:prefer|prioritize|prioritise)low(?:er)?[-－]?qualityingredients|low(?:er)?[-－]?qualityingredientsfirst)"
+    },
+    "ja_JP": {
+      "pattern": "(?:低品質食材を優先|低品質の食材を優先)"
+    },
+    "ko_KR": {
+      "pattern": "(?:낮은품질식재료우선|저품질식재료우선)"
+    },
+    "es_ES": {
+      "pattern": "(?:priorizaringredientesdebajacalidad|preferiringredientesdebajacalidad)"
+    }
+  },
+  "prefer_high_quality": {
+    "zh_CN": {
+      "pattern": "(?:优先高品质食材|优先高星(?:级)?食材)"
+    },
+    "zh_TW": {
+      "pattern": "(?:优先高品质食材|优先高星(?:级)?食材)"
+    },
+    "en_US": {
+      "pattern": "(?:(?:prefer|prioritize|prioritise)high(?:er)?[-－]?qualityingredients|high(?:er)?[-－]?qualityingredientsfirst)"
+    },
+    "ja_JP": {
+      "pattern": "(?:高品質食材を優先|高品質の食材を優先)"
+    },
+    "ko_KR": {
+      "pattern": "(?:높은품질식재료우선|고품질식재료우선)"
+    },
+    "es_ES": {
+      "pattern": "(?:priorizaringredientesdealtacalidad|preferiringredientesdealtacalidad)"
+    }
+  }
+}

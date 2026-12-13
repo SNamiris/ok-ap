@@ -1975,3 +1975,578 @@ msgstr "Pulsa automáticamente la tecla de parry al detectar un destello amarill
 #: cloud/launcher.py
 msgid "官方云游戏"
 msgstr "Juego en la nube oficial"
+
+msgid "生产队列"
+msgstr "Cola de producción"
+
+msgid "家园生产队列"
+msgstr "Cola de producción del hogar"
+
+msgid "在家园建筑中为指定产品安排生产。"
+msgstr ""
+"Programa la producción de los artículos seleccionados en los edificios del "
+"hogar."
+
+msgid "生产数量"
+msgstr "Cantidad a producir"
+
+msgid "灵角摆饰"
+msgstr "Adorno de cuerno espiritual"
+
+msgid "请先添加家园产品和数量。"
+msgstr "Añade primero un producto del hogar y su cantidad."
+
+msgid "生产队列含有无效的产品或数量。"
+msgstr "La cola de producción contiene un producto o una cantidad no válidos."
+
+msgid "建筑忙碌"
+msgstr "Edificio ocupado"
+
+msgid "批次待核对"
+msgstr "Lote pendiente de verificación"
+
+msgid "原材料不足以再制作 1 件"
+msgstr "Materiales insuficientes para una unidad más"
+
+msgid "软木板"
+msgstr "Tabla de madera blanda"
+
+msgid "苗鸡木雕"
+msgstr "Talla de polluelo"
+
+msgid "迷你狼神石俑"
+msgstr "Estatuilla del dios lobo"
+
+msgid "皮制加多利摆件"
+msgstr "Adorno de cuero de Kadori"
+
+msgid "森镜木鼓"
+msgstr "Tambor de madera del bosque espejo"
+
+msgid "浮音风铃"
+msgstr "Campanilla de sonido flotante"
+
+msgid "雕花首饰盒"
+msgstr "Joyero tallado"
+
+msgid "轻羽冠"
+msgstr "Corona de estaño con plumas ligeras"
+
+msgid "密文环饰"
+msgstr "Adorno de anillo cifrado"
+
+msgid "凝质晶球"
+msgstr "Orbe de cristal condensado"
+
+msgid "软绒围巾"
+msgstr "Bufanda suave de lana"
+
+msgid "斑斓羽冠"
+msgstr "Corona de plumas de colores"
+
+msgid "硬木板"
+msgstr "Tabla de madera dura"
+
+msgid "旋转小马音乐盒"
+msgstr "Caja musical de carrusel"
+
+msgid "拼色皮革风景画"
+msgstr "Paisaje de retales de cuero"
+
+msgid "铁艺花园雕塑"
+msgstr "Escultura de jardín de plata"
+
+msgid "古力炉"
+msgstr "Estufa de Guli"
+
+msgid "公正之仪摆件"
+msgstr "Adorno del Rito de Justicia"
+
+msgid "木关节岩蹄玩具"
+msgstr "Juguete articulado de Pezuña Pétrea"
+
+msgid "彩窗装饰"
+msgstr "Adorno de vidriera"
+
+msgid "凝辉吊坠"
+msgstr "Colgante de luz condensada"
+
+msgid "新芽塔香"
+msgstr "Incienso de brote nuevo"
+
+msgid "锋喙契印"
+msgstr "Sello de pico afilado"
+
+msgid "工作台"
+msgstr "Banco de trabajo"
+
+msgid "工作室"
+msgstr "Taller"
+
+msgid "建筑"
+msgstr "Edificio"
+
+msgid "产品"
+msgstr "Producto"
+
+msgid "数量"
+msgstr "Cantidad"
+
+msgid "完成数"
+msgstr "Completados"
+
+msgid "选择建筑"
+msgstr "Seleccionar edificio"
+
+msgid "选择产品"
+msgstr "Seleccionar producto"
+
+msgid "不可用 · {product}"
+msgstr "No disponible · {product}"
+
+msgid "待生产"
+msgstr "Pendiente de producción"
+
+msgid "制作中"
+msgstr "En producción"
+
+msgid "请为队列第 {number} 项选择建筑。"
+msgstr "Selecciona un edificio para el elemento {number} de la cola."
+
+msgid "请为队列第 {number} 项选择产品。"
+msgstr "Selecciona un producto para el elemento {number} de la cola."
+
+msgid "未找到建筑"
+msgstr "Edificio no encontrado"
+
+msgid "无法读取建筑队列"
+msgstr "No se pudo leer la cola del edificio"
+
+msgid "未找到产品"
+msgstr "Producto no encontrado"
+
+msgid "无法核对制作数量"
+msgstr "No se pudo comprobar la cantidad de producción"
+
+msgid "顺序"
+msgstr "Prioridad"
+
+msgid "产品队列"
+msgstr "Cola de productos"
+
+msgid "读取后将替换当前生产队列。"
+msgstr "Al cargar el plan se sustituirá la cola de producción actual."
+
+msgid "尚未保存生产方案。"
+msgstr "No hay planes de producción guardados."
+
+msgid "生产方案格式有误，请检查 {path}。"
+msgstr "El formato del plan de producción no es válido. Comprueba {path}."
+
+msgid "无法访问生产方案。{error}"
+msgstr "No se pudo acceder al plan de producción. {error}"
+
+msgid "熔炉"
+msgstr "Horno de fundición"
+
+msgid "熔炼铺"
+msgstr "Fundición"
+
+msgid "制革台"
+msgstr "Mesa de curtido"
+
+msgid "制革铺"
+msgstr "Curtiduría"
+
+msgid "纺车"
+msgstr "Rueca"
+
+msgid "纺织铺"
+msgstr "Taller textil"
+
+msgid "元素石炉"
+msgstr "Horno elemental"
+
+msgid "炼金台"
+msgstr "Mesa de alquimia"
+
+msgid "共鸣石台"
+msgstr "Altar de resonancia"
+
+msgid "寻识图腾（大）"
+msgstr "Tótem de búsqueda grande"
+
+msgid "寻识图腾（小）"
+msgstr "Tótem de búsqueda pequeño"
+
+msgid "感应行灯（大）"
+msgstr "Farol de detección grande"
+
+msgid "感应行灯（小）"
+msgstr "Farol de detección pequeño"
+
+msgid "恩赞星律罗盘"
+msgstr "Brújula estelar de Enzan"
+
+msgid "丰壤星律罗盘"
+msgstr "Brújula estelar de Fengrang"
+
+msgid "夏露露村祭祀武器"
+msgstr "Arma ritual de la aldea Shalulu"
+
+msgid "夏露露村仪式篝火"
+msgstr "Hoguera ritual de la aldea Shalulu"
+
+msgid "世界树圣楔"
+msgstr "Cuña sagrada del Árbol del Mundo"
+
+msgid "木炭"
+msgstr "Carbón vegetal"
+
+msgid "风铜锭"
+msgstr "Lingote de cobre del viento"
+
+msgid "青铜锭"
+msgstr "Lingote de bronce"
+
+msgid "尘石砖"
+msgstr "Ladrillo de piedra de polvo"
+
+msgid "镜铁锭"
+msgstr "Lingote de hierro espejo"
+
+msgid "空铁锭"
+msgstr "Lingote de hierro del vacío"
+
+msgid "坚岩砖"
+msgstr "Ladrillo de roca dura"
+
+msgid "粗糙皮革"
+msgstr "Cuero tosco"
+
+msgid "精鞣皮革"
+msgstr "Cuero curtido fino"
+
+msgid "月麻布"
+msgstr "Tela de cáñamo lunar"
+
+msgid "云棉布"
+msgstr "Tela de algodón de nube"
+
+msgid "硬木"
+msgstr "Madera dura"
+
+msgid "闪锡矿"
+msgstr "Mineral de estaño brillante"
+
+msgid "镜铁矿"
+msgstr "Mineral de hierro espejo"
+
+msgid "空铁矿"
+msgstr "Mineral de hierro del vacío"
+
+msgid "细碎的星结之辉"
+msgstr "Fragmento de brillo estelar"
+
+msgid "坚岩"
+msgstr "Roca dura"
+
+msgid "完整的兽皮"
+msgstr "Piel de bestia intacta"
+
+msgid "祖灵水滴"
+msgstr "Gota del espíritu ancestral"
+
+msgid "祖灵之雨"
+msgstr "Lluvia del espíritu ancestral"
+
+msgid "珍贵的星结卡"
+msgstr "Carta preciosa de vínculo estelar"
+
+msgid "出众的星结卡"
+msgstr "Carta distinguida de vínculo estelar"
+
+msgid "闪耀的星结卡"
+msgstr "Carta radiante de vínculo estelar"
+
+msgid "卓然的星结卡"
+msgstr "Carta excepcional de vínculo estelar"
+
+msgid "鎏光的星结卡"
+msgstr "Carta dorada de vínculo estelar"
+
+msgid "无瑕的星结卡"
+msgstr "Carta impecable de vínculo estelar"
+
+msgid "未开封的平凡记忆"
+msgstr "Recuerdo común sin abrir"
+
+msgid "未开封的特别记忆"
+msgstr "Recuerdo especial sin abrir"
+
+msgid "未开封的珍贵记忆"
+msgstr "Recuerdo precioso sin abrir"
+
+msgid "磨坊"
+msgstr "Molino"
+
+msgid "烹饪锅"
+msgstr "Olla de cocina"
+
+msgid "料理铺"
+msgstr "Taller de cocina"
+
+msgid "盐"
+msgstr "Sal"
+
+msgid "金麦面粉"
+msgstr "Harina de trigo"
+
+msgid "新月薯泥"
+msgstr "Puré de patata lunar"
+
+msgid "狼椒粉"
+msgstr "Pimienta de lobo en polvo"
+
+msgid "红茄酱"
+msgstr "Salsa de tomate"
+
+msgid "玉米粉"
+msgstr "Harina de maíz"
+
+msgid "派派粉"
+msgstr "Harina de Pai Pai"
+
+msgid "金麦面包"
+msgstr "Pan de trigo dorado"
+
+msgid "玉米煎饼"
+msgstr "Tortita de maíz"
+
+msgid "惊奇爆谷"
+msgstr "Palomitas sorpresa"
+
+msgid "禽肉卷饼"
+msgstr "Wrap de ave"
+
+msgid "大块头炭烤肉"
+msgstr "Carne grande a la brasa"
+
+msgid "卷卷蛋饼"
+msgstr "Tortilla enrollada"
+
+msgid "奶香薯泥"
+msgstr "Puré cremoso de patatas"
+
+msgid "红茄汁"
+msgstr "Zumo de tomate"
+
+msgid "茄红肉丸"
+msgstr "Albóndigas con tomate"
+
+msgid "暖洋洋炖菜"
+msgstr "Estofado reconfortante"
+
+msgid "红烩肉排"
+msgstr "Filete guisado con tomate"
+
+msgid "新月炖肉"
+msgstr "Estofado con patatas lunares"
+
+msgid "狼牙月薯"
+msgstr "Patata lunar colmillo de lobo"
+
+msgid "夏露露风味烤串"
+msgstr "Brochetas al estilo Shalulu"
+
+msgid "甘味酱菜"
+msgstr "Encurtidos dulces"
+
+msgid "浓郁茄汁烩面"
+msgstr "Fideos en salsa espesa de tomate"
+
+msgid "红萝排骨汤"
+msgstr "Sopa de zanahoria y costillas"
+
+msgid "金麦腿扒千层"
+msgstr "Pastel de capas de trigo y muslo"
+
+msgid "蛋烧满味"
+msgstr "Tortilla sabrosa"
+
+msgid "小份波波饼"
+msgstr "Torta Popo pequeña"
+
+msgid "璐璐卡爱心药膳(改)"
+msgstr "Remedio de Luluka (mejorado)"
+
+msgid "璐璐卡营养餐"
+msgstr "Comida nutritiva de Luluka"
+
+msgid "星临者素肉丸"
+msgstr "Albóndigas vegetales del Caminante Estelar"
+
+msgid "清爽沙拉"
+msgstr "Ensalada refrescante"
+
+msgid "风拂麦田"
+msgstr "Brisa del trigal"
+
+msgid "丰获恩典"
+msgstr "Bendición de la cosecha"
+
+msgid "南瓜杰克蛋糕"
+msgstr "Pastel de calabaza de Jack"
+
+msgid "浮浮云朵糖"
+msgstr "Dulce de nube esponjosa"
+
+msgid "秋日田园派"
+msgstr "Tarta campestre de otoño"
+
+msgid "圆滚滚南瓜包"
+msgstr "Bollo redondo de calabaza"
+
+msgid "双色派派糖"
+msgstr "Dulce bicolor de Pai Pai"
+
+msgid "友爱团子"
+msgstr "Bollitos de la amistad"
+
+msgid "幸运甜糕"
+msgstr "Pastel dulce de la suerte"
+
+msgid "红茄蜜"
+msgstr "Miel de tomate"
+
+msgid "金红蜜语"
+msgstr "Miel dorada y roja"
+
+msgid "汁汁炖肉"
+msgstr "Estofado jugoso de carne"
+
+msgid "飞燕舒芙蕾"
+msgstr "Suflé de la golondrina"
+
+msgid "派派酥"
+msgstr "Pastelillo crujiente de Pai Pai"
+
+msgid "珍珠薯泥"
+msgstr "Puré de patatas perlado"
+
+msgid "跑得快"
+msgstr "Corredor veloz"
+
+msgid "蜜汁新月薯"
+msgstr "Patata lunar glaseada con miel"
+
+msgid "三花露"
+msgstr "Rocío de tres flores"
+
+msgid "火辣辣辣红果"
+msgstr "Fruto rojo muy picante"
+
+msgid "谷仓满溢"
+msgstr "Granero rebosante"
+
+msgid "滋滋盐焗肉"
+msgstr "Carne chisporroteante a la sal"
+
+msgid "隔夜金麦"
+msgstr "Trigo dorado reposado"
+
+msgid "中份波波饼"
+msgstr "Torta Popo mediana"
+
+msgid "大份波波饼"
+msgstr "Torta Popo grande"
+
+msgid "红茄烘蛋"
+msgstr "Huevos al horno con tomate"
+
+msgid "蜂蜜松饼"
+msgstr "Tortitas de miel"
+
+msgid "金麦奶早餐"
+msgstr "Desayuno de trigo dorado y leche"
+
+msgid "自动生产"
+msgstr "Automatic production"
+
+msgid "生产方案"
+msgstr "Production plan"
+
+msgid "选择生产方案"
+msgstr "Select a production plan"
+
+msgid "请先在生产队列保存方案。"
+msgstr "Save a plan in Production Queue first."
+
+msgid "请选择有效的生产方案。"
+msgstr "Select a valid production plan."
+
+msgid "执行模式"
+msgstr "Mode"
+
+msgid "请选择执行模式。"
+msgstr "Select a mode."
+
+msgid "单轮补产"
+msgstr "Fill slots once"
+
+msgid "定量生产"
+msgstr "Target quantity"
+
+msgid "循环生产"
+msgstr "Repeat production"
+
+msgid "补产间隔(分钟)"
+msgstr "Refill interval (minutes)"
+
+msgid "补产间隔应为 1 到 1440 分钟。"
+msgstr "The interval must be 1–1440 minutes."
+
+msgid "进度标识"
+msgstr "Progress ID"
+
+msgid "多账号手动切换时，为每个账号填写不同的标识以分开保存进度。"
+msgstr "When switching accounts manually, use a different ID for each account to keep progress separate."
+
+msgid "定量生产需要为每项填写件数，不能使用 MAX。"
+msgstr "Enter a number for each target. MAX is unavailable in this mode."
+
+msgid "单轮只补空位。定量按件数续排。循环按间隔重复补产。"
+msgstr "Fill open slots once, resume a quantity target, or refill periodically."
+
+msgid "按顺序选择建筑和产品。MAX 填满空位，定量生产请填写件数。"
+msgstr "Select buildings and products in priority order. Use MAX to fill slots or enter a fixed quantity."
+
+msgid "重置定量进度"
+msgstr "Reset target progress"
+
+msgid "确认已核对游戏内的批次？下次将从零排产。"
+msgstr "Have you checked the in-game batches? Next time scheduling will start from zero."
+
+msgid "确认"
+msgstr "Confirm"
+
+msgid "已重置当前队列的定量进度。"
+msgstr "Target progress reset for this queue."
+
+msgid "上次开工结果待核对，请检查游戏后重置此队列进度。"
+msgstr "The previous batch is unconfirmed. Check it in game before resetting progress."
+
+msgid "生产进度无效，请检查后重置。"
+msgstr "Invalid progress. Check production before resetting."
+
+msgid "未找到生产队列任务。"
+msgstr "Production Queue task not found."
+
+msgid "收菜后按所选方案补产一轮，工位满时继续日常。"
+msgstr "After harvesting, run the plan once. Continue daily tasks when slots are full."
+
+msgid "每条路线结束后检查间隔，到时按所选方案补产一轮。单条调试不触发。"
+msgstr "Check after each route and refill once when due. Editor test runs are excluded."
+
+msgid "本次路线已暂停自动生产。{error}"
+msgstr "Automatic production paused for this route run. {error}"

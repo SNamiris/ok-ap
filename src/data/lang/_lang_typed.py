@@ -152,43 +152,6 @@ class HomeModule(_LangModuleBaseT):
     """孵化[桩柱]"""
 
 
-class HomeKitchenModule(_LangModuleBaseT):
-    """home_kitchen — OCR 语言节点（值取自 zh_CN）"""
-
-    kitchen: str
-    """料理铺"""
-
-    high: str
-    """优先高品质食材"""
-
-    low: str
-    """优先低品质食材"""
-
-    food_tomato_juice: str
-    """红茄汁"""
-
-    food_tomato_meatballs: str
-    """茄红肉丸"""
-
-    food_tomato_pasta: str
-    """浓郁茄汁烩面"""
-
-    food_harvest_blessing: str
-    """丰获恩典"""
-
-    food_pumpkin_jack_cake: str
-    """南瓜杰克蛋糕"""
-
-    food_pearl_mashed_potatoes: str
-    """珍珠薯泥"""
-
-    food_warm_stew: str
-    """暖洋洋炖菜"""
-
-    food_golden_wheat_ham_sandwich: str
-    """金麦腿扒千层"""
-
-
 class HomeMillModule(_LangModuleBaseT):
     """home_mill — OCR 语言节点（值取自 zh_CN）"""
 
@@ -245,83 +208,434 @@ class HomeOrderModule(_LangModuleBaseT):
     """(?i)^(?:空闲中?)$"""
 
 
-class HomeWorkshopModule(_LangModuleBaseT):
-    """home_workshop — OCR 语言节点（值取自 zh_CN）"""
+class HomeProductionModule(_LangModuleBaseT):
+    """home_production — OCR 语言节点（值取自 zh_CN）"""
+
+    all_recipes: str
+    """全部"""
+
+    merchandise: str
+    """商品"""
 
     workshop: str
     """工作室"""
 
-    goods_softwood_plank: str
+    queue_finished: re.Pattern[str]
+    """^制作完成[!！]?$"""
+
+    workbench: str
+    """工作台"""
+
+    softwood_board: str
     """软木板"""
 
-    goods_chick_carving: str
+    chick_woodcarving: str
     """苗鸡木雕"""
 
-    goods_wolf_figurine: str
+    mini_wolf_god_figurine: str
     """迷你狼神石俑"""
 
-    goods_leather_ornament: str
+    leather_kadori_ornament: str
     """皮制加多利摆件"""
 
-    goods_wind_chime: str
-    """浮音风铃"""
-
-    goods_cipher_ring: str
-    """密文环饰"""
-
-    goods_crystal_ball: str
-    """凝质晶球"""
-
-    goods_plush_scarf: str
-    """软绒围巾"""
-
-    goods_colorful_crown: str
-    """斑斓羽冠"""
-
-    goods_hardwood_plank: str
-    """硬木板"""
-
-    goods_forest_drum: str
+    forest_mirror_wooden_drum: str
     """森镜木鼓"""
 
-    goods_jewelry_box: str
+    floating_tone_wind_chime: str
+    """浮音风铃"""
+
+    carved_jewelry_box: str
     """雕花首饰盒"""
 
-    goods_feather_crown: str
+    light_feather_tin_crown: str
     """轻羽冠"""
 
-    goods_leather_landscape: str
-    """拼色皮革风景画"""
+    cipher_ring_ornament: str
+    """密文环饰"""
 
-    goods_guli_stove: str
-    """古力炉"""
+    condensed_crystal_orb: str
+    """凝质晶球"""
 
-    goods_scales_of_justice: str
-    """公正之仪摆件"""
+    soft_fleece_scarf: str
+    """软绒围巾"""
 
-    goods_wooden_toy: str
-    """木关节岩蹄玩具"""
+    colorful_feather_crown: str
+    """斑斓羽冠"""
 
-    goods_radiant_pendant: str
-    """凝辉吊坠"""
+    hardwood_board: str
+    """硬木板"""
 
-    goods_sprout_incense: str
-    """新芽塔香"""
-
-    goods_horn_ornament: str
-    """灵角摆饰"""
-
-    goods_beak_seal: str
-    """锋喙契印"""
-
-    goods_carousel_music_box: str
+    carousel_music_box: str
     """旋转小马音乐盒"""
 
-    goods_garden_sculpture: str
+    patchwork_leather_landscape: str
+    """拼色皮革风景画"""
+
+    silver_garden_sculpture: str
     """铁艺花园雕塑"""
 
-    goods_stained_glass: str
+    guli_stove: str
+    """古力炉"""
+
+    rite_of_justice_ornament: str
+    """公正之仪摆件"""
+
+    jointed_rockhoof_toy: str
+    """木关节岩蹄玩具"""
+
+    stained_glass_ornament: str
     """彩窗装饰"""
+
+    condensed_glow_pendant: str
+    """凝辉吊坠"""
+
+    new_sprout_incense: str
+    """新芽塔香"""
+
+    spirit_horn_ornament: str
+    """灵角摆饰"""
+
+    sharp_beak_seal: str
+    """锋喙契印"""
+
+    furnace: re.Pattern[str]
+    """(?:熔炉|家园熔炉)"""
+
+    smeltery: str
+    """熔炼铺"""
+
+    tanning_table: str
+    """制革台"""
+
+    tannery: str
+    """制革铺"""
+
+    spinning_wheel: str
+    """纺车"""
+
+    weavery: str
+    """纺织铺"""
+
+    elemental_kiln: str
+    """元素石炉"""
+
+    alchemy: str
+    """炼金台"""
+
+    resonance: str
+    """共鸣石台"""
+
+    large_seeking_totem: str
+    """寻识图腾（大）"""
+
+    small_seeking_totem: str
+    """寻识图腾（小）"""
+
+    large_sensing_lantern: str
+    """感应行灯（大）"""
+
+    small_sensing_lantern: str
+    """感应行灯（小）"""
+
+    enzan_compass: str
+    """恩赞星律罗盘"""
+
+    fengrang_compass: str
+    """丰壤星律罗盘"""
+
+    charcoal: str
+    """木炭"""
+
+    wind_copper_ingot: str
+    """风铜锭"""
+
+    bronze_ingot: str
+    """青铜锭"""
+
+    dust_stone_brick: str
+    """尘石砖"""
+
+    mirror_iron_ingot: str
+    """镜铁锭"""
+
+    void_iron_ingot: str
+    """空铁锭"""
+
+    hard_stone_brick: str
+    """坚岩砖"""
+
+    rough_leather: str
+    """粗糙皮革"""
+
+    fine_leather: str
+    """精鞣皮革"""
+
+    moon_hemp_cloth: str
+    """月麻布"""
+
+    cloud_cotton_cloth: str
+    """云棉布"""
+
+    hardwood: str
+    """硬木"""
+
+    bright_tin_ore: str
+    """闪锡矿"""
+
+    mirror_iron_ore: str
+    """镜铁矿"""
+
+    void_iron_ore: str
+    """空铁矿"""
+
+    starbond_shard: str
+    """细碎的星结之辉"""
+
+    hard_stone: str
+    """坚岩"""
+
+    intact_hide: str
+    """完整的兽皮"""
+
+    ancestral_spirit_droplet: str
+    """祖灵水滴"""
+
+    ancestral_spirit_rain: str
+    """祖灵之雨"""
+
+    precious_starbond_card: str
+    """珍贵的星结卡"""
+
+    distinguished_starbond_card: str
+    """出众的星结卡"""
+
+    radiant_starbond_card: str
+    """闪耀的星结卡"""
+
+    exceptional_starbond_card: str
+    """卓然的星结卡"""
+
+    gilded_starbond_card: str
+    """鎏光的星结卡"""
+
+    flawless_starbond_card: str
+    """无瑕的星结卡"""
+
+    unopened_ordinary_memory: str
+    """未开封的平凡记忆"""
+
+    unopened_special_memory: str
+    """未开封的特别记忆"""
+
+    unopened_precious_memory: str
+    """未开封的珍贵记忆"""
+
+    exploration_tools: re.Pattern[str]
+    """(?:探索道具|探索工具|探索|冒险道具|工具)"""
+
+    other_recipes: re.Pattern[str]
+    """(?:道具|物品|其他|其它|材料|加工)"""
+
+    elemental_fusion: re.Pattern[str]
+    """(?:融合|合成|元素融合|材料融合|素材融合)"""
+
+    elemental_conversion: re.Pattern[str]
+    """(?:转化|转换|元素转化|元素转换|元素)"""
+
+    starbond_cards: re.Pattern[str]
+    """(?:星结卡|星结)"""
+
+    memories: re.Pattern[str]
+    """(?:灵子|记忆|未开封的记忆)"""
+
+    mill: str
+    """磨坊"""
+
+    cooking_pot: str
+    """烹饪锅"""
+
+    cooking_shop: str
+    """料理铺"""
+
+    salt: str
+    """盐"""
+
+    wheat_flour: str
+    """金麦面粉"""
+
+    moon_potato_mash: str
+    """新月薯泥"""
+
+    wolf_pepper_powder: str
+    """狼椒粉"""
+
+    tomato_sauce: str
+    """红茄酱"""
+
+    corn_flour: str
+    """玉米粉"""
+
+    pie_flour: str
+    """派派粉"""
+
+    golden_wheat_bread: str
+    """金麦面包"""
+
+    corn_pancake: str
+    """玉米煎饼"""
+
+    surprise_popcorn: str
+    """惊奇爆谷"""
+
+    poultry_wrap: str
+    """禽肉卷饼"""
+
+    charcoal_grilled_meat: str
+    """大块头炭烤肉"""
+
+    rolled_omelette: str
+    """卷卷蛋饼"""
+
+    creamy_mashed_potatoes: str
+    """奶香薯泥"""
+
+    tomato_juice: str
+    """红茄汁"""
+
+    tomato_meatballs: str
+    """茄红肉丸"""
+
+    warming_stew: str
+    """暖洋洋炖菜"""
+
+    tomato_braised_steak: str
+    """红烩肉排"""
+
+    moon_potato_stew: str
+    """新月炖肉"""
+
+    wolffang_moon_potato: str
+    """狼牙月薯"""
+
+    shalulu_skewers: str
+    """夏露露风味烤串"""
+
+    sweet_pickles: str
+    """甘味酱菜"""
+
+    rich_tomato_noodles: str
+    """浓郁茄汁烩面"""
+
+    carrot_rib_soup: str
+    """红萝排骨汤"""
+
+    wheat_and_thigh_layers: str
+    """金麦腿扒千层"""
+
+    savory_omelette: str
+    """蛋烧满味"""
+
+    small_popo_cake: str
+    """小份波波饼"""
+
+    luluca_remedy: str
+    """璐璐卡爱心药膳(改)"""
+
+    luluca_nutritious_meal: str
+    """璐璐卡营养餐"""
+
+    starborn_vegetable_meatballs: str
+    """星临者素肉丸"""
+
+    refreshing_salad: str
+    """清爽沙拉"""
+
+    wheatfield_breeze: str
+    """风拂麦田"""
+
+    harvest_blessing: str
+    """丰获恩典"""
+
+    jack_pumpkin_cake: str
+    """南瓜杰克蛋糕"""
+
+    fluffy_cloud_candy: str
+    """浮浮云朵糖"""
+
+    autumn_country_pie: str
+    """秋日田园派"""
+
+    round_pumpkin_bun: str
+    """圆滚滚南瓜包"""
+
+    two_tone_pie_candy: str
+    """双色派派糖"""
+
+    friendship_dumplings: str
+    """友爱团子"""
+
+    lucky_sweet_cake: str
+    """幸运甜糕"""
+
+    tomato_honey: str
+    """红茄蜜"""
+
+    golden_red_honey: str
+    """金红蜜语"""
+
+    juicy_meat_stew: str
+    """汁汁炖肉"""
+
+    flying_swallow_souffle: str
+    """飞燕舒芙蕾"""
+
+    crispy_pie_pastry: str
+    """派派酥"""
+
+    pearl_mashed_potato: str
+    """珍珠薯泥"""
+
+    swift_runner: str
+    """跑得快"""
+
+    honey_moon_potato: str
+    """蜜汁新月薯"""
+
+    three_flower_dew: str
+    """三花露"""
+
+    fiery_red_fruit: str
+    """火辣辣辣红果"""
+
+    overflowing_granary: str
+    """谷仓满溢"""
+
+    sizzling_salt_baked_meat: str
+    """滋滋盐焗肉"""
+
+    overnight_wheat: str
+    """隔夜金麦"""
+
+    medium_popo_cake: str
+    """中份波波饼"""
+
+    large_popo_cake: str
+    """大份波波饼"""
+
+    tomato_baked_eggs: str
+    """红茄烘蛋"""
+
+    honey_pancakes: str
+    """蜂蜜松饼"""
+
+    wheat_milk_breakfast: str
+    """金麦奶早餐"""
+
+    prefer_low_quality: re.Pattern[str]
+    """(?:优先低品质食材|优先低星(?:级)?食材)"""
+
+    prefer_high_quality: re.Pattern[str]
+    """(?:优先高品质食材|优先高星(?:级)?食材)"""
 
 
 class LoginModule(_LangModuleBaseT):
@@ -555,10 +869,9 @@ class _LangAccessorTyped:
     commission: CommissionModule
     example: ExampleModule
     home: HomeModule
-    home_kitchen: HomeKitchenModule
     home_mill: HomeMillModule
     home_order: HomeOrderModule
-    home_workshop: HomeWorkshopModule
+    home_production: HomeProductionModule
     login: LoginModule
     map_names: MapNamesModule
     map_ui: MapUiModule

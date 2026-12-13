@@ -2071,3 +2071,576 @@ msgstr "黄の攻撃サインを検知すると自動でパリィキーを押し
 #: cloud/launcher.py
 msgid "官方云游戏"
 msgstr "公式クラウドゲーム"
+
+msgid "生产队列"
+msgstr "生産キュー"
+
+msgid "家园生产队列"
+msgstr "農園の生産キュー"
+
+msgid "在家园建筑中为指定产品安排生产。"
+msgstr "農園の施設で指定したアイテムの生産を手配します。"
+
+msgid "生产数量"
+msgstr "生産数"
+
+msgid "灵角摆饰"
+msgstr "霊角の置物"
+
+msgid "请先添加家园产品和数量。"
+msgstr "先に農園製品と数量を追加してください。"
+
+msgid "生产队列含有无效的产品或数量。"
+msgstr "生産キューに無効な製品または数量があります。"
+
+msgid "建筑忙碌"
+msgstr "施設は稼働中"
+
+msgid "批次待核对"
+msgstr "生産分の確認が必要"
+
+msgid "原材料不足以再制作 1 件"
+msgstr "追加で 1 個を作るための素材が不足しています"
+
+msgid "软木板"
+msgstr "軟木の板"
+
+msgid "苗鸡木雕"
+msgstr "苗鶏の木彫り"
+
+msgid "迷你狼神石俑"
+msgstr "小さな狼神の石像"
+
+msgid "皮制加多利摆件"
+msgstr "革製カドリの置物"
+
+msgid "森镜木鼓"
+msgstr "森鏡の木太鼓"
+
+msgid "浮音风铃"
+msgstr "浮音の風鈴"
+
+msgid "雕花首饰盒"
+msgstr "花彫りの宝飾箱"
+
+msgid "轻羽冠"
+msgstr "軽羽のスズ冠"
+
+msgid "密文环饰"
+msgstr "暗号の環飾り"
+
+msgid "凝质晶球"
+msgstr "凝質の水晶球"
+
+msgid "软绒围巾"
+msgstr "やわらかな起毛マフラー"
+
+msgid "斑斓羽冠"
+msgstr "色鮮やかな羽冠"
+
+msgid "硬木板"
+msgstr "硬木の板"
+
+msgid "旋转小马音乐盒"
+msgstr "小馬が回るオルゴール"
+
+msgid "拼色皮革风景画"
+msgstr "色革を組み合わせた風景画"
+
+msgid "铁艺花园雕塑"
+msgstr "庭園の銀製彫像"
+
+msgid "古力炉"
+msgstr "グーリーの炉"
+
+msgid "公正之仪摆件"
+msgstr "公正の儀の置物"
+
+msgid "木关节岩蹄玩具"
+msgstr "関節が動く木製の岩蹄人形"
+
+msgid "彩窗装饰"
+msgstr "色ガラスの窓飾り"
+
+msgid "凝辉吊坠"
+msgstr "凝輝のペンダント"
+
+msgid "新芽塔香"
+msgstr "新芽の円すい香"
+
+msgid "锋喙契印"
+msgstr "鋭いくちばしの契印"
+
+msgid "工作台"
+msgstr "作業台"
+
+msgid "工作室"
+msgstr "工作工房"
+
+msgid "建筑"
+msgstr "施設"
+
+msgid "产品"
+msgstr "製品"
+
+msgid "数量"
+msgstr "数量"
+
+msgid "完成数"
+msgstr "完成数"
+
+msgid "选择建筑"
+msgstr "施設を選択"
+
+msgid "选择产品"
+msgstr "製品を選択"
+
+msgid "不可用 · {product}"
+msgstr "利用不可 · {product}"
+
+msgid "待生产"
+msgstr "製作待ち"
+
+msgid "制作中"
+msgstr "製作中"
+
+msgid "请为队列第 {number} 项选择建筑。"
+msgstr "キューの {number} 番目の施設を選択してください。"
+
+msgid "请为队列第 {number} 项选择产品。"
+msgstr "キューの {number} 番目の製品を選択してください。"
+
+msgid "未找到建筑"
+msgstr "施設が見つかりません"
+
+msgid "无法读取建筑队列"
+msgstr "施設のキューを読み取れません"
+
+msgid "未找到产品"
+msgstr "製品が見つかりません"
+
+msgid "无法核对制作数量"
+msgstr "製作数を確認できません"
+
+msgid "顺序"
+msgstr "優先順"
+
+msgid "产品队列"
+msgstr "製品キュー"
+
+msgid "读取后将替换当前生产队列。"
+msgstr "読み込むと現在の製作キューが置き換わります。"
+
+msgid "尚未保存生产方案。"
+msgstr "保存された製作プランはありません。"
+
+msgid "生产方案格式有误，请检查 {path}。"
+msgstr "製作プランの形式が正しくありません。{path} を確認してください。"
+
+msgid "无法访问生产方案。{error}"
+msgstr "製作プランにアクセスできません。{error}"
+
+msgid "熔炉"
+msgstr "溶鉱炉"
+
+msgid "熔炼铺"
+msgstr "精錬所"
+
+msgid "制革台"
+msgstr "製革台"
+
+msgid "制革铺"
+msgstr "製革所"
+
+msgid "纺车"
+msgstr "紡ぎ車"
+
+msgid "纺织铺"
+msgstr "織物工房"
+
+msgid "元素石炉"
+msgstr "元素石炉"
+
+msgid "炼金台"
+msgstr "錬金台"
+
+msgid "共鸣石台"
+msgstr "共鳴の石台"
+
+msgid "寻识图腾（大）"
+msgstr "探知のトーテム（大）"
+
+msgid "寻识图腾（小）"
+msgstr "探知のトーテム（小）"
+
+msgid "感应行灯（大）"
+msgstr "感応の行灯（大）"
+
+msgid "感应行灯（小）"
+msgstr "感応の行灯（小）"
+
+msgid "恩赞星律罗盘"
+msgstr "恩賛の星律コンパス"
+
+msgid "丰壤星律罗盘"
+msgstr "豊壌の星律コンパス"
+
+msgid "夏露露村祭祀武器"
+msgstr "シャルル村の祭祀武器"
+
+msgid "夏露露村仪式篝火"
+msgstr "シャルル村の儀式の焚き火"
+
+msgid "世界树圣楔"
+msgstr "世界樹の聖楔"
+
+msgid "木炭"
+msgstr "木炭"
+
+msgid "风铜锭"
+msgstr "風銅インゴット"
+
+msgid "青铜锭"
+msgstr "青銅のインゴット"
+
+msgid "尘石砖"
+msgstr "片塵石のブロック"
+
+msgid "镜铁锭"
+msgstr "鏡鉄インゴット"
+
+msgid "空铁锭"
+msgstr "空鉄インゴット"
+
+msgid "坚岩砖"
+msgstr "堅岩のブロック"
+
+msgid "粗糙皮革"
+msgstr "粗い革"
+
+msgid "精鞣皮革"
+msgstr "上質ななめし革"
+
+msgid "月麻布"
+msgstr "月麻布"
+
+msgid "云棉布"
+msgstr "雲綿布"
+
+msgid "硬木"
+msgstr "硬木"
+
+msgid "闪锡矿"
+msgstr "閃錫鉱"
+
+msgid "镜铁矿"
+msgstr "鏡鉄鉱"
+
+msgid "空铁矿"
+msgstr "空鉄鉱"
+
+msgid "细碎的星结之辉"
+msgstr "細かな星絆の輝き"
+
+msgid "坚岩"
+msgstr "堅岩"
+
+msgid "完整的兽皮"
+msgstr "完全な獣皮"
+
+msgid "祖灵水滴"
+msgstr "祖霊の雫"
+
+msgid "祖灵之雨"
+msgstr "祖霊の雨"
+
+msgid "珍贵的星结卡"
+msgstr "貴重な星絆カード"
+
+msgid "出众的星结卡"
+msgstr "秀逸な星絆カード"
+
+msgid "闪耀的星结卡"
+msgstr "輝く星絆カード"
+
+msgid "卓然的星结卡"
+msgstr "卓越した星絆カード"
+
+msgid "鎏光的星结卡"
+msgstr "金色に輝く星絆カード"
+
+msgid "无瑕的星结卡"
+msgstr "無瑕の星絆カード"
+
+msgid "未开封的平凡记忆"
+msgstr "未開封のありふれた記憶"
+
+msgid "未开封的特别记忆"
+msgstr "未開封の特別な記憶"
+
+msgid "未开封的珍贵记忆"
+msgstr "未開封の貴重な記憶"
+
+msgid "磨坊"
+msgstr "製粉所"
+
+msgid "烹饪锅"
+msgstr "調理鍋"
+
+msgid "料理铺"
+msgstr "料理店"
+
+msgid "盐"
+msgstr "塩"
+
+msgid "金麦面粉"
+msgstr "金麦粉"
+
+msgid "新月薯泥"
+msgstr "イモペースト"
+
+msgid "狼椒粉"
+msgstr "レッチルフの粉"
+
+msgid "红茄酱"
+msgstr "潤いトマトソース"
+
+msgid "玉米粉"
+msgstr "コーンミール"
+
+msgid "派派粉"
+msgstr "ペペパウダー"
+
+msgid "金麦面包"
+msgstr "金麦のパン"
+
+msgid "玉米煎饼"
+msgstr "トウモロコシの薄焼き"
+
+msgid "惊奇爆谷"
+msgstr "びっくりポップコーン"
+
+msgid "禽肉卷饼"
+msgstr "鶏肉のラップサンド"
+
+msgid "大块头炭烤肉"
+msgstr "大きな塊肉の炭火焼き"
+
+msgid "卷卷蛋饼"
+msgstr "くるくる卵焼き"
+
+msgid "奶香薯泥"
+msgstr "ミルク香るマッシュポテト"
+
+msgid "红茄汁"
+msgstr "赤トマトジュース"
+
+msgid "茄红肉丸"
+msgstr "赤トマトのミートボール"
+
+msgid "暖洋洋炖菜"
+msgstr "ぽかぽか煮込み"
+
+msgid "红烩肉排"
+msgstr "肉のトマト煮込み"
+
+msgid "新月炖肉"
+msgstr "新月いもと肉の煮込み"
+
+msgid "狼牙月薯"
+msgstr "狼牙風の月いも"
+
+msgid "夏露露风味烤串"
+msgstr "シャルル風の串焼き"
+
+msgid "甘味酱菜"
+msgstr "甘口の漬物"
+
+msgid "浓郁茄汁烩面"
+msgstr "濃厚トマトソースの煮込み麺"
+
+msgid "红萝排骨汤"
+msgstr "ニンジンとスペアリブのスープ"
+
+msgid "金麦腿扒千层"
+msgstr "金麦ともも肉の重ね焼き"
+
+msgid "蛋烧满味"
+msgstr "うまみたっぷりの卵焼き"
+
+msgid "小份波波饼"
+msgstr "ポポ焼き（小）"
+
+msgid "璐璐卡爱心药膳(改)"
+msgstr "ルルカの愛情薬膳（改）"
+
+msgid "璐璐卡营养餐"
+msgstr "ルルカの栄養ごはん"
+
+msgid "星临者素肉丸"
+msgstr "星臨者の植物性ミートボール"
+
+msgid "清爽沙拉"
+msgstr "さっぱりサラダ"
+
+msgid "风拂麦田"
+msgstr "風わたる麦畑"
+
+msgid "丰获恩典"
+msgstr "豊穣の恵み"
+
+msgid "南瓜杰克蛋糕"
+msgstr "ジャックのかぼちゃケーキ"
+
+msgid "浮浮云朵糖"
+msgstr "ふわふわ雲キャンディ"
+
+msgid "秋日田园派"
+msgstr "秋の田園パイ"
+
+msgid "圆滚滚南瓜包"
+msgstr "まんまるかぼちゃパン"
+
+msgid "双色派派糖"
+msgstr "二色のパイパイキャンディ"
+
+msgid "友爱团子"
+msgstr "友情だんご"
+
+msgid "幸运甜糕"
+msgstr "幸運の甘い蒸し菓子"
+
+msgid "红茄蜜"
+msgstr "赤トマトの蜜"
+
+msgid "金红蜜语"
+msgstr "金と紅の蜜のささやき"
+
+msgid "汁汁炖肉"
+msgstr "ジューシーな肉の煮込み"
+
+msgid "飞燕舒芙蕾"
+msgstr "飛燕のスフレ"
+
+msgid "派派酥"
+msgstr "パイパイのサクサク焼き菓子"
+
+msgid "珍珠薯泥"
+msgstr "真珠のマッシュポテト"
+
+msgid "跑得快"
+msgstr "かけっこ一番"
+
+msgid "蜜汁新月薯"
+msgstr "蜜だれの新月いも"
+
+msgid "三花露"
+msgstr "三花のしずく"
+
+msgid "火辣辣辣红果"
+msgstr "激辛の赤い実"
+
+msgid "谷仓满溢"
+msgstr "実りあふれる穀物庫"
+
+msgid "滋滋盐焗肉"
+msgstr "じゅうじゅう塩焼き肉"
+
+msgid "隔夜金麦"
+msgstr "一晩寝かせた金麦"
+
+msgid "中份波波饼"
+msgstr "ポポ焼き（中）"
+
+msgid "大份波波饼"
+msgstr "ポポ焼き（大）"
+
+msgid "红茄烘蛋"
+msgstr "赤トマトの卵焼き"
+
+msgid "蜂蜜松饼"
+msgstr "はちみつパンケーキ"
+
+msgid "金麦奶早餐"
+msgstr "金麦とミルクの朝食"
+
+msgid "自动生产"
+msgstr "Producción automática"
+
+msgid "生产方案"
+msgstr "Plan de producción"
+
+msgid "选择生产方案"
+msgstr "Seleccionar plan de producción"
+
+msgid "请先在生产队列保存方案。"
+msgstr "Primero guarda un plan en la cola de producción."
+
+msgid "请选择有效的生产方案。"
+msgstr "Selecciona un plan de producción válido."
+
+msgid "执行模式"
+msgstr "Modo"
+
+msgid "请选择执行模式。"
+msgstr "Selecciona un modo."
+
+msgid "单轮补产"
+msgstr "Rellenar una vez"
+
+msgid "定量生产"
+msgstr "Cantidad objetivo"
+
+msgid "循环生产"
+msgstr "Producción continua"
+
+msgid "补产间隔(分钟)"
+msgstr "Intervalo de reposición (min)"
+
+msgid "补产间隔应为 1 到 1440 分钟。"
+msgstr "El intervalo debe ser de 1 a 1440 minutos."
+
+msgid "进度标识"
+msgstr "ID de progreso"
+
+msgid "多账号手动切换时，为每个账号填写不同的标识以分开保存进度。"
+msgstr "Al cambiar de cuenta manualmente, usa un ID distinto para guardar cada progreso por separado."
+
+msgid "定量生产需要为每项填写件数，不能使用 MAX。"
+msgstr "Introduce una cantidad para cada objetivo. Este modo no admite MAX."
+
+msgid "单轮只补空位。定量按件数续排。循环按间隔重复补产。"
+msgstr "Rellena una vez, reanuda una cantidad objetivo o repite a intervalos."
+
+msgid "按顺序选择建筑和产品。MAX 填满空位，定量生产请填写件数。"
+msgstr "Elige edificios y productos por prioridad. Usa MAX para llenar huecos o fija una cantidad."
+
+msgid "重置定量进度"
+msgstr "Restablecer progreso"
+
+msgid "确认已核对游戏内的批次？下次将从零排产。"
+msgstr "¿Has comprobado los lotes en el juego? La próxima vez se empezará desde cero."
+
+msgid "确认"
+msgstr "Confirmar"
+
+msgid "已重置当前队列的定量进度。"
+msgstr "Se ha restablecido el progreso de esta cola."
+
+msgid "上次开工结果待核对，请检查游戏后重置此队列进度。"
+msgstr "El último lote no se confirmó. Compruébalo en el juego antes de restablecer el progreso."
+
+msgid "生产进度无效，请检查后重置。"
+msgstr "Progreso inválido. Comprueba la producción antes de reiniciarlo."
+
+msgid "未找到生产队列任务。"
+msgstr "No se encontró la tarea de producción."
+
+msgid "收菜后按所选方案补产一轮，工位满时继续日常。"
+msgstr "Tras cosechar, ejecuta el plan una vez. Continúa las tareas diarias si no hay huecos."
+
+msgid "每条路线结束后检查间隔，到时按所选方案补产一轮。单条调试不触发。"
+msgstr "Comprueba el intervalo tras cada ruta y rellena una vez cuando toque. No se aplica a pruebas del editor."
+
+msgid "本次路线已暂停自动生产。{error}"
+msgstr "Producción automática pausada durante esta ejecución. {error}"

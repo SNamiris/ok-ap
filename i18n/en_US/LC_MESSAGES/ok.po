@@ -1975,3 +1975,576 @@ msgstr "Automatically presses the parry key when a yellow flash cue is detected.
 #: cloud/launcher.py
 msgid "官方云游戏"
 msgstr "Official Cloud Game"
+
+msgid "生产队列"
+msgstr "Production queue"
+
+msgid "家园生产队列"
+msgstr "Homestead production queue"
+
+msgid "在家园建筑中为指定产品安排生产。"
+msgstr "Schedule production of selected products in homestead buildings."
+
+msgid "生产数量"
+msgstr "Quantity to produce"
+
+msgid "灵角摆饰"
+msgstr "Spirit Horn Ornament"
+
+msgid "请先添加家园产品和数量。"
+msgstr "Add a homestead product and quantity first."
+
+msgid "生产队列含有无效的产品或数量。"
+msgstr "The production queue contains an invalid product or quantity."
+
+msgid "建筑忙碌"
+msgstr "Building busy"
+
+msgid "批次待核对"
+msgstr "Batch needs verification"
+
+msgid "原材料不足以再制作 1 件"
+msgstr "Insufficient materials for one more unit"
+
+msgid "软木板"
+msgstr "Softwood Board"
+
+msgid "苗鸡木雕"
+msgstr "Chick Woodcarving"
+
+msgid "迷你狼神石俑"
+msgstr "Mini Wolf God Figurine"
+
+msgid "皮制加多利摆件"
+msgstr "Leather Kadori Ornament"
+
+msgid "森镜木鼓"
+msgstr "Forest Mirror Wooden Drum"
+
+msgid "浮音风铃"
+msgstr "Floating Tone Wind Chime"
+
+msgid "雕花首饰盒"
+msgstr "Carved Jewelry Box"
+
+msgid "轻羽冠"
+msgstr "Light Feather Crown"
+
+msgid "密文环饰"
+msgstr "Cipher Ring Ornament"
+
+msgid "凝质晶球"
+msgstr "Condensed Crystal Orb"
+
+msgid "软绒围巾"
+msgstr "Soft Fleece Scarf"
+
+msgid "斑斓羽冠"
+msgstr "Colorful Feather Crown"
+
+msgid "硬木板"
+msgstr "Hardwood Board"
+
+msgid "旋转小马音乐盒"
+msgstr "Carousel Music Box"
+
+msgid "拼色皮革风景画"
+msgstr "Patchwork Leather Landscape"
+
+msgid "铁艺花园雕塑"
+msgstr "Iron Garden Sculpture"
+
+msgid "古力炉"
+msgstr "Guli Stove"
+
+msgid "公正之仪摆件"
+msgstr "Rite of Justice Ornament"
+
+msgid "木关节岩蹄玩具"
+msgstr "Jointed Rockhoof Toy"
+
+msgid "彩窗装饰"
+msgstr "Stained Glass Ornament"
+
+msgid "凝辉吊坠"
+msgstr "Condensed Glow Pendant"
+
+msgid "新芽塔香"
+msgstr "New Sprout Incense"
+
+msgid "锋喙契印"
+msgstr "Sharp Beak Seal"
+
+msgid "工作台"
+msgstr "Workbench"
+
+msgid "工作室"
+msgstr "Workshop"
+
+msgid "建筑"
+msgstr "Building"
+
+msgid "产品"
+msgstr "Product"
+
+msgid "数量"
+msgstr "Quantity"
+
+msgid "完成数"
+msgstr "Completed"
+
+msgid "选择建筑"
+msgstr "Select building"
+
+msgid "选择产品"
+msgstr "Select product"
+
+msgid "不可用 · {product}"
+msgstr "Unavailable · {product}"
+
+msgid "待生产"
+msgstr "Awaiting production"
+
+msgid "制作中"
+msgstr "In production"
+
+msgid "请为队列第 {number} 项选择建筑。"
+msgstr "Select a building for queue item {number}."
+
+msgid "请为队列第 {number} 项选择产品。"
+msgstr "Select a product for queue item {number}."
+
+msgid "未找到建筑"
+msgstr "Building not found"
+
+msgid "无法读取建筑队列"
+msgstr "Could not read the building queue"
+
+msgid "未找到产品"
+msgstr "Product not found"
+
+msgid "无法核对制作数量"
+msgstr "Could not verify the production quantity"
+
+msgid "顺序"
+msgstr "Priority"
+
+msgid "产品队列"
+msgstr "Product queue"
+
+msgid "读取后将替换当前生产队列。"
+msgstr "Loading this plan will replace the current production queue."
+
+msgid "尚未保存生产方案。"
+msgstr "No production plans have been saved."
+
+msgid "生产方案格式有误，请检查 {path}。"
+msgstr "The production plan format is invalid. Check {path}."
+
+msgid "无法访问生产方案。{error}"
+msgstr "Could not access the production plan. {error}"
+
+msgid "熔炉"
+msgstr "Furnace"
+
+msgid "熔炼铺"
+msgstr "Smeltery"
+
+msgid "制革台"
+msgstr "Tanning Table"
+
+msgid "制革铺"
+msgstr "Tannery"
+
+msgid "纺车"
+msgstr "Spinning Wheel"
+
+msgid "纺织铺"
+msgstr "Weaving Workshop"
+
+msgid "元素石炉"
+msgstr "Elemental Kiln"
+
+msgid "炼金台"
+msgstr "Alchemy Table"
+
+msgid "共鸣石台"
+msgstr "Resonance Altar"
+
+msgid "寻识图腾（大）"
+msgstr "Large Seeking Totem"
+
+msgid "寻识图腾（小）"
+msgstr "Small Seeking Totem"
+
+msgid "感应行灯（大）"
+msgstr "Large Sensing Lantern"
+
+msgid "感应行灯（小）"
+msgstr "Small Sensing Lantern"
+
+msgid "恩赞星律罗盘"
+msgstr "Enzan Starlaw Compass"
+
+msgid "丰壤星律罗盘"
+msgstr "Fengrang Starlaw Compass"
+
+msgid "夏露露村祭祀武器"
+msgstr "Shalulu Village Ritual Weapon"
+
+msgid "夏露露村仪式篝火"
+msgstr "Shalulu Village Ritual Bonfire"
+
+msgid "世界树圣楔"
+msgstr "Sacred Wedge of the World Tree"
+
+msgid "木炭"
+msgstr "Charcoal"
+
+msgid "风铜锭"
+msgstr "Wind Copper Ingot"
+
+msgid "青铜锭"
+msgstr "Bronze Ingot"
+
+msgid "尘石砖"
+msgstr "Duststone Brick"
+
+msgid "镜铁锭"
+msgstr "Mirror Iron Ingot"
+
+msgid "空铁锭"
+msgstr "Void Iron Ingot"
+
+msgid "坚岩砖"
+msgstr "Hardstone Brick"
+
+msgid "粗糙皮革"
+msgstr "Rough Leather"
+
+msgid "精鞣皮革"
+msgstr "Fine Tanned Leather"
+
+msgid "月麻布"
+msgstr "Moon Hemp Cloth"
+
+msgid "云棉布"
+msgstr "Cloud Cotton Cloth"
+
+msgid "硬木"
+msgstr "Hardwood"
+
+msgid "闪锡矿"
+msgstr "Bright Tin Ore"
+
+msgid "镜铁矿"
+msgstr "Mirror Iron Ore"
+
+msgid "空铁矿"
+msgstr "Void Iron Ore"
+
+msgid "细碎的星结之辉"
+msgstr "Fine Starbond Shard"
+
+msgid "坚岩"
+msgstr "Hardstone"
+
+msgid "完整的兽皮"
+msgstr "Intact Beast Hide"
+
+msgid "祖灵水滴"
+msgstr "Ancestral Spirit Droplet"
+
+msgid "祖灵之雨"
+msgstr "Ancestral Spirit Rain"
+
+msgid "珍贵的星结卡"
+msgstr "Precious Starbond Card"
+
+msgid "出众的星结卡"
+msgstr "Distinguished Starbond Card"
+
+msgid "闪耀的星结卡"
+msgstr "Radiant Starbond Card"
+
+msgid "卓然的星结卡"
+msgstr "Exceptional Starbond Card"
+
+msgid "鎏光的星结卡"
+msgstr "Gilded Starbond Card"
+
+msgid "无瑕的星结卡"
+msgstr "Flawless Starbond Card"
+
+msgid "未开封的平凡记忆"
+msgstr "Unopened Ordinary Memory"
+
+msgid "未开封的特别记忆"
+msgstr "Unopened Special Memory"
+
+msgid "未开封的珍贵记忆"
+msgstr "Unopened Precious Memory"
+
+msgid "磨坊"
+msgstr "Mill"
+
+msgid "烹饪锅"
+msgstr "Cooking Pot"
+
+msgid "料理铺"
+msgstr "Cooking Shop"
+
+msgid "盐"
+msgstr "Salt"
+
+msgid "金麦面粉"
+msgstr "Golden Wheat Flour"
+
+msgid "新月薯泥"
+msgstr "Crescent Potato Mash"
+
+msgid "狼椒粉"
+msgstr "Wolf Pepper Powder"
+
+msgid "红茄酱"
+msgstr "Tomato Sauce"
+
+msgid "玉米粉"
+msgstr "Corn Flour"
+
+msgid "派派粉"
+msgstr "Pie Flour"
+
+msgid "金麦面包"
+msgstr "Golden Wheat Bread"
+
+msgid "玉米煎饼"
+msgstr "Corn Pancake"
+
+msgid "惊奇爆谷"
+msgstr "Surprise Popcorn"
+
+msgid "禽肉卷饼"
+msgstr "Poultry Wrap"
+
+msgid "大块头炭烤肉"
+msgstr "Charcoal-Grilled Meat"
+
+msgid "卷卷蛋饼"
+msgstr "Rolled Omelette"
+
+msgid "奶香薯泥"
+msgstr "Creamy Mashed Potatoes"
+
+msgid "红茄汁"
+msgstr "Tomato Juice"
+
+msgid "茄红肉丸"
+msgstr "Tomato Meatballs"
+
+msgid "暖洋洋炖菜"
+msgstr "Warming Stew"
+
+msgid "红烩肉排"
+msgstr "Tomato-Braised Steak"
+
+msgid "新月炖肉"
+msgstr "Moon Potato Stew"
+
+msgid "狼牙月薯"
+msgstr "Wolffang Moon Potato"
+
+msgid "夏露露风味烤串"
+msgstr "Shalulu-Style Skewers"
+
+msgid "甘味酱菜"
+msgstr "Sweet Pickles"
+
+msgid "浓郁茄汁烩面"
+msgstr "Rich Tomato Noodles"
+
+msgid "红萝排骨汤"
+msgstr "Carrot and Rib Soup"
+
+msgid "金麦腿扒千层"
+msgstr "Golden Wheat and Drumstick Bake"
+
+msgid "蛋烧满味"
+msgstr "Savory Omelette"
+
+msgid "小份波波饼"
+msgstr "Small Popo Cake"
+
+msgid "璐璐卡爱心药膳(改)"
+msgstr "Luluka's Remedy (Improved)"
+
+msgid "璐璐卡营养餐"
+msgstr "Luluka's Nutritious Meal"
+
+msgid "星临者素肉丸"
+msgstr "Starborn Vegetable Meatballs"
+
+msgid "清爽沙拉"
+msgstr "Refreshing Salad"
+
+msgid "风拂麦田"
+msgstr "Wheatfield Breeze"
+
+msgid "丰获恩典"
+msgstr "Harvest Blessing"
+
+msgid "南瓜杰克蛋糕"
+msgstr "Jack's Pumpkin Cake"
+
+msgid "浮浮云朵糖"
+msgstr "Fluffy Cloud Candy"
+
+msgid "秋日田园派"
+msgstr "Autumn Country Pie"
+
+msgid "圆滚滚南瓜包"
+msgstr "Round Pumpkin Bun"
+
+msgid "双色派派糖"
+msgstr "Two-Tone Pie Candy"
+
+msgid "友爱团子"
+msgstr "Friendship Dumplings"
+
+msgid "幸运甜糕"
+msgstr "Lucky Sweet Cake"
+
+msgid "红茄蜜"
+msgstr "Tomato Honey"
+
+msgid "金红蜜语"
+msgstr "Golden-Red Honey"
+
+msgid "汁汁炖肉"
+msgstr "Juicy Meat Stew"
+
+msgid "飞燕舒芙蕾"
+msgstr "Flying Swallow Soufflé"
+
+msgid "派派酥"
+msgstr "Crispy Pie Pastry"
+
+msgid "珍珠薯泥"
+msgstr "Pearl Mashed Potatoes"
+
+msgid "跑得快"
+msgstr "Swift Runner"
+
+msgid "蜜汁新月薯"
+msgstr "Honey-Glazed Moon Potato"
+
+msgid "三花露"
+msgstr "Three-Flower Dew"
+
+msgid "火辣辣辣红果"
+msgstr "Fiery Red Fruit"
+
+msgid "谷仓满溢"
+msgstr "Overflowing Granary"
+
+msgid "滋滋盐焗肉"
+msgstr "Sizzling Salt-Baked Meat"
+
+msgid "隔夜金麦"
+msgstr "Overnight Golden Wheat"
+
+msgid "中份波波饼"
+msgstr "Medium Popo Cake"
+
+msgid "大份波波饼"
+msgstr "Large Popo Cake"
+
+msgid "红茄烘蛋"
+msgstr "Tomato-Baked Eggs"
+
+msgid "蜂蜜松饼"
+msgstr "Honey Pancakes"
+
+msgid "金麦奶早餐"
+msgstr "Golden Wheat and Milk Breakfast"
+
+msgid "自动生产"
+msgstr "자동 생산"
+
+msgid "生产方案"
+msgstr "생산 계획"
+
+msgid "选择生产方案"
+msgstr "생산 계획 선택"
+
+msgid "请先在生产队列保存方案。"
+msgstr "먼저 생산 대기열에서 계획을 저장하세요."
+
+msgid "请选择有效的生产方案。"
+msgstr "유효한 생산 계획을 선택하세요."
+
+msgid "执行模式"
+msgstr "실행 모드"
+
+msgid "请选择执行模式。"
+msgstr "실행 모드를 선택하세요."
+
+msgid "单轮补产"
+msgstr "한 번 채우기"
+
+msgid "定量生产"
+msgstr "목표 수량 생산"
+
+msgid "循环生产"
+msgstr "반복 생산"
+
+msgid "补产间隔(分钟)"
+msgstr "보충 간격(분)"
+
+msgid "补产间隔应为 1 到 1440 分钟。"
+msgstr "보충 간격은 1~1440분이어야 합니다."
+
+msgid "进度标识"
+msgstr "진행 ID"
+
+msgid "多账号手动切换时，为每个账号填写不同的标识以分开保存进度。"
+msgstr "계정을 수동으로 전환할 때는 계정마다 다른 ID를 지정해 진행 상황을 따로 저장하세요."
+
+msgid "定量生产需要为每项填写件数，不能使用 MAX。"
+msgstr "목표 생산 시 각 항목에 수량을 입력하세요. MAX를 사용할 수 없습니다."
+
+msgid "单轮只补空位。定量按件数续排。循环按间隔重复补产。"
+msgstr "빈칸을 한 번 채우거나, 목표 수량까지 이어서 생산하거나, 주기적으로 보충합니다."
+
+msgid "按顺序选择建筑和产品。MAX 填满空位，定量生产请填写件数。"
+msgstr "건물과 상품을 우선순위대로 선택하세요. 빈칸을 채우려면 MAX, 목표 생산은 수량을 입력하세요."
+
+msgid "重置定量进度"
+msgstr "목표 진행 초기화"
+
+msgid "确认已核对游戏内的批次？下次将从零排产。"
+msgstr "게임 내 생산을 확인했나요? 다음에는 처음부터 시작합니다."
+
+msgid "确认"
+msgstr "확인"
+
+msgid "已重置当前队列的定量进度。"
+msgstr "현재 대기열의 목표 진행 상황을 초기화했습니다."
+
+msgid "上次开工结果待核对，请检查游戏后重置此队列进度。"
+msgstr "이전 생산이 확인되지 않았습니다. 게임에서 확인한 뒤 진행 상황을 초기화하세요."
+
+msgid "生产进度无效，请检查后重置。"
+msgstr "진행 정보가 잘못되었습니다. 확인 후 초기화하세요."
+
+msgid "未找到生产队列任务。"
+msgstr "생산 대기열 작업을 찾지 못했습니다."
+
+msgid "收菜后按所选方案补产一轮，工位满时继续日常。"
+msgstr "수확 후 계획을 한 번 실행합니다. 빈칸이 없으면 다음 일일 작업을 진행합니다."
+
+msgid "每条路线结束后检查间隔，到时按所选方案补产一轮。单条调试不触发。"
+msgstr "각 경로가 끝날 때 간격을 확인하고 시간이 되면 한 번 보충합니다. 단일 경로 테스트는 제외됩니다."
+
+msgid "本次路线已暂停自动生产。{error}"
+msgstr "이번 경로 실행에서 자동 생산을 중단합니다. {error}"

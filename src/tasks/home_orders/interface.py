@@ -530,8 +530,9 @@ class OrderInterface(BaseGameTask):
             self.send_key("esc")
         self._wait_view(lambda f: is_workshop(f) and self._workshop_names(f) == expected, f"parent recipe {hop.item}")
 
-    def _queue(self, frame):
-        words = self._words(frame, (0.149, 0.500, 0.237, 0.874))
+    def _queue(self, frame, *, words=None):
+        if words is None:
+            words = self._words(frame, (0.149, 0.500, 0.237, 0.874))
         slots = []
         idle = False
         for text, _, y in words:
@@ -605,13 +606,16 @@ class OrderInterface(BaseGameTask):
         self._wait_view(lambda f: any(s.total == actual for s in self._queue(f)), "confirmed production queue")
         return actual
 
+    def _collection_point(self, slot):
+        return 0.132, slot.y + 0.012
+
     def _collect(self, slot):
         if slot.done <= 0:
             raise OrderReadError("No finished units to collect")
         before = self._queue(self.next_frame())
         if not any(abs(row.y - slot.y) < 0.024 and row.total == slot.total and row.done > 0 for row in before):
             raise OrderReadError("The production queue changed before collection")
-        self.click(0.132, slot.y + 0.012)
+        self.click(*self._collection_point(slot))
         # A partial claim reduces the denominator by the number credited and leaves
         # the rest running. The numerator can advance between the read and the click.
         previous = None

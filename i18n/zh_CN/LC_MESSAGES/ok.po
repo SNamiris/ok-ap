@@ -1975,3 +1975,576 @@ msgstr "检测到黄光招式提示时自动按下弹反键。"
 #: cloud/launcher.py
 msgid "官方云游戏"
 msgstr "官方云游戏"
+
+msgid "生产队列"
+msgstr "生产队列"
+
+msgid "家园生产队列"
+msgstr "家园生产队列"
+
+msgid "在家园建筑中为指定产品安排生产。"
+msgstr "在家园建筑中为指定产品安排生产。"
+
+msgid "生产数量"
+msgstr "生产数量"
+
+msgid "灵角摆饰"
+msgstr "灵角摆饰"
+
+msgid "请先添加家园产品和数量。"
+msgstr "请先添加家园产品和数量。"
+
+msgid "生产队列含有无效的产品或数量。"
+msgstr "生产队列含有无效的产品或数量。"
+
+msgid "建筑忙碌"
+msgstr "建筑忙碌"
+
+msgid "批次待核对"
+msgstr "批次待核对"
+
+msgid "原材料不足以再制作 1 件"
+msgstr "原材料不足以再制作 1 件"
+
+msgid "软木板"
+msgstr "软木板"
+
+msgid "苗鸡木雕"
+msgstr "苗鸡木雕"
+
+msgid "迷你狼神石俑"
+msgstr "迷你狼神石俑"
+
+msgid "皮制加多利摆件"
+msgstr "皮制加多利摆件"
+
+msgid "森镜木鼓"
+msgstr "森镜木鼓"
+
+msgid "浮音风铃"
+msgstr "浮音风铃"
+
+msgid "雕花首饰盒"
+msgstr "雕花首饰盒"
+
+msgid "轻羽冠"
+msgstr "轻羽冠"
+
+msgid "密文环饰"
+msgstr "密文环饰"
+
+msgid "凝质晶球"
+msgstr "凝质晶球"
+
+msgid "软绒围巾"
+msgstr "软绒围巾"
+
+msgid "斑斓羽冠"
+msgstr "斑斓羽冠"
+
+msgid "硬木板"
+msgstr "硬木板"
+
+msgid "旋转小马音乐盒"
+msgstr "旋转小马音乐盒"
+
+msgid "拼色皮革风景画"
+msgstr "拼色皮革风景画"
+
+msgid "铁艺花园雕塑"
+msgstr "铁艺花园雕塑"
+
+msgid "古力炉"
+msgstr "古力炉"
+
+msgid "公正之仪摆件"
+msgstr "公正之仪摆件"
+
+msgid "木关节岩蹄玩具"
+msgstr "木关节岩蹄玩具"
+
+msgid "彩窗装饰"
+msgstr "彩窗装饰"
+
+msgid "凝辉吊坠"
+msgstr "凝辉吊坠"
+
+msgid "新芽塔香"
+msgstr "新芽塔香"
+
+msgid "锋喙契印"
+msgstr "锋喙契印"
+
+msgid "工作台"
+msgstr "工作台"
+
+msgid "工作室"
+msgstr "工作室"
+
+msgid "建筑"
+msgstr "建筑"
+
+msgid "产品"
+msgstr "产品"
+
+msgid "数量"
+msgstr "数量"
+
+msgid "完成数"
+msgstr "完成数"
+
+msgid "选择建筑"
+msgstr "选择建筑"
+
+msgid "选择产品"
+msgstr "选择产品"
+
+msgid "不可用 · {product}"
+msgstr "不可用 · {product}"
+
+msgid "待生产"
+msgstr "待生产"
+
+msgid "制作中"
+msgstr "制作中"
+
+msgid "请为队列第 {number} 项选择建筑。"
+msgstr "请为队列第 {number} 项选择建筑。"
+
+msgid "请为队列第 {number} 项选择产品。"
+msgstr "请为队列第 {number} 项选择产品。"
+
+msgid "未找到建筑"
+msgstr "未找到建筑"
+
+msgid "无法读取建筑队列"
+msgstr "无法读取建筑队列"
+
+msgid "未找到产品"
+msgstr "未找到产品"
+
+msgid "无法核对制作数量"
+msgstr "无法核对制作数量"
+
+msgid "顺序"
+msgstr "顺序"
+
+msgid "产品队列"
+msgstr "产品队列"
+
+msgid "读取后将替换当前生产队列。"
+msgstr "读取后将替换当前生产队列。"
+
+msgid "尚未保存生产方案。"
+msgstr "尚未保存生产方案。"
+
+msgid "生产方案格式有误，请检查 {path}。"
+msgstr "生产方案格式有误，请检查 {path}。"
+
+msgid "无法访问生产方案。{error}"
+msgstr "无法访问生产方案。{error}"
+
+msgid "熔炉"
+msgstr "熔炉"
+
+msgid "熔炼铺"
+msgstr "熔炼铺"
+
+msgid "制革台"
+msgstr "制革台"
+
+msgid "制革铺"
+msgstr "制革铺"
+
+msgid "纺车"
+msgstr "纺车"
+
+msgid "纺织铺"
+msgstr "纺织铺"
+
+msgid "元素石炉"
+msgstr "元素石炉"
+
+msgid "炼金台"
+msgstr "炼金台"
+
+msgid "共鸣石台"
+msgstr "共鸣石台"
+
+msgid "寻识图腾（大）"
+msgstr "寻识图腾（大）"
+
+msgid "寻识图腾（小）"
+msgstr "寻识图腾（小）"
+
+msgid "感应行灯（大）"
+msgstr "感应行灯（大）"
+
+msgid "感应行灯（小）"
+msgstr "感应行灯（小）"
+
+msgid "恩赞星律罗盘"
+msgstr "恩赞星律罗盘"
+
+msgid "丰壤星律罗盘"
+msgstr "丰壤星律罗盘"
+
+msgid "夏露露村祭祀武器"
+msgstr "夏露露村祭祀武器"
+
+msgid "夏露露村仪式篝火"
+msgstr "夏露露村仪式篝火"
+
+msgid "世界树圣楔"
+msgstr "世界树圣楔"
+
+msgid "木炭"
+msgstr "木炭"
+
+msgid "风铜锭"
+msgstr "风铜锭"
+
+msgid "青铜锭"
+msgstr "青铜锭"
+
+msgid "尘石砖"
+msgstr "尘石砖"
+
+msgid "镜铁锭"
+msgstr "镜铁锭"
+
+msgid "空铁锭"
+msgstr "空铁锭"
+
+msgid "坚岩砖"
+msgstr "坚岩砖"
+
+msgid "粗糙皮革"
+msgstr "粗糙皮革"
+
+msgid "精鞣皮革"
+msgstr "精鞣皮革"
+
+msgid "月麻布"
+msgstr "月麻布"
+
+msgid "云棉布"
+msgstr "云棉布"
+
+msgid "硬木"
+msgstr "硬木"
+
+msgid "闪锡矿"
+msgstr "闪锡矿"
+
+msgid "镜铁矿"
+msgstr "镜铁矿"
+
+msgid "空铁矿"
+msgstr "空铁矿"
+
+msgid "细碎的星结之辉"
+msgstr "细碎的星结之辉"
+
+msgid "坚岩"
+msgstr "坚岩"
+
+msgid "完整的兽皮"
+msgstr "完整的兽皮"
+
+msgid "祖灵水滴"
+msgstr "祖灵水滴"
+
+msgid "祖灵之雨"
+msgstr "祖灵之雨"
+
+msgid "珍贵的星结卡"
+msgstr "珍贵的星结卡"
+
+msgid "出众的星结卡"
+msgstr "出众的星结卡"
+
+msgid "闪耀的星结卡"
+msgstr "闪耀的星结卡"
+
+msgid "卓然的星结卡"
+msgstr "卓然的星结卡"
+
+msgid "鎏光的星结卡"
+msgstr "鎏光的星结卡"
+
+msgid "无瑕的星结卡"
+msgstr "无瑕的星结卡"
+
+msgid "未开封的平凡记忆"
+msgstr "未开封的平凡记忆"
+
+msgid "未开封的特别记忆"
+msgstr "未开封的特别记忆"
+
+msgid "未开封的珍贵记忆"
+msgstr "未开封的珍贵记忆"
+
+msgid "磨坊"
+msgstr "磨坊"
+
+msgid "烹饪锅"
+msgstr "烹饪锅"
+
+msgid "料理铺"
+msgstr "料理铺"
+
+msgid "盐"
+msgstr "盐"
+
+msgid "金麦面粉"
+msgstr "金麦面粉"
+
+msgid "新月薯泥"
+msgstr "新月薯泥"
+
+msgid "狼椒粉"
+msgstr "狼椒粉"
+
+msgid "红茄酱"
+msgstr "红茄酱"
+
+msgid "玉米粉"
+msgstr "玉米粉"
+
+msgid "派派粉"
+msgstr "派派粉"
+
+msgid "金麦面包"
+msgstr "金麦面包"
+
+msgid "玉米煎饼"
+msgstr "玉米煎饼"
+
+msgid "惊奇爆谷"
+msgstr "惊奇爆谷"
+
+msgid "禽肉卷饼"
+msgstr "禽肉卷饼"
+
+msgid "大块头炭烤肉"
+msgstr "大块头炭烤肉"
+
+msgid "卷卷蛋饼"
+msgstr "卷卷蛋饼"
+
+msgid "奶香薯泥"
+msgstr "奶香薯泥"
+
+msgid "红茄汁"
+msgstr "红茄汁"
+
+msgid "茄红肉丸"
+msgstr "茄红肉丸"
+
+msgid "暖洋洋炖菜"
+msgstr "暖洋洋炖菜"
+
+msgid "红烩肉排"
+msgstr "红烩肉排"
+
+msgid "新月炖肉"
+msgstr "新月炖肉"
+
+msgid "狼牙月薯"
+msgstr "狼牙月薯"
+
+msgid "夏露露风味烤串"
+msgstr "夏露露风味烤串"
+
+msgid "甘味酱菜"
+msgstr "甘味酱菜"
+
+msgid "浓郁茄汁烩面"
+msgstr "浓郁茄汁烩面"
+
+msgid "红萝排骨汤"
+msgstr "红萝排骨汤"
+
+msgid "金麦腿扒千层"
+msgstr "金麦腿扒千层"
+
+msgid "蛋烧满味"
+msgstr "蛋烧满味"
+
+msgid "小份波波饼"
+msgstr "小份波波饼"
+
+msgid "璐璐卡爱心药膳(改)"
+msgstr "璐璐卡爱心药膳(改)"
+
+msgid "璐璐卡营养餐"
+msgstr "璐璐卡营养餐"
+
+msgid "星临者素肉丸"
+msgstr "星临者素肉丸"
+
+msgid "清爽沙拉"
+msgstr "清爽沙拉"
+
+msgid "风拂麦田"
+msgstr "风拂麦田"
+
+msgid "丰获恩典"
+msgstr "丰获恩典"
+
+msgid "南瓜杰克蛋糕"
+msgstr "南瓜杰克蛋糕"
+
+msgid "浮浮云朵糖"
+msgstr "浮浮云朵糖"
+
+msgid "秋日田园派"
+msgstr "秋日田园派"
+
+msgid "圆滚滚南瓜包"
+msgstr "圆滚滚南瓜包"
+
+msgid "双色派派糖"
+msgstr "双色派派糖"
+
+msgid "友爱团子"
+msgstr "友爱团子"
+
+msgid "幸运甜糕"
+msgstr "幸运甜糕"
+
+msgid "红茄蜜"
+msgstr "红茄蜜"
+
+msgid "金红蜜语"
+msgstr "金红蜜语"
+
+msgid "汁汁炖肉"
+msgstr "汁汁炖肉"
+
+msgid "飞燕舒芙蕾"
+msgstr "飞燕舒芙蕾"
+
+msgid "派派酥"
+msgstr "派派酥"
+
+msgid "珍珠薯泥"
+msgstr "珍珠薯泥"
+
+msgid "跑得快"
+msgstr "跑得快"
+
+msgid "蜜汁新月薯"
+msgstr "蜜汁新月薯"
+
+msgid "三花露"
+msgstr "三花露"
+
+msgid "火辣辣辣红果"
+msgstr "火辣辣辣红果"
+
+msgid "谷仓满溢"
+msgstr "谷仓满溢"
+
+msgid "滋滋盐焗肉"
+msgstr "滋滋盐焗肉"
+
+msgid "隔夜金麦"
+msgstr "隔夜金麦"
+
+msgid "中份波波饼"
+msgstr "中份波波饼"
+
+msgid "大份波波饼"
+msgstr "大份波波饼"
+
+msgid "红茄烘蛋"
+msgstr "红茄烘蛋"
+
+msgid "蜂蜜松饼"
+msgstr "蜂蜜松饼"
+
+msgid "金麦奶早餐"
+msgstr "金麦奶早餐"
+
+msgid "自动生产"
+msgstr "自动生产"
+
+msgid "生产方案"
+msgstr "生产方案"
+
+msgid "选择生产方案"
+msgstr "选择生产方案"
+
+msgid "请先在生产队列保存方案。"
+msgstr "请先在生产队列保存方案。"
+
+msgid "请选择有效的生产方案。"
+msgstr "请选择有效的生产方案。"
+
+msgid "执行模式"
+msgstr "执行模式"
+
+msgid "请选择执行模式。"
+msgstr "请选择执行模式。"
+
+msgid "单轮补产"
+msgstr "单轮补产"
+
+msgid "定量生产"
+msgstr "定量生产"
+
+msgid "循环生产"
+msgstr "循环生产"
+
+msgid "补产间隔(分钟)"
+msgstr "补产间隔(分钟)"
+
+msgid "补产间隔应为 1 到 1440 分钟。"
+msgstr "补产间隔应为 1 到 1440 分钟。"
+
+msgid "进度标识"
+msgstr "进度标识"
+
+msgid "多账号手动切换时，为每个账号填写不同的标识以分开保存进度。"
+msgstr "多账号手动切换时，为每个账号填写不同的标识以分开保存进度。"
+
+msgid "定量生产需要为每项填写件数，不能使用 MAX。"
+msgstr "定量生产需要为每项填写件数，不能使用 MAX。"
+
+msgid "单轮只补空位。定量按件数续排。循环按间隔重复补产。"
+msgstr "单轮只补空位。定量按件数续排。循环按间隔重复补产。"
+
+msgid "按顺序选择建筑和产品。MAX 填满空位，定量生产请填写件数。"
+msgstr "按顺序选择建筑和产品。MAX 填满空位，定量生产请填写件数。"
+
+msgid "重置定量进度"
+msgstr "重置定量进度"
+
+msgid "确认已核对游戏内的批次？下次将从零排产。"
+msgstr "确认已核对游戏内的批次？下次将从零排产。"
+
+msgid "确认"
+msgstr "确认"
+
+msgid "已重置当前队列的定量进度。"
+msgstr "已重置当前队列的定量进度。"
+
+msgid "上次开工结果待核对，请检查游戏后重置此队列进度。"
+msgstr "上次开工结果待核对，请检查游戏后重置此队列进度。"
+
+msgid "生产进度无效，请检查后重置。"
+msgstr "生产进度无效，请检查后重置。"
+
+msgid "未找到生产队列任务。"
+msgstr "未找到生产队列任务。"
+
+msgid "收菜后按所选方案补产一轮，工位满时继续日常。"
+msgstr "收菜后按所选方案补产一轮，工位满时继续日常。"
+
+msgid "每条路线结束后检查间隔，到时按所选方案补产一轮。单条调试不触发。"
+msgstr "每条路线结束后检查间隔，到时按所选方案补产一轮。单条调试不触发。"
+
+msgid "本次路线已暂停自动生产。{error}"
+msgstr "本次路线已暂停自动生产。{error}"
