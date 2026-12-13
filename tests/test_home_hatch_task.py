@@ -392,7 +392,7 @@ class HomeHatchTaskTest(unittest.TestCase):
                 task.active_time.side_effect = [1.0, 1.3, 1.4, 1.6]
                 self.assertIs(HomeHatchTask._confirm_started_egg(task), has_idle)
                 task._has_idle_hatch_slot.assert_called_once_with("stable")
-                task.click.assert_called_once_with(button)
+                task.click.assert_called_once_with(button, after_sleep=1.5)
                 task.send_key.assert_not_called()
 
     def test_confirm_returns_unknown_when_pillar_does_not_recover(self):

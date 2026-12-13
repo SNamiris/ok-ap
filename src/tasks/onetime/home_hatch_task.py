@@ -243,7 +243,8 @@ class HomeHatchTask(HomeBuildingTask):
                         match=self.lang.example.matchers_for_all_locales("confirm_button"),
                     )
                     if len(buttons) == 1:
-                        self.click(buttons[0])
+                        # 确认后游戏会延迟选中第一格，等列表重排完成再回选原格。
+                        self.click(buttons[0], after_sleep=1.5)
                         confirmed = True
                 continue
             if not self._egg_read(frame, _PILLAR_TITLE, "egg_hatch_pillar"):
