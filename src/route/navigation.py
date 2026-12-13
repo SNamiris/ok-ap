@@ -76,6 +76,7 @@ def _angle(value):
 DIRECTIONS = (("w",), ("w", "d"), ("d",), ("s", "d"), ("s",), ("s", "a"), ("a",), ("w", "a"))
 GROUND_JUMP_PRESS_SECONDS = 0.15
 GROUND_SPRINT_TARGET_DISTANCE = 3.0
+GROUND_SPRINT_FORWARD_SECONDS = 0.020
 GROUND_SPRINT_INTERVAL_SECONDS = (0.45, 0.55)
 GROUND_SPRINT_PRESS_SECONDS = 0.08
 
@@ -117,6 +118,7 @@ class RouteKeys:
         self.hold_route_key = getattr(interaction, "hold_route_key", None)
         self.can_move = can_move
         self.held = set()
+        self._sprint_ready_at = 0.0
         self.lock = Lock()
         self.closed = Event()
         self.until = 0
@@ -144,6 +146,9 @@ class RouteKeys:
             return True
         if accepted is False:
             return False
+        # Start after W is accepted. Renewing a held cloud key is not a new press.
+        if key == "w" and key not in self.held:
+            self._sprint_ready_at = time.monotonic() + GROUND_SPRINT_FORWARD_SECONDS
         self.held.add(key)
         return True
 
@@ -151,6 +156,8 @@ class RouteKeys:
         """Briefly press a key alongside a held movement key."""
         with self.lock:
             if key in self.held or while_held not in self.held or not self.can_move():
+                return False
+            if key == "lshift" and while_held == "w" and time.monotonic() < self._sprint_ready_at:
                 return False
             if not self._hold(while_held) or time.monotonic() + down_time > self.until:
                 return False

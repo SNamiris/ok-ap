@@ -531,10 +531,13 @@ class CloudTests(unittest.TestCase):
         session = Mock()
         interaction = CloudInteraction(SimpleNamespace(session=session, connected=lambda: True), None)
         keys = RouteKeys(interaction, lambda: True)
-        with patch("src.route.navigation.time.sleep") as sleep:
+        with patch("src.route.navigation.time") as clock:
+            clock.monotonic.return_value = 1.0
             keys.set("w")
+            self.assertFalse(keys.tap("lshift", while_held="w"))
+            clock.monotonic.return_value = 1.02
             self.assertTrue(keys.tap("lshift", while_held="w"))
-            sleep.assert_called_once_with(0.02)
+            clock.sleep.assert_called_once_with(0.02)
         events = [event.kwargs for event in session.call.call_args_list]
         self.assertEqual(
             [(event["type"], event["code"], event["modifiers"]) for event in events],
@@ -550,8 +553,11 @@ class CloudTests(unittest.TestCase):
         session.call.side_effect = [True, None]
         interaction = CloudInteraction(SimpleNamespace(session=session, connected=lambda: True), None)
         keys = RouteKeys(interaction, lambda: True)
-        keys.set("w")
-        self.assertFalse(keys.tap("lshift", while_held="w"))
+        with patch("src.route.navigation.time") as clock:
+            clock.monotonic.return_value = 1.0
+            keys.set("w")
+            clock.monotonic.return_value = 1.02
+            self.assertFalse(keys.tap("lshift", while_held="w"))
         self.assertEqual([event.kwargs["code"] for event in session.call.call_args_list], ["KeyW", "KeyW"])
 
     def test_refused_mouse_up_is_reconciled_before_another_press(self):

@@ -1713,13 +1713,14 @@ class TestMovementObservations(unittest.TestCase):
         keys = RouteKeys(device, task._can_drive)
         with (
             patch("src.route.navigation.minimap_heading", return_value=0),
-            patch("src.route.navigation.time.sleep"),
+            patch("src.route.navigation.time") as clock,
             patch("src.route.navigation.random.uniform", side_effect=[0.45, 0.55] * 4) as interval,
         ):
+            clock.monotonic.side_effect = lambda: locator.locate.call_count * 0.25
             BaseRouteTask._follow_line(task, locator, poses, keys, allow_sprint=True)
         keys.set()
 
-        self.assertEqual(sprint_positions, [(0, z) for z in (0, 2, 2, 4, 7, 9, 12)])
+        self.assertEqual(sprint_positions, [(0, z) for z in (1, 2, 3, 5, 8, 10, 13)])
         self.assertEqual(interval.call_args_list, [call(0.45, 0.55)] * len(sprint_positions))
         self.assertFalse(pressed)
 
@@ -2127,11 +2128,31 @@ class TestMovementObservations(unittest.TestCase):
             self.assertTrue(retried.wait(2))
         self.assertFalse(keys.held)
 
+    def test_sprint_requires_twenty_ms_after_each_accepted_forward_press(self):
+        device = Mock(spec=BaseInteraction)
+        keys = RouteKeys(device, lambda: True)
+        with patch("src.route.navigation.time") as clock:
+            for start in (1.0, 2.0):
+                clock.monotonic.return_value = start
+                keys.set("w")
+                self.assertFalse(keys.tap("lshift", while_held="w"))
+                clock.monotonic.return_value = start + 0.019
+                keys.set("w")
+                self.assertFalse(keys.tap("lshift", while_held="w"))
+                clock.monotonic.return_value = start + 0.020
+                self.assertTrue(keys.tap("lshift", while_held="w"))
+                keys.set()
+        self.assertEqual(
+            device.send_key_down.call_args_list, [call("w", activate=False), call("lshift", activate=False)] * 2
+        )
+
     def test_sprint_tap_requires_forward_and_focus_and_releases_shift(self):
         device, can_move = Mock(spec=BaseInteraction), Mock(return_value=True)
         keys = RouteKeys(device, can_move)
         self.assertFalse(keys.tap("lshift", while_held="w"))
+        clock = self.enterContext(patch("src.route.navigation.time.monotonic", return_value=1.0))
         keys.set("w")
+        clock.return_value = 1.1
         can_move.return_value = False
         self.assertFalse(keys.tap("lshift", while_held="w"))
         device.send_key_down.assert_called_once_with("w", activate=False)
