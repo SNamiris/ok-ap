@@ -17,6 +17,7 @@ class FeatureList(str, Enum):
     big_month_card_levelup_popup = "big_month_card_levelup_popup"
     big_month_card_reward_check = "big_month_card_reward_check"
     big_month_card_task_check = "big_month_card_task_check"
+    big_month_card_weekly_exp_limit = "big_month_card_weekly_exp_limit"
     box_home_seed_add_all = "box_home_seed_add_all"
     char_button = "char_button"
     claim_popup = "claim_popup"

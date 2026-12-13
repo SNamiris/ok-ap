@@ -449,6 +449,12 @@
       "file_name": "home_workshop_goods_bottom.png",
       "width": 3840,
       "height": 2160
+    },
+    {
+      "id": 98,
+      "file_name": "big_month_card_weekly_exp_limit.png",
+      "width": 1920,
+      "height": 1080
     }
   ],
   "annotations": [
@@ -2297,6 +2303,19 @@
       ],
       "area": 11700,
       "iscrowd": 0
+    },
+    {
+      "id": 208,
+      "image_id": 98,
+      "category_id": 153,
+      "bbox": [
+        660,
+        522,
+        214,
+        28
+      ],
+      "area": 5992,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -3002,6 +3021,11 @@
     {
       "id": 152,
       "name": "goods_stained_glass",
+      "supercategory": ""
+    },
+    {
+      "id": 153,
+      "name": "big_month_card_weekly_exp_limit",
       "supercategory": ""
     }
   ]

@@ -364,6 +364,22 @@ class ClaimDailyTask(BaseGameTask):
             else:
                 stable_time = self.active_time()
 
+    def _big_month_card_claim_button(self, frame) -> Box | None:
+        # 任务页和奖励页的领取按钮都与解锁入口相似，需同时确认领取红点。
+        button = self.find_one(
+            FeatureList.big_month_card_button_claim_all,
+            box=self.box_of_screen(0.85, 0.75, 0.99, 0.83),
+            frame=frame,
+        )
+        if button and self.find_one(
+            FeatureList.active_daily_exclamation_mark,
+            mask_function=active_exclamation_mark_mask,
+            box=self.box_of_screen(0.94, 0.75, 0.99, 0.80),
+            frame=frame,
+        ):
+            return button
+        return None
+
     def claim_big_month_card(self):
         self.ui_ensure(page_big_month_card)
 
@@ -376,18 +392,25 @@ class ClaimDailyTask(BaseGameTask):
             self.click(self.box_of_screen(0.6089, 0.9611, 0.6219, 0.9815))
             self.sleep(0.1)
         stable_time = self.active_time()
-        for _ in self.loop():
-            # 领取按钮与解锁入口的装饰相似，需同时确认领取红点。
-            box = self.find_one(
-                FeatureList.big_month_card_button_claim_all,
-                box=self.box_of_screen(0.85, 0.75, 0.99, 0.83),
-            )
-            if box and self.find_one(
-                FeatureList.active_daily_exclamation_mark,
-                mask_function=active_exclamation_mark_mask,
-                box=self.box_of_screen(0.94, 0.75, 0.99, 0.80),
-            ):
-                self.click(box)
+        claim_sent = False
+        limit_confirmed = False
+        for frame in self.loop():
+            if frame is None:
+                continue
+            # 只确认一键领取触发的游记周经验上限提示，返回后即使红点还在也不再重复领取。
+            if claim_sent and self.find_one(FeatureList.big_month_card_weekly_exp_limit, frame=frame):
+                if not limit_confirmed and (
+                    confirm := self.find_one(
+                        FeatureList.confirm_button_3,
+                        box=self.box_of_screen(0.57, 0.59, 0.60, 0.63),
+                        frame=frame,
+                    )
+                ):
+                    limit_confirmed = self.click(confirm, after_sleep=0.3)
+                stable_time = self.active_time()
+                continue
+            if not limit_confirmed and (box := self._big_month_card_claim_button(frame)):
+                claim_sent = self.click(box)
                 self.sleep(0.1)
                 stable_time = self.active_time()
                 continue
@@ -411,17 +434,10 @@ class ClaimDailyTask(BaseGameTask):
             self.click(self.box_of_screen(0.4375, 0.9611, 0.4500, 0.9815))
             self.sleep(0.1)
         stable_time = self.active_time()
-        for _ in self.loop():
-            # 奖励页同样用红点区分领取按钮和解锁入口。
-            box = self.find_one(
-                FeatureList.big_month_card_button_claim_all,
-                box=self.box_of_screen(0.85, 0.75, 0.99, 0.83),
-            )
-            if box and self.find_one(
-                FeatureList.active_daily_exclamation_mark,
-                mask_function=active_exclamation_mark_mask,
-                box=self.box_of_screen(0.94, 0.75, 0.99, 0.80),
-            ):
+        for frame in self.loop():
+            if frame is None:
+                continue
+            if box := self._big_month_card_claim_button(frame):
                 self.click(box)
                 self.sleep(0.1)
                 stable_time = self.active_time()
