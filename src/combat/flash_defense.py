@@ -15,6 +15,7 @@ from src.combat.flash_response import FlashDefenseMonitor, FlashResponse
 from src.image.combat_flash import read_combat_flash
 from src.interaction.child_session import is_child_session_window
 from src.interaction.mouse import InputFocusError
+from src.patches.native_background import native_background_paused
 
 if TYPE_CHECKING:
     from src.combat.combat import Combat
@@ -109,7 +110,11 @@ class _BaseFlashDefense:
 
     def _is_executor_ready(self) -> bool:
         executor = self.task.executor
-        if getattr(self.task, "paused", False) or getattr(executor, "paused", False):
+        if (
+            native_background_paused(executor)
+            or getattr(self.task, "paused", False)
+            or getattr(executor, "paused", False)
+        ):
             return False
         exit_event = getattr(executor, "exit_event", None)
         if exit_event is not None and exit_event.is_set():
@@ -118,6 +123,8 @@ class _BaseFlashDefense:
 
     def _capture_raw_frame(self):
         executor = self.task.executor
+        if native_background_paused(executor):
+            return None, False
         can_capture = getattr(executor, "can_capture", None)
         method = getattr(executor, "method", None)
         if callable(can_capture) and can_capture() and method is not None:

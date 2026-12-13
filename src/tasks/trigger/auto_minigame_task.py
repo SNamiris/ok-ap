@@ -9,6 +9,7 @@ from src.core.config_migration import migrate_minigame_config
 from src.core.game_window import matches_window_sample
 from src.icons import Icons
 from src.interaction.child_session import child_session_window_id, is_child_session_window
+from src.patches.native_background import native_background_paused
 from src.tasks.trigger.auto_jenga_task import JengaGameplayMixin
 from src.tasks.trigger.auto_rhythm_task import RhythmGameplayMixin
 from src.tasks.trigger.treasure_unlock_task import TreasureUnlockGameplayMixin
@@ -46,6 +47,7 @@ class AutoMinigameTask(JengaGameplayMixin, RhythmGameplayMixin, TreasureUnlockGa
     def _can_input(self, hwnd):
         return (
             not self._destroyed
+            and not native_background_paused(self.executor)
             and (self._active_game is None or self.config[self._active_game])
             and self.can_input_in_foreground(hwnd)
         )
@@ -89,6 +91,13 @@ class AutoMinigameTask(JengaGameplayMixin, RhythmGameplayMixin, TreasureUnlockGa
             self._release_key()
         finally:
             self._release_keys()
+
+    def sync_background(self):
+        if native_background_paused(self.executor):
+            self._session_generation += 1
+            self._cancel.set()
+            self._stalled_frame = None
+            self._release_game_keys()
 
     def disable(self):
         self._session_generation += 1

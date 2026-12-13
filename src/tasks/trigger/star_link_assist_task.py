@@ -58,6 +58,7 @@ from src.image.glow_target_detector import (
     GLOW_COLOR_LABELS,
     GlowTargetDetector,
 )
+from src.patches.native_background import native_background_paused
 from src.tasks.trigger.star_link_state import set_star_link_visible
 
 logger = Logger.get_logger(__name__)
@@ -109,6 +110,9 @@ class _StarLinkEInput:
     def stop(self) -> None:
         with self._lock:
             self._closed = True
+            self._toggle_requested_at = None
+            self._scene_frame = None
+            set_star_link_visible(False)
         try:
             self.listener.stop()
         except Exception:
@@ -122,7 +126,7 @@ class _StarLinkEInput:
         if data.flags & INJECTED or msg not in KEY_DOWN or data.vkCode != E_VK:
             return False
         with self._lock:
-            if self._closed:
+            if self._closed or native_background_paused(self.task.executor):
                 return False
             now = monotonic()
             if self._star_link_detected_at is not None and now - self._star_link_detected_at <= E_TOGGLE_MAX_AGE:
@@ -131,12 +135,12 @@ class _StarLinkEInput:
 
     def _poll(self) -> None:
         """Handler 线程：维护星结识别状态，消费一次 toggle 请求，然后继续轮询。"""
-        if self._closed or self.task._destroyed or self.task.executor.exit_event.is_set():
+        executor = self.task.executor
+        if self._closed or self.task._destroyed or executor.exit_event.is_set() or native_background_paused(executor):
             return
         try:
             # 只要监听常驻就维护星结界面状态，供自动战斗的 E/R 做场景隔离。
             # 后台线程禁止读 self.task.frame，否则会触发 check_enabled() 并抢清 executor.current_task。
-            executor = self.task.executor
             frame = getattr(executor, "_frame", None)
             if frame is None:
                 can_capture = getattr(executor, "can_capture", None)
@@ -152,10 +156,13 @@ class _StarLinkEInput:
                         self._toggle_requested_at = None
                 return
             detected = bool(self.task.find_feature(feature_name=FeatureList.star_link_icon, frame=frame))
-            set_star_link_visible(detected)
             can_toggle = self.task.toggle_key_enabled() and self._can_toggle()
             now = monotonic()
             with self._lock:
+                # 停止时可能还有一帧正在识别，旧结果不能写回新会话。
+                if self._closed or native_background_paused(executor):
+                    return
+                set_star_link_visible(detected)
                 if frame is not self._scene_frame:
                     self._scene_frame = frame
                     self._scene_detected_at = now if detected else None
@@ -177,7 +184,7 @@ class _StarLinkEInput:
         except Exception:
             logger.exception("辅助星结 E 键轮询失败")
         finally:
-            if not self._closed:
+            if not self._closed and not native_background_paused(executor):
                 self._handler.post(self._poll, delay=SCENE_POLL_INTERVAL)
 
     def _can_toggle(self) -> bool:
@@ -186,6 +193,7 @@ class _StarLinkEInput:
         hwnd = getattr(window, "hwnd", None)
         return bool(
             self.task.enabled  # 任务禁用时 E 不改变状态
+            and not native_background_paused(executor)
             and hwnd
             and win32gui.GetForegroundWindow() == hwnd
             and not executor.paused
@@ -193,6 +201,8 @@ class _StarLinkEInput:
         )
 
     def _toggle(self) -> None:
+        if self._closed or native_background_paused(self.task.executor):
+            return
         now = monotonic()
         if now - self._last_toggle_at < E_TOGGLE_DEBOUNCE:
             return
@@ -310,7 +320,12 @@ class StarLinkAssistTask(BaseGameTask, TriggerTask):
         if exit_event is None or not hasattr(exit_event, "bind_stop"):
             return
         with self._lifecycle_lock:
-            enabled = self.toggle_key_enabled() and not getattr(self, "_destroyed", False) and not exit_event.is_set()
+            enabled = (
+                self.toggle_key_enabled()
+                and not native_background_paused(self.executor)
+                and not getattr(self, "_destroyed", False)
+                and not exit_event.is_set()
+            )
             if self._e_input:
                 if enabled and self._e_input.listener.is_alive():
                     return
@@ -329,6 +344,13 @@ class StarLinkAssistTask(BaseGameTask, TriggerTask):
                 else:
                     self._e_input = e_input
 
+    def sync_background(self):
+        self._sync_e_input()
+        if native_background_paused(self.executor):
+            self.disarm()
+            self._last_click_at = None
+            set_star_link_visible(False)
+
     def on_create(self):
         super().on_create()
         self._sync_e_input()
@@ -343,7 +365,7 @@ class StarLinkAssistTask(BaseGameTask, TriggerTask):
 
     def run(self):
         # 待机闸门：UI 大开关开启但未按 E 武装时，不检测不点击。
-        if not self.is_armed():
+        if native_background_paused(getattr(self, "executor", None)) or not self.is_armed():
             return
         frame = self.next_frame()
         if frame is None:

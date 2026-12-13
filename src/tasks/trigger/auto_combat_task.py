@@ -15,6 +15,7 @@ from src.combat.flash_defense import FlashDefenseSettings, get_flash_defense_set
 from src.combat.flash_response import FlashSignal
 from src.core.base_game_task import BaseGameTask
 from src.icons import Icons
+from src.patches.native_background import native_background_paused
 from src.tasks.trigger.combat_disable_link import register_combat_task
 from src.tasks.trigger.star_link_state import is_star_link_visible
 
@@ -73,7 +74,7 @@ class _SkillKeyListener:
         try:
             if data.flags & INJECTED or msg not in KEY_DOWN or data.vkCode not in SKILL_VKS:
                 return False
-            if not self.task.can_force_combat():
+            if self._closed or not self.task.can_force_combat():
                 return False
             self.task.mark_skill_key()
         except Exception:
@@ -82,14 +83,14 @@ class _SkillKeyListener:
 
     def _pump(self) -> None:
         """常驻泵：把挂起的按键请求交给任务线程侧逻辑处理。"""
-        if self._closed:
+        if self._closed or native_background_paused(self.task.executor):
             return
         try:
             self.task._consume_skill_key()
         except Exception:
             logger.exception("处理自动战斗强制按键失败")
         finally:
-            if not self._closed:
+            if not self._closed and not native_background_paused(self.task.executor):
                 self._handler.post(self._pump, delay=FORCE_POLL_INTERVAL)
 
 
@@ -165,7 +166,8 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
     def mark_skill_key(self):
         """键盘监听线程调用：记录一次 E/R 按下，等待任务线程处理。"""
         with self._skill_key_lock:
-            self._skill_key_pressed = True
+            if not native_background_paused(self.executor):
+                self._skill_key_pressed = True
 
     def set_sprint_suppression(self, suppressed: bool):
         """长按 Shift 开始/结束时调用：抑制或恢复 E/R 强制启动。"""
@@ -181,7 +183,7 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
             if not self._skill_key_pressed:
                 return
             self._skill_key_pressed = False
-        if self._suppressed_by_sprint:
+        if self._suppressed_by_sprint or native_background_paused(self.executor):
             return  # Shift 闪避期间完全忽略 E/R，避免刚关闭就被战斗自己的技能键复活
         if not self.enabled and not self._destroyed and not self.executor.exit_event.is_set():
             self.enable()
@@ -220,6 +222,8 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
         同时置位 Shift 抑制：否则正在打的那场战斗自己发的 E/R 技能键，
         会在下一次取帧前把刚关闭的自动战斗重新 enable()。
         """
+        if native_background_paused(self.executor):
+            return
         self._suppressed_by_sprint = True
         with self._skill_key_lock:
             self._skill_key_pressed = False
@@ -239,6 +243,7 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
         hwnd = getattr(window, "hwnd", None)
         return bool(
             self.force_on_key_enabled()
+            and not native_background_paused(executor)
             and not self._suppressed_by_sprint  # Shift 闪避期间不记录按键
             and not is_star_link_visible()  # 星结界面时 E 交给星结开关，避免同一次按键触发两套逻辑
             and not self._destroyed
@@ -257,7 +262,12 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
             return
         with self._lifecycle_lock:
             # 不把 self.enabled 当前提：任务禁用时同样要能收到 E/R 来强制启动。
-            enabled = self.force_on_key_enabled() and not self._destroyed and not exit_event.is_set()
+            enabled = (
+                self.force_on_key_enabled()
+                and not native_background_paused(self.executor)
+                and not self._destroyed
+                and not exit_event.is_set()
+            )
             if self._listener:
                 if enabled and self._listener.listener.is_alive():
                     return
@@ -276,6 +286,16 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
                     self._listener = None
                 else:
                     self._listener = listener
+
+    def sync_background(self):
+        self._sync_listener()
+        if native_background_paused(self.executor):
+            with self._skill_key_lock:
+                self._skill_key_pressed = False
+            self._suppressed_by_sprint = False
+            self.combat.clear_force_combat()
+            if monitor := self.combat.flash_monitor:
+                monitor.stop()
 
     def _flash_settings(self) -> FlashDefenseSettings:
         return get_flash_defense_settings()

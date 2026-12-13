@@ -23,6 +23,7 @@ from src.combat.flash_response import FlashDefenseMonitor, FlashSignal
 from src.core.base_game_task import BaseGameTask
 from src.core.config_migration import migrate_flash_defense_config
 from src.icons import Icons
+from src.patches.native_background import native_background_paused
 
 logger = Logger.get_logger(__name__)
 
@@ -89,7 +90,12 @@ class AutoFlashDefenseTask(BaseGameTask, TriggerTask):
         with self._lifecycle_lock:
             exit_event = getattr(self.executor, "exit_event", None)
             settings = self.flash_settings()
-            should_run = settings.enabled and not self._destroyed and not (exit_event and exit_event.is_set())
+            should_run = (
+                settings.enabled
+                and not native_background_paused(self.executor)
+                and not self._destroyed
+                and not (exit_event and exit_event.is_set())
+            )
             if not should_run:
                 if self._monitor is not None:
                     try:
@@ -136,6 +142,9 @@ class AutoFlashDefenseTask(BaseGameTask, TriggerTask):
         return True
 
     def run(self):
+        self._sync_monitor()
+
+    def sync_background(self):
         self._sync_monitor()
 
     def on_create(self):
