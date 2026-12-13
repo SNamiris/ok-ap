@@ -983,6 +983,8 @@ class TestChildSessionStartupPatches(unittest.TestCase):
         self.stack.enter_context(patch.object(ctrl_cls, "check_resolution", ctrl_cls.check_resolution))
         self.stack.enter_context(patch.object(ctrl_cls, "_do_start", ctrl_cls._do_start))
         self.stack.enter_context(patch.object(exec_cls, "_prepare_task_for_run", exec_cls._prepare_task_for_run))
+        self.stack.enter_context(patch.object(exec_cls, "check_enabled", exec_cls.check_enabled))
+        self.stack.enter_context(patch.object(exec_cls, "next_frame", exec_cls.next_frame))
         self.stack.enter_context(patch.object(exec_cls, "start", exec_cls.start))
         self.stack.enter_context(patch.object(exec_cls, "next_task", exec_cls.next_task))
         for attr in (

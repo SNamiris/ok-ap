@@ -13,6 +13,9 @@
    在执行器首次调度前检查一次是否刚拉起游戏或当前正处于登录/小月卡/加载阶段；
    若是则完成登录并稳定回到主界面，若已在游戏内则不干预，避免误触返回或打断游玩。
 
+普通本机窗口关闭时，取消未完成的一次性任务并保留触发任务的开关。
+只有显式开始或运行任务才允许离开待机，设备就绪后再恢复调度。
+
 升级 ok-script 前复核 StartController 与 TaskExecutor 契约。
 """
 
@@ -24,13 +27,15 @@ from collections.abc import Callable
 from functools import wraps
 from typing import Protocol, cast
 
-from ok import FinishedException, Logger, TaskDisabledException, og
+import win32gui
+from ok import FinishedException, Logger, TaskDisabledException, TriggerTask, og
 from ok.core.events import EventSignal, communicate
 from ok.task.TaskExecutor import error_screenshot_name
 from ok.util.process import prevent_sleeping
 
 from src.core.base_game_task import BaseGameTask
 from src.interaction.child_session import device_uses_child_session, track_child_session_launch
+from src.patches.native_background import native_background_paused
 
 logger = Logger.get_logger(__name__)
 
@@ -41,6 +46,7 @@ _start_state = threading.local()
 class _LoginEventBus(Protocol):
     notification: EventSignal
     screenshot: EventSignal
+    starting_emulator: EventSignal
 
 
 class _FallbackApp:
@@ -126,6 +132,89 @@ def _has_active_onetime_task(executor) -> bool:
     return any(task.enabled for task in getattr(executor, "onetime_tasks", ()))
 
 
+def _discard_frames(executor) -> None:
+    with executor.lock:
+        executor._frame = executor._last_frame = executor._frame_snapshot = None
+        executor._last_frame_time = 0
+
+
+def _native_interrupted(executor) -> bool:
+    task = executor.current_task
+    if task is not None and task is getattr(executor, "_native_interrupted_task", None):
+        return True
+    return bool(getattr(executor, "_startup_login_active", False) and native_background_paused(executor))
+
+
+def _wait_for_previous_task(controller, executor) -> bool:
+    """旧执行栈退出时仍会 disable 同一个任务对象，等它收尾后才能重新入队。"""
+    if not _native_interrupted(executor):
+        return True
+    deadline = time.monotonic() + controller.start_timeout
+    signal = cast(_LoginEventBus, communicate).starting_emulator
+    signal.emit(False, None, controller.start_timeout)
+    while _native_interrupted(executor):
+        if controller.exit_event.is_set() or controller._cancelled():
+            return False
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            logger.warning("previous task did not finish before the next launch")
+            signal.emit(True, controller.tr("Start game timeout!"), 0)
+            return False
+        controller._cancel_requested.wait(min(0.05, remaining))
+    return not controller._cancelled() and not controller.exit_event.is_set()
+
+
+def suspend_native_tasks(executor) -> None:
+    """游戏退出时终止本轮任务。由本机设备管理器进入待机后调用。"""
+    if executor is None:
+        return
+    controller = getattr(executor, "_native_start_controller", None)
+    if controller is not None:
+        controller.cancel_start()
+    # 暂停只会让取帧和 sleep 等待，必须另外中断当前执行栈，避免重连后继续旧操作。
+    executor._native_interrupted_task = executor.current_task
+    executor.pause()
+    executor._startup_login_pending = False
+    executor._startup_login_launched = False
+    executor.trigger_task_index = -1
+    _discard_frames(executor)
+    with executor.lock:
+        tasks = list(executor.onetime_tasks)
+        jobs = list(executor._job_queue)
+    # disable / cancel_job 会重新获取队列锁或触发回调。
+    for task in tasks:
+        if task.enabled:
+            task.exit_after_task = False
+            task.disable()
+            if task.paused:
+                task.unpause()
+    if (job := executor.current_job) is not None:
+        jobs.append(job)
+    for job in jobs:
+        executor.cancel_job(job)
+    executor._wake_executor()
+
+
+def _trigger_needs_reconnect() -> bool:
+    """触发任务等待首帧时也占用 current_task，不能据此认定本机游戏仍可用。"""
+    dm = og.device_manager
+    if dm is None or not isinstance(getattr(og.executor, "current_task", None), TriggerTask):
+        return False
+    device = dm.get_preferred_device()
+    if not device or device.get("device") != "windows" or device_uses_child_session(dm, device):
+        return False
+    hwnd = getattr(dm.hwnd_window, "hwnd", 0)
+    method = dm.capture_method
+    return not (
+        device.get("connected")
+        and hwnd
+        and hwnd == device.get("real_hwnd", hwnd)
+        and win32gui.IsWindow(hwnd)
+        and method is not None
+        and method.connected()
+    )
+
+
 def _run_startup_login(executor, *, launched: bool) -> bool:
     """在未指定一次性任务时检查并处理登录流程。被中断时返回 True。"""
     helper = _StartupLoginHelper(executor, _resolve_app(executor))
@@ -162,11 +251,31 @@ def _run_startup_login(executor, *, launched: bool) -> bool:
 
 
 def _require_upstream_contract(TaskExecutor, StartController) -> None:
-    executor_required = ("_prepare_task_for_run", "start", "next_task", "execute", "can_capture", "_wait_for_activity")
+    executor_required = (
+        "_prepare_task_for_run",
+        "start",
+        "pause",
+        "check_enabled",
+        "next_frame",
+        "next_task",
+        "execute",
+        "can_capture",
+        "cancel_job",
+        "_wait_for_activity",
+        "_wake_executor",
+    )
     missing_executor = [name for name in executor_required if not hasattr(TaskExecutor, name)]
     if missing_executor:
         raise RuntimeError(f"task_login_patch missing TaskExecutor attrs: {missing_executor}")
-    controller_required = ("_do_start", "start_device")
+    controller_required = (
+        "_do_start",
+        "start_device",
+        "cancel_start",
+        "_cancelled",
+        "is_task_pending",
+        "_wait_until_device_ready",
+        "resize_to_requested_size",
+    )
     missing_controller = [name for name in controller_required if not hasattr(StartController, name)]
     if missing_controller:
         raise RuntimeError(f"task_login_patch missing StartController attrs: {missing_controller}")
@@ -174,6 +283,8 @@ def _require_upstream_contract(TaskExecutor, StartController) -> None:
 
 class _PatchableTaskExecutor(Protocol):
     _prepare_task_for_run: Callable[..., object]
+    check_enabled: Callable[..., object]
+    next_frame: Callable[..., object]
     start: Callable[..., object]
     next_task: Callable[..., tuple]
 
@@ -194,13 +305,33 @@ def install_task_login_patch():
     _require_upstream_contract(TaskExecutor, StartController)
 
     original_prepare_task_for_run = TaskExecutor._prepare_task_for_run
+    original_check_enabled = TaskExecutor.check_enabled
+    original_next_frame = TaskExecutor.next_frame
     original_executor_start = TaskExecutor.start
     original_next_task = TaskExecutor.next_task
     original_do_start = StartController._do_start
     original_start_device = StartController.start_device
 
+    @wraps(original_check_enabled)
+    def check_enabled(self, check_pause=True):
+        if _native_interrupted(self):
+            raise TaskDisabledException()
+        return original_check_enabled(self, check_pause=check_pause)
+
+    @wraps(original_next_frame)
+    def next_frame(self, time_out=6):
+        frame = original_next_frame(self, time_out=time_out)
+        # get_frame() 可能在退出清理之后才返回并回写执行器缓存。
+        if _native_interrupted(self):
+            _discard_frames(self)
+            raise TaskDisabledException()
+        return frame
+
     @wraps(original_prepare_task_for_run)
     def prepare_task_for_run(self, is_trigger_task):
+        self._native_interrupted_task = None
+        if native_background_paused(self):
+            raise TaskDisabledException()
         original_prepare_task_for_run(self, is_trigger_task)
         if is_trigger_task:
             return
@@ -222,6 +353,13 @@ def install_task_login_patch():
     @wraps(original_start_device)
     def start_device(self, initial_refresh_done=False):
         dm = getattr(og, "device_manager", None)
+        in_do_start = getattr(_start_state, "in_do_start", False)
+        if in_do_start and self._cancelled():
+            return False
+        if getattr(dm, "native_standby", False) is True or (
+            getattr(dm, "native_background_paused", False) is True and not in_do_start
+        ):
+            return False
         device = dm.get_preferred_device() if dm is not None else None
         if device_uses_child_session(dm, device):
             launched_by_script = False
@@ -232,30 +370,90 @@ def install_task_login_patch():
 
             with track_child_session_launch(dm, mark_launched):
                 ok = original_start_device(self, initial_refresh_done=initial_refresh_done)
+        elif (
+            initial_refresh_done
+            and device
+            and device.get("device") == "windows"
+            and not device.get("connected")
+            and device.get("real_hwnd")
+            and win32gui.IsWindow(device["real_hwnd"])
+        ):
+            # 刚枚举到游戏窗口，但 WGC 尚未就绪。沿用首帧重试，避免重复启动并误等登录页。
+            logger.info("game window exists, retrying capture without launching another game")
+            launched_by_script = False
+            ok = self._wait_until_device_ready()
+            if ok:
+                self.resize_to_requested_size()
         else:
             launched_by_script = bool(device and not device.get("connected"))
             ok = original_start_device(self, initial_refresh_done=initial_refresh_done)
-        if ok and getattr(_start_state, "in_do_start", False):
+        if ok and in_do_start:
             _start_state.launched = launched_by_script
         return ok
 
+    def start_pending_task(self, task, exit_after, *, waking):
+        if task is None or isinstance(task, int) or (not waking and (task.enabled or not _trigger_needs_reconnect())):
+            return original_do_start(self, task=task, exit_after=exit_after)
+        # do_start 已登记待启动任务。不给 _do_start 传单个任务即可跳过直接入队分支，
+        # 由框架在设备就绪后统一启用仍未取消的任务，不修改执行线程的 current_task。
+        if not self.is_task_pending(task):
+            return False
+        previous_exit = task.exit_after_task
+        if exit_after:
+            task.exit_after_task = True
+        try:
+            return original_do_start(self)
+        finally:
+            if exit_after and not task.enabled:
+                task.exit_after_task = previous_exit
+
     @wraps(original_do_start)
     def do_start(self, task=None, exit_after=False):
+        dm = og.device_manager
+        executor = og.executor
+        if executor is None or dm is None:
+            return False
+        # 退出后的首个请求可能早于窗口监测线程，应先让设备清理旧窗口，
+        # 再登记本轮控制器，避免把本次主动启动当作上轮未完成的启动取消。
+        begin = getattr(dm, "begin_native_start", None)
+        waking = callable(begin) and begin() is True
+        if not waking and getattr(dm, "native_background_paused", False) is True:
+            return False
         prev_in = getattr(_start_state, "in_do_start", False)
         prev_armed = getattr(_start_state, "armed", False)
         prev_launched = getattr(_start_state, "launched", False)
         _start_state.in_do_start = True
         _start_state.armed = True
         _start_state.launched = False
+        executor._native_start_controller = self
         try:
-            return original_do_start(self, task=task, exit_after=exit_after)
+            success = False
+            try:
+                if waking and not _wait_for_previous_task(self, executor):
+                    return False
+                success = start_pending_task(self, task, exit_after, waking=waking)
+                if waking:
+                    success = success and not self.exit_event.is_set() and not self._cancel_requested.is_set()
+            finally:
+                if waking:
+                    dm.finish_native_start(success)
+            if waking and success:
+                if dm.native_standby is True:
+                    return False
+                executor.start()
+            return success
         finally:
+            executor._native_start_controller = None
             _start_state.in_do_start = prev_in
             _start_state.armed = prev_armed
             _start_state.launched = prev_launched
 
     @wraps(original_executor_start)
     def executor_start(self):
+        # 框架在设备就绪前就可能通过取消任务的 unpause() 调到这里。
+        # 显式唤醒也等 finish_native_start 成功才真正恢复执行器。
+        if native_background_paused(self):
+            return
         if getattr(_start_state, "armed", False):
             _start_state.armed = False
             launched = bool(getattr(_start_state, "launched", False))
@@ -269,6 +467,9 @@ def install_task_login_patch():
 
     @wraps(original_next_task)
     def next_task(self):
+        if native_background_paused(self):
+            self.pause()
+            return None, False, False
         if _has_active_onetime_task(self):
             self._startup_login_pending = False
             self._startup_login_launched = False
@@ -278,7 +479,12 @@ def install_task_login_patch():
             if launched or self.can_capture():
                 self._startup_login_pending = False
                 self._startup_login_launched = False
-                if _run_startup_login(self, launched=launched):
+                self._startup_login_active = True
+                try:
+                    interrupted = _run_startup_login(self, launched=launched)
+                finally:
+                    self._startup_login_active = False
+                if interrupted:
                     wake = getattr(self, "_wake_executor", None)
                     if callable(wake):
                         wake()
@@ -287,6 +493,8 @@ def install_task_login_patch():
 
     target_executor = cast(_PatchableTaskExecutor, TaskExecutor)
     target_executor._prepare_task_for_run = prepare_task_for_run
+    target_executor.check_enabled = check_enabled
+    target_executor.next_frame = next_frame
     target_executor.start = executor_start
     target_executor.next_task = next_task
 

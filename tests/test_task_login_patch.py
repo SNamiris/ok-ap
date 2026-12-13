@@ -123,6 +123,8 @@ class TestTaskLoginPatch(unittest.TestCase):
         exec_cls = TaskExecutor
         ctrl_cls = start_controller.StartController
         self.stack.enter_context(patch.object(exec_cls, "_prepare_task_for_run", exec_cls._prepare_task_for_run))
+        self.stack.enter_context(patch.object(exec_cls, "check_enabled", exec_cls.check_enabled))
+        self.stack.enter_context(patch.object(exec_cls, "next_frame", exec_cls.next_frame))
         self.stack.enter_context(patch.object(exec_cls, "start", exec_cls.start))
         self.stack.enter_context(patch.object(exec_cls, "next_task", exec_cls.next_task))
         self.stack.enter_context(patch.object(ctrl_cls, "_do_start", ctrl_cls._do_start))
@@ -400,9 +402,8 @@ class TestTaskLoginPatch(unittest.TestCase):
                 task.run.assert_not_called()
                 self.assertFalse(task.enabled)
 
-    def _run_controller_start(self, *, connected: bool, task=None, executor=None):
-        ex = executor if executor is not None else _make_executor(paused=True)
-        device_manager = Mock()
+    def _build_controller(self, ex, *, connected: bool):
+        device_manager = ex.device_manager
         device_manager.uses_child_session.return_value = False
         device_manager.get_preferred_device.return_value = {"device": "windows", "connected": connected, "nick": "game"}
         global_config = Mock()
@@ -413,18 +414,343 @@ class TestTaskLoginPatch(unittest.TestCase):
         self.stack.enter_context(patch.object(start_controller, "Handler"))
         self.stack.enter_context(patch.object(start_controller, "communicate"))
 
-        controller = start_controller.StartController({"start_timeout": 10}, ex.exit_event)
+        controller = start_controller.StartController(config, ex.exit_event)
         self.stack.enter_context(patch.object(controller, "check_auto_hdr"))
         self.stack.enter_context(patch.object(controller, "check_gpu_driver_post_processing"))
         self.stack.enter_context(patch.object(controller, "_wait_until_started_window_stable", return_value=True))
         self.stack.enter_context(patch.object(controller, "_wait_until_device_ready", return_value=True))
         self.stack.enter_context(patch.object(start_controller, "is_admin", return_value=True))
-        self.stack.enter_context(patch.object(start_controller, "execute", return_value=True))
+        self.launch_game = self.stack.enter_context(patch.object(start_controller, "execute", return_value=True))
         device_manager.get_exe_path.return_value = "game.exe"
         self.stack.enter_context(patch.object(ex, "_start_thread_locked"))
+        return controller
 
+    def _run_controller_start(self, *, connected: bool, task=None, executor=None):
+        ex = executor if executor is not None else _make_executor(paused=True)
+        controller = self._build_controller(ex, connected=connected)
         self.assertTrue(controller.do_start(task))
         return ex
+
+    def _start_during_trigger(self, *, connected=False):
+        executor = _make_executor()
+        trigger = self._build_task(_DummyTriggerTask, executor)
+        trigger._enabled = trigger.running = True
+        executor.current_task = trigger
+        executor.trigger_tasks = [trigger]
+        daily = self._build_task(DailyTask, executor)
+        executor.onetime_tasks = [daily]
+        controller = self._build_controller(executor, connected=connected)
+        self.stack.enter_context(patch.object(task_login_patch.win32gui, "IsWindow", return_value=connected))
+        executor.device_manager.hwnd_window.hwnd = 73 if connected else 0
+        executor.device_manager.get_preferred_device.return_value["real_hwnd"] = 73 if connected else 0
+        executor.device_manager.capture_method.connected.return_value = connected
+        return controller, executor, daily
+
+    def _standby_controller(self, *, connected=False):
+        executor = _make_executor(paused=True)
+        controller = self._build_controller(executor, connected=connected)
+        dm = executor.device_manager
+        dm.native_standby = dm.native_background_paused = True
+
+        def begin():
+            self.assertTrue(dm.native_standby)
+            dm.native_standby = False
+            return True
+
+        def finish(success):
+            self.assertTrue(executor.paused)
+            dm.native_standby = dm.native_background_paused = not success
+
+        dm.begin_native_start.side_effect = begin
+        dm.finish_native_start.side_effect = finish
+        daily = self._build_task(DailyTask, executor)
+        executor.onetime_tasks = [daily]
+        return controller, executor, daily
+
+    def test_standby_requires_explicit_start_even_after_manual_game_open(self):
+        controller, executor, _ = self._standby_controller(connected=True)
+        dm = executor.device_manager
+        executor.start()
+        self.assertFalse(controller.start_device())
+        self.assertEqual(executor.next_task(), (None, False, False))
+        self.assertTrue(executor.paused)
+        dm.begin_native_start.assert_not_called()
+        dm.do_refresh.assert_not_called()
+        dm.capture_method.get_frame.assert_not_called()
+        self.assertTrue(controller.do_start())
+        dm.begin_native_start.assert_called_once_with()
+        dm.do_refresh.assert_called_once_with(True)
+        dm.finish_native_start.assert_called_once_with(True)
+        self.launch_game.assert_not_called()
+        self.assertFalse(executor.paused)
+        self.assertTrue(executor._startup_login_pending)
+        self.assertFalse(executor._startup_login_launched)
+
+    def test_explicit_onetime_start_from_standby_skips_stale_task_shortcut(self):
+        controller, executor, daily = self._standby_controller()
+        executor.current_task = self._build_task(_CustomOnetimeTask, executor)
+        self.assertTrue(controller.do_start(daily))
+        self.launch_game.assert_called_once()
+        controller._wait_until_device_ready.assert_called_once()
+        executor.device_manager.finish_native_start.assert_called_once_with(True)
+        self.assertFalse(executor.paused)
+        self.assertEqual(executor.onetime_task_queue, [daily])
+        self.assertFalse(executor._startup_login_pending)
+
+    def test_start_immediately_after_game_exit_does_not_cancel_new_request(self):
+        controller, executor, daily = self._standby_controller()
+        dm = executor.device_manager
+        dm.native_standby = dm.native_background_paused = executor.paused = False
+
+        def notice_previous_exit():
+            dm.native_standby = dm.native_background_paused = True
+            task_login_patch.suspend_native_tasks(executor)
+            dm.native_standby = False
+            return True
+
+        dm.begin_native_start.side_effect = notice_previous_exit
+        self.assertTrue(controller.do_start(daily))
+        self.launch_game.assert_called_once()
+        self.assertEqual(executor.onetime_task_queue, [daily])
+        self.assertFalse(executor.paused)
+
+    def test_exit_during_refresh_dismisses_launch_indicator(self):
+        controller, executor, daily = self._standby_controller()
+        dm = executor.device_manager
+
+        def game_closed(current):
+            dm.native_standby = True
+            task_login_patch.suspend_native_tasks(executor)
+
+        dm.do_refresh.side_effect = game_closed
+        with patch.object(start_controller, "communicate") as events:
+            self.assertFalse(controller.do_start(daily))
+            events.starting_emulator.emit.assert_called_with(True, None, 0)
+        self.launch_game.assert_not_called()
+        self.assertFalse(daily.enabled)
+        self.assertTrue(executor.paused)
+
+    def test_restarting_same_task_waits_for_old_execution_to_finish(self):
+        controller, executor, daily = self._standby_controller(connected=True)
+        executor.current_task = daily
+        daily._enabled = daily.running = True
+        task_login_patch.suspend_native_tasks(executor)
+
+        def finish_old_task(_timeout):
+            self.assertTrue(controller.is_task_pending(daily))
+            self.assertFalse(daily.enabled)
+            executor.device_manager.do_refresh.assert_not_called()
+            # TaskExecutor.execute 在捕获 TaskDisabledException 后还会再禁用一次。
+            daily.disable()
+            executor._finish_task(daily, False)
+
+        with patch.object(controller._cancel_requested, "wait", side_effect=finish_old_task) as wait:
+            self.assertTrue(controller.do_start(daily))
+            wait.assert_called_once()
+        self.assertTrue(daily.enabled)
+        self.assertEqual(executor.onetime_task_queue, [daily])
+        self.launch_game.assert_not_called()
+
+    def test_cancel_during_previous_task_cleanup_does_not_start_the_game(self):
+        controller, executor, daily = self._standby_controller()
+        executor.current_task = daily
+        daily._enabled = daily.running = True
+        task_login_patch.suspend_native_tasks(executor)
+        with patch.object(controller._cancel_requested, "wait", side_effect=lambda _: controller.cancel_task(daily)):
+            self.assertFalse(controller.do_start(daily))
+        executor.device_manager.do_refresh.assert_not_called()
+        self.assertTrue(executor.device_manager.native_standby)
+        self.assertFalse(daily.enabled)
+        self.assertFalse(controller.is_task_pending(daily))
+        self.launch_game.assert_not_called()
+
+    def test_failed_launch_leaves_standby_ready_for_next_request(self):
+        controller, executor, daily = self._standby_controller()
+        self.launch_game.side_effect = (False, True)
+        self.assertFalse(controller.do_start(daily))
+        self.assertTrue(executor.paused)
+        self.assertFalse(daily.enabled)
+        self.assertTrue(executor.device_manager.native_standby)
+        self.assertTrue(controller.do_start(daily))
+        self.assertFalse(executor.paused)
+        self.assertEqual(executor.onetime_task_queue, [daily])
+
+    def test_cancel_button_unpause_cannot_wake_executor_during_start(self):
+        controller, executor, daily = self._standby_controller()
+
+        def stop_task():
+            self.assertTrue(controller.cancel_task(daily))
+            daily.disable()
+            daily.unpause()
+            self.assertTrue(executor.paused)
+            return False
+
+        controller._wait_until_device_ready.side_effect = stop_task
+        self.assertFalse(controller.do_start(daily))
+        executor.device_manager.finish_native_start.assert_called_once_with(False)
+        self.assertTrue(executor.device_manager.native_standby)
+        self.assertFalse(daily.enabled)
+        self.assertEqual(executor.onetime_task_queue, [])
+
+    def test_exit_during_login_cancels_pending_start(self):
+        controller, executor, daily = self._standby_controller()
+
+        def game_closed():
+            executor.device_manager.native_standby = True
+            task_login_patch.suspend_native_tasks(executor)
+            return not controller._cancelled()
+
+        controller._wait_until_device_ready.side_effect = game_closed
+        self.assertFalse(controller.do_start(daily))
+        self.assertFalse(controller.is_task_pending(daily))
+        self.assertFalse(daily.enabled)
+        self.assertTrue(executor.paused)
+        executor.device_manager.finish_native_start.assert_called_once_with(False)
+
+    def test_game_exit_stops_current_and_queued_tasks_without_disabling_triggers(self):
+        controller, executor, daily = self._standby_controller(connected=True)
+        queued = self._build_task(_CustomOnetimeTask, executor)
+        executor.onetime_tasks.append(queued)
+        trigger = self._build_task(_DummyTriggerTask, executor)
+        trigger._enabled = True
+        executor.trigger_tasks = [trigger]
+        executor.current_task = daily
+        executor.paused = False
+        daily._enabled = daily.running = daily._paused = daily.exit_after_task = True
+        queued._enabled = True
+        executor.onetime_task_queue = [queued]
+        executor._frame = executor._last_frame = executor._frame_snapshot = object()
+        executor._startup_login_pending = True
+        task_login_patch.suspend_native_tasks(executor)
+        self.assertTrue(executor.paused)
+        self.assertTrue(trigger.enabled)
+        self.assertFalse(daily.enabled or daily.paused or daily.exit_after_task)
+        self.assertFalse(queued.enabled)
+        self.assertEqual(executor.onetime_task_queue, [])
+        self.assertIsNone(executor._frame)
+        self.assertIsNone(executor._last_frame)
+        self.assertIsNone(executor._frame_snapshot)
+        self.assertFalse(executor._startup_login_pending)
+        with self.assertRaises(TaskDisabledException):
+            executor.check_enabled()
+        executor._finish_task(daily, False)
+        self.assertTrue(controller.do_start())
+        self.assertFalse(daily.enabled or queued.enabled)
+        self.assertTrue(trigger.enabled)
+
+    def test_discard_late_frame_and_interrupt_trigger_without_losing_its_setting(self):
+        _, executor, _ = self._start_during_trigger(connected=True)
+        trigger = executor.current_task
+        dm = executor.device_manager
+        dm.native_standby = dm.native_background_paused = False
+
+        def capture(**kwargs):
+            dm.native_standby = dm.native_background_paused = True
+            task_login_patch.suspend_native_tasks(executor)
+            return np.ones((32, 32, 3), dtype=np.uint8)
+
+        dm.capture_method.get_frame.side_effect = capture
+        executor._snapshot_enabled = True
+        with self.assertRaises(TaskDisabledException):
+            executor.next_frame()
+        self.assertTrue(trigger.enabled)
+        self.assertTrue(executor.paused)
+        self.assertIsNone(executor._last_frame)
+        self.assertIsNone(executor._frame_snapshot)
+        with self.assertRaises(TaskDisabledException):
+            executor.check_enabled(check_pause=False)
+
+    def test_trigger_waiting_for_missing_game_does_not_bypass_launch(self):
+        controller, executor, daily = self._start_during_trigger()
+        trigger = executor.current_task
+
+        def ready():
+            self.assertTrue(controller.is_task_pending(daily))
+            self.assertFalse(daily.enabled)
+            self.assertEqual(executor.onetime_task_queue, [])
+            return True
+
+        controller._wait_until_device_ready.side_effect = ready
+        self.assertTrue(controller.do_start(daily, exit_after=True))
+        executor.device_manager.do_refresh.assert_called_once_with(True)
+        self.launch_game.assert_called_once_with(
+            "game.exe", arguments="-start=azurpromilia_launcher", start_method="os.startfile"
+        )
+        controller._wait_until_device_ready.assert_called_once()
+        self.assertEqual(executor.onetime_task_queue, [daily])
+        self.assertTrue(daily.exit_after_task)
+        self.assertIs(executor.current_task, trigger)
+        self.assertTrue(trigger.enabled)
+
+    def test_reopened_game_with_disconnected_capture_refreshes_before_queueing(self):
+        controller, executor, daily = self._start_during_trigger(connected=True)
+        dm = executor.device_manager
+        dm.capture_method.connected.return_value = False
+        self.assertTrue(controller.do_start(daily))
+        dm.do_refresh.assert_called_once_with(True)
+        self.launch_game.assert_not_called()
+        controller._wait_until_device_ready.assert_called_once()
+        self.assertEqual(executor.onetime_task_queue, [daily])
+
+    def test_changed_hwnd_refreshes_even_when_old_capture_still_reports_connected(self):
+        controller, executor, daily = self._start_during_trigger(connected=True)
+        dm = executor.device_manager
+        dm.get_preferred_device.return_value["real_hwnd"] = 41
+        self.assertTrue(controller.do_start(daily))
+        dm.do_refresh.assert_called_once_with(True)
+        self.launch_game.assert_not_called()
+        self.assertEqual(executor.onetime_task_queue, [daily])
+
+    def test_live_window_with_failed_capture_probe_does_not_launch_second_game(self):
+        controller, executor, daily = self._start_during_trigger(connected=True)
+        dm = executor.device_manager
+        dm.get_preferred_device.return_value["connected"] = False
+        dm.capture_method.connected.return_value = False
+        controller._wait_until_device_ready.return_value = False
+        self.assertFalse(controller.do_start(daily))
+        self.launch_game.assert_not_called()
+        controller._wait_until_device_ready.assert_called_once_with()
+        self.assertFalse(daily.enabled)
+        self.assertEqual(executor.onetime_task_queue, [])
+
+    def test_cancelled_relaunch_does_not_queue_daily_or_retain_exit_after(self):
+        controller, executor, daily = self._start_during_trigger()
+
+        def cancel():
+            self.assertTrue(controller.cancel_task(daily))
+            return False
+
+        controller._wait_until_started_window_stable.side_effect = cancel
+        self.assertFalse(controller.do_start(daily, exit_after=True))
+        self.assertFalse(daily.enabled)
+        self.assertFalse(daily.exit_after_task)
+        self.assertEqual(executor.onetime_task_queue, [])
+        self.assertFalse(controller.is_task_pending(daily))
+
+    def test_connected_trigger_and_running_onetime_task_keep_fast_queue(self):
+        for connected in (True, False):
+            with self.subTest(connected=connected):
+                controller, executor, daily = self._start_during_trigger(connected=connected)
+                if not connected:
+                    executor.current_task = self._build_task(_CustomOnetimeTask, executor)
+                self.assertTrue(controller.do_start(daily))
+                executor.device_manager.do_refresh.assert_not_called()
+                self.launch_game.assert_not_called()
+                self.assertEqual(executor.onetime_task_queue, [daily])
+
+    def test_trigger_reconnect_does_not_launch_local_game_for_remote_devices(self):
+        for device in ("browser", "child_session"):
+            with self.subTest(device=device):
+                controller, executor, daily = self._start_during_trigger()
+                dm = executor.device_manager
+                if device == "browser":
+                    dm.get_preferred_device.return_value["device"] = "browser"
+                else:
+                    dm.uses_child_session.return_value = True
+                self.assertTrue(controller.do_start(daily))
+                dm.do_refresh.assert_not_called()
+                self.launch_game.assert_not_called()
+                self.assertEqual(executor.onetime_task_queue, [daily])
 
     def test_trigger_only_start_from_launched_game_logs_in_before_trigger_runs(self):
         executor = _make_executor(paused=True)
