@@ -146,7 +146,12 @@ uv run python main_debug.py
 
 <!-- rumdl-enable MD013 -->
 
-On Windows x64, open **Game window** at the top left of ok-ap and select
+For the local client, click **Start** or run a one-time task to connect to the game
+or launch it if needed. When the game closes or crashes, ok-ap stops capturing frames
+and sending input. It keeps your trigger settings and clears interrupted and queued
+one-time tasks. If you reopen the game yourself, click **Start** or run a task to reconnect.
+
+For cloud play on Windows x64, open **Game window** at the top left of ok-ap and select
 **Official Cloud Game**. Sign in and enter the game in the dedicated Edge window.
 You can minimize it while tasks run.
 [Cloud setup and diagnostics (Chinese)](cloud/README.md)

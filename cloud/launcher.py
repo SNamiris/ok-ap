@@ -9,9 +9,9 @@ from ok import OK, og
 from ok.core.events import communicate
 from ok.core.notifications import alert_error
 from ok.device.capture_methods.browser import BrowserWindowAdapter
-from ok.device.DeviceManager import DeviceManager
 
 from src.interaction.cloud_game import CloudCapture, CloudInteraction
+from src.patches.native_standby import NativeDeviceManager
 
 # ok-script creates its named EventSignal attributes when the event bus starts.
 _devices_updated = communicate.adb_devices  # ty: ignore[missing-attribute]
@@ -80,18 +80,18 @@ class WindowChoiceApp(OK):
             og.device_manager = self.device_manager
 
 
-class WindowDevices(DeviceManager):
+class WindowDevices(NativeDeviceManager):
     exit_event: threading.Event
 
     def __init__(self, config, exit_event, global_config, *, cloud_profile=None):
         super().__init__(config, exit_event, global_config)
         self.cloud_profile = cloud_profile
-        self._switch = threading.RLock()
-        self._closed = False
         self._session = None
         self._unbind = None
+        self._selecting_window: threading.Thread | None = None
         if cloud_profile is not None:  # The legacy launcher explicitly requests this device.
             self.config["preferred"] = "browser"
+        self._background_paused = self.native_background_paused
 
     @property
     def cloud_selected(self):
@@ -148,13 +148,31 @@ class WindowDevices(DeviceManager):
             return
         super().set_preferred_device(imei=imei)
 
+    def start(self):
+        # do_start 的循环会立即连接刚选中的窗口。不要再从设备线程刷新一次，
+        # 否则首次取帧时窗口句柄可能正被第二次刷新清零。其他线程的请求仍照常入队。
+        if self._selecting_window is not threading.current_thread():
+            super().start()
+
     def do_start(self, notify=True):
         with self._switch:
             while not self._closed and not self.exit_event.is_set():
+                if not self._native_selected and self._native_state != "standby":
+                    self._enter_standby()
                 preferred = self.get_preferred_device()
                 if not preferred or preferred["device"] != "browser":
                     self._disconnect_cloud()
-                    super().do_start(notify=False)
+                    if preferred is None and self._native_selected:
+                        self._selecting_window = threading.current_thread()
+                        try:
+                            self.set_preferred_device()
+                        finally:
+                            self._selecting_window = None
+                    elif self.native_standby:
+                        if self.hwnd_window is not None:  # Leave child-session capture without logging it off.
+                            self._release_device()
+                    else:
+                        super().do_start(notify=False)
                 else:
                     try:
                         self._connect_cloud()
@@ -165,6 +183,8 @@ class WindowDevices(DeviceManager):
                 # Selection can change on the UI thread while Edge is starting.
                 if self.get_preferred_device() is preferred:
                     break
+            if self._background_paused != self.native_background_paused:
+                self._sync_background()
             if notify:
                 _devices_updated.emit(True)
 

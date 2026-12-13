@@ -274,6 +274,20 @@ class TestFrameworkIntegration(unittest.TestCase):
                                     str(exe), "open", prefix + "-start=azurpromilia_launcher", directory, 5
                                 )
 
+    def test_task_does_not_search_for_a_reopened_game_in_standby(self):
+        device = SimpleNamespace(native_standby=True, hwnd_window=SimpleNamespace(hwnd=73))
+        task = object.__new__(DailyTask)
+        task._executor = SimpleNamespace(device_manager=device, interaction=None)
+        with patch.object(game_window.win32gui, "EnumWindows") as enumerate_windows:
+            self.assertEqual(task.get_game_hwnd(), 0)
+            enumerate_windows.assert_not_called()
+
+            # 游戏在查找期间退出，不能继续枚举或退回旧的窗口句柄。
+            device.native_standby = False
+            with patch.object(game_window.time, "sleep", side_effect=lambda _: setattr(device, "native_standby", True)):
+                self.assertEqual(task.get_game_hwnd(), 0)
+            enumerate_windows.assert_called_once()
+
     def test_find_game_hwnd_matches_cn_and_jp_clients(self):
         windows_by_case = (
             ("AzurPromilia.exe", 1001),

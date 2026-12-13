@@ -1,5 +1,5 @@
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import contextmanager
 
 import numpy as np
@@ -124,6 +124,7 @@ def find_game_hwnd(
     interval: float = 0.2,
     *,
     preferred_hwnd: int | None = None,
+    cancelled: Callable[[], bool] | None = None,
 ) -> int:
     """Find the visible top-level game window matching the configured features."""
     exe_config = window_config.get("exe", ())
@@ -149,7 +150,7 @@ def find_game_hwnd(
 
     deadline = time.monotonic() + timeout
 
-    while True:
+    while not (cancelled and cancelled()):
         candidates = []
         foreground_hwnd = win32gui.GetForegroundWindow()
 
@@ -183,3 +184,4 @@ def find_game_hwnd(
             return 0
 
         time.sleep(interval)
+    return 0

@@ -508,12 +508,21 @@ class BaseGameTask(RuntimeMixin, UIMixin, MapMixin, FrameworkOverrideMixin, Base
         interaction = getattr(executor, "interaction", None)
         if isinstance(interaction, CloudInteraction):
             return interaction.background_route_hwnd or 0
-        if getattr(device_manager, "cloud_selected", False) is True:
+
+        def disconnected():
+            # 旧任务可能还在等待窗口。退出或换设备后，不能再接管手动打开的新窗口。
+            return (
+                getattr(device_manager, "native_standby", False) is True
+                or getattr(device_manager, "cloud_selected", False) is True
+                or getattr(device_manager, "hwnd_window", None) is not hwnd_window
+            )
+
+        if disconnected():
             return 0
-        hwnd = find_game_hwnd(app_config.get("windows", {}))
-        if hwnd:
-            return hwnd
-        return getattr(hwnd_window, "hwnd", 0)
+        hwnd = find_game_hwnd(app_config.get("windows", {}), cancelled=disconnected)
+        if disconnected():
+            return 0
+        return hwnd or getattr(hwnd_window, "hwnd", 0)
 
     def register_config_groups(self, groups: dict, dropdown_name: str = "配置选择"):
         """注册配置分组，支持下拉切换 + 子配置折叠显示"""

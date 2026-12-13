@@ -32,7 +32,6 @@ class WindowChoiceTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch("ok.device.DeviceManager.Config", side_effect=lambda _, defaults: defaults.copy()))
         self.enterContext(patch("ok.device.DeviceManager.Handler"))
-        self.enterContext(patch("ok.device.DeviceManager.HwndWindow"))
         self.native_capture = self.enterContext(patch("ok.device.DeviceManager.update_capture_method")).return_value
         self.native_capture.connected.return_value = False
         self.app = SimpleNamespace(tr=lambda key: key, overlay_state=lambda: {"boxes": False})
@@ -43,11 +42,16 @@ class WindowChoiceTests(unittest.TestCase):
             {"windows": {"exe": ["game.exe"], "interaction": [NativeInteraction]}}, threading.Event(), None
         )
         self.manager.executor = self.executor
+        self.manager.ensure_hwnd = self._ensure_hwnd
         self.enterContext(patch.object(og, "device_manager", self.manager))
         self.addCleanup(self.manager.close)
         self.manager.device_dict["pc"] = {"imei": "pc", "device": "windows", "nick": "game.exe", "connected": False}
         self.manager.start = self.manager.do_start  # Run the device handler synchronously.
         self.manager.update_browser_device()
+
+    def _ensure_hwnd(self, *args, **kwargs):
+        if self.manager.hwnd_window is None and not self.manager.uses_child_session():
+            self.manager.hwnd_window = Mock()
 
     def test_default_native_and_failed_cloud_can_retry_or_switch_back(self):
         with (
@@ -55,7 +59,9 @@ class WindowChoiceTests(unittest.TestCase):
             patch("cloud.launcher.alert_error") as alert,
             patch("cloud.launcher.win32gui.ShowWindow") as show,
         ):
+            self.assertTrue(self.manager.begin_native_start())
             self.manager.do_start()
+            self.manager.finish_native_start(True)
             self.assertEqual(self.manager.config["preferred"], "pc")
             self.assertIsInstance(self.manager.interaction, NativeInteraction)
             create.assert_not_called()
@@ -76,6 +82,11 @@ class WindowChoiceTests(unittest.TestCase):
             self.assertEqual(self.manager.config["preferred"], "browser")
             self.executor.current_task = None
             self.manager.set_preferred_device(imei="pc")
+            self.assertTrue(self.manager.native_standby)
+            self.assertIsNone(self.manager.interaction)
+            self.assertTrue(self.manager.begin_native_start())
+            self.manager.do_start()
+            self.manager.finish_native_start(True)
             self.assertIsInstance(self.manager.interaction, NativeInteraction)
             self.assertIs(self.manager.capture_method, self.native_capture)
             self.assertIsNone(mouse.window_input_handlers)
@@ -88,7 +99,8 @@ class WindowChoiceTests(unittest.TestCase):
             self.manager.set_preferred_device(imei="browser")
             show.assert_not_called()
             create.return_value.close.assert_called_once_with()
-            self.assertIsInstance(self.manager.interaction, NativeInteraction)
+            self.assertTrue(self.manager.native_standby)
+            self.assertIsNone(self.manager.interaction)
 
     def test_child_session_round_trip_releases_input_and_keeps_capture_settings(self):
         manager = self.manager
@@ -102,10 +114,13 @@ class WindowChoiceTests(unittest.TestCase):
             patch.object(browser, "BrowserSession") as edge,
             patch("cloud.launcher.win32gui.ShowWindow"),
         ):
+            self.assertTrue(manager.begin_native_start())
             manager.do_start()
+            manager.finish_native_start(True)
             host_tracker = manager.hwnd_window
             assert isinstance(host_tracker, Mock)
             manager.set_capture(CHILD_SESSION)
+            host_tracker.stop.assert_called_once()
             child_input = manager.interaction
             assert isinstance(child_input, GameChildSessionInteraction)
             self.assertTrue(child_input.send_key_down("w"))
@@ -279,7 +294,8 @@ class WindowChoiceTests(unittest.TestCase):
             finally:
                 picker.window_combo.activated.emit(0)
                 qt.processEvents()
-            self.assertIsInstance(self.manager.interaction, NativeInteraction)
+            self.assertTrue(self.manager.native_standby)
+            self.assertIsNone(self.manager.interaction)
             self.assertFalse(session.connected())
 
 
