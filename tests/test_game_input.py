@@ -107,6 +107,35 @@ class GameInputTest(unittest.TestCase):
         self.device.mouse_up(key="middle")
         self.assertEqual([c.args[0] for c in self.event.call_args_list], [0x20, 0x40])
 
+    def test_exit_releases_physical_inputs_once_and_does_not_target_new_window(self):
+        self.device.send_key_down("w")
+        self.device.send_key_down("w")
+        self.device.mouse_down(key="left")
+        self.device.mouse_down(key="middle")
+        self.device.hwnd_window.hwnd = 73
+        self.post.reset_mock()
+        self.move.reset_mock()
+        self.device.release_inputs()
+        self.device.on_destroy()
+        self.assertFalse(self.device.send_key_down("a"))
+        self.assertFalse(self.device.mouse_down(key="right"))
+        self.device.keyboard.release.assert_called_once()
+        self.assertEqual([c.args[0] for c in self.event.call_args_list], [0x20, 0x40])
+        self.assertFalse(self.device._pressed_keys)
+        self.assertFalse(self.device._held_buttons)
+        self.post.assert_not_called()
+        self.move.assert_not_called()
+        self.activate.assert_not_called()
+
+    def test_cancelled_launch_releases_held_button_on_original_window(self):
+        self.device.mouse_down(key="right")
+        self.fg.return_value = 99
+        self.device.on_destroy()
+        self.assertEqual(
+            [c.args[1] for c in self.post.call_args_list], [win32con.WM_RBUTTONDOWN, win32con.WM_RBUTTONUP]
+        )
+        self.activate.assert_not_called()
+
     def test_interrupted_drag_releases_original_left_button_without_refocusing(self):
         def lose_focus(hwnd, msg, flags, pos):
             if msg == win32con.WM_LBUTTONDOWN:

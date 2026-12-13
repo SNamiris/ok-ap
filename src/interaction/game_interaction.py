@@ -1,6 +1,7 @@
 """本机游戏输入。发送前核对前台窗口，失焦后仍允许释放已按下的键和鼠标按钮。"""
 
 import ctypes
+import logging
 import time
 from functools import wraps
 from threading import RLock
@@ -14,6 +15,8 @@ from pynput.keyboard import Controller, Key, KeyCode
 from src.interaction.key_mapping import KEYS, key_mapping, normalize_key
 from src.interaction.mouse import require_foreground, require_pointer_target
 
+logger = logging.getLogger(__name__)
+
 # 真实鼠标事件标志（pywin32 未提供常量）
 MOUSEEVENTF_MIDDLEDOWN = 0x0020
 MOUSEEVENTF_MIDDLEUP = 0x0040
@@ -23,6 +26,8 @@ def _serialized_input(method):
     @wraps(method)
     def locked(self, *args, **kwargs):
         with self.input_lock:
+            if self._retired:
+                return False
             return method(self, *args, **kwargs)
 
     return locked
@@ -62,11 +67,12 @@ class GameInteraction(PostMessageInteraction):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.input_lock = RLock()
+        self._retired = False
         self._pressed_keys: dict[str, tuple[str, int]] = {}  # 逻辑键 -> (按下时的实际键, 持有次数)
         self._pending_key_releases: set[str] = set()
         self._held_outputs = {}  # 同一实际键可能被多个逻辑键共用，松开时复用首次发送的对象。
         self.keyboard = Controller()
-        self._held_buttons = {}
+        self._held_buttons: dict[str, tuple[int, int]] = {}  # 按下时的游戏窗口和实际消息目标
         self._restore_position = None
 
     def try_activate(self, force=False):
@@ -140,7 +146,7 @@ class GameInteraction(PostMessageInteraction):
                     self.post(win32con.WM_LBUTTONDOWN, win32con.MK_LBUTTON, pos, target)
                 else:
                     self.post(win32con.WM_RBUTTONDOWN, win32con.MK_RBUTTON, pos, target)
-            self._held_buttons[key] = target
+            self._held_buttons[key] = hwnd, target
             return True
         finally:
             self._restore_cursor()
@@ -154,12 +160,14 @@ class GameInteraction(PostMessageInteraction):
 
     @_serialized_input
     def mouse_up(self, key="left", name=None):
-        target = self._held_buttons.get(key)
-        if target is None:
+        held = self._held_buttons.get(key)
+        if held is None:
             return
+        hwnd, target = held
+        # 中键是系统级按下，游戏关闭后也要抬起。左右键只发给仍有效的原窗口。
         if key == "middle":
             ctypes.windll.user32.mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, 0)
-        else:
+        elif hwnd == self.hwnd_window.hwnd and win32gui.IsWindow(target):
             msg = win32con.WM_LBUTTONUP if key == "left" else win32con.WM_RBUTTONUP
             self.post(msg, 0, win32api.MAKELONG(*self.mouse_pos), target)
         del self._held_buttons[key]
@@ -214,3 +222,28 @@ class GameInteraction(PostMessageInteraction):
             del self._held_outputs[target]
         del self._pressed_keys[source]
         self._pending_key_releases.discard(source)
+
+    @_serialized_input
+    def release_inputs(self):
+        """断开时按实际输出键配平长按，跳过已销毁窗口的虚拟鼠标消息。"""
+        for output in self._held_outputs.values():
+            try:
+                self.keyboard.release(output)
+            except Exception:
+                logger.exception("Failed to release held key %s", output)
+        self._held_outputs.clear()
+        self._pressed_keys.clear()
+        self._pending_key_releases.clear()
+
+        self._restore_position = None
+        for key in tuple(self._held_buttons):
+            try:
+                self.mouse_up(key=key)
+            except Exception:
+                logger.exception("Failed to release held mouse button %s", key)
+        self._held_buttons.clear()
+
+    def on_destroy(self):
+        with self.input_lock:
+            self.release_inputs()
+            self._retired = True
