@@ -404,6 +404,13 @@ def fuse_observations_2d(observations: Sequence[FieldObservation]) -> tuple[floa
             parallax = abs(wrap180(o2.world_bearing_deg - o1.world_bearing_deg))
             # 视差越接近 90°、距离越近，射线交点越精准。
             avg_d = max(40.0, 0.5 * (o1.hud_distance_m + o2.hud_distance_m))
+            # 奇波进入 <100m 加载范围后可能漫游十几米；小视差下动目标射线交点会被 1/sin(θ) 放大漂移。
+            # 对非底边贴边观测校验交点与两条极坐标单点的一致性，超限则弃用交点并退回近距高权极坐标融合。
+            ray_tol = max(25.0, 0.08 * avg_d)
+            if (not o1.bottom_bound and math.dist(pt, o1.estimated_xz) > ray_tol) or (
+                not o2.bottom_bound and math.dist(pt, o2.estimated_xz) > ray_tol
+            ):
+                continue
             weight = 2.5 * math.sin(math.radians(min(90.0, parallax))) * (200.0 / avg_d) ** 2
             ray_points.append((pt, weight))
 
@@ -591,7 +598,7 @@ class AreaTargetTracker:
                     d = math.dist(pos, target.xz)
                     if bound := target.single_bound():
                         d = min(d, 4 + 2 * bound.distance_to_bound(pos))
-                    limit = 10.0 if target.locked else 32.0
+                    limit = 22.0 if target.locked else 32.0
                     row.append(d / limit if d <= limit else _INF)
                 mm_costs.append(row)
             mm_assign = assign_one_to_one(mm_costs, unmatched_cost=1.0, compute_second_best=False)
@@ -751,8 +758,8 @@ class AreaTargetTracker:
                         dist_xz = min(dist_xz, 4 + bound.distance_to_bound(obs.estimated_xz))
                     elif obs.bottom_bound:
                         dist_xz = min(dist_xz, 4 + obs.distance_to_bound(target.xz))
-                    # 按距离自适应匹配半径：300m 处允许 ~28m，避免远处分裂；近处收紧避免近邻串号。
-                    tol = max(18.0, min(42.0, 0.095 * obs.hud_distance_m))
+                    # 按距离自适应匹配半径：300m 处允许 ~28m，近距保留 24m 覆盖加载后十几米漫游。
+                    tol = max(24.0, min(42.0, 0.095 * obs.hud_distance_m))
                     if target.locked:
                         tol = max(24.0, tol)
                     row.append(dist_xz / tol if dist_xz <= tol else _INF)

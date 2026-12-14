@@ -335,6 +335,38 @@ class PatrolLocatorTest(unittest.TestCase):
         tracker.apply_field_observations([far_obs], 20.0, allow_create=False)
         self.assertEqual(upgraded.xz, (-125.0, 0.0))
 
+    def test_post_load_kibo_roaming_rejects_shifted_ray_and_avoids_duplicate(self):
+        """远距静止（>100m）与近距加载后漫游 ~15m：不因小视差射线交点漂移，也不分裂或重复出金星。"""
+        geom = CameraGeometry()
+        tracker = AreaTargetTracker(101000, geom)
+        anchor = (0.0, 160.0)
+        roamed = (16.0, 160.0)  # 加载后横向漫游 16m
+
+        # 第 1 次在 >100m 远距观测（未加载、停在刷新锚点），第 2 次靠近到 ~80m 时奇波已漫游 16m。
+        p1 = (0.0, 0.0)
+        p2 = (-42.0, 95.0)  # 视差约 30°，若直接射线求交会被横向 16m 放大拉偏 >30m
+        r1 = _sim_reading(p1, 20.0, 0.0, (anchor[0], 0.0, anchor[1]), geom)
+        b2 = math.degrees(math.atan2(roamed[0] - p2[0], roamed[1] - p2[1])) % 360.0
+        r2 = _sim_reading(p2, 20.0, b2, (roamed[0], 0.0, roamed[1]), geom)
+        obs1 = tracker.make_observation(p1, 0.0, r1, 1.0, centered=True)
+        obs2 = tracker.make_observation(p2, b2, r2, 15.0, centered=True)
+        assert obs1 is not None and obs2 is not None
+
+        t1 = tracker.apply_field_observations([obs1], 1.0)[0]
+        t2 = tracker.apply_field_observations([obs2], 15.0)[0]
+        self.assertEqual(len(tracker.targets), 1)
+        self.assertEqual(t2.target_id, t1.target_id)
+        # 必须保持在锚点与当前漫游点附近（<= 20m），不能被漂移射线交点拉飞。
+        self.assertLessEqual(math.dist(t2.xz, roamed), 16.0)
+        self.assertLessEqual(math.dist(t2.xz, anchor), 16.0)
+
+        # 锁定为金星后，后续路线再飞过时奇波又走动 16m，仍应认领为同一颗金星不重复创建。
+        locked = tracker.register_minimap_fix(roamed, 20.0, target_id=t2.target_id)
+        moved_again = (32.0, 160.0)
+        assoc = tracker.associate_frame((30.0, 145.0), 0.0, [], minimap_positions=[moved_again])
+        self.assertEqual(assoc.matched_minimap, ((0, locked.target_id),))
+        self.assertEqual(assoc.new_minimap, ())
+
     def test_stationary_calibrator_handles_cloud_delay_missing_cone_and_3_rear_targets(self):
         """模拟云游戏延迟转向 + 偶发视锥 None + 3 只背身目标，验证闭环扫视全部精准入库。"""
         geom = CameraGeometry()
