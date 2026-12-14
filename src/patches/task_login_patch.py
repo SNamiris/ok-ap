@@ -109,6 +109,19 @@ class _StartupLoginHelper(BaseGameTask):
             self.executor._wait_for_activity(min(remaining, 0.1))
 
 
+def _is_mcp_job(executor) -> bool:
+    if executor is None:
+        return False
+    job = getattr(executor, "current_job", None)
+    if job is None:
+        return False
+    owner = getattr(job, "owner", None)
+    if isinstance(owner, str) and owner.startswith("mcp:"):
+        return True
+    name = getattr(job, "name", None)
+    return isinstance(name, str) and name.startswith("mcp:")
+
+
 def _resolve_app(executor):
     app = getattr(og, "app", None)
     if app is not None:
@@ -353,42 +366,62 @@ def install_task_login_patch():
     @wraps(original_start_device)
     def start_device(self, initial_refresh_done=False):
         dm = getattr(og, "device_manager", None)
+        executor = getattr(og, "executor", None)
         in_do_start = getattr(_start_state, "in_do_start", False)
         if in_do_start and self._cancelled():
             return False
-        if getattr(dm, "native_standby", False) is True or (
-            getattr(dm, "native_background_paused", False) is True and not in_do_start
+        waking = False
+        if not in_do_start and _is_mcp_job(executor):
+            begin = getattr(dm, "begin_native_start", None)
+            waking = callable(begin) and begin() is True
+        if not waking and (
+            getattr(dm, "native_standby", False) is True
+            or (getattr(dm, "native_background_paused", False) is True and not in_do_start)
         ):
             return False
-        device = dm.get_preferred_device() if dm is not None else None
-        if device_uses_child_session(dm, device):
-            launched_by_script = False
+        ok = False
+        try:
+            if waking and dm is not None:
+                # MCP 在 _prepare_device() 中唤醒前做的首轮刷新仍是待机占位结果，必须唤醒后重刷。
+                dm.do_refresh(True)
+                initial_refresh_done = True
+            device = dm.get_preferred_device() if dm is not None else None
+            if device_uses_child_session(dm, device):
+                launched_by_script = False
 
-            def mark_launched():
-                nonlocal launched_by_script
-                launched_by_script = True
+                def mark_launched():
+                    nonlocal launched_by_script
+                    launched_by_script = True
 
-            with track_child_session_launch(dm, mark_launched):
+                with track_child_session_launch(dm, mark_launched):
+                    ok = original_start_device(self, initial_refresh_done=initial_refresh_done)
+            elif (
+                initial_refresh_done
+                and device
+                and device.get("device") == "windows"
+                and not device.get("connected")
+                and device.get("real_hwnd")
+                and win32gui.IsWindow(device["real_hwnd"])
+            ):
+                # 刚枚举到游戏窗口，但 WGC 尚未就绪。沿用首帧重试，避免重复启动并误等登录页。
+                logger.info("game window exists, retrying capture without launching another game")
+                launched_by_script = False
+                ok = self._wait_until_device_ready()
+                if ok:
+                    self.resize_to_requested_size()
+            else:
+                launched_by_script = bool(device and not device.get("connected"))
                 ok = original_start_device(self, initial_refresh_done=initial_refresh_done)
-        elif (
-            initial_refresh_done
-            and device
-            and device.get("device") == "windows"
-            and not device.get("connected")
-            and device.get("real_hwnd")
-            and win32gui.IsWindow(device["real_hwnd"])
-        ):
-            # 刚枚举到游戏窗口，但 WGC 尚未就绪。沿用首帧重试，避免重复启动并误等登录页。
-            logger.info("game window exists, retrying capture without launching another game")
-            launched_by_script = False
-            ok = self._wait_until_device_ready()
-            if ok:
-                self.resize_to_requested_size()
-        else:
-            launched_by_script = bool(device and not device.get("connected"))
-            ok = original_start_device(self, initial_refresh_done=initial_refresh_done)
-        if ok and in_do_start:
-            _start_state.launched = launched_by_script
+            if waking:
+                job = getattr(executor, "current_job", None)
+                ok = bool(ok) and not self.exit_event.is_set() and not bool(getattr(job, "cancel_requested", False))
+            if ok and in_do_start:
+                _start_state.launched = launched_by_script
+        finally:
+            if waking and dm is not None:
+                dm.finish_native_start(bool(ok))
+        if waking and ok and getattr(dm, "native_standby", False) is True:
+            return False
         return ok
 
     def start_pending_task(self, task, exit_after, *, waking):

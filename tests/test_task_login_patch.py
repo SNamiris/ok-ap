@@ -486,6 +486,42 @@ class TestTaskLoginPatch(unittest.TestCase):
         self.assertTrue(executor._startup_login_pending)
         self.assertFalse(executor._startup_login_launched)
 
+    def test_mcp_jobs_wake_native_standby_and_refresh_before_starting(self):
+        for job in (
+            SimpleNamespace(owner="mcp:run-1", name="mcp:run_code", cancel_requested=False),
+            SimpleNamespace(owner=None, name="mcp:screenshot", cancel_requested=False),
+        ):
+            with self.subTest(job=job.name):
+                controller, executor, _ = self._standby_controller(connected=False)
+                dm = executor.device_manager
+                executor.current_job = job
+
+                def refresh(_current):
+                    device = dm.get_preferred_device.return_value
+                    device["connected"] = True
+                    device["real_hwnd"] = 73
+                    dm.capture_method.connected.return_value = True
+
+                dm.do_refresh.side_effect = refresh
+                self.assertTrue(controller.start_device(initial_refresh_done=True))
+                dm.begin_native_start.assert_called_once_with()
+                dm.do_refresh.assert_called_once_with(True)
+                dm.finish_native_start.assert_called_once_with(True)
+                self.launch_game.assert_not_called()
+                self.assertFalse(dm.native_standby)
+                self.assertFalse(dm.native_background_paused)
+                self.assertTrue(executor.paused)
+
+    def test_mcp_wake_failure_and_cancellation_restore_standby(self):
+        controller, executor, _ = self._standby_controller(connected=True)
+        dm = executor.device_manager
+        executor.current_job = SimpleNamespace(owner="mcp:run-2", name="mcp:run_code", cancel_requested=True)
+        self.assertFalse(controller.start_device(initial_refresh_done=True))
+        dm.begin_native_start.assert_called_once_with()
+        dm.finish_native_start.assert_called_once_with(False)
+        self.assertTrue(dm.native_standby)
+        self.assertTrue(dm.native_background_paused)
+
     def test_explicit_onetime_start_from_standby_skips_stale_task_shortcut(self):
         controller, executor, daily = self._standby_controller()
         executor.current_task = self._build_task(_CustomOnetimeTask, executor)
