@@ -455,6 +455,24 @@
       "file_name": "big_month_card_weekly_exp_limit.png",
       "width": 1920,
       "height": 1080
+    },
+    {
+      "id": 99,
+      "file_name": "login_duplicate.png",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": 100,
+      "file_name": "loading_emblem.png",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": 101,
+      "file_name": "login_start_journey.png",
+      "width": 1920,
+      "height": 1080
     }
   ],
   "annotations": [
@@ -2316,6 +2334,58 @@
       ],
       "area": 5992,
       "iscrowd": 0
+    },
+    {
+      "id": 209,
+      "image_id": 99,
+      "category_id": 154,
+      "bbox": [
+        916,
+        521,
+        88,
+        30
+      ],
+      "area": 2640,
+      "iscrowd": 0
+    },
+    {
+      "id": 210,
+      "image_id": 99,
+      "category_id": 155,
+      "bbox": [
+        1414,
+        409,
+        30,
+        30
+      ],
+      "area": 900,
+      "iscrowd": 0
+    },
+    {
+      "id": 211,
+      "image_id": 100,
+      "category_id": 156,
+      "bbox": [
+        887,
+        880,
+        146,
+        92
+      ],
+      "area": 13432,
+      "iscrowd": 0
+    },
+    {
+      "id": 212,
+      "image_id": 101,
+      "category_id": 157,
+      "bbox": [
+        898,
+        873,
+        56,
+        24
+      ],
+      "area": 1344,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -3026,6 +3096,26 @@
     {
       "id": 153,
       "name": "big_month_card_weekly_exp_limit",
+      "supercategory": ""
+    },
+    {
+      "id": 154,
+      "name": "login_duplicate",
+      "supercategory": ""
+    },
+    {
+      "id": 155,
+      "name": "dialog_close_cross",
+      "supercategory": ""
+    },
+    {
+      "id": 156,
+      "name": "loading_emblem",
+      "supercategory": ""
+    },
+    {
+      "id": 157,
+      "name": "login_start_journey",
       "supercategory": ""
     }
   ]
