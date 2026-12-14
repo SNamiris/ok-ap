@@ -2,7 +2,7 @@
 
 import json
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
@@ -21,8 +21,13 @@ CURRENT = "#ffad39"
 PENDING = "#c9e2ff"
 PLAYER = "#12dfff"
 SHINY = "#ffe04d"
+FIELD = "#19f1c2"
 SIGHTING = "#ff94da"
 INK = "#112234"
+
+
+def discovery_color(source):
+    return {"minimap": SHINY, "field": FIELD}.get(source, SIGHTING)
 
 
 @dataclass(frozen=True)
@@ -82,12 +87,43 @@ class Discoveries:
         self.items = []
         self.last_seen = {}
         self.last_bearing = {}
+        # IDs are local to an area. Only legacy/workshop records participate in last_seen matching.
+        self._target_indices: dict[tuple[int, int], int] = {}
+
+    def export_slot_state(self):
+        return self._target_indices.copy()
+
+    def restore_slot_state(self, items, indices):
+        self.items = list(items)
+        self._target_indices = indices.copy()
+        tracked = set(indices.values())
+        self.last_seen = {i: -math.inf for i in range(len(items)) if i not in tracked}
+        self.last_bearing.clear()
+
+    def upsert_target(self, target, segment, seconds, *, subroute=0, report=True, bearing=None):
+        """Keep one numbered star per target. A quiet refinement only moves an existing star."""
+        key = target.area_id, target.target_id
+        index = self._target_indices.get(key)
+        if not report and index is None:
+            return None
+        item = Discovery(target.xz, str(target.source), segment, round(seconds, 2), target.area_id, subroute, bearing)
+        if index is None:
+            self._target_indices[key] = len(self.items)
+            self.items.append(item)
+        else:
+            previous = self.items[index]
+            if previous.source == "minimap" and item.source != "minimap":
+                return None
+            if previous.source == item.source:
+                item = replace(previous, xz=item.xz)
+            self.items[index] = item
+        return item if report else None
 
     def add(self, xz, source, segment, seconds, *, area_id=None, subroute=0, bearing=None, matched=None):
         """Each view may match a discovery once per scan. Both views can share it."""
         nearest = None
         for index, item in enumerate(self.items):
-            if item.area_id != area_id or (matched is not None and index in matched):
+            if index not in self.last_seen or item.area_id != area_id or (matched is not None and index in matched):
                 continue
             distance = math.dist(item.xz, xz)
             recent = seconds - self.last_seen[index] < 4
@@ -232,7 +268,7 @@ def area_map_image(plan, area_id, *, progress=None, tracks=(), size=(1920, 1080)
     label_offset = max(11, round(18 * k))
     for (xz, source), numbers in area_discoveries.items():
         x, y = screen(xz)
-        color = SHINY if source == "minimap" else SIGHTING
+        color = discovery_color(source)
         star = []
         for j in range(10):
             radius = outer_r if j % 2 == 0 else inner_r
@@ -263,7 +299,7 @@ def map_image(plan, *, progress=None, track=(), tracks=None, size=(1920, 1080)):
     return canvas
 
 
-def save_report(progress, started, seconds, track, *, tracks=None, root=REPORTS_DIR / "patrol"):
+def save_report(progress, started, seconds, track, *, tracks=None, root=REPORTS_DIR / "patrol", session_targets=None):
     folder = root / f"{started:%Y%m%d-%H%M%S}-{uuid4().hex[:8]}"
     all_tracks = list(tracks) if tracks is not None else ([(progress.plan.area_id, list(track))] if track else [])
     doc = {
@@ -280,6 +316,8 @@ def save_report(progress, started, seconds, track, *, tracks=None, root=REPORTS_
         "track": track,
         "map": "map.png",
     }
+    if session_targets:
+        doc["session_targets"] = session_targets
     if tracks is not None and len(progress.plan.subroutes) > 1:
         doc["tracks"] = [{"area": area_id, "points": pts} for area_id, pts in all_tracks]
     output = BytesIO()

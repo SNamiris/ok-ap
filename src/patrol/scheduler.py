@@ -2,6 +2,8 @@
 
 import math
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 
@@ -13,8 +15,24 @@ from src.data.game_map import map_catalog
 from src.data.map_images import request_map
 from src.image.kibo_hunt import ShinyBadge, draw_shiny_badges, special_kibo_badges
 from src.image.route_navigation import MinimapLocator, minimap_heading
+from src.patrol.calibrator import StationaryCalibrator
+from src.patrol.distance_reader import (
+    BadgePlacement,
+    FieldBadgeReading,
+    crop_distance_patch,
+    make_ocr_recognizer,
+    parse_distance_text,
+    read_field_badge_readings,
+)
 from src.patrol.progress import Discoveries, Progress, marker_bearing, marker_position, save_report
-from src.route.navigation import DIRECTIONS, FlightControl, RouteKeys, RouteNavigationError
+from src.patrol.target_tracker import (
+    HudActivity,
+    PatrolTargetSession,
+    TargetSource,
+    assign_one_to_one,
+    camera_world_heading,
+)
+from src.route.navigation import DIRECTIONS, FlightControl, RouteInputReleaseError, RouteKeys, RouteNavigationError
 from src.route.store import RoutePose
 
 _ARRIVAL_RADIUS = 10.0
@@ -30,6 +48,63 @@ class PatrolCheckpoint:
     tracks: tuple[tuple[int, list[tuple[float, float]]], ...] = ()
     started: datetime | None = None
     elapsed: float = 0.0
+    target_indices: dict[tuple[int, int], int] = field(default_factory=dict)
+    reported_targets: dict[tuple[int, int], tuple[str, tuple[float, float]]] = field(default_factory=dict)
+
+
+class _CruiseProbe:
+    """One non-blocking line read at a time. No frames, input or tracking state go to the worker."""
+
+    def __init__(self, worker, recognize):
+        self.worker = worker
+        self.recognize = recognize
+        self.pending = None
+        self.previous: tuple[FieldBadgeReading, ...] = ()
+        self.seen_inner: set[int] = set()
+        self.cursor = 0
+
+    def sample(self, frame, readings, now):
+        costs = [[math.dist(r.center_ref, p.center_ref) / 80 for p in self.previous] for r in readings]
+        match = assign_one_to_one(costs)
+        prior = {j: i for i, j in match.pairs if i not in match.ambiguous_rows}
+        self.seen_inner = {prior[j] for j in self.seen_inner if j in prior} | {
+            i for i, r in enumerate(readings) if r.is_inner or i in match.ambiguous_rows
+        }
+        self.previous = readings
+        if self.pending is not None:
+            future, index, started = self.pending
+            current = prior.get(index)
+            if not future.done():
+                self.pending = future, current, started
+                return readings
+            self.pending = None
+            text, confidence = future.result()
+            distance = parse_distance_text(text)
+            if (
+                current is not None
+                and current not in self.seen_inner
+                and now - started <= 0.55
+                and distance
+                and confidence >= 0.85
+            ):
+                readings = tuple(
+                    replace(r, distance_m=distance, distance_confidence=confidence) if i == current else r
+                    for i, r in enumerate(readings)
+                )
+
+        eligible = [i for i, r in enumerate(readings) if i not in self.seen_inner and not r.ambiguous]
+        if eligible and not any(r.distance_m is not None for r in readings):
+            index = eligible[self.cursor % len(eligible)]
+            self.cursor += 1
+            patch = crop_distance_patch(frame, readings[index].badge)
+            if patch is not None:
+                self.pending = self.worker.submit(self.recognize, patch.copy()), index, now
+        return readings
+
+    def finish(self, exc_type, exc, traceback):
+        # Called only after RouteKeys exits. Surface errors even on the final unsampled patch.
+        if exc_type is None and self.pending is not None:
+            self.pending[0].result()
 
 
 @dataclass
@@ -91,6 +166,17 @@ class PatrolScheduler:
         self._started = None
         self.checkpoint = PatrolCheckpoint()
         self._replaying = frozenset()
+        self.target_session: PatrolTargetSession | None = None
+        self._calibrating = False
+        self._switch_until = 0.0
+        self._hint_side: BadgePlacement | None = None
+        self._urgent_side: BadgePlacement | None = None
+        self._probe: _CruiseProbe | None = None
+        self._stationary_scan: _ShinyScan | None = None
+
+    @property
+    def active_calibration(self):
+        return self.target_session is not None
 
     def _current_subroute(self):
         return self.plan.subroutes[self.subroute if self.subroute is not None else 0]
@@ -108,8 +194,7 @@ class PatrolScheduler:
         self._replaying = previous.completed
         self.completed.update(previous.completed)
         self.tracks.extend(self.checkpoint.tracks)
-        self.discoveries.items.extend(previous.discoveries)
-        self.discoveries.last_seen.update(dict.fromkeys(range(len(previous.discoveries)), -math.inf))
+        self.discoveries.restore_slot_state(previous.discoveries, self.checkpoint.target_indices)
         return True
 
     def lift_seconds(self, height):
@@ -174,6 +259,8 @@ class PatrolScheduler:
         self._publish("starting")
         try:
             self.run()
+            if self.active_calibration and type(self).run is PatrolScheduler.run:
+                self._calibrate()
         except (TaskDisabledException, FinishedException) as exc:
             self._publish("stopped", str(exc))
             raise
@@ -189,39 +276,63 @@ class PatrolScheduler:
     def _finish_report(self, started):
         result = self.task.progress
         previous = self.checkpoint.progress
+        options = {"tracks": self.tracks}
+        targets = []
+        if self.target_session is not None:
+            targets = [t for area in self.plan.areas for t in self.target_session.export_area_targets(area)]
+            if targets:
+                options["session_targets"] = targets
         if result.state == "failed":
             self.checkpoint.started = started
             self.checkpoint.elapsed = self._seconds()
             # Keep tracks for completed subroutes. Retrying a partial flight starts a new line.
             self.checkpoint.tracks = tuple(self.tracks[: self.subroute or 0])
+            indices = self.discoveries.export_slot_state()
+            old_indices = self.checkpoint.target_indices
+            self.checkpoint.target_indices = indices
             self.checkpoint.progress = result
+            # Compare against the last written coordinates, never the immediately preceding jitter.
+            locations = {(t["area_id"], t["target_id"]): (t["source"], tuple(t["xz"])) for t in targets}
+            reported = self.checkpoint.reported_targets
+            tracked = set(indices.values())
             # Do not fill the disk with identical failed attempts during an outage.
             if (
                 previous is not None
                 and previous.report is not None
                 and replace(previous.plan, directory=result.plan.directory) == result.plan
                 and previous.completed == result.completed
-                and previous.discoveries == result.discoveries
+                and indices == old_indices
+                and len(previous.discoveries) == len(result.discoveries)
+                and all(
+                    a == b or (i in tracked and a.source == b.source)
+                    for i, (a, b) in enumerate(zip(previous.discoveries, result.discoveries, strict=True))
+                )
+                and locations.keys() == reported.keys()
+                and all(
+                    source == reported[k][0] and math.dist(xz, reported[k][1]) <= 15
+                    for k, (source, xz) in locations.items()
+                )
             ):
                 self.task.progress = self.checkpoint.progress = replace(result, report=previous.report)
                 return
+            self.checkpoint.reported_targets = locations
 
         try:
             elapsed = self._seconds()
             try:
-                folder = save_report(result, started, elapsed, self.track, tracks=self.tracks)
+                folder = save_report(result, started, elapsed, self.track, **options)
             except OSError:
                 if result.state != "completed":
                     raise
                 # A busy file should only retry the write, never the flight.
                 self.task.logger.warning("Patrol report write failed, retrying in one second")
                 self.task.executor.sleep(1)
-                folder = save_report(result, started, elapsed, self.track, tracks=self.tracks)
+                folder = save_report(result, started, elapsed, self.track, **options)
             self.task.progress = replace(result, report=folder)
             if result.state == "failed":
                 self.checkpoint.progress = self.task.progress
             self.task.info_set(self.task.tr("巡游报告"), str(folder))
-        except (TaskDisabledException, FinishedException):
+        except (TaskDisabledException, FinishedException, RouteInputReleaseError):
             raise
         except Exception as exc:
             # A report failure must neither replay completed actions nor mask a flight error/stop.
@@ -241,6 +352,7 @@ class PatrolScheduler:
 
     def go_to_start(self, subroute: int = 0):
         sub = self.plan.subroutes[subroute]
+        self._hint_side = self._urgent_side = None
         self.subroute = subroute
         self.segment = None
         if len(self.plan.subroutes) > 1:
@@ -270,6 +382,8 @@ class PatrolScheduler:
         self.task._ensure_airborne()
         self.task._resting_position(self.locator)
         self.change_height(self.launch_height if sub.start_height is None else sub.start_height)
+        if self.active_calibration:
+            self._calibrate()
 
     def _can_move(self):
         return not self.task.paused and self.task._can_drive()
@@ -294,6 +408,8 @@ class PatrolScheduler:
         # Observe once at rest even on short legs where the entire approach was
         # inside the braking zone. This also lets the default action resume.
         self.locator.locate(self.task.next_frame())
+        if self.active_calibration:
+            self._calibrate()
         self._publish()
         # Relative height changes still require the approach and lift of earlier points.
         if index not in self._replaying:
@@ -312,8 +428,24 @@ class PatrolScheduler:
         target = point.xz
         realign = False
         nudge_speed = None
-        with RouteKeys(self.task.executor.interaction, self._can_move) as keys:
+        with ExitStack() as stack, RouteKeys(self.task.executor.interaction, self._can_move) as keys:
             if math.dist(here, target) > _ARRIVAL_RADIUS:
+                options = {}
+                if (
+                    self.active_calibration
+                    and type(self).run is PatrolScheduler.run
+                    and type(self).approach is PatrolScheduler.approach
+                    and self.segment is not None
+                    and math.dist(here, target) > 60
+                ):
+                    worker = stack.enter_context(
+                        ThreadPoolExecutor(max_workers=1, thread_name_prefix="patrol-distance")
+                    )
+                    self._probe = _CruiseProbe(worker, make_ocr_recognizer(self.task.executor))
+                    stack.push(self._probe.finish)
+                    stack.callback(setattr, self, "_probe", None)
+                    self._urgent_side = None
+                    options["cruise_pause"] = self._pause_cruise
                 self.task._follow_line(
                     locator,
                     [RoutePose(here, True), RoutePose(target, True)],
@@ -322,8 +454,11 @@ class PatrolScheduler:
                     align_departure=True,
                     stop_at_end=True,
                     coast_seconds=self.coast_seconds,
+                    **options,
                 )
                 keys.set()
+                self._probe = None
+                self._urgent_side = None
             here = self.task._resting_position(locator)
             distance = math.dist(here, target)
             if distance <= _ARRIVAL_RADIUS:
@@ -411,11 +546,164 @@ class PatrolScheduler:
         finally:
             self._lifting_until = None
 
+    def _camera_world(self, frame):
+        heading = minimap_heading(frame, camera=True) if frame is not None else None
+        return (
+            None
+            if heading is None
+            else camera_world_heading(heading, self._current_subroute().area.projection.rotation_deg)
+        )
+
+    def _record_target(self, target, scan=None):
+        session = self.target_session
+        if session is None:
+            return
+        bearing = None
+        if target.source is TargetSource.SIGHTING and target.last_bearing_deg is not None:
+            bearing = (target.last_bearing_deg + self._current_subroute().area.projection.rotation_deg) % 360
+        found = self.discoveries.upsert_target(
+            target,
+            self.segment + 1 if self.segment is not None else 0,
+            self._seconds(),
+            subroute=(self.subroute or 0) + 1,
+            report=session.claim_report(target),
+            bearing=bearing,
+        )
+        if found:
+            if scan is not None and not scan.saved:
+                scan.saved = True
+                self.task.screenshot("shiny/patrol", frame=draw_shiny_badges(scan.frame, scan.badges))
+            self._notify_discovery(found)
+
+    def _observe_badges(self, scan, position, now):
+        session = self.target_session
+        if session is None or self.locator is None:
+            return
+        tracker = session.tracker(self._current_subroute().area_id)
+        tracker.age_hud(now)
+        scan.badges = tuple(special_kibo_badges(scan.frame))
+        fixes, rim = [], []
+        for badge in scan.badges:
+            if badge.minimap:
+                ear = badge.right_ear()
+                xz, source = marker_position(self.locator, *ear)
+                if source == "minimap":
+                    fixes.append(xz)
+                else:
+                    rim.append(camera_world_heading(marker_bearing(*ear), self.locator.area.projection.rotation_deg))
+        if fixes or rim:
+            assoc = tracker.associate_frame(position, None, (), fixes, seconds=now)
+            known = dict(assoc.matched_minimap)
+            occupied = set()
+            for i, xz in enumerate(fixes):
+                target = tracker.register_minimap_fix(xz, now, target_id=known.get(i))
+                occupied.add(target.target_id)
+                self._record_target(target, scan)
+            for target in tracker.register_rim_sightings(position, rim, now, occupied):
+                self._record_target(target, scan)
+        if self._calibrating:
+            self._stationary_scan = scan
+            return
+        readings = read_field_badge_readings(scan.frame, scan.badges, read_distance=False)
+        remaining = None
+        if self._probe is not None and self.segment is not None and self._lifting_until is None:
+            remaining = math.dist(position, self.plan.points[self.segment].xz)
+            if remaining > 60:
+                readings = self._probe.sample(scan.frame, readings, now)
+        if not readings:
+            return
+        camera = self._camera_world(scan.frame)
+        assoc = tracker.associate_frame(position, camera, readings, distance_to_next_waypoint=remaining)
+        for _, target_id in assoc.matched_field:
+            target = tracker.get(target_id)
+            if target is not None:
+                target.last_seen = now
+                target.activity = HudActivity.ACTIVE
+        unknown = assoc.unmatched_field + assoc.ambiguous_field
+        if unknown:
+            self._hint_side = readings[unknown[0]].placement
+        self._urgent_side = assoc.urgent_calibration_side
+
+    def _pause_cruise(self, here, keys):
+        if (
+            self._probe is None
+            or self._urgent_side is None
+            or self.segment is None
+            or self._lifting_until is not None
+            or self._calibrating
+            or not self.active_calibration
+            or keys.held != {"w"}
+            or not self._can_move()
+            or self.task.active_time() < self._switch_until
+            or math.dist(here, self.plan.points[self.segment].xz) <= 60
+        ):
+            return False
+        side = self._urgent_side
+        self._urgent_side = self._probe = None
+        keys.set()  # Release failure must unwind through RouteKeys and recovery before any camera input.
+        self._calibrate(hint_side=side, brake=True)
+        return True
+
+    def _calibrate(self, *, hint_side=None, brake=False):
+        session, locator = self.target_session, self.locator
+        if session is None or locator is None or self._calibrating or self._lifting_until is not None:
+            return
+        tracker = session.tracker(self._current_subroute().area_id)
+        recognize = make_ocr_recognizer(self.task.executor)
+
+        def read(frame):
+            scan = self._stationary_scan
+            if scan is None or scan.frame is not frame:
+                scan = _ShinyScan(frame)
+                self._observe_badges(scan, locator.position, self.task.active_time())
+            return read_field_badge_readings(frame, scan.badges, recognize)
+
+        self._calibrating = True
+        measuring = self._speed_sample is not None
+        self._speed_sample = None
+        try:
+            wait = self._switch_until - self.task.active_time()
+            if wait > 0:
+                self.wait(wait)
+            if not self._can_move():
+                raise RouteNavigationError(self.task.tr("游戏窗口已失去焦点。"))
+            if brake:
+                self.task._resting_position(locator)
+            calibrator = StationaryCalibrator(
+                loop=self.task.loop,
+                locate=locator.locate,
+                camera_world_heading=self._camera_world,
+                turn_camera=lambda dx: self.task._route_turn(dx, 0),
+                can_move=self._can_move,
+                active_time=self.task.active_time,
+                read_field_badges=read,
+                geom=tracker.geom,
+            )
+            result = calibrator.calibrate(tracker, hint_side=hint_side or self._hint_side)
+            for target in result.updated_targets:
+                self._record_target(target, self._stationary_scan)
+            if result.aborted_reason == "location_lost":
+                raise RouteNavigationError(self.task.tr("小地图定位中断超过 3 秒，已停止移动。"))
+            if result.aborted_reason in ("cannot_move", "turn_failed"):
+                raise RouteNavigationError(self.task.tr("游戏窗口已失去焦点。"))
+            if result.completed_early or result.coverage_deg >= 345:
+                self._hint_side = None
+        finally:
+            self._calibrating = False
+            self._stationary_scan = None
+            if measuring and self.segment is not None:
+                self._speed_sample = (
+                    self.task.active_time(),
+                    math.dist(locator.position, self.plan.points[self.segment].xz),
+                )
+
     def observe(self, frame, position):
         self.position = position
         if not self.track or math.dist(position, self.track[-1]) >= 0.8:
             self.track.append(position)
         now = self.task.active_time()
+        self._urgent_side = None
+        self._stationary_scan = None
         if self._speed_sample and self.segment is not None:
             previous, distance = self._speed_sample
             elapsed = now - previous
@@ -429,6 +717,8 @@ class PatrolScheduler:
             previous_evidence = self._shiny_evidence
             self._shiny_evidence = _ShinyScan(frame)
             try:
+                if self.active_calibration:
+                    self._observe_badges(self._shiny_evidence, position, now)
                 for xz, source in self.detect(frame):
                     self.mark(xz, source)
             finally:
@@ -440,6 +730,9 @@ class PatrolScheduler:
 
     def detect(self, frame):
         if self.locator is None:
+            return
+        if self.active_calibration and self._shiny_evidence is not None:
+            # The raw scan already handled standard badges. All custom yields still go to mark().
             return
         badges = tuple(special_kibo_badges(frame))
         scan = self._shiny_evidence
@@ -492,15 +785,24 @@ class PatrolScheduler:
             if len(self.discoveries.items) > count and scan is not None and matched is not None and not scan.saved:
                 scan.saved = True
                 self.task.screenshot("shiny/patrol", frame=draw_shiny_badges(scan.frame, scan.badges))
-            self._publish()
-            self.task.info_set(self.task.tr("特殊奇波"), len(self.discoveries.items))
-            self.on_discovery(found)
+            self._notify_discovery(found)
+
+    def _notify_discovery(self, found):
+        self._publish()
+        self.task.info_set(self.task.tr("特殊奇波"), len(self.discoveries.items))
+        self.on_discovery(found)
 
     def on_frame(self, frame):
         """Called on located frames. Keep this short so steering can renew held keys."""
         # During the switch animation the game can miss movement key-up. Leave a
         # clear window for braking and vertical inputs (including Ctrl to descend).
-        if self._lifting_until is not None or self.segment is None or self.position is None:
+        if (
+            self._calibrating
+            or self._urgent_side is not None
+            or self._lifting_until is not None
+            or self.segment is None
+            or self.position is None
+        ):
             return
         if not self._arrived and math.dist(self.position, self.plan.points[self.segment].xz) < 12:
             return
@@ -510,6 +812,7 @@ class PatrolScheduler:
         if interval > 0 and now >= self._next_switch:
             self._next_switch = now + interval
             self.task.send_key(str(self._slot), down_time=0.045)
+            self._switch_until = now + 0.8
             self._slot = self._slot % 3 + 1
 
     def on_point(self, index, point):

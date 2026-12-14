@@ -255,7 +255,7 @@ class TestUIMixin(unittest.TestCase):
         frame = cv2.imread(str(TEMPLATES / "screenshot_20260918_224930.png"))
         assert frame is not None
         self.task.find_one = MagicMock(return_value=None)
-        self.task.is_loading_screen = loading_screen_visible
+        self.task.is_loading_screen = lambda frame=None: loading_screen_visible(frame)
         self.replay_frames([(t, frame) for t in (0.0, 0.7, 1.4, 1.5)])
 
         self.assertTrue(self.task.ui_goto(page_main, time_out=3))

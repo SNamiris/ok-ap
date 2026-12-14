@@ -1455,6 +1455,18 @@ msgid "巡游队列"
 msgstr "Patrol queue"
 
 #: src/tasks/onetime/run_patrol_task.py
+msgid "超视距定位"
+msgstr "Long-range tracking"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "停稳后转动视角测距，同一队列共享特殊奇波坐标。长航段中目标即将消失时会短暂停留。"
+msgstr "Turn the camera while hovering to locate special Kibo. Patrols in the queue share coordinates. On long legs, pause briefly before a marker disappears."
+
+#: src/gui/patrol_tab.py
+msgid "青星为画面测距定位"
+msgstr "Teal star for a position estimated from the on-screen distance"
+
+#: src/tasks/onetime/run_patrol_task.py
 msgid "按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。"
 msgstr "Run the patrol queue once in order. You can add the same patrol more than once. Edit routes and track progress in the patrol manager."
 

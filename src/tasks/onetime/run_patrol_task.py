@@ -10,6 +10,7 @@ from src.image.map_location import locate_player
 from src.patrol import Patrol, PatrolPoint, PatrolScheduler
 from src.patrol.scheduler import PatrolCheckpoint
 from src.patrol.store import patrol_store
+from src.patrol.target_tracker import PatrolTargetSession
 from src.route.recovery import RouteRecoveryMixin
 from src.route.task import BaseRouteTask
 
@@ -24,10 +25,14 @@ class RunPatrolTask(RouteRecoveryMixin, BaseRouteTask):
         self.name = self.tr("运行巡游")
         self.description = self.tr("按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。")
         self.support_schedule_task = True
-        self.default_config = {self.route_config_key: []}
+        self.default_config = {self.route_config_key: [], "超视距定位": False}
+        self.config_description = {
+            "超视距定位": "停稳后转动视角测距，同一队列共享特殊奇波坐标。长航段中目标即将消失时会短暂停留。"
+        }
         self.config_type = {self.route_config_key: {"type": "patrol_queue", "options_provider": self.choices}}
         self.progress = None
         self._checkpoint = None
+        self._target_session: PatrolTargetSession | None = None
         self._capturing = False
 
     def choices(self):
@@ -62,6 +67,7 @@ class RunPatrolTask(RouteRecoveryMixin, BaseRouteTask):
             self._capturing = False
 
     def run(self):
+        active_calibration = self.config.get("超视距定位") is True
         single = self.single_route_key
         self.single_route_key = None
         self.progress = None
@@ -75,6 +81,7 @@ class RunPatrolTask(RouteRecoveryMixin, BaseRouteTask):
         # A patrol queue runs once. Only unfinished entries return to the tail,
         # and duplicate selections keep independent checkpoints.
         pending = deque((position, key, PatrolCheckpoint()) for position, key in enumerate(queue, 1))
+        self._target_session = PatrolTargetSession() if active_calibration else None
         try:
             while pending:
                 position, key, self._checkpoint = pending.popleft()
@@ -89,6 +96,7 @@ class RunPatrolTask(RouteRecoveryMixin, BaseRouteTask):
                     self.ensure_main(time_out=30)
         finally:
             self._checkpoint = None
+            self._target_session = None
 
     def _run_entry(self, key, position, total):
         self.executor.check_enabled()
@@ -120,5 +128,7 @@ class RunPatrolTask(RouteRecoveryMixin, BaseRouteTask):
                 raise TypeError("Expected a PatrolScheduler bound to this task and plan")
             if isinstance(self._checkpoint, PatrolCheckpoint):
                 scheduler.checkpoint = self._checkpoint
+            if isinstance(self._target_session, PatrolTargetSession):
+                scheduler.target_session = self._target_session
             with self._watch_frames(None, None):
                 scheduler.execute()

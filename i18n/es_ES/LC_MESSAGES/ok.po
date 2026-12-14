@@ -1455,6 +1455,18 @@ msgid "巡游队列"
 msgstr "Cola de patrullas"
 
 #: src/tasks/onetime/run_patrol_task.py
+msgid "超视距定位"
+msgstr "Localización a larga distancia"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "停稳后转动视角测距，同一队列共享特殊奇波坐标。长航段中目标即将消失时会短暂停留。"
+msgstr "Gira la cámara al detenerse para localizar a los Kibo especiales. Las patrullas de la cola comparten coordenadas. En tramos largos, se detiene brevemente si un marcador está a punto de desaparecer."
+
+#: src/gui/patrol_tab.py
+msgid "青星为画面测距定位"
+msgstr "Estrella turquesa para la posición estimada con la distancia en pantalla"
+
+#: src/tasks/onetime/run_patrol_task.py
 msgid "按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。"
 msgstr "Ejecuta la cola de patrullas una vez en orden. Puedes añadir la misma patrulla varias veces. Edita las rutas y consulta el progreso en el gestor de patrullas."
 

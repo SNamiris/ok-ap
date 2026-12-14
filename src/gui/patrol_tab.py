@@ -830,9 +830,10 @@ class PatrolTab(CustomTab):
                 or previous.subroute != progress.subroute
             ):
                 self._label_points(progress)
-            self.hint.setText(
-                self.tr("绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处")
-            )
+            legend = self.tr("绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处")
+            if any(item.source == "field" for item in progress.discoveries):
+                legend += " · " + self.tr("青星为画面测距定位")
+            self.hint.setText(legend)
             states = {
                 "starting": self.tr("正在传送"),
                 "running": self.tr("巡游中"),

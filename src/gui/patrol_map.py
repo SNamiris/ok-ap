@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import QApplication, QSizePolicy, QWidget
 
 from src.data.map_images import request_map
-from src.patrol.progress import CURRENT, DONE, INK, PENDING, PLAYER, SHINY, SIGHTING, discovery_markers, terrain
+from src.patrol.progress import CURRENT, DONE, INK, PENDING, PLAYER, discovery_color, discovery_markers, terrain
 from src.patrol.store import departures
 
 
@@ -269,7 +269,7 @@ class PatrolMap(QWidget):
                     dot(pos, color, 12, str(global_i + 1))
             for (xz, source), numbers in discovery_markers(progress.discoveries, self.area.id).items():
                 pos = self.to_screen(xz)
-                color = SHINY if source == "minimap" else SIGHTING
+                color = discovery_color(source)
                 painter.setPen(QPen(QColor(INK), 1.5))
                 painter.setBrush(QColor(color))
                 star = QPolygonF()

@@ -1455,6 +1455,18 @@ msgid "巡游队列"
 msgstr "巡遊佇列"
 
 #: src/tasks/onetime/run_patrol_task.py
+msgid "超视距定位"
+msgstr "超視距定位"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "停稳后转动视角测距，同一队列共享特殊奇波坐标。长航段中目标即将消失时会短暂停留。"
+msgstr "停穩後轉動視角測距，同一佇列共用特殊奇波座標。長航段中目標即將消失時會短暫停留。"
+
+#: src/gui/patrol_tab.py
+msgid "青星为画面测距定位"
+msgstr "青星為畫面測距定位"
+
+#: src/tasks/onetime/run_patrol_task.py
 msgid "按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。"
 msgstr "依佇列順序巡遊一遍，同一條巡遊可重複加入。可在巡遊管理中編輯路線和查看進度。"
 

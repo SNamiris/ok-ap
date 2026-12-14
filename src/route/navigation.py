@@ -753,6 +753,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
         coast_seconds=0.0,
         allow_sprint=False,
         jump_on_stall=False,
+        cruise_pause=None,
     ):
         land_at_release = False
         if flight and dismount_at is not None and not poses[-1].lift:
@@ -793,7 +794,8 @@ class RouteNavigationMixin(_RouteNavigationBase):
         travel_time = 14 + line.lengths[-1] / 1.5
         finish_by = now + travel_time
         cutscene_allowance = 60.0
-        for frame in self.loop(time_out=travel_time + cutscene_allowance, raise_if_time_out=False):
+        pause_allowance = 15.0 if cruise_pause is not None else 0.0
+        for frame in self.loop(time_out=travel_time + cutscene_allowance + pause_allowance, raise_if_time_out=False):
             here = locator.locate(frame, radius=33)
             now = self.active_time()
             if now >= finish_by:
@@ -1042,6 +1044,33 @@ class RouteNavigationMixin(_RouteNavigationBase):
                 continue
             if lift or now < jump_until:
                 wanted.append("ctrl" if lift < 0 else "space")
+            # Only a confirmed, advancing horizontal leg can yield control. Never interrupt
+            # a clearance climb, backoff, braking pulse, turn or precise translation.
+            if (
+                cruise_pause is not None
+                and flight
+                and not translating
+                and not braking
+                and not pitch
+                and on_course
+                and cross_track <= 3.2
+                and stalled < 0.55
+                and wanted == ["w"]
+                and keys.held == {"w"}
+                and self._can_drive()
+                and cruise_pause(here, keys)
+            ):
+                cruise_pause = None
+                if not self._face_departure(locator, line=line):
+                    raise RouteNavigationError(self.tr("飞行高度或视角无法复核，已停止回放。"))
+                # Keep this line, progress, obstruction history and correction budget.
+                resumed = self.active_time()
+                finish_by += resumed - now
+                last_motion += resumed - now
+                sampled_at = last_fix = last_turn = resumed
+                sample_position, speed, course = locator.position, 0.0, None
+                steering = RouteSteering(True)
+                continue
             keys.set(*wanted)
             if not self._can_drive():
                 continue
