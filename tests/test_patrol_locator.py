@@ -42,6 +42,7 @@ from src.patrol.scheduler import PatrolCheckpoint, _CruiseProbe, _TrackingLocato
 from src.patrol.target_tracker import (
     AreaTargetTracker,
     CameraGeometry,
+    FieldObservation,
     HudActivity,
     PatrolTargetSession,
     TargetSource,
@@ -366,6 +367,47 @@ class PatrolLocatorTest(unittest.TestCase):
         assoc = tracker.associate_frame((30.0, 145.0), 0.0, [], minimap_positions=[moved_again])
         self.assertEqual(assoc.matched_minimap, ((0, locked.target_id),))
         self.assertEqual(assoc.new_minimap, ())
+
+    def test_felis_live_moving_kibo_rim_and_24m_roam_stay_single_target(self):
+        """复现弗利斯 009 瀑布湖实机轨迹：177m 底边青星 -> 96m 接近外环 -> 24m 受惊位移 -> 119m 离开外环，全程仅 1 目标。"""
+        tracker = AreaTargetTracker(101000)
+        # 1. 途径点 2（高空 +75m）：177m 底边贴边定标到 (500.9, -30.68)。
+        obs = FieldObservation(
+            player_xz=(337.13, -41.28),
+            world_bearing_deg=86.3,
+            hud_distance_m=177.0,
+            horizontal_distance_m=164.1,
+            estimated_xz=(500.9, -30.68),
+            centered=True,
+            seconds=108.19,
+            bottom_bound=True,
+        )
+        (t1,) = tracker.apply_field_observations([obs], 108.19)
+        self.assertEqual(len(tracker.targets), 1)
+
+        # 2. 第 7 段接近至 90m（距青星 96.2m）：外环浮标应认领 t1，不得新建粉星。
+        created_rim = list(tracker.register_rim_sightings((515.96, 64.36), [199.2], 223.78, set()))
+        self.assertEqual(created_rim, [])
+        self.assertEqual(len(tracker.targets), 1)
+
+        # 3. 第 7 段进入内圈 (488.16, -21.09)：直接升级锁定 t1。
+        assoc1 = tracker.associate_frame(
+            (499.55, 18.01), 180.0, [], minimap_positions=[(488.16, -21.09)], seconds=229.48
+        )
+        self.assertEqual(assoc1.matched_minimap, ((0, t1.target_id),))
+        tracker.register_minimap_fix((488.16, -21.09), 229.48, target_id=t1.target_id)
+
+        # 4. 6 秒后奇波沿湖岸向北移动 24.4m 至 (493.74, 2.51)：仍应认领为 t1，不得分裂第二颗金星。
+        assoc2 = tracker.associate_frame((501.53, -1.45), 170.0, [], minimap_positions=[(493.74, 2.51)], seconds=235.14)
+        self.assertEqual(assoc2.matched_minimap, ((0, t1.target_id),))
+        self.assertEqual(assoc2.new_minimap, ())
+        tracker.register_minimap_fix((493.74, 2.51), 235.14, target_id=t1.target_id)
+
+        # 5. 第 8 段飞离至 96m 外（距金星 119.3m）：外环浮标仍认领 t1，不得遗留粉星。
+        depart_rim = list(tracker.register_rim_sightings((520.73, -113.68), [340.0], 248.36, set()))
+        self.assertEqual(depart_rim, [])
+        self.assertEqual(len(tracker.targets), 1)
+        self.assertTrue(tracker.targets[0].locked)
 
     def test_stationary_calibrator_handles_cloud_delay_missing_cone_and_3_rear_targets(self):
         """模拟云游戏延迟转向 + 偶发视锥 None + 3 只背身目标，验证闭环扫视全部精准入库。"""

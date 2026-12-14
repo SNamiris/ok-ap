@@ -470,11 +470,12 @@ class AreaTargetTracker:
             row = []
             for t in candidates:
                 if t.is_localized():
-                    if math.dist(position, t.xz) > 95:
+                    # 实测游戏小地图外环在 ~100m 仍可见；叠加远距误差与加载后漫游，放宽到 135m。
+                    if math.dist(position, t.xz) > 135:
                         row.append(_INF)
                         continue
                     expected = world_bearing(position, t.xz)
-                    limit = 24.0
+                    limit = 26.0
                 elif t.last_bearing_deg is not None and seconds - t.last_seen < 4:
                     expected = t.last_bearing_deg
                     limit = 60.0
@@ -506,9 +507,10 @@ class AreaTargetTracker:
 
     @staticmethod
     def _rim_cost(target, position, xz, seconds):
-        if target.last_bearing_deg is None or seconds - target.last_seen >= 4 or math.dist(position, xz) > 95:
+        if target.last_bearing_deg is None or seconds - target.last_seen >= 4 or math.dist(position, xz) > 135:
             return _INF
-        return abs(wrap180(world_bearing(position, xz) - target.last_bearing_deg)) / 38 + 0.1
+        # 提高未定位粉星的基础代价，确保同时存在已定位青星时优先升级青星，避免遗留孤立青星。
+        return abs(wrap180(world_bearing(position, xz) - target.last_bearing_deg)) / 38 + 0.55
 
     def _expected_field_cost(
         self,
@@ -598,7 +600,8 @@ class AreaTargetTracker:
                     d = math.dist(pos, target.xz)
                     if bound := target.single_bound():
                         d = min(d, 4 + 2 * bound.distance_to_bound(pos))
-                    limit = 22.0 if target.locked else 32.0
+                    # 实测会移动的奇波在受惊/漫游时数秒内可移动 24m+；同屏双奇波由一对一全局匹配区分。
+                    limit = 32.0
                     row.append(d / limit if d <= limit else _INF)
                 mm_costs.append(row)
             mm_assign = assign_one_to_one(mm_costs, unmatched_cost=1.0, compute_second_best=False)
