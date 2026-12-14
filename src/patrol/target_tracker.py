@@ -600,8 +600,10 @@ class AreaTargetTracker:
                     d = math.dist(pos, target.xz)
                     if bound := target.single_bound():
                         d = min(d, 4 + 2 * bound.distance_to_bound(pos))
-                    # 实测会移动的奇波在受惊/漫游时数秒内可移动 24m+；同屏双奇波由一对一全局匹配区分。
-                    limit = 32.0
+                    # 已锁定金星仅含漫游位移（32m）；未锁定青星叠加高差远距误差与加载后漫游，按测距自适应放宽至 32~46m。
+                    limit = (
+                        32.0 if target.locked else max(32.0, min(46.0, 26.0 + 0.09 * (target.min_distance_m or 0.0)))
+                    )
                     row.append(d / limit if d <= limit else _INF)
                 mm_costs.append(row)
             mm_assign = assign_one_to_one(mm_costs, unmatched_cost=1.0, compute_second_best=False)

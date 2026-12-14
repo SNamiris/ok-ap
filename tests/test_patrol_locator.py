@@ -409,6 +409,25 @@ class PatrolLocatorTest(unittest.TestCase):
         self.assertEqual(len(tracker.targets), 1)
         self.assertTrue(tracker.targets[0].locked)
 
+        # 6. 复现 10:56 实测：174m 远距青星 (499.86, -31.07) 与北移 23m 的内圈金星 (491.57, 1.81) 相距 33.91m，仍应 1 对 1 升级。
+        tracker2 = AreaTargetTracker(101000)
+        obs2 = FieldObservation(
+            player_xz=(338.73, -39.07),
+            world_bearing_deg=87.1,
+            hud_distance_m=174.0,
+            horizontal_distance_m=161.3,
+            estimated_xz=(499.86, -31.07),
+            centered=True,
+            seconds=53.77,
+            bottom_bound=True,
+        )
+        (t2,) = tracker2.apply_field_observations([obs2], 53.77)
+        assoc3 = tracker2.associate_frame(
+            (502.96, 26.85), 180.0, [], minimap_positions=[(491.57, 1.81)], seconds=174.55
+        )
+        self.assertEqual(assoc3.matched_minimap, ((0, t2.target_id),))
+        self.assertEqual(assoc3.new_minimap, ())
+
     def test_stationary_calibrator_handles_cloud_delay_missing_cone_and_3_rear_targets(self):
         """模拟云游戏延迟转向 + 偶发视锥 None + 3 只背身目标，验证闭环扫视全部精准入库。"""
         geom = CameraGeometry()
