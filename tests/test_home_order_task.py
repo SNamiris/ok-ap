@@ -19,6 +19,8 @@ from src.tasks.home_orders.interface import (
     SlotState,
     item_name,
     material_choice_info,
+    parse_stock,
+    ratio,
     source_rows,
 )
 from src.tasks.home_orders.planner import Batch, Recipe, allocate_buildings, plan_orders
@@ -123,6 +125,26 @@ class OrderInterfaceTests(unittest.TestCase):
         self.task = HomeOrderTask(Mock(), Mock())
         self.task.lang = get_lang_accessor("en_US")
 
+    def test_stock_retains_units_and_distinguishes_a_missing_cost_from_zero(self):
+        for text, expected in (
+            ("１．２Ｋ ／ ３", ("1.2K", 3)),
+            ("4.6万∕1", ("4.6万", 1)),
+            ("２萬⁄１０", ("2萬", 10)),
+            ("1,234 / 1,200", ("1234", 1200)),
+            ("4/6", ("4", 6)),
+            ("0/3", ("0", 3)),
+            ("3M", ("3M", None)),
+            ("0", ("0", None)),
+            ("1213", ("1213", None)),
+            ("?", None),
+            ("10/0", None),
+            ("1.2/3", None),
+            ("1,2/3", None),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(parse_stock(text), expected)
+                self.assertEqual(ratio(text), expected if expected and expected[1] is not None else None)
+
     def test_normal_order_switch_controls_only_ready_normal_orders(self):
         normal = Mock(tier="normal", ready=True)
         short = Mock(tier="normal", ready=False)
@@ -187,6 +209,10 @@ class OrderInterfaceTests(unittest.TestCase):
         self.assertEqual(
             [(card.title, card.ready) for card in cards], [("本质之砂大批收购", True), ("遗落旧蜕大批收购", False)]
         )
+        self.task._words.return_value[3] = ("1.2K/40", 0.414, 0.714)
+        self.assertFalse(self.task._cards(frame, 3)[0].ready)
+        self.task._words.return_value[3] = ("1,200/40", 0.414, 0.714)
+        self.assertTrue(self.task._cards(frame, 3)[0].ready)
         self.task._open_item = Mock(side_effect=AssertionError("ordinary orders do not open recipes"))
         _, orders, errors = self.task._read_catalog(cards)
         self.assertFalse(orders)

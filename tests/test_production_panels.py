@@ -433,6 +433,29 @@ class MillProductionTests(unittest.TestCase):
             with self.subTest(quality=quality):
                 self.assertEqual(task._rank_material_choices(self.frame, choices, 3, 0, True, quality), expected)
 
+    def test_picker_does_not_invent_a_cost_from_merged_digits(self):
+        task = self.task
+        choices = [(658, 490), (805, 490)]
+        task._words = Mock(return_value=[Box(1280, 400, 40, 20, name="1213")])
+        task._open_material_picker = Mock(return_value=(self.frame, choices, 0))
+        task._rank_material_choices = Mock(return_value=[1])
+        task._confirm_material_choice = Mock(return_value=self.frame)
+        self.assertIs(task._choose_material("product_wheat_flour", "high", self.frame), self.frame)
+        task._rank_material_choices.assert_called_once_with(self.frame, choices, None, 0, True, "high")
+
+    def test_picker_ranks_abbreviations_without_equating_unknown_and_empty_stock(self):
+        for text, cost, expected in (
+            ("1.2K/3", None, 0),
+            ("4.6万", 46000, 0),
+            ("１．２Ｍ", 1200001, None),
+            ("4/6", None, None),
+            ("0", None, None),
+            ("5", None, 1),
+            ("?", None, 2),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(mill._material_stock_rank(text, cost), expected)
+
     def test_unreadable_stock_falls_back_to_actual_quality_positions(self):
         task = self.task
         task._words = Mock(return_value=[])

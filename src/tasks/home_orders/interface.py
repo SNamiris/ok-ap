@@ -36,10 +36,25 @@ def item_name(text):
     return _SIMPLIFY.convert(clean(text))
 
 
-def ratio(text):
-    match = re.fullmatch(r"([\d,.]+[KkMm万萬]?)\/(\d+)", clean(text))
-    if match and int(match[2]) > 0:
-        return match[1], int(match[2])
+_INTEGER = r"(?:\d{1,3}(?:,\d{3})+|\d+)"
+_STOCK = re.compile(rf"({_INTEGER}(?:\.\d+)?[KkMm万萬]|{_INTEGER})(?:[/⁄∕]({_INTEGER}))?")
+
+
+def parse_stock(text: str) -> tuple[str, int | None] | None:
+    """Keep the displayed unit so abbreviated stock cannot authorize spending."""
+    match = _STOCK.fullmatch(clean(text))
+    if not match:
+        return None
+    needed = int(match[2].replace(",", "")) if match[2] else None
+    if needed == 0:
+        return None
+    return match[1].replace(",", ""), needed
+
+
+def ratio(text: str) -> tuple[str, int] | None:
+    stock = parse_stock(text)
+    if stock and stock[1] is not None:
+        return stock[0], stock[1]
     return None
 
 
@@ -273,7 +288,7 @@ class OrderInterface(BaseGameTask):
 
     def _board_count(self, frame):
         text = self._text(frame, (0.552, 0.080, 0.744, 0.126))
-        match = re.search(r"(\d+)/(\d+)", text)
+        match = re.search(r"(\d+)[/⁄∕](\d+)", text)
         if match and 0 <= int(match[1]) <= int(match[2]):
             return int(match[1])
         raise OrderReadError(f"Unreadable order counter {text!r}")

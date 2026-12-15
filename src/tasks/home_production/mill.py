@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
-import re
-import unicodedata
-
 import cv2
 import numpy as np
 from ok import Box
 
-from src.core.detector.ocr_detector import restore_ocr_slash
 from src.data.feature_list import FeatureList
 from src.data.page import page_home_building
-from src.tasks.home_orders.interface import OrderReadError, is_detail, item_name, material_choice_info
+from src.tasks.home_orders.interface import (
+    OrderReadError,
+    clean,
+    is_detail,
+    item_name,
+    material_choice_info,
+    parse_stock,
+    ratio,
+)
 from src.tasks.home_production.handlers import BaseProductionHandler
 from src.tasks.home_production.navigator import BUILDING_ICON, MATCH_HEIGHT
 
@@ -52,21 +56,7 @@ MILL_KEYS = dict(
 
 def normalize(text) -> str:
     """OCR 文本归一化：全角转半角、去掉空白、忽略大小写。"""
-    return "".join(unicodedata.normalize("NFKC", text or "").split()).casefold()
-
-
-def _amounts(text: str) -> tuple[float, int] | None:
-    """Parse a progress or material fraction."""
-    text = normalize(text).replace("⁄", "/").replace("∕", "/")
-    match = re.fullmatch(r"(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?([km万萬]?)/(\d{1,3}(?:,\d{3})+|\d+)", text)
-    if not match:
-        return None
-    whole, decimal, unit, required = match.groups()
-    total = int(required.replace(",", ""))
-    if not total or (decimal and not unit):
-        return None
-    scale = {"": 1, "k": 1000, "m": 1000000, "万": 10000, "萬": 10000}[unit]
-    return float(whole.replace(",", "") + (decimal or "")) * scale, total
+    return clean(text or "").casefold()
 
 
 def _join_words(words: list[Box]) -> list[Box]:
@@ -94,17 +84,19 @@ def _join_words(words: list[Box]) -> list[Box]:
 
 
 def _material_stock_rank(text: str, unit_cost: int | None) -> int | None:
-    if amounts := _amounts(text):
-        owned, required = amounts
-        return 0 if owned >= required else None
-    if stock := _amounts(f"{text}/1"):
-        owned, _ = stock
-        if owned == 0:
-            return None
-        if unit_cost is not None:
-            return 0 if owned >= unit_cost else None
+    stock = parse_stock(text)
+    if stock is None:
+        return 2
+    displayed, required = stock
+    # Only the picker needs an estimate for ranking abbreviated quantities.
+    scale = {"k": 1000, "m": 1000000, "万": 10000, "萬": 10000}.get(displayed[-1].casefold())
+    owned = float(displayed[:-1]) * scale if scale else int(displayed)
+    if owned == 0:
+        return None
+    cost = required if required is not None else unit_cost
+    if cost is None:
         return 1
-    return 2
+    return 0 if owned >= cost else None
 
 
 def _stock_label_near(word: Box, x: int, y: int, width: int, height: int) -> bool:
@@ -167,11 +159,7 @@ class MillHandler(BaseProductionHandler):
             raise
 
     def _choose_material(self, key, quality, frame):
-        costs = {
-            amounts[1]
-            for word in self._words(frame, _INGREDIENT_COUNT)
-            if (amounts := _amounts(restore_ocr_slash(normalize(word.name), 3)))
-        }
+        costs = {amounts[1] for word in self._words(frame, _INGREDIENT_COUNT) if (amounts := ratio(word.name))}
         unit_cost = costs.pop() if len(costs) == 1 else None
         opened = self._open_material_picker(key)
         if opened is None:
