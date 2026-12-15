@@ -1,10 +1,14 @@
 """Shiny hunting actions and continuous marker checks for recorded routes."""
 
+import math
+import time
+from typing import NamedTuple
+
 from src.combat import Combat, CombatTeamError
 from src.config import config as app_config
 from src.core.base_mixin.map_mixin import MapLockedError, MapUnavailableError, WaypointLockedError
 from src.image.combat_hud import BOSS_BAR_WIDTH, battle_visible, boss_health_width
-from src.image.kibo_hunt import draw_shiny_badges, has_kibo_target_lock, special_kibo_badges
+from src.image.kibo_hunt import ShinyBadge, draw_shiny_badges, has_kibo_target_lock, special_kibo_badges
 from src.image.route_navigation import minimap_heading
 from src.route.base_scheduler import RoutePause
 from src.route.default_scheduler import DefaultScheduler, PointResult
@@ -13,6 +17,12 @@ from src.route.recovery import RouteRetriesExhausted
 
 # Include the leading キ in the longer Japanese recall prompt.
 KIBO_PROMPT_REGION = (0.86, 0.72, 0.97, 0.76)
+
+
+class _ShinyObservation(NamedTuple):
+    seen_at: float
+    fingerprint: int
+    badges: tuple[ShinyBadge, ...]
 
 
 class ShinyRouteCombat(Combat):
@@ -57,6 +67,7 @@ class ShinyRouteCombat(Combat):
 
 class ShinyScheduler(DefaultScheduler):
     inspection_interval = 0.18
+    confirmation_window = 0.5
     jump_on_rejoin = True
     max_start_attempts = 3
 
@@ -66,8 +77,10 @@ class ShinyScheduler(DefaultScheduler):
         self._start_attempts = 0
         self._subroute = None
         self._leg_failures = 0
+        self._pending_shiny: _ShinyObservation | None = None
 
     def go_to_start(self, subroute: int = 0):
+        self._pending_shiny = None
         if self._subroute != subroute:
             self._subroute = subroute
             self._leg_failures = 0
@@ -103,11 +116,42 @@ class ShinyScheduler(DefaultScheduler):
     def before_input(self):
         if self.combat.state.active:
             self.task.next_frame()
+        # A badge can first appear on the pre-attack frame. Recheck before sending the input.
+        if self._pending_shiny is not None:
+            for _ in self.task.loop(time_out=0.25, raise_if_time_out=False):
+                if self._pending_shiny is None:
+                    break
 
     def on_frame(self, frame):
-        if badges := tuple(special_kibo_badges(frame)):
+        badges = tuple(special_kibo_badges(frame))
+        if not badges:
+            self._pending_shiny = None
+            return
+
+        # Cloud capture can return the same image in a fresh array. Never renew a stale vote.
+        now = time.monotonic()
+        fingerprint = hash(frame[::4, ::4, :3].tobytes())
+        previous = self._pending_shiny
+        if previous is not None and previous.fingerprint == fingerprint:
+            return
+        self._pending_shiny = _ShinyObservation(now, fingerprint, badges)
+        if previous is None or now - previous.seen_at > self.confirmation_window:
+            return
+
+        # The minimap moves less than the field when the camera turns. Compare in 960x540 coordinates.
+        confirmed = tuple(
+            badge
+            for badge in badges
+            if any(
+                badge.minimap == prior.minimap
+                and math.dist(badge.right_ear(), prior.right_ear()) <= (8 if badge.minimap else 24)
+                for prior in previous.badges
+            )
+        )
+        if confirmed:
+            self._pending_shiny = None
             # Apply UID masking before notification providers receive the screenshot.
-            annotated = app_config["screenshot_processor"](draw_shiny_badges(frame, badges))
+            annotated = app_config["screenshot_processor"](draw_shiny_badges(frame, confirmed))
             raise RoutePause(
                 self.task.tr("发现闪光奇波！已停止操作，请前往捕捉。"),
                 frame,

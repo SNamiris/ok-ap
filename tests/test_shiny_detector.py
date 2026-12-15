@@ -1,7 +1,7 @@
 import math
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import cv2
 import numpy as np
@@ -119,6 +119,14 @@ class TestShinyDetector(unittest.TestCase):
         self.assertEqual(_badge_boxes(view, [], True), [])
         boxes = [(150, 52, 176, 78, 0.55), (151, 51, 176, 79, 0.95)]
         self.assertEqual(_badge_boxes(view, boxes, True), [boxes[1]])
+
+    def test_field_and_minimap_use_separate_inclusive_appearance_limits(self):
+        view = np.zeros((96, 96, 3), np.uint8)
+        boxes = [(38, 38, 58, 58, 0.9)]
+        for error, field, minimap in ((40, True, True), (40.1, False, True), (45, False, True), (45.1, False, False)):
+            with self.subTest(error=error), patch("cv2.minMaxLoc", return_value=(error**2, 0, (4, 4), (0, 0))):
+                self.assertEqual(bool(_badge_boxes(view, boxes, False)), field)
+                self.assertEqual(bool(_badge_boxes(view, boxes, True)), minimap)
 
     def test_high_iou_field_proposals_keep_independent_scores(self):
         frame = cv2.imread(str(FIXTURES / "shiny_adjacent.png"))

@@ -20,7 +20,8 @@ FIELD_CONFIDENCE = 0.15
 
 _SEARCH_RADIUS = 18
 _ALIGNMENT = 4
-_MAX_COST = 45**2
+_MINIMAP_MAX_COST = 45**2
+_FIELD_MAX_COST = 40**2
 _PAIR_COST = 38**2
 _LOCAL_WINDOW = np.ones((2 * _ALIGNMENT + 1, 2 * _ALIGNMENT + 1), np.uint8)
 
@@ -38,7 +39,7 @@ def _profile(minimap):
         return _appearance(profiles["minimap" if minimap else "field"])
 
 
-def _local_centres(image, box, profile, min_gap):
+def _local_centres(image, box, profile, min_gap, max_cost):
     """Match a native-scale core near a proposal. A lone offset match cannot create a detection."""
     left, top, right, bottom, _ = box
     cx, cy = round((left + right) / 2), round((top + bottom) / 2)
@@ -49,7 +50,7 @@ def _local_centres(image, box, profile, min_gap):
     cost = cv2.matchTemplate(_appearance(patch), profile, cv2.TM_SQDIFF) / (width * height)
     band = slice(r - _ALIGNMENT, r + _ALIGNMENT + 1)
     error, _, (x, y), _ = cv2.minMaxLoc(cost[band, band])
-    if error > _MAX_COST:
+    if error > max_cost:
         return
     x, y = x - _ALIGNMENT, y - _ALIGNMENT
     yield cx + x, cy + y
@@ -73,10 +74,11 @@ def _badge_boxes(image, boxes, minimap):
         return []
     profile = _profile(minimap)
     min_gap = 10 if minimap else 6
+    max_cost = _MINIMAP_MAX_COST if minimap else _FIELD_MAX_COST
     default = MINIMAP_CONFIDENCE if minimap else FIELD_CONFIDENCE
     primary, secondary, extra = [], [], []
     for box in sorted(boxes, key=lambda b: b[4], reverse=True):
-        for index, (x, y) in enumerate(_local_centres(image, box, profile, min_gap)):
+        for index, (x, y) in enumerate(_local_centres(image, box, profile, min_gap, max_cost)):
             if box[4] < default:
                 # Lower thresholds can add centres, never take one from a verified split.
                 extra.append((x, y, box))
