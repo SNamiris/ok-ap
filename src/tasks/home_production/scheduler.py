@@ -3,10 +3,12 @@
 import math
 
 from ok import WaitFailedException
+from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.data.home_products import CONTINUOUS, HOME_PRODUCTS, MILL, ONCE, TARGET
 from src.tasks.home_orders.interface import OrderReadError
 from src.tasks.home_production.handlers import handler_for
+from src.tasks.home_production.models import BatchResult
 from src.tasks.home_production.navigator import QUEUE_SLOT_CENTERS, QUEUE_SLOT_COUNT, ProductionStation
 
 MAX_COLLECTION_CLICKS = 5
@@ -86,6 +88,24 @@ class ProductionScheduler:
             raise _CollectionUnconfirmed(f"still ready after {MAX_COLLECTION_CLICKS} clicks: {queue.slots}")
         return None
 
+    def _max_batch_size(self, frame, station, entry, index):
+        # The row is already occupied. A failed read must never undo that confirmation.
+        detail = ""
+        try:
+            slot = self.ui._observed_slot(frame, index)
+            if slot is not None:
+                return slot.total
+        except (FinishedException, TaskDisabledException):
+            raise
+        except Exception as exc:
+            detail = f" ({exc})"
+        name = self.ui.tr(HOME_PRODUCTS[entry.product].name)
+        self.ui.log_warning(
+            f"{name} / {station.number} / #{index + 1}: "
+            f"{self.ui.tr('已排产')} · {self.ui.tr('无法核对制作数量')}{detail}"
+        )
+        return None
+
     def _enqueue_on_station(self, entry, station):
         product = HOME_PRODUCTS[entry.product]
         handler = self._handler(station.building)
@@ -95,38 +115,48 @@ class ProductionScheduler:
         def verify_recipe(frame):
             return handler.verify(station, entry, frame)
 
-        def record_start(_actual):
+        def record_start(actual):
             nonlocal may_have_started
             if self.progress:
-                self.progress.save(pending=[entry.product, _actual])
+                self.progress.save(pending=[entry.product, actual])
             may_have_started = True
 
         def confirm(actual, new_index):
             # Only the row that was explicitly idle at the click can earn progress.
             def check(frame):
                 self._require_station(frame, station)
+                if entry.quantity is None:
+                    return self.ui._slot_occupied(frame, new_index)
                 slot = self.ui._observed_slot(frame, new_index)
                 return slot is not None and slot.total == actual
 
-            self.ui._wait_view(check, "new production slot")
-            entry.scheduled += actual
+            frame = self.ui._wait_view(check, "new production slot")
             if new_index == QUEUE_SLOT_COUNT - 1:
                 self._full.add(station)
+            if entry.quantity is None:
+                actual = self._max_batch_size(frame, station, entry, new_index)
+            if actual is None:
+                entry.count_incomplete = True
+            else:
+                entry.scheduled += actual
             if self.progress:
                 self.progress.save()
+            self.ui.log_info(
+                f"Queued {station.building} / {station.number}: {product.name} x{actual or '?'} (remaining {remaining})"
+            )
 
         try:
-            actual = self.ui._enqueue_batch(
+            result = self.ui._enqueue_batch(
                 remaining,
                 verify=verify_recipe,
                 before_start=record_start,
                 after_start=confirm,
             )
-            if actual is None:
+            if result is BatchResult.FULL:
                 self._full.add(station)
                 entry.reason = self.ui.tr("建筑忙碌")
                 return False
-            if actual == 0:
+            if result is BatchResult.SHORTAGE:
                 self._mark_material_shortage(entry, station)
                 return False
         except (RuntimeError, TimeoutError, WaitFailedException) as exc:
@@ -137,9 +167,6 @@ class ProductionScheduler:
                 return False
             raise
         entry.reason = ""
-        self.ui.log_info(
-            f"Queued {station.building} / {station.number}: {product.name} x{actual} (remaining {remaining})"
-        )
         return True
 
     def _mark_material_shortage(self, entry, station):
@@ -151,18 +178,19 @@ class ProductionScheduler:
 
     def _schedule_on_station(self, entry, station):
         handler = self._handler(station.building)
+        started = False
         for _ in range(self._batch_limit):
             if not entry.needs_batch:
-                return
+                break
             try:
                 frame = self._make_room(station)
             except (OrderReadError, TimeoutError, WaitFailedException) as exc:
                 entry.reason = self._block_station(station, exc)
-                return
+                break
             if frame is None:
                 self._full.add(station)
                 entry.reason = self.ui.tr("建筑忙碌")
-                return
+                break
             reason = self.ui.tr("未找到产品")
             try:
                 frame = handler.select(station, entry.product, frame)
@@ -171,19 +199,21 @@ class ProductionScheduler:
                     frame = handler.prepare(station, entry, frame)
                 if frame is None or self.ui._has_red_ingredient_count(frame):
                     self._mark_material_shortage(entry, station)
-                    return
-                reason = self.ui.tr("无法核对制作数量")
+                    break
+                reason = self.ui.tr("无法读取建筑队列") if entry.quantity is None else self.ui.tr("无法核对制作数量")
                 if not self._enqueue_on_station(entry, station):
-                    return
+                    break
+                started = True
             except (OrderReadError, TimeoutError, WaitFailedException) as exc:
                 self._unavailable_recipes.add((station, entry.product))
                 entry.reason = reason
                 self.ui.log_warning(f"{entry.product} / {station.number}: {reason} ({exc})")
-                return
+                break
             if station in self._full:
                 if entry.needs_batch:
                     entry.reason = self.ui.tr("建筑忙碌")
-                return
+                break
+        return started
 
     def _dispatch(self, entry, stations):
         if not entry.needs_batch:
@@ -199,9 +229,8 @@ class ProductionScheduler:
             if station in self._full:
                 entry.reason = self.ui.tr("建筑忙碌")
                 continue
-            scheduled = entry.scheduled
-            self._schedule_on_station(entry, station)
-            if self._batch_limit == 1 and entry.scheduled > scheduled:
+            started = self._schedule_on_station(entry, station)
+            if self._batch_limit == 1 and started:
                 # Rotate recipes before moving on to another mill.
                 return
         if entry.needs_batch and self._blocked_stations:
@@ -269,6 +298,7 @@ class ProductionScheduler:
                 self.ui.sleep(interval * 60)
                 for entry in entries:
                     entry.scheduled = 0
+                    entry.count_incomplete = False
                     entry.out_of_materials = False
                     entry.reason = ""
             if any(not stations[row.building] for row in pending):

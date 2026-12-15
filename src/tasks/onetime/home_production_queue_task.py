@@ -100,11 +100,13 @@ class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
         for index in range(len(entries)) if changed is None else (changed,):
             entry = entries[index]
             count = f"{entry.scheduled} / {entry.quantity or 'MAX'}"
+            if entry.count_incomplete:
+                count = f"{entry.scheduled}+? / MAX" if entry.scheduled else "? / MAX"
             if entry.scheduled == entry.quantity:
                 status = f"✓ {self.tr('已排产')}"
             elif entry.uncertain:
                 status = self.tr("批次待核对")
-            elif entry.scheduled:
+            elif entry.scheduled or entry.count_incomplete:
                 status = self.tr("已排产")
             else:
                 status = self.tr("待生产")

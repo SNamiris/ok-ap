@@ -12,6 +12,7 @@ from src.data.home_products import (
     WORKSHOP,
 )
 from src.tasks.home_orders.interface import QUEUE_INDICES, OrderReadError, QueueSlot, SlotState, crop, item_name
+from src.tasks.home_production.models import BatchResult
 from src.tasks.home_production.navigator import MATCH_HEIGHT, HomeBuildingNavigator, ObservedQueue
 
 RECIPE_GRID = (0.245, 0.155, 0.627, 0.861)
@@ -228,17 +229,24 @@ class ProductionInterface(HomeBuildingNavigator):
         assert previous is not None
         return frame, previous
 
-    def _enqueue_batch(self, remaining, *, verify, before_start, after_start):
+    def _enqueue_batch(self, remaining, *, verify, before_start, after_start) -> BatchResult:
         self.click(0.865, QUANTITY_ROW_Y, after_sleep=0.4)
-        frame, actual = self._wait_quantity_preview(verify)
-        if remaining is not None and actual > remaining:
-            self.click(0.765, QUANTITY_ROW_Y)
-            for digit in str(remaining):
-                self.send_key(digit)
-            self.send_key("enter", after_sleep=0.4)
-            frame, actual = self._wait_quantity_preview(verify, limit=remaining)
-        if actual == 0:
-            return 0
+        if remaining is None:
+            # MAX lets the game choose the batch size. Only verify recipe, quality and materials.
+            frame = self._wait_view(verify, "MAX production recipe")
+            if self._has_red_ingredient_count(frame):
+                return BatchResult.SHORTAGE
+            actual = None
+        else:
+            frame, actual = self._wait_quantity_preview(verify)
+            if actual > remaining:
+                self.click(0.765, QUANTITY_ROW_Y)
+                for digit in str(remaining):
+                    self.send_key(digit)
+                self.send_key("enter", after_sleep=0.4)
+                frame, actual = self._wait_quantity_preview(verify, limit=remaining)
+            if actual == 0:
+                return BatchResult.SHORTAGE
         try:
             index = self._free_slot(frame)
         except OrderReadError:
@@ -246,18 +254,18 @@ class ProductionInterface(HomeBuildingNavigator):
             frame = self._wait_view(
                 lambda current: (
                     verify(current)
-                    and self._quantity(current) == actual
+                    and (actual is None or self._quantity(current) == actual)
                     and not self._has_red_ingredient_count(current)
                 ),
-                "the same production quantity",
+                "the same production quantity" if actual is not None else "MAX production recipe",
             )
             index = self._free_slot(frame)
         if index is None:
-            return None
+            return BatchResult.FULL
         before_start(actual)
         self.click(0.820, 0.839)
         after_start(actual, index)
-        return actual
+        return BatchResult.STARTED
 
     def _read_queue(self, frame, *, read_counts=True):
         rows = self._queue_rows(frame, read_counts=read_counts)

@@ -1,9 +1,16 @@
 """Validated production rows. A null quantity fills available slots using game MAX."""
 
 from dataclasses import dataclass
+from enum import Enum, auto
 
 from src.data.home_products import BUILDINGS, HOME_PRODUCTS, MAX_REQUESTED_QUANTITY
 from src.tasks.home_orders.interface import OrderReadError
+
+
+class BatchResult(Enum):
+    STARTED = auto()
+    FULL = auto()
+    SHORTAGE = auto()
 
 
 @dataclass
@@ -16,6 +23,7 @@ class ProductionEntry:
     reason: str = ""
     uncertain: bool = False
     out_of_materials: bool = False
+    count_incomplete: bool = False
 
     @property
     def selection(self):
