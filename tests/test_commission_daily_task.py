@@ -239,34 +239,60 @@ class TestCommissionOcr(unittest.TestCase):
         task._finish_commission(True, COMMISSION_COSTS["daily_material"])
         return [call.args[0].center() for call in task.click.call_args_list]
 
-    def test_chest_selects_two_when_ocr_reads_slash_as_one(self):
+    def test_power_on_board_and_chest_at_multiple_resolutions(self):
+        board = _imread(SCREENSHOTS / "screenshot_20260923_223434.png")
+        chest = _imread(FIXTURES / "zh_chest_options.png")
+        self.make_task().box_of_screen(*CHEST_POWER_BOX).crop_frame(chest)[:] = _imread(FIXTURES / "zh_power_69.png")
+        for width in (1280, 1920, 2560, 3840):
+            with self.subTest(width=width):
+                size = width, width * 9 // 16
+                task = self.make_task(*size)
+                self.assertEqual(task._read_power(cv2.resize(board, size), BOARD_POWER_BOX), 179)
+                self.assertEqual(task._read_power(cv2.resize(chest, size), CHEST_POWER_BOX), 69)
+
+    def test_chest_uses_actual_power_when_ocr_reads_slash_as_one(self):
         task = self.make_task()
         frame = _imread(FIXTURES / "zh_chest_options.png")
-        # Issue #111 的原图体力为 69/300，1080p 下 OCR 读成 691300。
+        # Issue #111: 69/300 is read as 691300 on the original 1080p client.
         power_region = task.box_of_screen(*CHEST_POWER_BOX).crop_frame(frame)
         power_region[:] = _imread(FIXTURES / "zh_power_69.png")
-        self.assertEqual(task._read_power(frame, CHEST_POWER_BOX), 69)
-        action = task._chest_action(frame, Mock(), COMMISSION_COSTS["daily_material"])
-        self.assertIsNotNone(action)
-        self.assertAlmostEqual(action.center()[1], 502, delta=10)
+        for cost, y in ((30, 502), (40, 457)):
+            with self.subTest(cost=cost):
+                action = task._chest_action(frame, Mock(), cost)
+                self.assertIsNotNone(action)
+                self.assertAlmostEqual(action.center()[1], y, delta=10)
 
-    def test_board_power_limits_correction_to_known_suffix_and_range(self):
+    def test_board_split_keeps_the_seven_and_reads_both_sides_in_one_batch(self):
         task = self.make_task()
+        board = _imread(SCREENSHOTS / "screenshot_20260923_223434.png")
+        task.ocr = Mock(return_value=[Box(0, 0, 1, 1, name="1791300")])
+        reader = Mock(wraps=self.ocr)
+        task.executor.ocr_lib.return_value = reader
+        self.assertEqual(task._read_power(board, BOARD_POWER_BOX), 179)
+        reader.ocr.assert_called_once()
+        self.assertEqual(len(reader.ocr.call_args.args[0]), 2)
+        self.assertEqual(reader.ocr.call_args.kwargs, {"det": False, "cls": False})
+        for right in (("30", 1.0), ("000", 1.0), ("300", 0.1)):
+            reader.ocr.return_value = [[("179", 1.0), right]]
+            self.assertIsNone(task._read_power(board, BOARD_POWER_BOX))
+
+    def test_explicit_power_accepts_overflow_and_missing_dividers_are_not_guessed(self):
+        task = self.make_task()
+        blank = np.zeros((1080, 1920, 3), dtype=np.uint8)
         for text, expected in (
             (" 311 ／ 300 ", 311),
-            ("01300", 0),
-            ("11300", 1),
-            ("101 1 300", 101),
-            ("3001300", 300),
-            ("3011300", None),
-            ("1300", None),
+            ("0/300", 0),
+            ("42/0", None),
+            ("121300", None),
+            ("691300", None),
             ("69300", None),
-            ("691200", None),
+            ("1300", None),
             ("691300+", None),
         ):
             with self.subTest(text=text):
                 task.ocr = Mock(return_value=[Box(0, 0, 1, 1, name=text)])
-                self.assertEqual(task._read_power(None, BOARD_POWER_BOX), expected)
+                self.assertEqual(task._read_power(blank, BOARD_POWER_BOX), expected)
+        task.executor.ocr_lib.assert_not_called()
 
     def test_chest_selects_highest_affordable_option_for_each_cost(self):
         task = self.make_task()

@@ -8,7 +8,7 @@ from ok import CannotFindException, find_boxes_by_name
 from src.combat import Combat
 from src.core.account_override_mixin import AccountOverrideMixin
 from src.core.base_game_task import BaseGameTask
-from src.core.detector.ocr_detector import OcrDetector, restore_ocr_slash
+from src.core.detector.ocr_detector import OcrDetector
 from src.data.feature_list import FeatureList
 from src.data.page import (
     Page,
@@ -19,6 +19,7 @@ from src.data.page import (
 )
 from src.icons import Icons
 from src.image.button_detector import ButtonThresholds
+from src.image.numeric_ocr import decode_digit_pair, recognize_crops, split_power_count
 
 # 中文名用于持久化配置，语义键对应 assets/lang/commission.json 的游戏内名称。
 COMMISSION_NAME_KEYS = {
@@ -96,7 +97,7 @@ COMMISSION_RETURN_BUTTON = ButtonThresholds.for_dark_button(
 )
 
 # 开箱弹窗右侧是「领取结算」，左侧是「不领取结算」。体力位置与委托列表不同。
-BOARD_POWER_BOX = (0.8693, 0.0278, 0.9172, 0.0537)
+BOARD_POWER_BOX = (0.870, 0.038, 0.923, 0.064)
 CHEST_POWER_BOX = (0.910, 0.032, 0.963, 0.071)
 CHEST_CLAIM_BOX = (0.676, 0.673, 0.781, 0.714)
 CHEST_CLAIM_BUTTON = COMMISSION_RETURN_BUTTON.with_(box_name="commission_claim")
@@ -218,15 +219,17 @@ class CommissionDailyTask(BaseGameTask):
         return bool(names and self.ocr(match=names, box=box, frame=frame))
 
     def _read_power(self, frame, bounds) -> int | None:
-        boxes = self.ocr(box=self.box_of_screen(*bounds), frame=frame)
+        box = self.box_of_screen(*bounds)
+        boxes = self.ocr(box=box, frame=frame)
         text = "".join(box.name for box in boxes)
-        if match := re.fullmatch(r"\s*(\d+)\s*[/／]\s*\d+\s*", text):
-            return int(match[1])
-        # OCR 偶尔把「/300」读成「1300」。缺少明确分隔符时，只接受常规体力范围。
-        if match := re.fullmatch(r"\s*(\d{1,3})/300", restore_ocr_slash(text, 300)):
-            power = int(match[1])
-            return power if power <= 300 else None
-        return None
+        if match := re.fullmatch(r"\s*(\d+)\s*[/／⁄∕]\s*(\d+)\s*", text):
+            return int(match[1]) if int(match[2]) > 0 else None
+        # 121300 既可能是 12/300，也可能是 121/300。只从本帧字形定位分隔符。
+        if frame is None or (pair := split_power_count(box.crop_frame(frame))) is None:
+            return None
+        readings = recognize_crops(self.executor.ocr_lib(), [image for image, _ in pair])
+        counts = decode_digit_pair(pair, readings) if readings else None
+        return counts[0] if counts else None
 
     def _get_power(self):
         for frame in self.loop(3, raise_if_time_out=CannotFindException("Failed to get power.")):

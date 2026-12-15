@@ -27,7 +27,7 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/char/` | 角色身份、专属动作 `BaseChar.do_perform()` 和切入条件 |
 | `src/combat/` | `meta.py` 提供默认战斗方案，`registry.py` 管理本地方案、选择与元数据校验。`Combat` 校验实机队伍，管理战斗生命周期和切人。`CombatState` 保存全队状态，`BaseScheduler` 定义调度接口，`DefaultScheduler` 决定默认行动和轮换，`TeamManager` 与 `CharFactory` 识别和实例化队员 |
 | `src/image/team_portraits.py` | 客户区队伍槽位、出战标记和角色头像提取与匹配 |
-| `src/image/numeric_ocr.py` | 数字裁切、斜线判断、批量 OCR 和位数校验 |
+| `src/image/numeric_ocr.py` | 工位与委托体力共用的数字裁切、斜线判断、批量 OCR 和位数校验，含委托体力白字分割 |
 | `src/image/production_queue.py` | 检测工位的取消或领取按钮，定位进度行的金色斜杠，分离完成数和总数 |
 | `src/image/map_location.py`、`src/data/game_map.py` | 地形配准与箭头测向、地图目录、传送点及原图像素与世界 X/Z 的双向换算 |
 | `src/data/map_images.py` | 下载社区彩色地图、检查地形对齐并缓存，供巡游编辑器、报告和工坊封面使用 |
@@ -1377,6 +1377,10 @@ python scripts/lang_fill_missing.py
 # 修复 .po 中语言写错的条目
 python tools/repair_po_locales.py --apply
 ```
+
+### 每日委托体力
+
+列表和开箱使用各自的取框。整框能读出带斜杠的体力时直接采用，允许当前体力超过上限。分隔不清时才在同一帧里定位白色斜线，把左右数字合为一批识别。无法分辨时返回未知，沿用原有等待逻辑。结算前仍核对所选倍数和实际消耗。
 
 ### 每日委托名称的来源
 
