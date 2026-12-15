@@ -16,6 +16,7 @@ from src.tasks.home_orders.interface import (
     OrderReadError,
     QueueSlot,
     Route,
+    SlotState,
     item_name,
     material_choice_info,
     source_rows,
@@ -212,7 +213,9 @@ class OrderInterfaceTests(unittest.TestCase):
         with self.assertRaises(OrderReadError):
             self.task._start_batch(5, ())
         self.task.click.assert_not_called()
-        self.task._words = Mock(return_value=[("空闲中", 0.17, 0.65)])
+        self.task.executor.ocr_lib.return_value.ocr.return_value = [
+            [("?", 0.1), ("空闲中", 1.0), ("空闲中", 1.0), ("空闲中", 1.0)]
+        ]
         with self.assertRaises(OrderReadError):
             HomeOrderTask._queue(self.task, np.zeros((1080, 1920, 3), np.uint8))
 
@@ -365,6 +368,22 @@ class OrderInterfaceTests(unittest.TestCase):
         self.assertEqual(self.task._collect(row), (12, 38))
         self.task.click.assert_called_once()
 
+    def test_partial_collection_waits_through_unknown_and_occupied_rows_without_counts(self):
+        task = self.task
+        task.next_frame = Mock()
+        task.loop = Mock(return_value=[object()] * 4)
+        task.sleep = Mock()
+        task.click = Mock()
+        before, after = QueueSlot(0.54, 10, 50), QueueSlot(0.54, 0, 38)
+        task._queue_rows = Mock(
+            side_effect=[
+                {0: first, 1: SlotState.IDLE, 2: SlotState.IDLE, 3: SlotState.IDLE}
+                for first in (before, SlotState.UNKNOWN, SlotState.OCCUPIED, after, after)
+            ]
+        )
+        self.assertEqual(task._collect(before), (12, 38))
+        task.click.assert_called_once()
+
     def test_resuming_proves_the_item_from_stock_and_accounts_for_remaining_units(self):
         catalog = WorkshopCatalog()
         route = Route(Mock(), (Hop("leather", "tannery", None),))
@@ -446,6 +465,42 @@ class JapaneseOrderScreenTests(unittest.TestCase):
             [(p.cost, p.displayed_stock) for p in self.task._ingredients(frame)], [(3, "10.1K"), (1, "3.4K")]
         )
         self.assertEqual(self.task._queue(frame), [])
+
+    def test_order_queue_and_quantity_read_the_same_game_controls_as_production(self):
+        cooking = cv2.imread(str(FIXTURES.parents[2] / "ok_templates/料理菜单.png"))
+        assert cooking is not None
+        idle = fixture_frame("ja_furnace.jpg", 60, 149)
+        quantity = fixture_frame("../home/cooking_quantity_17.png", 1380, 784)
+        for width in (1280, 1920, 2560, 3840):
+            with self.subTest(width=width):
+                size = width, width * 9 // 16
+                self.task.executor.method.width, self.task.executor.method.height = size
+                slots = self.task._queue(cv2.resize(cooking, size))
+                self.assertEqual([(s.done, s.total) for s in slots], [(2, 14), (0, 6), (0, 19), (0, 19)])
+                self.assertEqual(self.task._queue(cv2.resize(idle, size)), [])
+                self.assertEqual(self.task._quantity(cv2.resize(quantity, size)), 17)
+
+    def test_idle_labels_exclude_the_badge_on_lower_queue_rows(self):
+        for filename in ("screenshot_20260920_131041.png", "screenshot_20261127_222930.png"):
+            source = cv2.imread(str(FIXTURES.parents[2] / "ok_templates" / filename))
+            assert source is not None
+            for width in (1280, 1920, 2560, 3840):
+                with self.subTest(filename=filename, width=width):
+                    size = width, width * 9 // 16
+                    self.task.executor.method.width, self.task.executor.method.height = size
+                    self.assertEqual(self.task._queue(cv2.resize(source, size)), [])
+
+    def test_order_requires_counts_even_when_another_row_is_idle(self):
+        mill = fixture_frame("../home_mill/ja_mill.jpg", 176, 144)
+        mill[565:602, 296:418] = 0
+        banner = fixture_frame("../home_mill/ja_just_finished.jpg", 280, 535)
+        rows = self.task._queue_rows(mill)
+        self.assertIs(rows[0], SlotState.OCCUPIED)
+        self.assertIs(rows[3], SlotState.IDLE)
+        self.assertIs(self.task._queue_rows(banner)[0], SlotState.UNKNOWN)
+        for frame in (mill, banner):
+            with self.assertRaises(OrderReadError):
+                self.task._queue(frame)
 
     def test_selectable_wood_opens_its_details_then_returns_without_changing_selection(self):
         selector = fixture_frame("ja_material_choice.jpg", 300, 246)

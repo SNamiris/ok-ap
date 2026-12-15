@@ -11,14 +11,8 @@ from src.data.home_products import (
     WORKBENCH,
     WORKSHOP,
 )
-from src.image.production_queue import split_queue_count
-from src.tasks.home_orders.interface import OrderReadError, QueueSlot, crop, item_name
-from src.tasks.home_production.navigator import (
-    MATCH_HEIGHT,
-    QUEUE_SLOT_CENTERS,
-    HomeBuildingNavigator,
-    ObservedQueue,
-)
+from src.tasks.home_orders.interface import QUEUE_INDICES, OrderReadError, QueueSlot, SlotState, crop, item_name
+from src.tasks.home_production.navigator import MATCH_HEIGHT, HomeBuildingNavigator, ObservedQueue
 
 RECIPE_GRID = (0.245, 0.155, 0.627, 0.861)
 QUALITY_SWITCH = (0.636, 0.483, 0.827, 0.546)
@@ -169,17 +163,6 @@ class ProductionInterface(HomeBuildingNavigator):
                 return "low", x, y
         return None
 
-    def _quantity(self, frame):
-        quantity = super()._quantity(frame)
-        if quantity is not None:
-            return quantity
-        # A slim digit can touch the standard crop's top edge on cooking panels.
-        value = self._text(frame, (0.730, 0.735, 0.798, 0.789))
-        if not value and frame.shape[0] <= 900:
-            digits = crop(frame, 0.730, 0.735, 0.798, 0.789)
-            value = self._text(cv2.resize(digits, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC), (0, 0, 1, 1))
-        return int(value) if value.isdecimal() else None
-
     def _refresh_quality(self, station, product, target, frame, control=None):
         def at_priority(frame, priority=None):
             nonlocal control
@@ -276,56 +259,27 @@ class ProductionInterface(HomeBuildingNavigator):
         after_start(actual, index)
         return actual
 
-    def _read_queue(self, frame, indices, *, read_counts=True):
-        # The position of an idle label is authoritative even when an older
-        # batch's progress is obscured. Keep its screen index, not a row count.
-        fields = []
-        images = []
-        for index in indices:
-            y = QUEUE_SLOT_CENTERS[index]
-            pair = split_queue_count(crop(frame, 0.154, y - 0.017, 0.222, y + 0.018))
-            if pair is None:
-                images.append(crop(frame, 0.150, y - 0.008, 0.222, y + 0.031))
-            elif read_counts:
-                images.extend(image for image, _ in pair)
-            else:
-                continue
-            fields.append((index, pair))
-        if not images:
-            return ObservedQueue([], None)
-
-        reader = self.executor.ocr_lib()
-        results = reader.ocr(images, det=False, cls=False) if reader is not None else None
-        if not results or not results[0] or len(results[0]) != len(images):
+    def _read_queue(self, frame, *, read_counts=True):
+        rows = self._queue_rows(frame, read_counts=read_counts)
+        free_slot = next((index for index, row in rows.items() if row is SlotState.IDLE), None)
+        if free_slot is None and SlotState.UNKNOWN in rows.values():
             raise OrderReadError("Could not read the building queue")
-        readings = iter(results[0])
-        slots = []
-        free_slot = None
-        for index, pair in fields:
-            if pair is None:
-                label, confidence = next(readings)
-                if free_slot is None and confidence >= 0.55 and self._matches("queue_idle", label):
-                    free_slot = index
-                continue
-            values = []
-            for _, digits in pair:
-                text, confidence = next(readings)
-                if confidence >= 0.85 and len(text) == digits and text.isascii() and text.isdecimal():
-                    values.append(int(text))
-            if len(values) == 2 and 0 <= values[0] <= values[1] and values[1] > 0:
-                slots.append(QueueSlot(QUEUE_SLOT_CENTERS[index], *values))
-        # A confirmed idle row is sufficient even when another batch is unreadable.
-        # Otherwise only visible progress in every row can establish a full queue.
-        if len(indices) > 1 and free_slot is None and len(slots) != len(indices):
-            raise OrderReadError("Could not read the building queue")
-        return ObservedQueue(slots, free_slot)
+        return ObservedQueue([row for row in rows.values() if isinstance(row, QueueSlot)], free_slot)
 
     def _observed_slot(self, frame, index):
-        queue = self._read_queue(frame, (index,))
-        return queue.slots[0] if queue.slots else None
+        row = self._queue_rows(frame, (index,))[index]
+        return row if isinstance(row, QueueSlot) else None
 
     def _observed_queue(self, frame):
-        return self._read_queue(frame, range(len(QUEUE_SLOT_CENTERS)))
+        try:
+            return self._read_queue(frame)
+        except (RuntimeError, TimeoutError, ValueError, cv2.error) as exc:
+            # Recheck just the buttons and idle labels. Never infer a collection.
+            if not any(self._slot_occupied(frame, i) for i in QUEUE_INDICES):
+                raise
+            free_slot = self._free_slot(frame)
+            self.log_warning(f"{self.tr('无法核对制作数量')} ({exc})")
+            return ObservedQueue([], free_slot)
 
     def _free_slot(self, frame):
-        return self._read_queue(frame, range(len(QUEUE_SLOT_CENTERS)), read_counts=False).free_slot
+        return self._read_queue(frame, read_counts=False).free_slot

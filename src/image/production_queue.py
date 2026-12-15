@@ -1,23 +1,27 @@
-"""Locate the gold done/total glyphs on a single homestead production row."""
+"""Recognize occupied homestead production rows and split their gold counts."""
 
 import cv2
 import numpy as np
+
+from src.image.numeric_ocr import is_slash, number_crop
 
 _GOLD_MIN = np.array((0, 51, 153), dtype=np.uint8)
 _GOLD_MAX = np.array((42, 255, 255), dtype=np.uint8)
 
 
-def _number_crop(field, glyphs):
-    left = min(x for x, *_ in glyphs)
-    top = min(y for _, y, *_ in glyphs)
-    right = max(x + w for x, _, w, _, _ in glyphs)
-    bottom = max(y + h for _, y, _, h, _ in glyphs)
-    # Keep the digit edges without including the slash or neighbouring artwork.
-    padding = round((bottom - top) * 0.15)
-    image = cv2.copyMakeBorder(
-        field[top:bottom, left:right], padding, padding, padding, padding, cv2.BORDER_CONSTANT, value=(55, 55, 55)
+def has_queue_action(field: np.ndarray) -> bool:
+    """An occupied row has a white cancel cross or collection basket at its right edge."""
+    white = (field.min(axis=2) >= 165).astype(np.uint8)
+    height, width = white.shape
+    _, _, components, _ = cv2.connectedComponentsWithStats(white)
+    return any(
+        0.20 * height <= h <= 0.80 * height
+        and 0.70 * h <= w <= 1.60 * h
+        and 0.15 * w * h <= area <= 0.80 * w * h
+        and abs(x + w / 2 - width / 2) < width * 0.20
+        and abs(y + h / 2 - height / 2) < height * 0.20
+        for x, y, w, h, area in components[1:]
     )
-    return image, len(glyphs)
 
 
 def split_queue_count(field: np.ndarray):
@@ -32,10 +36,10 @@ def split_queue_count(field: np.ndarray):
     )
     # The completed count is larger than both the slash and the total. A "1"
     # can be as narrow as the slash, but its top does not lean to the right.
-    for index, (x, y, w, h, label) in enumerate(glyphs[1:-1], 1):
-        if h > height * 0.46 or w > h * 0.5 or glyphs[index - 1][3] < 1.2 * h:
+    for index, glyph in enumerate(glyphs[1:-1], 1):
+        h = glyph[3]
+        if h > height * 0.46 or glyphs[index - 1][3] < 1.2 * h:
             continue
-        rows, cols = np.nonzero(labels[y : y + h, x : x + w] == label)
-        if cols[rows < h / 3].mean() - cols[rows >= 2 * h / 3].mean() > 0.10 * h:
-            return _number_crop(field, glyphs[:index]), _number_crop(field, glyphs[index + 1 :])
+        if is_slash(labels, glyph):
+            return number_crop(field, glyphs[:index]), number_crop(field, glyphs[index + 1 :])
     return None

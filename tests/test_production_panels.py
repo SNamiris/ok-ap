@@ -101,6 +101,48 @@ class MillScreenTests(unittest.TestCase):
                     self.assertEqual([(slot.done, slot.total) for slot in queue.slots], counts[product])
                     self.assertEqual(queue.free_slot, 3 if building == "mill" else None)
                     self.assertEqual(task._free_slot(frame), queue.free_slot)
+                    # Hide the entire progress fraction. Occupancy must still be
+                    # distinguishable from the idle fourth row in the mill.
+                    for slot in queue.slots:
+                        frame[
+                            round((slot.y - 0.017) * height) : round((slot.y + 0.018) * height),
+                            round(0.154 * width) : round(0.222 * width),
+                        ] = 0
+                    self.assertEqual(
+                        [task._slot_occupied(frame, i) for i in range(4)], [True, True, True, building != "mill"]
+                    )
+                    self.assertEqual(task._observed_queue(frame).free_slot, queue.free_slot)
+                    self.assertEqual(task._free_slot(frame), queue.free_slot)
+
+    def test_failed_digit_ocr_does_not_hide_a_free_slot_on_the_next_visit(self):
+        task = self.task.ui
+        frame = fixture("home_mill/ja_mill.jpg", 176, 144)
+        reader = Mock()
+        reader.ocr.side_effect = [RuntimeError("digit OCR failed"), [[("待機中", 1.0)]]]
+        task.executor.ocr_lib.return_value = reader
+        task.log_warning = Mock()
+        queue = task._observed_queue(frame)
+        self.assertEqual(queue.free_slot, 3)
+        self.assertIsNone(queue.collectible)
+        task.log_warning.assert_called_once()
+
+    def test_idle_and_blank_slots_never_confirm_max(self):
+        task = self.task.ui
+        idle = fixture("home_orders/ja_furnace.jpg", 60, 149)
+        for frame in (idle, np.zeros_like(idle)):
+            self.assertFalse(any(task._slot_occupied(frame, index) for index in range(4)))
+
+    def test_cooking_preview_keeps_both_digits_of_seventeen(self):
+        task = self.task.ui
+        source = fixture("home/cooking_quantity_17.png", 1380, 784)
+        for width in (1280, 1920, 2560, 3840):
+            with self.subTest(width=width):
+                height = width * 9 // 16
+                task.executor.method.width, task.executor.method.height = width, height
+                frame = cv2.resize(source, (width, height))
+                task.loop = Mock(return_value=[frame, frame])
+                _, quantity = task._wait_quantity_preview(lambda _: True)
+                self.assertEqual(quantity, 17)
 
     def test_single_cooking_slot_reads_the_real_zero_and_seven_at_each_resolution(self):
         task = self.task.ui

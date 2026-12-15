@@ -12,6 +12,7 @@ from src.data.home_products import (
 from src.data.page import page_home_building
 from src.image.stability import hamming_distance, perceptual_hash
 from src.tasks.home_orders.interface import (
+    QUEUE_SLOT_CENTERS,
     OrderInterface,
     OrderReadError,
     QueueSlot,
@@ -29,8 +30,7 @@ BUILDING_TITLE = (0.044, 0.144, 0.221, 0.197)
 BUILDING_ICON = (0.110, 0.310, 0.212, 0.458)
 MATCH_HEIGHT = 1080
 RECIPE_TITLE = (0.653, 0.185, 0.797, 0.226)
-QUEUE_SLOT_COUNT = 4
-QUEUE_SLOT_CENTERS = tuple(0.540 + index * 0.092 for index in range(QUEUE_SLOT_COUNT))
+QUEUE_SLOT_COUNT = len(QUEUE_SLOT_CENTERS)
 MAX_BUILDING_SCROLLS = 10
 
 

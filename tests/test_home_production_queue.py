@@ -744,13 +744,14 @@ class ProductionQueueTests(unittest.TestCase):
             task._open_product(station, product)
         task._search_recipe_panel.assert_not_called()
 
-    def test_cooking_quantity_retries_with_more_margin_when_ocr_misses_the_digit(self):
+    def test_small_cooking_quantity_retries_with_enlarged_digits_when_ocr_misses(self):
+        frame = np.zeros((720, 1280, 3), dtype=np.uint8)
         self.task._text = Mock(side_effect=["", "1"])
-        self.assertEqual(self.task._quantity(None), 1)
-        self.assertEqual(
-            self.task._text.call_args_list,
-            [call(None, (0.730, 0.747, 0.797, 0.789)), call(None, (0.730, 0.735, 0.798, 0.789))],
-        )
+        self.assertEqual(self.task._quantity(frame), 1)
+        first, retry = self.task._text.call_args_list
+        digits = crop(frame, *first.args[1])
+        self.assertEqual(retry.args[0].shape[:2], (2 * digits.shape[0], 2 * digits.shape[1]))
+        self.assertEqual(retry.args[1], (0, 0, 1, 1))
 
     def test_cooking_pot_discovery_uses_the_name_instead_of_the_shared_icon(self):
         self.task.find_feature = Mock()

@@ -27,7 +27,8 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/char/` | 角色身份、专属动作 `BaseChar.do_perform()` 和切入条件 |
 | `src/combat/` | `meta.py` 提供默认战斗方案，`registry.py` 管理本地方案、选择与元数据校验。`Combat` 校验实机队伍，管理战斗生命周期和切人。`CombatState` 保存全队状态，`BaseScheduler` 定义调度接口，`DefaultScheduler` 决定默认行动和轮换，`TeamManager` 与 `CharFactory` 识别和实例化队员 |
 | `src/image/team_portraits.py` | 客户区队伍槽位、出战标记和角色头像提取与匹配 |
-| `src/image/production_queue.py` | 从工位进度行定位金色斜杠，分离完成数和总数，统计两侧数字位数 |
+| `src/image/numeric_ocr.py` | 数字裁切、斜线判断、批量 OCR 和位数校验 |
+| `src/image/production_queue.py` | 检测工位的取消或领取按钮，定位进度行的金色斜杠，分离完成数和总数 |
 | `src/image/map_location.py`、`src/data/game_map.py` | 地形配准与箭头测向、地图目录、传送点及原图像素与世界 X/Z 的双向换算 |
 | `src/data/map_images.py` | 下载社区彩色地图、检查地形对齐并缓存，供巡游编辑器、报告和工坊封面使用 |
 | `src/image/combat_hud.py`、`src/image/element_marks.py` | 战斗与技能 HUD、首领架势状态、全队元素印记计数 |
@@ -116,7 +117,9 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 
 生产队列在建筑列表、建筑详情图标和配方卡片匹配时使用 ok-script 的 `target_height=1080`。框架先检查原始搜索框能否容纳模板，再按需缩小匹配区域与模板，返回原图坐标。
 
-工位进度从原始帧读取。先用金色笔画的高度差和倾斜方向定位斜杠，再把两侧的数字图块和候选空位的文字一起送入 OCR。数字位数须与图像一致，完成数不能超过总数。存在明确的空位时，其他行读不清也可以排产。
+家园订单和生产队列共用 `OrderInterface._quantity` 与 `_queue_rows`。数量框保留数字顶部，低分辨率下读空时只放大该框。工位进度从原始帧按金色笔画的高度差和倾斜方向定位斜杠，再把两侧数字和候选空位文字合为一批 OCR。数字位数须与图像一致，完成数不能超过总数。
+
+四行都保留原索引。读到进度时返回 `QueueSlot`，其余行区分空闲、占用但缺数、状态未知。生产队列仍可使用明确的空位。订单的 `_queue` 遇到未知或缺数行时抛出 `OrderReadError`，四行都空闲才返回空列表，避免把遮挡误记为整批已领取。
 
 点击进入建筑后等待 1 秒再核对建筑，已在目标建筑内时无需重复等待。进入建筑和领取后共用 `_observed_queue`。首次检查时，任一工位完成数大于零即可一键收取全部成品。每次点击后等待 1 秒再换帧复查，有空位就补产，无空位且仍有成品才补点。含首次在内最多点击 5 次。第 5 次复查仍无空位且有成品时，记录「成品领取未确认」并保存截图，本轮跳过这座建筑。
 

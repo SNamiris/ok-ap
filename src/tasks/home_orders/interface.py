@@ -3,6 +3,7 @@
 import re
 import unicodedata
 from dataclasses import dataclass
+from enum import Enum, auto
 from typing import TYPE_CHECKING
 
 import cv2
@@ -11,6 +12,8 @@ from opencc import OpenCC
 
 from src.data.feature_list import FeatureList
 from src.data.page import page_home_order
+from src.image.numeric_ocr import decode_digit_pair, recognize_crops
+from src.image.production_queue import has_queue_action, split_queue_count
 
 if TYPE_CHECKING:
     from src.core.base_game_task import BaseGameTask
@@ -187,6 +190,20 @@ class Hop:
 class Route:
     card: Card
     hops: tuple[Hop, ...]
+
+
+QUEUE_INDICES = range(4)
+QUEUE_SLOT_CENTERS = tuple(0.540 + index * 0.092 for index in QUEUE_INDICES)
+# The panel leans right. Keep the text crops clear of the badge on lower rows.
+QUEUE_SLOT_SHIFTS = tuple(index * 0.0017 for index in QUEUE_INDICES)
+
+
+class SlotState(Enum):
+    """Rows without a readable count. A readable occupied row is a QueueSlot."""
+
+    IDLE = auto()
+    OCCUPIED = auto()
+    UNKNOWN = auto()
 
 
 @dataclass(frozen=True)
@@ -480,7 +497,13 @@ class OrderInterface(BaseGameTask):
         return sorted(amounts, key=lambda part: part.x)
 
     def _quantity(self, frame):
-        value = self._text(frame, (0.730, 0.747, 0.797, 0.789))
+        # A narrow crop clips the top of the cooking digits at 1080p.
+        # It can return a valid "1" for "17" even on consecutive frames.
+        region = (0.730, 0.735, 0.798, 0.789)
+        value = self._text(frame, region)
+        if not value and frame.shape[0] <= 900:
+            digits = crop(frame, *region)
+            value = self._text(cv2.resize(digits, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC), (0, 0, 1, 1))
         return int(value) if value.isdecimal() else None
 
     def _workshop_stock(self, frame):
@@ -530,29 +553,64 @@ class OrderInterface(BaseGameTask):
             self.send_key("esc")
         self._wait_view(lambda f: is_workshop(f) and self._workshop_names(f) == expected, f"parent recipe {hop.item}")
 
-    def _queue(self, frame, *, words=None):
-        if words is None:
-            words = self._words(frame, (0.149, 0.500, 0.237, 0.874))
-        slots = []
-        idle = False
-        for text, _, y in words:
-            if self._matches("queue_idle", text):
-                idle = True
-            elif value := ratio(text):
-                done, total = value
-                if done.isdecimal() and int(done) <= total:
-                    slots.append(QueueSlot(y, int(done), total))
-        if not slots and not idle:
+    @staticmethod
+    def _slot_occupied(frame, index):
+        # Require both product artwork and the action button.
+        y = QUEUE_SLOT_CENTERS[index]
+        shift = QUEUE_SLOT_SHIFTS[index]
+        action = crop(frame, 0.2175 + shift, y - 0.032, 0.2375 + shift, y + 0.005)
+        if not has_queue_action(action):
+            return False
+        icon = crop(frame, 0.119 + shift, y - 0.007, 0.144 + shift, y + 0.037)
+        return bool((icon.max(axis=2) > 115).mean() > 0.05)
+
+    def _queue_rows(self, frame, indices=QUEUE_INDICES, *, read_counts=True):
+        """Preserve every requested index, even if another row is clearly idle."""
+        rows: dict[int, QueueSlot | SlotState] = {}
+        fields = []
+        images = []
+        for index in indices:
+            rows[index] = SlotState.UNKNOWN
+            y = QUEUE_SLOT_CENTERS[index]
+            shift = QUEUE_SLOT_SHIFTS[index]
+            left, right = 0.154 + shift, 0.222 + shift
+            pair = split_queue_count(crop(frame, left, y - 0.017, right, y + 0.018)) if read_counts else None
+            if pair is None:
+                if self._slot_occupied(frame, index):
+                    rows[index] = SlotState.OCCUPIED
+                    continue
+                images.append(crop(frame, left, y - 0.008, right, y + 0.031))
+            else:
+                images.extend(image for image, _ in pair)
+            fields.append((index, pair))
+
+        if not images:
+            return rows
+        results = recognize_crops(self.executor.ocr_lib(), images)
+        if results is None:
             raise OrderReadError("Could not read the building queue")
-        for index in range(4):
-            y = 0.540 + index * 0.092
-            field = cv2.cvtColor(crop(frame, 0.156, y - 0.013, 0.197, y + 0.012), cv2.COLOR_BGR2HSV)
-            gold = (field[:, :, 0] < 43) & (field[:, :, 1] > 50) & (field[:, :, 2] > 152)
-            if gold.mean() > 0.028 and not any(abs(row.y - y) < 0.028 for row in slots):
-                raise OrderReadError("Could not read an occupied queue slot")
-        # An unreadable first occupied slot must not become an apparently empty building.
-        if not slots and not any(y < 0.59 and self._matches("queue_idle", word) for word, _, y in words):
-            raise OrderReadError("Could not verify the first queue slot")
+        readings = iter(results)
+        for index, pair in fields:
+            if pair is None:
+                label, confidence = next(readings)
+                if confidence >= 0.55 and self._matches("queue_idle", label):
+                    rows[index] = SlotState.IDLE
+                continue
+            counts = decode_digit_pair(pair, (next(readings), next(readings)))
+            if counts is not None and counts[0] <= counts[1]:
+                rows[index] = QueueSlot(QUEUE_SLOT_CENTERS[index], *counts)
+            elif self._slot_occupied(frame, index):
+                rows[index] = SlotState.OCCUPIED
+        return rows
+
+    def _queue(self, frame):
+        # Order accounting treats a missing row as a fully collected batch.
+        slots = []
+        for index, row in self._queue_rows(frame).items():
+            if isinstance(row, QueueSlot):
+                slots.append(row)
+            elif row is not SlotState.IDLE:
+                raise OrderReadError(f"Could not read production slot {index + 1}")
         return slots
 
     def _batch_preview(self, quantity, costs):
