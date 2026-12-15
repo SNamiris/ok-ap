@@ -58,6 +58,7 @@ from src.patrol.target_tracker import (
 )
 from src.route.base_scheduler import RoutePause
 from src.route.navigation import RouteInputReleaseError, RouteNavigationError, RouteNavigationMixin, RoutePathBlocked
+from src.route.task import BaseRouteTask
 from src.tasks.onetime.run_patrol_task import RunPatrolTask
 from src.yolo.shiny_detector import ShinyBadge
 
@@ -787,6 +788,93 @@ class PatrolIntegrationTest(unittest.TestCase):
         self.assertEqual(doc["discoveries"], [])
         self.assertEqual(len(doc["session_targets"]), 1)
         self.assertEqual(doc["session_targets"][0]["source"], "field")
+
+    def test_queue_final_calibration_retries_only_the_last_subroute_and_keeps_actions(self):
+        key = self.plan.directory.name
+        plan = self.store.merge("Both", [key, key])
+        task = RunPatrolTask(Mock(), SimpleNamespace(tr=str))
+        task.config = {task.route_config_key: [plan.directory.name], "超视距定位": True}
+        task._window_open = task._can_drive = Mock(return_value=True)
+        task.teleport_to = self.task.teleport_to
+        task._set_mounted = task._ensure_airborne = task._resting_position = Mock(return_value=True)
+        task.next_frame = self.task.next_frame
+        task.logger = Mock()
+        actions, events = [], []
+
+        def calibrate(scheduler):
+            events.append((scheduler.subroute, scheduler.segment, scheduler._arrived))
+            if len(events) == 5:
+                raise RoutePathBlocked("finish")
+
+        with (
+            patch.object(BaseRouteTask, "ensure_main"),
+            patch.object(PatrolScheduler, "_calibrate", calibrate),
+            patch.object(PatrolScheduler, "approach", return_value=None),
+            patch.object(PatrolScheduler, "on_point", lambda _, index, point: actions.append(index)),
+        ):
+            task.run()
+        self.assertEqual(
+            events,
+            [
+                (0, None, False),
+                (0, 0, True),
+                (1, None, False),
+                (1, 1, True),
+                (1, None, True),
+                (1, None, False),
+                (1, 1, True),
+                (1, None, True),
+            ],
+        )
+        self.assertEqual(actions, [0, 1])
+        assert task.progress is not None
+        self.assertEqual(task.progress.state, "completed")
+        self.assertEqual(task.progress.completed, {0, 1})
+        task.executor.sleep.assert_called_once_with(1)
+
+    def test_abandoned_subroute_keeps_claimed_target_through_deferral_and_duplicate_slots(self):
+        key = self.plan.directory.name
+        task = RunPatrolTask(Mock(), SimpleNamespace(tr=str))
+        task.config = {task.route_config_key: [key, key], "超视距定位": True}
+        task._window_open = task._can_drive = Mock(return_value=True)
+        task.logger = Mock()
+        slots, sessions = [], []
+        reports = []
+
+        def fly(scheduler, index):
+            session = scheduler.target_session
+            sessions.append(session)
+            slots.append(scheduler.checkpoint)
+            tracker = session.tracker(self.plan.area_id)
+            fix = tracker.targets[0] if tracker.targets else tracker.register_minimap_fix(self.here, len(slots))
+            scheduler._record_target(fix)
+            if scheduler.checkpoint is slots[0]:
+                raise RoutePathBlocked("unreachable")
+            scheduler.completed.add(0)
+
+        def report(progress, *args, **kwargs):
+            reports.append(progress)
+            return Path("report")
+
+        with (
+            patch.object(BaseRouteTask, "ensure_main"),
+            patch.object(PatrolScheduler, "run_subroute", fly),
+            patch.object(PatrolTargetSession, "mark_session_reloaded") as reload_session,
+            patch("src.patrol.scheduler.save_report", report),
+        ):
+            task.run()
+        reload_session.assert_not_called()
+        self.assertEqual(len(slots), 7)
+        self.assertIsNot(slots[0], slots[3])
+        self.assertIs(slots[0], slots[-1])
+        self.assertTrue(all(session is sessions[0] for session in sessions))
+        self.assertEqual([result.state for result in reports], ["failed", "completed", "failed"])
+        self.assertEqual(len(reports[0].discoveries), 1)
+        self.assertFalse(reports[1].discoveries)
+        self.assertEqual(reports[2].discoveries, reports[0].discoveries)
+        self.assertEqual(reports[2].failed_subroutes, ((1, "unreachable"),))
+        self.assertEqual(len(slots[0].target_indices), 1)
+        self.assertFalse(slots[3].target_indices)
 
     def test_custom_meta_detect_and_on_frame_are_independent_of_target_tracking(self):
         (self.plan.directory / "meta.py").write_text(

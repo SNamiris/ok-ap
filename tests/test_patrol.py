@@ -23,7 +23,7 @@ from PySide6.QtCore import QEvent, QPointF, Qt, QTimer
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication, QLineEdit
 
-from src.core.base_mixin.map_mixin import MapUnavailableError
+from src.core.base_mixin.map_mixin import MapLockedError, MapUnavailableError, WaypointLockedError
 from src.core.config_migration import migrate_config_file_keys
 from src.core.game_window import ManualCaptureError
 from src.gui.patrol_tab import PatrolTab
@@ -31,9 +31,11 @@ from src.image.kibo_hunt import ShinyBadge, hunt_view
 from src.image.route_navigation import MinimapLocator
 from src.patches import cascade_dropdown_patch
 from src.patrol import PatrolPoint, PatrolScheduler, PatrolStore, PatrolSubroute
-from src.patrol.progress import Discoveries, Progress, discovery_markers, marker_position
+from src.patrol.progress import Discoveries, Progress, discovery_markers, marker_position, save_report
+from src.patrol.scheduler import PatrolCheckpoint
 from src.route.base_scheduler import RoutePause
-from src.route.navigation import RouteNavigationError, RouteNavigationMixin, RoutePathBlocked
+from src.route.navigation import RouteInputReleaseError, RouteNavigationError, RouteNavigationMixin, RoutePathBlocked
+from src.route.recovery import RouteRetriesExhausted
 from src.route.task import BaseRouteTask
 from src.tasks.onetime.run_patrol_task import RunPatrolTask
 from src.workshop import installer, package
@@ -195,9 +197,9 @@ class PatrolTest(unittest.TestCase):
         self.hud = self.enterContext(patch.object(BaseRouteTask, "ensure_main"))
         return task
 
-    def test_single_patrol_retries_failed_startup_loading_and_navigation_until_success(self):
+    def test_single_patrol_succeeds_on_sixth_attempt_after_startup_recovery(self):
         task = self.recovery_task(self.plan)
-        self.hud.side_effect = [TimeoutError("login"), None, None, None, None, None, None, None, None]
+        self.hud.side_effect = [TimeoutError("login")] + [None] * 6
         task.ensure_main()
         task.single_route_key = self.plan.directory.name
         task.run_patrol = Mock(
@@ -207,23 +209,95 @@ class PatrolTest(unittest.TestCase):
                 RouteNavigationError("no fix"),
                 RuntimeError("callback"),
                 TimeoutError("capture"),
-                OSError("device"),
                 None,
             ]
         )
-        with patch(
-            "src.tasks.onetime.run_patrol_task.patrol_store.load", side_effect=[OSError("load")] + [self.plan] * 7
-        ):
-            task.run()
-        self.assertEqual(
-            task.executor.sleep.call_args_list,
-            [call(1), call(1), call(2), call(4), call(8), call(16), call(30), call(30)],
-        )
-        self.assertEqual(task.run_patrol.call_count, 7)
-        self.assertEqual(self.hud.call_count, 9)
+        task.run()
+        self.assertEqual(task.executor.sleep.call_args_list, [call(1), call(1), call(2), call(4), call(8), call(16)])
+        self.assertEqual(task.run_patrol.call_count, 6)
+        self.assertEqual(self.hud.call_count, 7)
         self.assertIsNone(task.running_route_key)
         self.assertIsNone(task.single_route_key)
         self.assertIsNone(task._checkpoint)
+
+    def test_load_trust_and_hud_failures_share_the_attempt_budget(self):
+        task = self.recovery_task(self.plan)
+        task.run_patrol = Mock(side_effect=OSError("flight"))
+        with patch(
+            "src.tasks.onetime.run_patrol_task.patrol_store.load", side_effect=[OSError("load")] + [self.plan] * 5
+        ):
+            task.run()
+        self.assertEqual(task.run_patrol.call_count, 5)
+        self.assertEqual(task.executor.sleep.call_args_list, [call(1), call(2), call(4), call(8), call(16)])
+        self.assertIn("flight", task.info["失败"])
+
+        task = self.recovery_task(self.plan)
+        with patch("src.tasks.onetime.run_patrol_task.local_package", side_effect=ValueError("untrusted")) as load:
+            task.run()
+        self.assertEqual(load.call_count, 6)
+        self.assertIn("untrusted", task.info["失败"])
+
+        task = self.recovery_task(self.plan, self.plan)
+        task.run_patrol = Mock(side_effect=MapLockedError("locked"))
+        self.hud.side_effect = TimeoutError("hud")
+        task.run()
+        task.run_patrol.assert_called_once()
+        self.assertEqual(self.hud.call_count, 11)
+        self.assertEqual(task.info["失败"].count("hud"), 2)
+
+    def test_framework_startup_stops_after_six_hud_failures(self):
+        task = self.recovery_task(self.plan)
+        self.hud.side_effect = TimeoutError("login")
+        with self.assertRaisesRegex(TimeoutError, "login"):
+            task.ensure_main()
+        self.assertEqual(self.hud.call_count, 6)
+        self.assertEqual(task.executor.sleep.call_args_list, [call(1), call(2), call(4), call(8), call(16)])
+
+    def test_duplicate_slots_stop_after_six_failures_each_and_reset_backoff_when_switching(self):
+        task = self.recovery_task(self.plan, self.plan)
+        attempts = []
+
+        def fail(folder):
+            attempts.append(task._checkpoint)
+            raise RoutePathBlocked("gap")
+
+        task.run_patrol = fail
+        task.run()
+        first, second = attempts[0], attempts[3]
+        self.assertIsNot(first, second)
+        self.assertEqual([id(cp) for cp in attempts], ([id(first)] * 3 + [id(second)] * 3) * 2)
+        self.assertEqual([cp.subroutes[0].failures for cp in (first, second)], [6, 6])
+        self.assertEqual(task.executor.sleep.call_args_list, [call(1), call(2)] * 4)
+        self.assertEqual(task.info["失败"].count("gap"), 2)
+
+    def test_custom_run_is_an_atomic_package_and_restarts_after_deferral(self):
+        other = self.store.create("Other", 200000, 2000001)
+        other = self.store.update(other, points=self.plan.points)
+        merged = self.store.merge("Custom", [self.plan.directory.name, other.directory.name])
+        source = (
+            "from src.patrol import PatrolScheduler\n"
+            "class Workshop(PatrolScheduler):\n"
+            "    def run(self):\n"
+            "        self.task.visit(self.plan.name, set(self.completed))\n"
+            "        self.completed.add(0)\n"
+            "        self.task.finish(self.plan.name)\n"
+            "META = {'scheduler': Workshop}\n"
+        )
+        for plan in (merged, other):
+            (plan.directory / "meta.py").write_text(source, encoding="utf-8")
+        task = self.recovery_task(merged, other)
+        task.visit = Mock()
+        task.finish = Mock(side_effect=[RuntimeError("retry")] * 3 + [None] + [RuntimeError("retry")] * 3)
+        with patch("src.patrol.scheduler.save_report", return_value=Path("partial")) as save:
+            task.run()
+        self.assertEqual(
+            task.visit.call_args_list,
+            [call("Custom", set())] * 3 + [call("Other", set())] + [call("Custom", set())] * 3,
+        )
+        self.assertEqual(task.progress.state, "failed")
+        self.assertEqual(task.progress.failed_subroutes, ())
+        self.assertEqual(save.call_count, 3)
+        self.assertIn("retry", task.info["失败"])
 
     def test_deferred_patrol_rejoins_tail_without_repeating_success_or_merging_duplicates(self):
         other = self.store.create("Next", 200000, 2000001)
@@ -245,6 +319,141 @@ class PatrolTest(unittest.TestCase):
         self.assertIs(attempts[0][1], attempts[-1][1])
         self.assertIsNot(attempts[4][1], attempts[-1][1])
         self.assertEqual(task.info["巡游"], "1/3 · Test")
+
+    def test_package_first_round_defers_only_after_all_its_subroutes_have_run(self):
+        key = self.plan.directory.name
+        merged = self.store.merge("Both", [key, key])
+        for error in (MapLockedError, WaypointLockedError, RouteRetriesExhausted, RoutePathBlocked):
+            with self.subTest(error=error):
+                task = self.recovery_task(merged, self.plan)
+                attempts = []
+                threshold = 3 if error is RoutePathBlocked else 1
+
+                def fly(scheduler, index):
+                    item = (scheduler.plan.name, index)
+                    attempts.append(item)
+                    if item[0] == "Both" and attempts.count(item) <= threshold:
+                        raise error("defer")
+
+                with (
+                    patch.object(PatrolScheduler, "run_subroute", fly),
+                    patch("src.patrol.scheduler.save_report", return_value=Path("partial")),
+                ):
+                    task.run()
+                self.assertEqual(
+                    attempts,
+                    [("Both", 0)] * threshold + [("Both", 1)] * threshold + [("Test", 0), ("Both", 0), ("Both", 1)],
+                )
+
+    def test_abandonment_forces_final_report_and_continues_after_sixth_failure(self):
+        key = self.plan.directory.name
+        merged = self.store.merge("Both", [key, key])
+        task = self.recovery_task(merged)
+        attempts = []
+        reports = []
+
+        def fly(scheduler, index):
+            attempts.append(index)
+            if index == 0:
+                scheduler.completed.add(0)
+                raise RoutePathBlocked("cliff")
+            scheduler.completed.update((2, 3))
+
+        def write(*args, **kwargs):
+            folder = save_report(*args, **kwargs)
+            reports.append(folder)
+            return folder
+
+        with patch.object(PatrolScheduler, "run_subroute", fly), patch("src.patrol.scheduler.save_report", write):
+            task.run()
+        self.assertEqual(attempts, [0, 0, 0, 1, 0, 0, 0])
+        self.assertEqual(len(reports), 3)
+        self.assertEqual(task.progress.report, reports[-1])
+        self.assertEqual(task.progress.state, "failed")
+        self.assertEqual(task.progress.failed_subroutes, ((1, "cliff"),))
+        self.assertEqual(task.progress.completed, {0, 2, 3})
+        doc = json.loads((task.progress.report / "report.json").read_bytes())
+        self.assertEqual(doc["completed_segments"], [1, 3, 4])
+        self.assertEqual(doc["failed_subroutes"], [{"subroute": 1, "error": "cliff"}])
+        self.assertNotIn("failed_subroutes", json.loads((reports[-2] / "report.json").read_bytes()))
+        self.assertIn("#1", task.info["失败"])
+
+    def test_last_release_error_is_resolved_before_advancing_or_propagating_a_stop(self):
+        for stop in (None, TaskDisabledException(), FinishedException(), RoutePause("handoff", None)):
+            with self.subTest(stop=type(stop)):
+                task = self.recovery_task(self.plan, self.plan)
+                task.log_info = Mock()
+                up = task.executor.interaction.send_key_up
+                up.side_effect = [False, True]
+                release = RouteInputReleaseError("held", pending=["w"])
+                release.__context__ = stop
+                order = []
+                held = []
+
+                def run(folder):
+                    order.append(task._checkpoint)
+                    if len(order) == 9:
+                        raise release
+                    if len(order) > 9:
+                        held.append(bool(release.pending))
+                    raise RoutePathBlocked("cliff")
+
+                task.run_patrol = run
+                if stop is None:
+                    task.run()
+                    self.assertEqual(len(order), 12)
+                    self.assertEqual(held, [False] * 3)
+                else:
+                    with self.assertRaises(type(stop)) as raised:
+                        task.run()
+                    self.assertIs(raised.exception, stop)
+                    self.assertEqual(len(order), 9)
+                    self.assertEqual(order[0].subroutes[0].failures, 5)
+                self.assertEqual(up.call_args_list, [call("w"), call("w")])
+                self.assertFalse(release.pending)
+                if isinstance(stop, RoutePause):
+                    task.executor.pause.assert_called_once()
+
+    def test_sixth_success_after_abandonment_keeps_the_package_failed_even_if_writing_fails(self):
+        key = self.plan.directory.name
+        plan = self.store.merge("Both", [key, key])
+        task = self.recovery_task(plan)
+        attempts = []
+
+        def fly(scheduler, index):
+            attempts.append(index)
+            if index == 0 or attempts.count(1) < 6:
+                raise MapLockedError("locked")
+            scheduler.completed.update((2, 3))
+
+        with (
+            patch.object(PatrolScheduler, "run_subroute", fly),
+            patch("src.patrol.scheduler.save_report", side_effect=OSError("full")),
+        ):
+            task.run()
+        self.assertEqual(attempts, [0, 1] * 6)
+        self.assertEqual(task.progress.completed, {2, 3})
+        self.assertEqual(task.progress.state, "failed")
+        self.assertEqual(task.progress.failed_subroutes, ((1, "locked"),))
+        self.assertIn("full", task.progress.error)
+        self.assertIn("locked", task.progress.error)
+        self.assertIsNone(task.progress.report)
+
+    def test_stop_during_backoff_saves_the_latest_partial_report(self):
+        task = self.recovery_task(self.plan)
+        task.executor.sleep.side_effect = TaskDisabledException("cancel")
+
+        def fly(scheduler, index):
+            scheduler.completed.add(0)
+            raise RoutePathBlocked("cliff")
+
+        with patch.object(PatrolScheduler, "run_subroute", fly), self.assertRaises(TaskDisabledException):
+            task.run()
+        self.assertEqual(task.progress.state, "stopped")
+        doc = json.loads((task.progress.report / "report.json").read_bytes())
+        self.assertEqual(doc["status"], "stopped")
+        self.assertEqual(doc["completed_segments"], [1])
+        self.assertNotIn("failed_subroutes", doc)
 
     def test_patrol_respects_stop_handoff_and_window_close(self):
         for stop in (TaskDisabledException(), FinishedException(), RoutePause("marker", None)):
@@ -604,6 +813,86 @@ class PatrolTest(unittest.TestCase):
         self.assertEqual([track["area"] for track in doc["tracks"]], [200000, 100000])
         self.assertEqual(len(doc["discoveries"]), 1)
 
+    def test_deferred_first_map_replays_height_and_preserves_second_track_and_eta(self):
+        other = self.store.create("Other", 100000, 1000003)
+        x, z = other.origin
+        other = self.store.update(other, points=(PatrolPoint(x + 18, z, 2),))
+        plan = self.store.merge("Both", [self.plan.directory.name, other.directory.name])
+        task = self.recovery_task(plan)
+        task._set_mounted = Mock(return_value=True)
+        task._ensure_airborne = task._resting_position = task.next_frame = Mock()
+        task.teleport_to = Mock(
+            side_effect=[
+                SimpleNamespace(area_id=area, x=px, z=pz)
+                for area, (px, pz) in [(200000, self.plan.origin), (100000, other.origin), (200000, self.plan.origin)]
+            ]
+        )
+        visits, lifts, estimates = [], [], []
+
+        def approach(scheduler, point):
+            if scheduler.segment == 1 and len(visits) == 1:
+                raise WaypointLockedError("defer")
+            estimates.append((scheduler.segment, scheduler.remaining_seconds()))
+            scheduler.track.append(point.xz)
+            scheduler.position = point.xz
+
+        with (
+            patch.object(PatrolScheduler, "approach", approach),
+            patch.object(PatrolScheduler, "on_point", lambda _, i, p: visits.append(i)),
+            patch.object(PatrolScheduler, "change_height", lambda _, h: lifts.append(h)),
+            patch("src.patrol.scheduler._TrackingLocator", return_value=Mock(position=(x, z))),
+        ):
+            task.run()
+        self.assertEqual(visits, [0, 2, 1])
+        self.assertEqual(lifts, [12, 6, 12, 2, 12, 6, -3])
+        self.assertEqual([i for i, _ in estimates], [0, 2, 0, 1])
+        replay = 30 / 12 + 9 / 8
+        self.assertAlmostEqual(estimates[1][1], 18 / 12 + 2 / 8 + 12 / 8 + replay)
+        self.assertAlmostEqual(estimates[2][1], replay)
+        doc = json.loads((task.progress.report / "report.json").read_bytes())
+        self.assertEqual(doc["status"], "completed")
+        self.assertEqual(doc["completed_segments"], [1, 2, 3])
+        self.assertEqual([track["area"] for track in doc["tracks"]], [200000, 100000])
+        self.assertEqual(doc["tracks"][0]["points"], [list(xz) for xz in self.plan.subroutes[0].path])
+        self.assertEqual(doc["tracks"][1]["points"], [list(xz) for xz in other.subroutes[0].path])
+        self.assertEqual(doc["track"], doc["tracks"][0]["points"])
+        self.assertEqual(set(doc["maps"]), {"100000", "200000"})
+
+    def test_switch_clears_old_coordinates_and_eta_excludes_abandoned_flights(self):
+        scheduler = self.flight()
+        other = self.store.create("Other", 100000, 1000003)
+        x, z = other.origin
+        self.store.update(other, points=(PatrolPoint(x + 12, z, 4),))
+        scheduler.plan = self.store.merge("Both", [self.plan.directory.name, other.directory.name])
+        scheduler.checkpoint.bind(scheduler.plan, False)
+        scheduler.checkpoint.subroutes[0].finished = True
+        scheduler.checkpoint.subroutes[0].error = "failed"
+        scheduler.position, scheduler.segment, scheduler.locator = self.plan.origin, 1, Mock()
+        scheduler.task.teleport_to.side_effect = MapLockedError("locked")
+        with self.assertRaises(MapLockedError):
+            scheduler.go_to_start(1)
+        self.assertIsNone(scheduler.position)
+        self.assertIsNone(scheduler.segment)
+        self.assertIsNone(scheduler.locator)
+        self.assertIsNone(scheduler.task.progress.position)
+        self.assertAlmostEqual(scheduler.remaining_seconds(), 12 / 8 + 12 / 12 + 4 / 8)
+
+    def test_checkpoint_ignores_snapshot_path_but_discards_a_changed_plan(self):
+        checkpoint = PatrolCheckpoint()
+        checkpoint.bind(self.plan, False)
+        checkpoint.subroutes[0].failures = 5
+        checkpoint.subroutes[0].track.append(self.plan.origin)
+        checkpoint.completed.add(0)
+        checkpoint.discoveries.add(self.plan.origin, "sighting", 1, 0)
+        checkpoint.bind(replace(self.plan, directory=Path("temp")), False)
+        self.assertEqual(checkpoint.subroutes[0].failures, 5)
+        self.assertEqual(checkpoint.completed, {0})
+        checkpoint.bind(replace(self.plan, start_height=7), False)
+        self.assertEqual(checkpoint.subroutes[0].failures, 0)
+        self.assertFalse(checkpoint.subroutes[0].track)
+        self.assertFalse(checkpoint.completed)
+        self.assertFalse(checkpoint.discoveries.items)
+
     def test_failed_flight_releases_keys_before_recovery_and_avoids_duplicate_reports(self):
         scheduler = self.flight()
         task = scheduler.task
@@ -957,6 +1246,11 @@ class PatrolTest(unittest.TestCase):
         tab._sync()
         self.assertIn("↻", tab.status.text())
         self.assertIn("lost fix", tab.status.text())
+        task.progress = replace(task.progress, failed_subroutes=((2, "lost fix"),))
+        tab._sync()
+        self.assertNotIn("↻", tab.status.text())
+        self.assertIn("失败", tab.status.text())
+        task.progress = replace(task.progress, failed_subroutes=None)
         task.enabled = False
         tab.executor.current_task = None
         with patch("src.gui.patrol_tab.start_pending", return_value=False):

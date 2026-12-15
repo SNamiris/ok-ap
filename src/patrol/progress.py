@@ -53,6 +53,8 @@ class Progress:
     report: Path | None = None
     error: str = ""
     subroute: int | None = None
+    # One-based numbers. None means the failure is retryable, () a failed atomic package.
+    failed_subroutes: tuple[tuple[int, str], ...] | None = None
 
 
 def _marker_offset(x, y):
@@ -318,6 +320,8 @@ def save_report(progress, started, seconds, track, *, tracks=None, root=REPORTS_
     }
     if session_targets:
         doc["session_targets"] = session_targets
+    if progress.failed_subroutes:
+        doc["failed_subroutes"] = [{"subroute": number, "error": error} for number, error in progress.failed_subroutes]
     if tracks is not None and len(progress.plan.subroutes) > 1:
         doc["tracks"] = [{"area": area_id, "points": pts} for area_id, pts in all_tracks]
     output = BytesIO()

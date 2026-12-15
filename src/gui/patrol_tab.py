@@ -842,7 +842,7 @@ class PatrolTab(CustomTab):
                 "failed": self.tr("失败"),
             }
             status = states[progress.state]
-            if progress.state == "failed" and self._busy():
+            if progress.state == "failed" and progress.failed_subroutes is None and self._busy():
                 status = "↻ " + self.tr("巡游中")
             parts = [status, f"{len(progress.completed)}/{len(self.plan.points)}"]
             if len(self.plan.subroutes) > 1 and target_sub is not None:

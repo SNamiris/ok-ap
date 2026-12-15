@@ -1,13 +1,11 @@
 """Framework entry point and editor capture."""
 
-from collections import deque
-from functools import partial
-
 from src.core.config_migration import single_route_to_queue
 from src.core.game_window import capture_manual_frame
 from src.core.local_meta import local_package
 from src.image.map_location import locate_player
 from src.patrol import Patrol, PatrolPoint, PatrolScheduler
+from src.patrol.runner import PatrolRunner
 from src.patrol.scheduler import PatrolCheckpoint
 from src.patrol.store import patrol_store
 from src.patrol.target_tracker import PatrolTargetSession
@@ -46,6 +44,11 @@ class RunPatrolTask(RouteRecoveryMixin, BaseRouteTask):
                 self.logger.warning(f"Cannot load patrol {key}: {exc}")
         return choices
 
+    def ensure_main(self, esc=True, time_out=90, after_sleep=0):
+        if self.running_route_key is not None:
+            return BaseRouteTask.ensure_main(self, esc, time_out, after_sleep)
+        return PatrolRunner(self).ensure_main(esc, time_out, after_sleep)
+
     def next_frame(self):
         if self._capturing:
             return capture_manual_frame(self.executor.device_manager)
@@ -78,30 +81,14 @@ class RunPatrolTask(RouteRecoveryMixin, BaseRouteTask):
             if not isinstance(key, str) or not key:
                 raise ValueError(self.tr("请为队列第 {number} 项选择巡游。").format(number=position))
 
-        # A patrol queue runs once. Only unfinished entries return to the tail,
-        # and duplicate selections keep independent checkpoints.
-        pending = deque((position, key, PatrolCheckpoint()) for position, key in enumerate(queue, 1))
         self._target_session = PatrolTargetSession() if active_calibration else None
         try:
-            while pending:
-                position, key, self._checkpoint = pending.popleft()
-                self.progress = None
-                completed = self._run_with_recovery(
-                    partial(self._run_entry, key, position, len(queue)),
-                    can_defer=bool(pending),
-                    restore_hud=True,
-                )
-                if not completed:
-                    pending.append((position, key, self._checkpoint))
-                    self.ensure_main(time_out=30)
+            PatrolRunner(self).run(queue)
         finally:
             self._checkpoint = None
             self._target_session = None
 
     def _run_entry(self, key, position, total):
-        self.executor.check_enabled()
-        if self.paused:
-            self.executor.sleep(0.1)
         try:
             plan = patrol_store.load(key)
         except (OSError, ValueError) as exc:
@@ -109,12 +96,7 @@ class RunPatrolTask(RouteRecoveryMixin, BaseRouteTask):
                 self.tr("无法加载队列第 {number} 项「{route}」。{error}").format(number=position, route=key, error=exc)
             ) from exc
         self.info_set(self.tr("巡游"), f"{position}/{total} · {plan.name}")
-        self.running_route_key = key
-        try:
-            self.run_patrol(plan.directory)
-        finally:
-            self.running_route_key = None
-        return True
+        self.run_patrol(plan.directory)
 
     def run_patrol(self, folder):
         self.progress = None
@@ -131,4 +113,7 @@ class RunPatrolTask(RouteRecoveryMixin, BaseRouteTask):
             if isinstance(self._target_session, PatrolTargetSession):
                 scheduler.target_session = self._target_session
             with self._watch_frames(None, None):
-                scheduler.execute()
+                if isinstance(self._checkpoint, PatrolCheckpoint) and self.running_route_key is not None:
+                    scheduler.execute(queue_directory=folder)
+                else:
+                    scheduler.execute()
