@@ -8,13 +8,16 @@ from unittest.mock import Mock, patch
 
 import cv2
 import numpy as np
+import win32con
 from ok import FinishedException, TaskDisabledException, TriggerTask, WaitFailedException, og
+from ok.child_session import win_api
 from ok.core import start_controller
 from ok.feature.FeatureSet import FeatureSet
 from ok.task.TaskExecutor import TaskExecutor
 
 from cloud.route import RunRouteTask as CloudRunRouteTask
 from src.config import config
+from src.core import game_window
 from src.core.base_game_task import BaseGameTask
 from src.data.page import page_claim_popup, page_home, page_login, page_main, page_small_month_card
 from src.patches import startup_patches, task_login_patch
@@ -134,6 +137,13 @@ class TestTaskLoginPatch(unittest.TestCase):
         self.stack.enter_context(patch("ok.task.TaskExecutor.prevent_sleeping"))
         self.stack.enter_context(patch("ok.task.TaskExecutor.communicate"))
         self.mock_communicate = self.stack.enter_context(patch.object(task_login_patch, "communicate"))
+        # 启动测试不能依赖本机是否正在运行国服或日服，也不能移动真实窗口。
+        self.find_window = self.enterContext(patch.object(game_window, "find_game_hwnd", return_value=0))
+        self.processes = self.enterContext(patch("psutil.process_iter", return_value=[]))
+        self.enterContext(patch.object(win_api, "current_session_id", return_value=1))
+        self.session = self.enterContext(patch.object(win_api, "process_session_id", return_value=1))
+        self.show = self.enterContext(patch("win32gui.ShowWindow"))
+        self.move = self.enterContext(patch("win32gui.SetWindowPos"))
         task_login_patch.install_task_login_patch()
 
     def _build_task(self, cls, executor=None):
@@ -748,6 +758,83 @@ class TestTaskLoginPatch(unittest.TestCase):
         controller._wait_until_device_ready.assert_called_once_with()
         self.assertFalse(daily.enabled)
         self.assertEqual(executor.onetime_task_queue, [])
+
+    def test_minimized_game_with_zero_capture_handle_is_reused_for_daily(self):
+        controller, executor, daily = self._start_during_trigger()
+        self.find_window.return_value = 73
+        with (
+            patch("win32gui.IsIconic", side_effect=[True, False]),
+            patch("win32gui.GetClientRect", return_value=(0, 0, 1920, 1080)),
+            patch("win32gui.ClientToScreen", return_value=(57, 89)),
+            patch("win32api.MonitorFromWindow", return_value=1),
+            patch("win32api.GetMonitorInfo", return_value={"Monitor": (0, 0, 3840, 2160)}),
+            patch("win32gui.SetForegroundWindow") as activate,
+            patch("src.patches.window_capture_patch.reset_restored_wgc") as reset,
+        ):
+            self.assertTrue(controller.do_start(daily))
+        self.find_window.assert_called_once()
+        self.show.assert_called_once_with(73, win32con.SW_SHOWNOACTIVATE)
+        reset.assert_called_once_with(73)
+        self.move.assert_not_called()
+        activate.assert_not_called()
+        self.launch_game.assert_not_called()
+        controller._wait_until_device_ready.assert_called_once_with()
+        self.assertEqual(executor.onetime_task_queue, [daily])
+        self.mock_communicate.starting_emulator.emit.assert_called_once_with(True, None, 0)
+
+    def test_connected_trigger_with_offscreen_window_recovers_without_resizing_or_activating(self):
+        controller, executor, daily = self._start_during_trigger(connected=True)
+        executor.device_manager.hwnd_window.pos_valid = False
+        self.find_window.return_value = 73
+        with (
+            patch("win32gui.IsIconic", return_value=False),
+            patch("win32gui.GetClientRect", return_value=(0, 0, 1920, 1080)),
+            patch("win32gui.ClientToScreen", return_value=(-2800, 150)),
+            patch("win32gui.GetWindowRect", return_value=(-2810, 110, -870, 1240)),
+            patch("win32api.MonitorFromWindow", return_value=2),
+            patch("win32api.GetMonitorInfo", return_value={"Monitor": (-2560, 0, 0, 1440)}),
+        ):
+            self.assertTrue(controller.do_start(daily))
+        self.show.assert_not_called()
+        self.move.assert_called_once_with(
+            73, 0, -2250, 140, 0, 0, win32con.SWP_NOSIZE | win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE
+        )
+        controller._wait_until_device_ready.assert_called_once_with()
+        self.launch_game.assert_not_called()
+
+    def test_no_window_but_local_game_process_waits_without_marking_fresh_launch(self):
+        controller, executor, _ = self._standby_controller()
+        self.processes.return_value = [SimpleNamespace(info={"pid": 123, "name": "azurpromiliaJP.EXE"})]
+        self.assertTrue(controller.do_start())
+        self.session.assert_called_once_with(123)
+        self.launch_game.assert_not_called()
+        controller._wait_until_started_window_stable.assert_not_called()
+        controller._wait_until_device_ready.assert_called_once_with()
+        self.assertFalse(executor._startup_login_launched)
+        self.show.assert_not_called()
+
+    def test_game_in_another_session_does_not_block_local_launch(self):
+        controller, executor, _ = self._standby_controller()
+        self.processes.return_value = [SimpleNamespace(info={"pid": 123, "name": "AzurPromilia.exe"})]
+        self.session.return_value = 3
+        self.assertTrue(controller.do_start())
+        self.session.assert_called_once_with(123)
+        self.launch_game.assert_called_once()
+        self.assertTrue(executor._startup_login_launched)
+
+    def test_screenshot_does_not_restore_or_launch_minimized_game(self):
+        controller, executor, _ = self._standby_controller()
+        task = self._build_task(TestScreenshotTask, executor)
+        executor.onetime_tasks = [task]
+        self.find_window.return_value = 73
+        controller._wait_until_device_ready.return_value = False
+        with patch("win32gui.IsIconic", return_value=True):
+            self.assertFalse(controller.do_start(task))
+        self.launch_game.assert_not_called()
+        self.show.assert_not_called()
+        self.move.assert_not_called()
+        self.assertFalse(task.enabled)
+        self.assertTrue(executor.device_manager.native_standby)
 
     def test_cancelled_relaunch_does_not_queue_daily_or_retain_exit_after(self):
         controller, executor, daily = self._start_during_trigger()

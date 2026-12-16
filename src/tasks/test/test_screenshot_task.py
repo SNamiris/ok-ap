@@ -7,6 +7,7 @@ class TestScreenshotTask(BaseGameTask):
     """测试任务示例：截图并输出识别信息，用于调试识别类功能。"""
 
     needs_frame = False  # 由手动截图入口请求新帧，跳过执行器的预取。
+    restore_window_on_start = False  # 手动截图不应改变窗口状态。
     ensure_main_on_start = False  # 截取当前画面，不能先点登录或切回主界面。
 
     def __init__(self, *args, **kwargs):

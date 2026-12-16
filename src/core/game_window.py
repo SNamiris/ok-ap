@@ -5,9 +5,12 @@ from contextlib import contextmanager
 import numpy as np
 import psutil
 import pywintypes
+import win32api
+import win32con
 import win32gui
 import win32process
 from ok.device.capture import CAPTURE_BUSY_WAIT
+from ok.device.capture_methods.hwnd_window import check_pos
 from ok.task.exceptions import CaptureException
 
 from src.interaction.child_session import child_session_window_id, is_child_session_window
@@ -16,6 +19,35 @@ from src.interaction.cloud_game import CloudCapture
 
 class ManualCaptureError(RuntimeError):
     """本次截图未取得当前游戏窗口的可用画面。"""
+
+
+def prepare_task_window(hwnd: int) -> None:
+    """仅在显式启动本机自动化时还原或移回游戏窗口，不改变焦点和分辨率。"""
+    if win32gui.IsIconic(hwnd):
+        from src.patches.window_capture_patch import reset_restored_wgc
+
+        win32gui.ShowWindow(hwnd, win32con.SW_SHOWNOACTIVATE)
+        reset_restored_wgc(hwnd)
+        if win32gui.IsIconic(hwnd):
+            return
+
+    _, _, width, height = win32gui.GetClientRect(hwnd)
+    if width <= 0 or height <= 0:
+        return
+    x, y = win32gui.ClientToScreen(hwnd, (0, 0))
+    monitor = win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST)
+    bounds = win32api.GetMonitorInfo(monitor)["Monitor"]
+    if check_pos(x, y, width, height, [bounds]):
+        return
+    # 框架校验客户区，而 SetWindowPos 移动的是含标题栏、边框的外窗。
+    left, top, right, bottom = bounds
+    window_x, window_y, _, _ = win32gui.GetWindowRect(hwnd)
+    target_x = (left + right - width) // 2
+    target_y = (top + bottom - height) // 2
+    if not check_pos(target_x, target_y, width, height, [bounds]):
+        return
+    flags = win32con.SWP_NOSIZE | win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE
+    win32gui.SetWindowPos(hwnd, 0, window_x + target_x - x, window_y + target_y - y, 0, 0, flags)
 
 
 def local_capture_hwnd(window) -> int:

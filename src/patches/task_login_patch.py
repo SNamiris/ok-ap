@@ -29,12 +29,15 @@ from typing import Protocol, cast
 
 import win32gui
 from ok import FinishedException, Logger, TaskDisabledException, TriggerTask, og
+from ok.child_session import win_api
 from ok.core.events import EventSignal, communicate
 from ok.task.TaskExecutor import error_screenshot_name
 from ok.util.process import prevent_sleeping
 
+from src.core import game_window
 from src.core.base_game_task import BaseGameTask
 from src.interaction.child_session import device_uses_child_session, track_child_session_launch
+from src.interaction.child_session_agent import has_running_game_process
 from src.patches.native_background import native_background_paused
 
 logger = Logger.get_logger(__name__)
@@ -223,9 +226,36 @@ def _trigger_needs_reconnect() -> bool:
         and hwnd
         and hwnd == device.get("real_hwnd", hwnd)
         and win32gui.IsWindow(hwnd)
+        and getattr(dm.hwnd_window, "pos_valid", True)
         and method is not None
         and method.connected()
     )
+
+
+def _needs_native_reconnect(controller, device, *, initial_refresh_done: bool, in_do_start: bool) -> bool:
+    """只在连接异常时独立核对游戏是否仍在运行，避免把无法截图当成游戏退出。"""
+    window = getattr(og.device_manager, "hwnd_window", None)
+    hwnd = device.get("real_hwnd")
+    if device.get("connected") and hwnd and getattr(window, "pos_valid", True):
+        return False
+
+    # 框架枚举会过滤最小化后宽高为零的客户区。按游戏进程名和窗口类重新查一次，
+    # 仅用旧句柄指定查找优先级，不对未经核实的旧窗口执行还原或移动。
+    settings = controller.config["windows"]
+    preferred = hwnd or getattr(window, "_game_hwnd", None)
+    current = game_window.find_game_hwnd(settings, timeout=0, preferred_hwnd=preferred)
+    if current:
+        task = getattr(controller, "_active_task", None)
+        if in_do_start and getattr(task, "restore_window_on_start", True) and not controller._cancelled():
+            try:
+                game_window.prepare_task_window(current)
+            except (OSError, win32gui.error) as exc:
+                logger.warning(f"failed to prepare existing game window {current}: {exc}")
+        return True
+    if initial_refresh_done and hwnd and win32gui.IsWindow(hwnd):
+        return True
+    # 游戏仍在初始化、切换显示模式或暂时没有可见窗口。其他会话的游戏不影响本机。
+    return has_running_game_process(settings["exe"], win_api.current_session_id())
 
 
 def _run_startup_login(executor, *, launched: bool) -> bool:
@@ -396,20 +426,21 @@ def install_task_login_patch():
                 with track_child_session_launch(dm, mark_launched):
                     ok = original_start_device(self, initial_refresh_done=initial_refresh_done)
             elif (
-                initial_refresh_done
-                and device
+                device
                 and device.get("device") == "windows"
-                and not device.get("connected")
-                and device.get("real_hwnd")
-                and win32gui.IsWindow(device["real_hwnd"])
+                and _needs_native_reconnect(
+                    self, device, initial_refresh_done=initial_refresh_done, in_do_start=in_do_start
+                )
             ):
-                # 刚枚举到游戏窗口，但 WGC 尚未就绪。沿用首帧重试，避免重复启动并误等登录页。
-                logger.info("game window exists, retrying capture without launching another game")
+                logger.info("game already running, retrying capture without launching another game")
                 launched_by_script = False
                 ok = self._wait_until_device_ready()
                 if ok:
                     self.resize_to_requested_size()
+                    cast(_LoginEventBus, communicate).starting_emulator.emit(True, None, 0)
             else:
+                if in_do_start and self._cancelled():
+                    return False
                 launched_by_script = bool(device and not device.get("connected"))
                 ok = original_start_device(self, initial_refresh_done=initial_refresh_done)
             if waking:

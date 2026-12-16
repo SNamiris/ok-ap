@@ -105,7 +105,7 @@ def _set_session_awake(awake: bool) -> None:
         ctypes.windll.kernel32.SetThreadExecutionState(flags)
 
 
-def _has_running_game_process(
+def has_running_game_process(
     exe_names: list[str] | tuple[str, ...], session: int, extra_path: str | None = None
 ) -> bool:
     """Return True if a matching game executable is already running inside ``session``."""
@@ -546,7 +546,7 @@ def install_agent_enhancements() -> None:
             return reply, payload
         if cmd == "launch":
             path = req.get("path") or ""
-            if _has_running_game_process(self.window.exe_names, self.session, extra_path=path):
+            if has_running_game_process(self.window.exe_names, self.session, extra_path=path):
                 self.log(f"launch skipped: game process already running in session {self.session}")
                 return {"ok": True, "already_running": True}, None
             return original_handle(self, cmd, req)

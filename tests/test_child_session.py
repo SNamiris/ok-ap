@@ -537,7 +537,7 @@ class TestChildSessionAgentEnhancements(unittest.TestCase):
 
         # launch is skipped if game exe is already running in this session.
         with (
-            patch.object(child_session_agent, "_has_running_game_process", return_value=True),
+            patch.object(child_session_agent, "has_running_game_process", return_value=True),
             patch("os.startfile") as mock_startfile,
         ):
             reply, _ = agent.handle("launch", {"path": r"D:\Game\AzurPromiliaJP.exe", "args": "-popupwindow"})
