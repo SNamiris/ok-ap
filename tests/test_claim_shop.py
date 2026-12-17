@@ -82,6 +82,7 @@ class TestClaimShop(unittest.TestCase):
 
         task.next_frame = next_frame
         task.find_one = Mock(side_effect=find_one)
+        task._main_button_visible = Mock(side_effect=lambda frame: FeatureList.char_button in features)
         task.is_loading_screen = Mock(side_effect=lambda frame: "loading" in features)
         task.send_key = Mock(side_effect=close_detail)
         task.claim_shop()

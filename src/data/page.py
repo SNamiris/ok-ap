@@ -251,9 +251,7 @@ def _find_with_scroll_then_click(feature, box):
     )
 
 
-page_main = Page(
-    FeatureList.char_button, check_kwargs={"mask_function": make_hsv_isolator(HSVRange.WHITE, invert=False)}
-)
+page_main = Page(FeatureList.char_button, check_kwargs={"threshold": 0.85})
 
 # menu
 page_menu = Page(

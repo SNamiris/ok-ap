@@ -5,15 +5,18 @@ from typing import cast
 from unittest.mock import MagicMock, patch
 
 import cv2
+import numpy as np
 from ok import WaitFailedException
+from ok.feature.FeatureSet import FeatureSet
 from ok.task.TaskExecutor import TaskExecutor
 
+from src.config import config
 from src.core.base_game_task import BaseGameTask
 from src.core.base_mixin.ui_mixin import UIMixin
 from src.data.page import Page, PageNotFoundError, page_main
-from src.image.loading_screen import loading_screen_visible
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "ok_templates"
+HOME_FIXTURES = Path(__file__).parent / "fixtures/home"
 
 
 class MockTask(UIMixin):
@@ -251,23 +254,71 @@ class TestUIMixin(unittest.TestCase):
         self.assertTrue(result)
         self.assertEqual(self.task.clicks, [])
 
-    def test_main_page_arrival_uses_world_hud_after_character_button_miss(self):
+    def _hud_task(self, frame):
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 允许拆分模板不传 COCO。
+        features = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
+        task = object.__new__(BaseGameTask)
+        executor = MagicMock(frame=frame, feature_set=features)
+        executor.method.height, executor.method.width = frame.shape[:2]
+        executor.exit_event.is_set.return_value = False
+        task._executor = executor
+        return task
+
+    def test_party_and_minimap_without_character_button_do_not_confirm_main(self):
         frame = cv2.imread(str(TEMPLATES / "screenshot_20260918_224930.png"))
         assert frame is not None
-        self.task.find_one = MagicMock(return_value=None)
-        self.task.is_loading_screen = lambda frame=None: loading_screen_visible(frame)
-        self.replay_frames([(t, frame) for t in (0.0, 0.7, 1.4, 1.5)])
+        frame[24:72, 1830:1876] = 0
+        self.assertIsNone(self._hud_task(frame)._ui_route_page(page_main, frame))
 
-        self.assertTrue(self.task.ui_goto(page_main, time_out=3))
-        self.assertEqual(self.task.active_time(), 1.5)
-        self.assertEqual(self.task.clicks, [])
+    def test_main_button_on_bright_home_and_4k_does_not_need_minimap(self):
+        bright = cv2.imread(str(HOME_FIXTURES / "main_hud_bright.png"))
+        assert bright is not None
+        bright[:, :960] = 0
+        large = np.zeros((2160, 3840, 3), dtype=np.uint8)
+        large[48:144, 3660:3752] = cv2.imread(str(HOME_FIXTURES / "main_button_4k.png"))
+        task = self._hud_task(bright)
+        for frame in (bright, large, bright):
+            with self.subTest(width=frame.shape[1]):
+                self.assertTrue(task._ui_page_appear_in_frame(page_main, frame))
+                self.assertTrue(task._map_hud(frame))
+        self.assertTrue(task.ui_page_appear(page_main))
+
+    def test_dim_button_needs_minimap_arrow_after_primary_miss(self):
+        frame = cv2.imread(str(HOME_FIXTURES / "main_hud_bright.png"))
+        assert frame is not None
+        # 压暗按钮，保留形状和同帧的小地图箭头，单独验证兜底和到达稳定时间。
+        frame[:, 1800:] = frame[:, 1800:] * 0.7
+        task = self._hud_task(frame)
+        self.assertFalse(task.ui_page_appear(page_main))
+        task.sleep = MagicMock()
+        task.click = MagicMock()
+        now = 0.0
+
+        def advance():
+            nonlocal now
+            now += 0.5
+            return frame
+
+        task.next_frame = advance
+        task.active_time = lambda: now
+        self.assertTrue(task.ui_goto(page_main, time_out=3))
+        self.assertEqual(now, 2.0)
+        task.click.assert_not_called()
+
+        destination = Page(None, name="home")
+        with patch.object(page_main, "parent", destination):
+            self.assertIs(task._ui_route_page(destination, frame), page_main)
+        no_arrow = frame.copy()
+        no_arrow[:, :960] = 0
+        self.assertIsNone(task._ui_route_page(page_main, no_arrow))
+        no_button = frame.copy()
+        no_button[:, 960:] = 0
+        self.assertIsNone(task._ui_route_page(page_main, no_button))
 
     def test_main_page_hud_fallback_does_not_match_escape_menu(self):
         frame = cv2.imread(str(TEMPLATES / "screenshot_20260920_121705.png"))
         assert frame is not None
-        self.task.find_one = MagicMock(return_value=None)
-
-        self.assertIsNone(self.task._ui_route_page(page_main, frame))
+        self.assertIsNone(self._hud_task(frame)._ui_route_page(page_main, frame))
 
     def test_ui_goto_multi_hop_navigation(self):
         p_a = Page("feat_a", name="page_a")

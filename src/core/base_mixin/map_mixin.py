@@ -94,7 +94,7 @@ class MapMixin(TaskMixinBase):
         return self.ocr(*region, frame=frame, match=matches) if matches else []
 
     def _map_hud(self, frame):
-        return bool(self.find_feature(page_main.check_feature, frame=frame, **page_main.check_kwargs))
+        return frame is not None and self._ui_page_appear_in_frame(page_main, frame)
 
     def _return_map_hud(self):
         """Unwind only recognized map screens and their overlays, one Esc per observed transition."""

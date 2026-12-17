@@ -2,6 +2,12 @@ import cv2
 import numpy as np
 
 
+def white_icon_intensity(frame: np.ndarray) -> np.ndarray:
+    """保留白色图标的抗锯齿边缘，压低暗部和彩色背景。只处理模板或对应的搜索区域。"""
+    intensity = frame[:, :, :3].min(axis=2).astype(np.float32)
+    return np.clip((intensity - 180) / 60, 0, 1)
+
+
 def local_contrast_map(frame: np.ndarray) -> np.ndarray:
     """取 3×3 邻域内各颜色通道的最大极差，得到单通道花纹轮廓图。"""
     gradient = cv2.morphologyEx(frame[:, :, :3], cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8))

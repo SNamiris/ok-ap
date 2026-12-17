@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from ok import Logger, WaitFailedException
+from ok import Box, Logger, WaitFailedException
 
 from src.core.base_mixin._typing import TaskMixinBase
+from src.data.feature_list import FeatureList
 from src.data.page import (
     Page,
     PageAction,
@@ -12,10 +13,14 @@ from src.data.page import (
     page_main,
     page_small_month_card,
 )
+from src.image.frame_processes import make_hsv_isolator, white_icon_intensity
+from src.image.hsv_config import HSVRange
 from src.image.loading_screen import loading_screen_visible
-from src.image.route_navigation import party_and_minimap_visible
+from src.image.route_navigation import minimap_heading
+from src.image.team_portraits import valid_frame
 
 logger = Logger.get_logger(__name__)
+_CHAR_BUTTON_MASK = make_hsv_isolator(HSVRange.WHITE, invert=False)
 
 
 class UIMixin(TaskMixinBase):
@@ -30,8 +35,36 @@ class UIMixin(TaskMixinBase):
         """判断游戏是否处于加载界面，可传入已有帧。"""
         return loading_screen_visible(self.frame if frame is None else frame)
 
+    def _main_button_visible(self, frame) -> bool:
+        """对同分辨率的模板和画面做相同的白色强度转换，不修改共享模板。"""
+        if frame is None:
+            frame = self.frame
+        if not valid_frame(frame):
+            return False
+        name = self.get_feature_by_resolution(FeatureList.char_button)
+        templates = self.executor.feature_set
+        feature = templates.get_feature_by_name(frame, name)
+        if feature is None:
+            return False
+        # 传入处理后的模板时框架默认搜索整屏，显式保留原标注位置和配置的搜索余量。
+        height, width = frame.shape[:2]
+        dx = max(1, round(width * templates.default_horizontal_variance))
+        dy = max(1, round(height * templates.default_vertical_variance))
+        box = Box(feature.x - dx, feature.y - dy, feature.width + 2 * dx, feature.height + 2 * dy)
+        button = self.find_one(
+            name,
+            frame=frame,
+            box=box,
+            template=white_icon_intensity(feature.mat),
+            frame_processor=white_icon_intensity,
+            threshold=page_main.check_kwargs["threshold"],
+        )
+        return button is not None
+
     def _ui_page_appear_in_frame(self, page: Page | str, frame=None) -> bool:
         target_page = Page.get(page)
+        if target_page is page_main:
+            return self._main_button_visible(frame)
         features = target_page.check_feature
         if features is None:
             return False
@@ -55,9 +88,13 @@ class UIMixin(TaskMixinBase):
         for page in Page.iter_pages():
             if page.parent is not None and page.check_feature is not None and self.ui_page_appear(page):
                 return page
-        if destination is page_main and party_and_minimap_visible(frame):
-            return page_main
-        return None
+        # 其他页面均未命中时，才用同帧的小地图箭头与原有白色掩码匹配交叉确认。
+        if destination is not page_main and page_main.parent is None:
+            return None
+        if not valid_frame(frame) or minimap_heading(frame) is None:
+            return None
+        button = self.find_one(FeatureList.char_button, frame=frame, threshold=0.75, mask_function=_CHAR_BUTTON_MASK)
+        return page_main if button is not None else None
 
     def ui_goto(
         self,
