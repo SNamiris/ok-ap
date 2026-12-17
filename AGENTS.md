@@ -88,11 +88,11 @@
    内置导出器按文件名生成类名，须先输出 `FeatureList.py`，
    成功后移至 `src/data/feature_list.py`。通过任一入口重新生成枚举后，
    按开发快速入门中的 Ruff 命令统一引号和 LF 换行符。
-5. **验证并提交。** 在插件模板面板核对拆分预览能定位回整图上的原框。运行
+5. **验证模板。** 在插件模板面板核对拆分预览能定位回整图上的原框。运行
    `uv run --locked python -m unittest discover -s tests -p test_template_sources.py`，
    逐项核对源图尺寸、标签、文件名、像素及框架在原图上的匹配位置。
-   再运行受影响任务的回归测试。源图、源 COCO、拆分 PNG 的增删、
-   枚举及调用处的相关改动一并提交。
+   再运行受影响任务的回归测试。仅当用户明确要求提交时，才将源图、源 COCO、
+   拆分 PNG 的增删、枚举及调用处的相关改动一并提交。
 
 可复制的导出命令见[开发快速入门的「模板匹配」](docs/dev/quickstart.md#5-模板匹配)。
 
@@ -104,10 +104,9 @@
 - 任务字符串国际化：UI 文案走 `self.tr()` + `i18n/*/LC_MESSAGES/ok.po`；
   OCR 匹配文本走 `assets/lang/*.json` + `self.lang.<模块>.<key>`。两者**不要混用**。
 - 新增任务后必须在 `src/config.py` 的 `onetime_tasks` / `trigger_tasks` 中注册。
-- **改动本仓库代码前**：先看[开发指南中的目录职责表](docs/dev/development.md#目录职责)，确认这段逻辑该放哪一层哪个目录；
-  不要顺手重构、不要为凑数量拆文件。若本机有 `.claude/skills/azurpromilia-project-architecture`，
-  它以更细的粒度记录了目录职责、分层判断与已有能力清单（记得同步更新，
-  见 `AGENTS.md` 顶部说明）。
+- 新增模块、移动代码或职责归属不明确时，查阅[开发指南中的目录职责表](docs/dev/development.md#目录职责)。
+  如需更细的分层判断，可参考本机已有的 `.claude/skills/azurpromilia-project-architecture`。
+  不顺手重构，不为凑数量拆文件。
 
 ## 配置键名修改（重要）
 
