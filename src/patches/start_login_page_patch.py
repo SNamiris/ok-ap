@@ -4,7 +4,7 @@
 热更检查），框架自带的 StartController 此时会认为启动完成并立即执行任务，
 导致任务在登录页出现前因 Unknown page 报错。
 
-脚本拉起游戏后，遇到资源更新提示时确认下载，继续等待 page_login，允许取消或退出。
+脚本拉起游戏后，遇到资源更新或更新后重启提示时分别确认，继续等待 page_login，允许取消或退出。
 游戏原本已连接时只检查设备校验用的首帧，命中更新提示才进入同一等待流程。
 升级 ok-script 前复核 StartController 契约。
 """
@@ -14,9 +14,9 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from enum import Enum
-from functools import cache, wraps
+from functools import cache, partial, wraps
 from typing import Protocol, cast
 
 from ok import Logger, og
@@ -31,6 +31,7 @@ from src.interaction.child_session import (
     is_child_session_window,
     track_child_session_launch,
 )
+from src.patches.native_standby import NativeDeviceManager
 
 logger = Logger.get_logger(__name__)
 
@@ -98,12 +99,13 @@ def _is_page_login_visible(frame, feature_set, page=None) -> bool:
 
 
 @cache
-def _resource_update_patterns():
-    return get_lang_accessor().login.matchers_for_all_locales("resource_update")
+def _update_patterns():
+    login = get_lang_accessor().login
+    return {kind: login.matchers_for_all_locales(kind) for kind in ("update_restart", "resource_update")}
 
 
 def _find_resource_update_confirm(frame, executor):
-    """确认勾也用于退出等弹窗，只有正文明确要求更新游戏资源时才可点击。"""
+    """确认勾也用于退出等弹窗，必须用同一帧的正文区分下载、更新重启和其他提示。"""
     buttons = executor.feature_set.find_feature(
         frame, FeatureList.confirm_button.value, limit=1, horizontal_variance=0.02, vertical_variance=0.015
     )
@@ -118,9 +120,33 @@ def _find_resource_update_confirm(frame, executor):
         return None
     text = "".join(part for _, (part, score) in result[0] if score >= 0.7)
     text = "".join(text.split())
-    if any(re.search(pattern, text) for pattern in _resource_update_patterns()):
-        return buttons[0]
+    for kind, patterns in _update_patterns().items():
+        if any(re.search(pattern, text) for pattern in patterns):
+            return kind, buttons[0]
     return None
+
+
+def _confirm_update(device, method, kind, button, restart: ExitStack):
+    """本机重启要跟踪旧窗口退出，下载确认和远程设备只需继续等登录页。"""
+    restart.close()
+    click = partial(device.interaction.click, *button.center(), down_time=0.05)
+    if (
+        kind == "update_restart"
+        and isinstance(device, NativeDeviceManager)
+        and isinstance(method, BaseWindowsCaptureMethod)
+    ):
+        window = restart.enter_context(device.confirm_update_restart(method, click))
+        clicked = window is not None
+    else:
+        window = None
+        clicked = click() is not False
+    if not clicked:
+        logger.warning(f"{kind} click failed, will retry if still visible")
+    elif kind == "update_restart":
+        logger.info("confirmed game restart after update, waiting for page_login")
+    else:
+        logger.info("confirmed game resource update, waiting for page_login")
+    return window
 
 
 def _startup_capture(device):
@@ -137,20 +163,30 @@ def _startup_capture(device):
     return nullcontext(method)
 
 
-def _wait_until_login_page(self, first_capture=None, *, wait_for_login=True) -> bool:
-    """更新耗时不占用设备启动或任务导航的超时，直到登录页出现、取消或退出。"""
+def _wait_until_login_page(self, first_capture=None, *, wait_for_login=True) -> bool | None:
+    """成功或取消返回布尔值。更新导致本机旧窗口关闭时返回 None，交由启动流程重新验窗。"""
+    with ExitStack() as restart:
+        return _poll_login_page(self, first_capture, wait_for_login, restart)
+
+
+def _poll_login_page(self, first_capture, wait_for_login, restart: ExitStack) -> bool | None:
     if wait_for_login:
         logger.info("waiting for page_login after launching game")
     login_page = _get_login_page()
     last_refresh = None
     last_error_log = None
-    retry_update_at = 0.0
+    retry_update_at = {}
+    restart_window = None
 
     while not self.exit_event.is_set():
         if self._cancelled():
             return False
 
         device_manager = getattr(og, "device_manager", None)
+        if restart_window is not None and getattr(device_manager, "hwnd_window", None) is not restart_window:
+            if device_manager is restart_window.device_manager and restart_window.game_exited():
+                return None
+            return False
         try:
             if device_manager is None:
                 raise RuntimeError("device_manager is unavailable")
@@ -174,19 +210,17 @@ def _wait_until_login_page(self, first_capture=None, *, wait_for_login=True) -> 
                 executor = og.executor
                 if executor is None or executor.feature_set is None:
                     raise RuntimeError("feature_set is unavailable")
-                confirm = _find_resource_update_confirm(frame, executor)
-                if confirm is not None:
+                prompt = _find_resource_update_confirm(frame, executor)
+                if prompt is not None:
+                    kind, confirm = prompt
                     wait_for_login = True
                     # OCR 期间用户可能取消启动或切换设备。重试也必须重新核对弹窗。
                     if self.exit_event.is_set() or self._cancelled():
                         return False
                     same_device = og.device_manager is device_manager and device_manager.capture_method is method
-                    if same_device and time.monotonic() >= retry_update_at:
-                        retry_update_at = time.monotonic() + UPDATE_CONFIRM_RETRY_INTERVAL
-                        if device_manager.interaction.click(*confirm.center(), down_time=0.05) is False:
-                            logger.warning("game resource update click failed, will retry if still visible")
-                        else:
-                            logger.info("confirmed game resource update, waiting for page_login")
+                    if same_device and time.monotonic() >= retry_update_at.get(kind, 0.0):
+                        retry_update_at[kind] = time.monotonic() + UPDATE_CONFIRM_RETRY_INTERVAL
+                        restart_window = _confirm_update(device_manager, method, kind, confirm, restart)
                 elif wait_for_login and _is_page_login_visible(frame, executor.feature_set, page=login_page):
                     logger.info("page_login detected")
                     return True
@@ -205,7 +239,14 @@ def _wait_until_login_page(self, first_capture=None, *, wait_for_login=True) -> 
 
 
 def _require_upstream_contract(StartController) -> None:
-    required = ("start_device", "_wait_until_device_ready", "check_device_error", "check_resolution", "_cancelled")
+    required = (
+        "start_device",
+        "_wait_until_device_ready",
+        "_wait_until_started_window_stable",
+        "check_device_error",
+        "check_resolution",
+        "_cancelled",
+    )
     missing = [name for name in required if not hasattr(StartController, name)]
     if missing:
         raise RuntimeError(f"start_login_page_patch missing StartController attrs: {missing}")
@@ -216,7 +257,7 @@ class _PatchableStartController(Protocol):
     LOGIN_PAGE_REFRESH_INTERVAL: float
     LOGIN_PAGE_ERROR_LOG_INTERVAL: float
     LOGIN_PAGE_CAPTURE_BUSY_WAIT: float
-    _wait_until_login_page: Callable[..., bool]
+    _wait_until_login_page: Callable[..., bool | None]
     _wait_until_device_ready: Callable[..., bool]
     check_device_error: Callable[..., object]
     check_resolution: Callable[..., object]
@@ -264,17 +305,28 @@ def install_start_login_page_patch():
     @wraps(original_wait_until_device_ready)
     def wait_until_device_ready(self, refresh_first=True):
         launched = getattr(self, "_wait_login_page_after_ready", False)
-        self._login_first_capture = None
-        try:
-            if not original_wait_until_device_ready(self, refresh_first=launched or refresh_first):
+        while True:
+            self._login_first_capture = None
+            try:
+                if not original_wait_until_device_ready(self, refresh_first=launched or refresh_first):
+                    return False
+                first_capture = self._login_first_capture
+            finally:
+                del self._login_first_capture
+            self._wait_login_page_after_ready = False
+            if not launched and first_capture is None:
+                return True
+            result = self._wait_until_login_page(first_capture, wait_for_login=launched)
+            if result is not None:
+                return result
+            # 客户端会自行重启。重新创建窗口跟踪器，沿用常规启动的稳定性、首帧和分辨率检查。
+            device_manager = og.device_manager
+            if device_manager is None or self.exit_event.is_set() or self._cancelled():
                 return False
-            first_capture = self._login_first_capture
-        finally:
-            del self._login_first_capture
-        self._wait_login_page_after_ready = False
-        if not launched and first_capture is None:
-            return True
-        return self._wait_until_login_page(first_capture, wait_for_login=launched)
+            device_manager.do_refresh(True)
+            if not self._wait_until_started_window_stable():
+                return False
+            launched = True
 
     @wraps(original_check_resolution)
     def check_resolution(self, frame=None):

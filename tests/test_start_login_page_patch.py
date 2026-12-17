@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from typing import Protocol, cast
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import cv2
 import numpy as np
@@ -22,6 +22,7 @@ from src.config import config
 from src.data.feature_list import FeatureList
 from src.data.page import Page, page_login
 from src.patches import start_login_page_patch
+from src.patches.native_standby import NativeDeviceManager, _NativeWindow
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIR = ROOT / "ok_templates"
@@ -40,9 +41,9 @@ def _load_login_source_frame():
     raise AssertionError("login_out annotation not found in ok_templates/coco_annotations.json")
 
 
-def _update_frame():
-    # Issue #231 的局部回归样本，按原画面位置放回。仅用于测试。
-    popup = cv2.imread(str(ROOT / "tests/fixtures/login/resource_update.jpg"))
+def _update_frame(name="resource_update"):
+    # 下载提示和下载后重启提示的局部回归样本，按原画面位置放回。仅用于测试。
+    popup = cv2.imread(str(ROOT / f"tests/fixtures/login/{name}.jpg"))
     assert popup is not None
     frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
     frame[420:700, 480:1440] = popup
@@ -112,7 +113,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
         self.stack.enter_context(patch.object(start_controller, "Handler"))
         self.stack.enter_context(patch.object(start_controller, "is_admin", return_value=True))
         self.stack.enter_context(patch.object(start_controller, "communicate", communicate))
-        self.stack.enter_context(patch.object(os, "startfile"))
+        self.startfile = self.stack.enter_context(patch.object(os, "startfile"))
 
         exit_event = threading.Event()
         # 启动闸门本身可以无限等待。回归时若一直未识别到登录页，让测试及时失败。
@@ -333,10 +334,97 @@ class TestStartLoginPagePatch(unittest.TestCase):
         controller, dm, _, _ = self._build_controller_env(
             connected=True, capture_method=method, feature_set=features, mock_ready=False
         )
-        self.ocr_lib.return_value.ocr.return_value = [[(None, ("是否退出游戏？", 0.99))]]
-        self.assertTrue(controller.start_device())
-        dm.interaction.click.assert_not_called()
-        method.get_frame.assert_called_once_with(busy_wait=1)
+        for message in ("是否退出游戏？", "网络连接异常，请重启游戏", "检测到更新内容，请重启游戏", "游戏即将重启"):
+            with self.subTest(message=message):
+                method.get_frame.reset_mock()
+                self.ocr_lib.return_value.ocr.return_value = [[(None, (message, 0.99))]]
+                self.assertTrue(controller.start_device())
+                dm.interaction.click.assert_not_called()
+                method.get_frame.assert_called_once_with(busy_wait=1)
+
+    def test_update_and_restart_have_separate_retry_delays_and_wait_for_login(self):
+        ocr = ONNXPaddleOcr(logger=logging.getLogger(__name__), use_angle_cls=False, use_npu=False, use_openvino=True)
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 允许拆分模板不传 COCO。
+        features = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
+        update = _update_frame()
+        restart = _update_frame("update_restart")
+        login = _load_login_source_frame()
+        method = Mock()
+        method.connected.return_value = True
+        method.get_frame.side_effect = [update, restart, restart, np.zeros_like(login), login]
+        controller, dm, _, _ = self._build_controller_env(
+            connected=False, capture_method=method, feature_set=features, mock_ready=False
+        )
+        self.ocr_lib.return_value = ocr
+        with patch.object(start_login_page_patch, "time") as clock:
+            clock.monotonic.return_value = 10.0
+            self.assertTrue(controller.start_device())
+        self.assertEqual(dm.interaction.click.call_args_list, [call(1173, 670, down_time=0.05)] * 2)
+        self.assertEqual(method.get_frame.call_count, 5)
+
+    def test_native_restart_rechecks_new_window_before_enabling_pending_task(self):
+        restart = _update_frame("update_restart")
+        login = _load_login_source_frame()
+        old = Mock(spec=WindowsGraphicsCaptureMethod)
+        old.connected.return_value = True
+        old.get_frame.return_value = restart
+        old.hwnd_window = Mock(spec=_NativeWindow, hwnd=73, top_hwnd=73, pos_valid=True)
+        old.hwnd_window.game_exited.return_value = False
+        new = Mock(spec=WindowsGraphicsCaptureMethod)
+        new.connected.return_value = True
+        new.get_frame.side_effect = [np.zeros_like(login), login]
+        new.hwnd_window = Mock(hwnd=85, top_hwnd=85, pos_valid=True)
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 允许拆分模板不传 COCO。
+        features = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
+        controller, dm, _, _ = self._build_controller_env(
+            connected=True, capture_method=old, feature_set=features, mock_ready=False
+        )
+        dm.__class__ = NativeDeviceManager
+        dm._switch = threading.RLock()
+        dm.confirm_update_restart = NativeDeviceManager.confirm_update_restart.__get__(dm)
+        old.hwnd_window.device_manager = dm
+        self.ocr_lib.return_value.ocr.return_value = [[(None, ("检测到更新内容，游戏即将重启", 0.99))]]
+        executor = og.executor
+        assert executor is not None
+        executor.exclusive_owner = executor.current_task = None
+        executor.get_all_tasks = lambda: []
+        executor.start = Mock()
+        executor.enqueue_onetime_task = Mock()
+        task = Mock(enabled=False, paused=False, executor=executor)
+
+        def close_game(*args, **kwargs):
+            old.hwnd_window.game_exited.return_value = True
+            dm.capture_method = dm.hwnd_window = None
+            return True
+
+        def refresh(*args):
+            if dm.hwnd_window is None:
+                dm.hwnd_window = new.hwnd_window
+                dm.capture_method = new
+
+        def stable():
+            self.assertIs(dm.hwnd_window, new.hwnd_window)
+            self.assertTrue(controller.is_task_pending(task))
+            executor.enqueue_onetime_task.assert_not_called()
+            return True
+
+        dm.interaction.click.side_effect = close_game
+        dm.do_refresh.side_effect = refresh
+        controller._wait_until_started_window_stable.side_effect = stable
+        with (
+            patch("src.core.game_window.local_capture_hwnd", side_effect=lambda w: w.hwnd),
+            patch.object(controller, "check_auto_hdr"),
+            patch.object(controller, "check_gpu_driver_post_processing"),
+        ):
+            self.assertTrue(controller.do_start(task))
+        dm.interaction.click.assert_called_once_with(1173, 670, down_time=0.05)
+        self.assertIsNone(dm._update_restart_window)
+        controller._wait_until_started_window_stable.assert_called_once()
+        self.assertEqual(executor.check_frame_and_resolution.call_count, 2)
+        self.assertEqual(new.get_frame.call_count, 2)
+        executor.enqueue_onetime_task.assert_called_once_with(task)
+        executor.start.assert_called_once()
+        self.startfile.assert_not_called()
 
     def test_cancel_during_update_recognition_prevents_click(self):
         method = Mock()

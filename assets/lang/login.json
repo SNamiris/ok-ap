@@ -6,5 +6,13 @@
         "ja_JP": {"pattern": "(?i)^(?=.*[0-9][kmgt])(?=.*(?:更新|アップデート|ダウンロード)).*ゲーム(?:リソース|データ)"},
         "ko_KR": {"pattern": "(?i)^(?=.*[0-9][kmgt])(?=.*(?:업데이트|다운로드)).*게임(?:리소스|데이터)"},
         "es_ES": {"pattern": "(?i)^(?=.*[0-9][kmgt])(?=.*(?:actualiz|descarg)).*(?:recursos|datos)deljuego"}
+    },
+    "update_restart": {
+        "zh_CN": {"pattern": "^(?:检测到更新内容|当前存在未下载的更新内容)[，,。.]?游戏即将重启[。.!！]?$"},
+        "zh_TW": {"pattern": "^(?:偵測到更新內容|檢測到更新內容|當前存在未下載的更新內容)[，,。.]?遊戲即將重[啟啓][。.!！]?$"},
+        "en_US": {"pattern": "(?i)^(?:an?)?update(?:dcontent|s)?(?:hasbeen|havebeen)?detected[.,!]?(?:the)?gamewill(?:now)?restart(?:shortly)?[.!]?$"},
+        "ja_JP": {"pattern": "^更新(?:内容|データ)が検出されました[。、]?ゲームを再起動します[。！!]?$"},
+        "ko_KR": {"pattern": "^업데이트(?:내용|데이터)?[이가]감지되었습니다[.,]?게임을재시작합니다[.!]?$"},
+        "es_ES": {"pattern": "(?i)^se(?:hadetectado|detectó)unaactualización[.,!]?eljuegosereiniciará(?:ahora)?[.!]?$"}
     }
 }

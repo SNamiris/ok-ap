@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable
+from contextlib import contextmanager
 from typing import Protocol, cast
 
 import win32gui
@@ -65,6 +66,7 @@ def _create_window(*args, **kwargs):
 
 class NativeDeviceManager(DeviceManager):
     exit_event: threading.Event
+    _update_restart_window: _NativeWindow | None = None
 
     def __init__(self, config, exit_event, global_config):
         self._switch = threading.RLock()
@@ -122,12 +124,35 @@ class NativeDeviceManager(DeviceManager):
 
             sync_native_background(self.executor)
 
+    @contextmanager
+    def confirm_update_restart(self, method, click: Callable[[], object]):
+        """只为成功确认更新的旧窗口保留启动请求。窗口线程遇到锁会在下一轮复查。"""
+        with self._switch:
+            window = self.hwnd_window
+            if (
+                not isinstance(window, _NativeWindow)
+                or method is not self.capture_method
+                or method.hwnd_window is not window
+                or window.game_exited()
+            ):
+                raise RuntimeError("game window changed before update restart")
+            self._update_restart_window = window if click() is not False else None
+        try:
+            yield self._update_restart_window
+        finally:
+            with self._switch:
+                self._update_restart_window = None
+
     def native_window_closed(self, window) -> None:
         # 切设备时会持锁调用 window.stop() 等待监测线程。刷新占用锁时留到下一轮确认。
         if not self._switch.acquire(blocking=False):
             return
         try:
             if not self._closed and self.hwnd_window is window and self._native_state != "standby":
+                if window is self._update_restart_window:
+                    logger.info("game closed for update, keeping pending startup tasks")
+                    self._reset_native_window()
+                    return
                 logger.info("game window closed, suspending native tasks")
                 quit_on_exit = window.mute_option.get("Exit App when Game Exits") and not getattr(
                     self.executor, "paused", True
@@ -152,12 +177,15 @@ class NativeDeviceManager(DeviceManager):
             finally:
                 self._sync_background()
         finally:
-            self._release_device()
-            self.config["selected_hwnd"] = 0
-            if self._game_config is not None:
-                self.windows_capture_config = self._game_config.copy()
+            self._reset_native_window()
             self.update_pc_device()
             communicate.adb_devices.emit(True)  # ty: ignore[missing-attribute]
+
+    def _reset_native_window(self):
+        self._release_device()
+        self.config["selected_hwnd"] = 0
+        if self._game_config is not None:
+            self.windows_capture_config = self._game_config.copy()
 
     def _release_device(self) -> None:
         interaction, window, capture = self.interaction, self.hwnd_window, self.capture_method

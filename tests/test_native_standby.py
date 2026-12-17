@@ -171,6 +171,63 @@ class TestNativeStandby(unittest.TestCase):
         dm.finish_native_start(True)
         self.assertTrue(dm.native_standby)
 
+    def test_confirmed_update_releases_old_window_without_stopping_startup(self):
+        dm = self.manager
+        window = self._start()
+        old = self.capture.return_value
+        old.hwnd_window = window
+        self.options.get.return_value = True
+        assert dm.executor is not None
+        dm.executor.paused = False
+        with dm.confirm_update_restart(old, lambda: True) as expected:
+            self.assertIs(expected, window)
+            self.live.clear()
+            self.target = 0
+            window.thread.join(timeout=2)
+            self.assertFalse(window.thread.is_alive())
+            self.assertIsNone(dm.hwnd_window)
+            self.assertIsNone(dm.capture_method)
+            old.close.assert_called_once()
+            self.assertEqual(dm.config["selected_hwnd"], 0)
+            self.assertFalse(dm.native_standby)
+            self.assertTrue(dm.native_background_paused)
+            self.suspend.assert_not_called()
+            self.events.quit.emit.assert_not_called()
+            self.events.notification.emit.assert_not_called()
+        dm.do_refresh(True)
+        self.assertIsNotNone(dm.hwnd_window)
+        self.assertIsNot(dm.hwnd_window, window)
+        self.live.add(85)
+        self.target = 85
+        dm.do_refresh(True)
+        replacement = dm.hwnd_window
+        assert isinstance(replacement, _NativeWindow)
+        self.assertEqual(replacement.hwnd, 85)
+        dm.finish_native_start(True)
+        self.assertFalse(dm.native_background_paused)
+        self.live.clear()
+        replacement.thread.join(timeout=2)
+        self.suspend.assert_called_once_with(dm.executor)
+        self.assertTrue(dm.native_standby)
+
+    def test_cancel_or_failed_restart_click_does_not_suppress_later_exit(self):
+        dm = self.manager
+        window = self._start()
+        method = self.capture.return_value
+        method.hwnd_window = window
+        click = Mock(return_value=False)
+        with self.assertRaises(RuntimeError), dm.confirm_update_restart(Mock(), click):
+            self.fail("stale capture must not be accepted")
+        click.assert_not_called()
+        with dm.confirm_update_restart(method, click) as expected:
+            self.assertIsNone(expected)
+        with dm.confirm_update_restart(method, lambda: True):
+            pass  # 等待窗口关闭期间取消启动。
+        self.live.clear()
+        window.thread.join(timeout=2)
+        self.assertTrue(dm.native_standby)
+        self.suspend.assert_called_once_with(dm.executor)
+
     def test_tool_window_and_transient_zero_do_not_replace_the_game_lifetime(self):
         dm = self.manager
         window = self._start()

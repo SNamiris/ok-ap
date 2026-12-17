@@ -641,6 +641,9 @@ class LoginModule(_LangModuleBaseT):
     resource_update: re.Pattern[str]
     """需要更新.*游戏资源|游戏资源.*需要更新"""
 
+    update_restart: re.Pattern[str]
+    """^(?:检测到更新内容|当前存在未下载的更新内容)[，,。.]?游戏即将重启[。.!！]?$"""
+
 
 class MapNamesModule(_LangModuleBaseT):
     """map_names — OCR 语言节点（值取自 zh_CN）"""
