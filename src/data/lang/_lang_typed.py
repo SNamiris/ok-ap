@@ -696,6 +696,12 @@ class LoginModule(_LangModuleBaseT):
     resource_update: re.Pattern[str]
     """需要更新.*游戏资源|游戏资源.*需要更新"""
 
+    return_to_login_prompt: re.Pattern[str]
+    """^(?:是否确认返回登录界面|即将返回登录界面[，,]?是否确认)[？?]?$"""
+
+    sign_out_prompt: re.Pattern[str]
+    """^是否确认要登出账号[？?]?$"""
+
     update_restart: re.Pattern[str]
     """^(?:(?:检测到更新内容|当前存在未下载的更新内容)[，,。.]?游戏即将重启|检测到游戏更新[，,]?(?:需要|请)重启游戏完成更新)[。.!！]?$"""
 

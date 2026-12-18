@@ -353,6 +353,8 @@ def ocr_examples(game: GameText, stages, maps, names):
         },
         "login": {
             "resource_update": [download_prompt(game)],
+            "return_to_login_prompt": [word("notice_login_exit"), word("notice_option_logout")],
+            "sign_out_prompt": [word("notice_logout_account_content")],
             "update_restart": [word("client_not_latest"), text("errorCode", 1909)],
         },
         "map_names": {k: [v] for k, v in maps.items()},
@@ -445,6 +447,9 @@ def sync_text(cn: GameText, game: GameText, *, write: bool):
         "home_production": {"hatch_card_prompt": [game.word("ui_eggSelectCard_tip_text_1")]},
         "login": {
             "resource_update": [game.word("notice_res_check_content"), *examples["login"]["update_restart"]],
+            # 两个步骤不可互换，也不能把关闭游戏的提示当作其中任一步。
+            "return_to_login_prompt": [game.word("notice_option_quit"), *examples["login"]["sign_out_prompt"]],
+            "sign_out_prompt": [game.word("notice_option_quit"), *examples["login"]["return_to_login_prompt"]],
             "update_restart": [game.word("notice_res_check_content"), *examples["login"]["resource_update"]],
         },
         "home": {
