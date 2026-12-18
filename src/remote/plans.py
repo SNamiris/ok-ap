@@ -1,11 +1,12 @@
 """Queue and timer operations exposed by the authenticated local bridge."""
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 from time import time
 
 from src.account.store import account_key
+from src.core.strategies import builtin_strategy, uses_builtin
 from src.core.user_data import QUEUE_PLANS_FILE
 from src.remote.events import account_tag, private_identities, safe_text
 from src.super_queue import store
@@ -32,8 +33,6 @@ _RISKS = {
     "order": "追加终端订单",
     "replenish": "生产",
     "difficulty": "切换地图难度",
-    "route": "跑图或战斗",
-    "patrol": "巡游",
     "seed": "购买种子",
     "commission": "消耗体力",
     "incubate": "孵蛋",
@@ -89,6 +88,13 @@ def _summary(name, plan):
     }
 
 
+@dataclass(frozen=True)
+class _Package:
+    name: str
+    runnable: bool
+    behavior: str
+
+
 def _package(kind, target):
     """Read package metadata only. Never install or import a user's meta.py."""
     from src.patrol.store import patrol_store
@@ -97,14 +103,19 @@ def _package(kind, target):
     source = route_store if kind == "route" else patrol_store
     try:
         header = source.load(target, initialize_meta=False)
-        return header.name, header.runnable
+        if not uses_builtin(kind, header.directory):
+            behavior = "自定义路线脚本" if kind == "route" else "自定义巡游脚本"
+        else:
+            strategy = builtin_strategy(kind, header.type_id if kind == "route" else "")
+            behavior = strategy.name + ("（含战斗）" if strategy.may_kill_special_kibo else "")
+        return _Package(header.name, header.runnable, behavior)
     except (KeyError, TypeError, ValueError, OSError, SyntaxError):
-        return ("无效路线" if kind == "route" else "无效巡游"), False
+        return _Package("无效路线" if kind == "route" else "无效巡游", False, "请核对配置")
 
 
-def _names(tasks, plan):
+def _names(tasks, plan, package=None):
     # Repeated folders within a preset share one read, never a persistent cache.
-    package = cache(_package)
+    package = package or cache(_package)
     private = plan_private(plan)
 
     def display(row):
@@ -113,7 +124,7 @@ def _names(tasks, plan):
         if row.label:
             return safe_text(row.label, private=private)
         if row.kind in ("route", "patrol"):
-            return safe_text(package(row.kind, row.target)[0], private=private)
+            return safe_text(package(row.kind, row.target).name, private=private)
         if row.kind == "task" or row.target in tasks:
             task = tasks.get(row.target)
             return safe_text(task.name, private=private) if task else "未注册任务"
@@ -126,11 +137,13 @@ def _names(tasks, plan):
     return display
 
 
-def _preview(row, display, *, repeat=None):
-    children = [_preview(step, display) for step in row.children]
+def _preview(row, display, package, *, repeat=None):
+    children = [_preview(step, display, package) for step in row.children]
     risks = {risk for child in children if child["enabled"] for risk in child["risks"]}
     key = row.target.rsplit(".", 1)[-1] if row.kind in ("task", "daily_step") else row.kind
-    if risk := _RISKS.get(key):
+    if row.kind in ("route", "patrol"):
+        risks.add(package(row.kind, row.target).behavior)
+    elif risk := _RISKS.get(key):
         risks.add(risk)
     if row.options.get("replenish"):
         risks.add("补产")
@@ -234,7 +247,8 @@ class PlanService:
     def detail(self, plan_id) -> dict:
         name, plan = self._find(plan_id)
         tasks = self._tasks()
-        display = _names(tasks, plan)
+        package = cache(_package)
+        display = _names(tasks, plan, package)
         members = []
         for row in plan.members:
             # Expand only in memory. Never publish or persist captured account settings.
@@ -253,7 +267,7 @@ class PlanService:
                         warning = "多账户切换会结束当前队列"
                 except (ValueError, KeyError, TypeError, OSError):
                     warning = "请核对日常配置"
-            preview = _preview(row, display, repeat=plan.repeat)
+            preview = _preview(row, display, package, repeat=plan.repeat)
             if warning:
                 preview["risks"].append(warning)
             members.append(preview)
@@ -300,7 +314,7 @@ class PlanService:
                 _, config = task_settings(task, step.options, plan.account)
                 if config.get("多账户模式"):
                     raise PlanInputError("多账户任务不能加入定时队列。")
-            elif step.kind in ("route", "patrol") and not package(step.kind, step.target)[1]:
+            elif step.kind in ("route", "patrol") and not package(step.kind, step.target).runnable:
                 raise PlanInputError("路线或巡游无法运行。")
 
     def edit(self, body, *, task=None) -> dict:

@@ -64,7 +64,8 @@ class PlanServiceCase(QueueFixture):
         self.save(plan)
         with (
             patch(
-                "src.route.store.route_store.load", return_value=SimpleNamespace(name="采集", runnable=True)
+                "src.route.store.route_store.load",
+                return_value=SimpleNamespace(name="采集", runnable=True, directory=self.root, type_id="collect"),
             ) as metadata,
             patch("src.core.local_meta.local_package", side_effect=AssertionError),
         ):
@@ -73,7 +74,7 @@ class PlanServiceCase(QueueFixture):
         row = preview["members"][0]
         self.assertEqual(row["min_cycle_ms"], 42000)
         self.assertEqual(row["trigger"], "循环")
-        self.assertEqual(row["risks"], sorted(["购买种子", "跑图或战斗"]))
+        self.assertEqual(row["risks"], sorted(["购买种子", "收集"]))
         self.assertEqual([c["name"] for c in row["children"]], ["采集", "采集", "自动买种子"])
         for private in ("secret", "options", "private-login", "账号列表"):
             self.assertNotIn(private, json.dumps(preview, ensure_ascii=False))
@@ -203,7 +204,7 @@ class PlanServiceCase(QueueFixture):
         tasks["RunPatrolTask"].config.update({"巡游队列": ["P", "P"], "超视距定位": True})
         item = {"building": "mill", "product": "salt", "quantity": 3}
         tasks["HomeProductionQueueTask"].config.update({MODE_KEY: CONTINUOUS, "进度标识": "private", QUEUE_KEY: [item]})
-        header = SimpleNamespace(runnable=True, name="route")
+        header = SimpleNamespace(runnable=True, name="route", directory=self.root, type_id="shiny")
         with (
             patch("src.route.store.route_store.load", return_value=header) as route,
             patch("src.patrol.store.patrol_store.load", return_value=header) as patrol,
