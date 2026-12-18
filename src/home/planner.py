@@ -238,6 +238,11 @@ def plan_items(orders, stock, *, extra=True, kiln=False, buildings=None) -> Plan
     A board order instead requests an absolute quantity including existing stock.
     Priority requests accept any grade from the same recipe.
     """
+    return _plan_items(orders, stock, extra=extra, kiln=kiln, buildings=buildings)
+
+
+def _plan_items(orders, stock, *, extra, kiln, buildings, inspect=None) -> Plan:
+    """An optional inspector can defer a recipe until its immediate inputs are known."""
     available = Counter(stock)
     plan = Plan()
     for order in orders:
@@ -268,6 +273,8 @@ def plan_items(orders, stock, *, extra=True, kiln=False, buildings=None) -> Plan
             or (buildings is not None and not any(b in buildings for b in recipe.buildings))
         ):
             plan.missing[item] += quantity
+            return
+        if inspect is not None and not inspect(item, quantity, available):
             return
         if len(recipe.products) > 1:
             for row, runs in _food_batches(item, quantity, available, buildings):
@@ -305,6 +312,10 @@ def plan_items(orders, stock, *, extra=True, kiln=False, buildings=None) -> Plan
         require(item, quantity, set())
 
     for (item, inputs), quantity in batches.items():
+        # Mandatory inputs may have used a stack that previously covered
+        # every flexible slot. Discover its alternatives only if needed.
+        if inspect is not None and None in inputs and not inspect(item, quantity, available):
+            continue
         # Split only at a change of ingredient, never once per unit requested.
         while quantity:
             count = quantity
@@ -342,6 +353,10 @@ def plan_orders(orders, stock, *, kiln=False, buildings=None):
     def candidate(cards):
         return plan_items(cards, stock, extra=False, kiln=kiln, buildings=buildings)
 
+    return _select_orders(orders, candidate)
+
+
+def _select_orders(orders, candidate):
     possible = [o for o in orders if o.quantity > 0 and not candidate([o]).missing]
     for size in range(len(possible), 0, -1):
         for group in combinations(possible, size):

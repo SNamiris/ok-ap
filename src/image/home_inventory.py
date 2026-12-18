@@ -4,6 +4,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache, lru_cache
+from itertools import pairwise
 from pathlib import Path
 
 import cv2
@@ -140,13 +141,51 @@ def _page_scroll_ticks(last_row_y: int) -> int:
     return max(4, round((last_row_y + ROW_PITCH - SCROLL_TARGET_Y) / SCROLL_PX_PER_TICK))
 
 
+def _occupied(frame, x, y):
+    return frame[y + 8 : y + 76, x - 46 : x - 37, 1].mean() >= 145
+
+
+def _card_top(frame, x, y):
+    return frame[y + 3 : min(y + 15, ITEM_VIEWPORT_BOTTOM), x - 45 : x - 34, 1].mean() > 155
+
+
+def covered_last_row(
+    frame: MatLike, cells: Sequence[Cell], previous: tuple[tuple[int, ...], ...] | None, *, at_end: bool
+) -> tuple[tuple[int, ...], ...] | None:
+    """Return the final row of a continuous ordinary grid page, or None when absence is unverifiable."""
+    rows = _rows(frame)
+    if not rows or not cells or any(abs(b - a - ROW_PITCH) > 4 for a, b in pairwise(rows)):
+        return None
+    # On opening a category the first stack is selected at y=237 in reference coordinates.
+    if previous is None and (abs(rows[0] - 237) > 4 or not cells[0].selected(frame)):
+        return None
+    if at_end:
+        # Row detection uses the first column. Its occlusion must not hide an entire final row.
+        for y in range(rows[-1] + ROW_PITCH, ITEM_VIEWPORT_BOTTOM - 6, ROW_PITCH):
+            if any(_card_top(frame, x, y) for x in COLUMNS):
+                return None
+    by_pos = {(c.x, c.y): c.items for c in cells}
+    contiguous = previous is None
+    last = ()
+    for y in rows:
+        # A missing icon match, a gap between cards, or a clipped row can hide a wanted item.
+        occupied = tuple(x for x in COLUMNS if _occupied(frame, x, y))
+        if not occupied or occupied != COLUMNS[: len(occupied)] or (y != rows[-1] and occupied != COLUMNS):
+            return None
+        if any((x, y) not in by_pos for x in occupied):
+            return None
+        last = tuple(by_pos[x, y] for x in occupied)
+        contiguous |= last == previous
+    return last if contiguous else None
+
+
 def grid(frame, tab):
     """Return matched item cells and wheel ticks to the next unread row."""
     rows = _rows(frame)
     cards = []
     for y in rows:
         for x in COLUMNS:
-            if frame[y + 8 : y + 76, x - 46 : x - 37, 1].mean() < 145:
+            if not _occupied(frame, x, y):
                 break
             cards.append((x, y))
     if not cards:
@@ -187,8 +226,7 @@ def grid(frame, tab):
     # unread row clears the y=230 top cutoff without clipping the fifth row.
     next_top = rows[-1] + ROW_PITCH
     more = cards[-1][0] == COLUMNS[-1] and (
-        next_top > ITEM_VIEWPORT_BOTTOM - 6
-        or frame[next_top + 3 : min(next_top + 15, ITEM_VIEWPORT_BOTTOM), 268:279, 1].mean() > 155
+        next_top > ITEM_VIEWPORT_BOTTOM - 6 or _card_top(frame, COLUMNS[0], next_top)
     )
     return cells, _page_scroll_ticks(rows[-1]) if more else 0
 
@@ -202,7 +240,7 @@ def equip_rows(frame: MatLike) -> list[int]:
 def _equip_row_columns(ref: MatLike, y: int) -> tuple[int, ...]:
     cols: list[int] = []
     for x in COLUMNS:
-        if ref[y + 8 : y + 76, x - 46 : x - 37, 1].mean() < 145:
+        if not _occupied(ref, x, y):
             break
         cols.append(x)
     return tuple(cols)

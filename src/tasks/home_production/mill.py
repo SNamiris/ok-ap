@@ -9,10 +9,11 @@ from ok import Box
 from src.data.feature_list import FeatureList
 from src.home.buildings import BuildingNavigator
 from src.home.reading import HomeReadError, clean, item_name
+from src.image.home_materials import material_detail_open as is_detail
 from src.image.home_recipes import material_choice_info
 from src.tasks.home_production.handlers import BaseProductionHandler
 from src.tasks.home_production.navigator import BUILDING_ICON, MATCH_HEIGHT
-from src.tasks.home_production.reading import is_detail, parse_stock, ratio
+from src.tasks.home_production.reading import parse_stock, ratio
 
 _RECIPE_GRID = (0.24, 0.14, 0.63, 0.82)
 # 与家园订单共用的生产界面。只读标题行，排除上方类别和下方库存。

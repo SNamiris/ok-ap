@@ -44,14 +44,6 @@ def _level(frame, x, y):
     return np.median(crop(frame, x - 0.002, y - 0.002, x + 0.002, y + 0.002))
 
 
-def is_detail(frame):
-    return (
-        _level(frame, 0.300, 0.325) < 90
-        and _level(frame, 0.720, 0.321) > 228
-        and 194 < _level(frame, 0.500, 0.669) < 228
-    )
-
-
 def is_workshop(frame):
     return (
         _level(frame, 0.687, 0.840) < 105
