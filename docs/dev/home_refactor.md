@@ -61,6 +61,7 @@ flowchart TD
 | [home_terminal_tab.py](../../src/gui/home_terminal_tab.py) | 「道具 / 装备 / 制作详情 / 请求管理」四页签、道具数量与生产计划弹窗、装备新增数量与候选配方弹窗、规则管理及启动/停止操作 |
 | [home_inventory_task.py](../../src/tasks/onetime/home_inventory_task.py) | `HomeInventoryTask` 区分全量盘点和规则检查。隐藏的 `HomeProductionTask` 从「制作」按钮启动有限预设，借用宿主的执行位置 |
 | [terminal.py](../../src/home/terminal.py) | `TerminalState` 保存盘点结果、请求、批次分配、交付预留和装备进度。`TerminalStore` 校验和原子写入账号账本 |
+| [account_ledger.py](../../src/home/account_ledger.py) | `ledger_for` 按执行账号或本机会话打开独立账本 |
 | [demand.py](../../src/home/demand.py) 与 [planner.py](../../src/home/planner.py) | `plan_demand` 按需请求未知材料的数量，复用配方规划器分配原料、展开前置材料、选取可交付的整单 |
 | [materials.py](../../src/home/materials.py) | 核对当前配方和固定材料格，按需打开材料详情。只返回可精确识别的物品和数量 |
 | [scheduler.py](../../src/home/scheduler.py) | `TerminalRunner.advance` 负责常规道具或订单的一次访问，`manual_visit` 在手动预设中衔接常规道具与锻造 |
@@ -73,7 +74,7 @@ flowchart TD
 | [harvest.py](../../src/home/harvest.py) | `claim_home(task)` 退出建筑列表、关闭升级弹窗、收取建筑和牧场产物。终端、家园每日、订单和装备锻造共用 |
 | [hatch.py](../../src/home/hatch.py) | `HatchCollector` 遍历孵化柱、避开通知遮挡、处理误入讨伐后的恢复。领取结果无法核实时抛出 `HatchClaimFailed` |
 | [home_hatch_task.py](../../src/tasks/onetime/home_hatch_task.py) | 「自动孵化」按本次设置选用领取、筛选补蛋或按序补蛋流程 |
-| [hatch_config.py](../../src/home/hatch_config.py) | 统一配置定义、旧开关转换和旧成员的运行时映射 |
+| [hatch_config.py](../../src/home/hatch_config.py) | 定义孵化开关，校验 `hatch` 步骤设置 |
 | [incubate.py](../../src/home/incubate.py) | `HatchIncubator` 复用领取流程，在离开每座桩之前按顺序补蛋，处理星结卡提示并核实入队 |
 | [reading.py](../../src/home/reading.py) | 批量 OCR、简繁与空白归一化、比例解析、画面读取异常 `HomeReadError` |
 | [inventory.py](../../src/home/inventory.py) | `scan()` 显式盘点，`read_counts(items)` 只查相关常规分类，`count_equipment(target)` 按目标部位数装备 |
@@ -102,7 +103,7 @@ flowchart TD
 ### 主动盘点与补货
 
 - `HomeInventoryTask` 默认调用 `refresh()`，先收取再完整扫描常规分类。成功后调用
-  `snapshot(..., reconcile_only=True)`，保留两次完整扫描的差值供展示，并可核对按旧格式跟踪的在制批次。
+  `snapshot(..., reconcile_only=True)`，显示两次完整扫描的差值，核对待确认数量。
   其他库存增加不会自动抵扣新请求。新工位仍在跟踪或开工未确认时，先处理工位，避免全局收取破坏证据。
 - 终端「请求管理」的「检查补货规则」按钮或任务配置「仅检查补货规则」调用 `check_rules()`。
   只查已启用且无对应待办的物品，合并同物品各星级的查询，不收取也不替换完整快照。
@@ -128,7 +129,7 @@ flowchart TD
   背包、增量和看板只使用真实物品 ID。补货阈值使用同一配方的各星级库存合计。
   与指定配方或其他自动选料批次共用原料或成品时分轮执行，避免抢料或重复核销。
   新批次按确认收取的工位数量记入相应请求，不将不限星级的产出当作某一指定星级的订单现货。
-  仅在核对旧批次的库存增量时，按允许的实际成品 ID 分配增量。
+  核对批次的库存增量时，按允许的实际成品 ID 分配增量。
 
 ## 建筑与批次
 
@@ -144,8 +145,8 @@ MAX 交给游戏选量，不能沿用定量的重发条件。工位已占用但�
 - 普通生产按行检查占用的建筑、同品在制和预留材料。可能挪用预留材料且无法可靠限量时，
   跳过冲突行。终端只有一笔未开工的木板请求时，磨坊仍可制盐。
   存在误收其他批次风险时，跳过一键收取。定量进度仍以确认入队量为准。
-- 旧生产方案的开工结果待核对时，终端避开相关建筑和产品，暂缓完整盘点及装备锻造。
-  日常收菜和自动切号也会检查待核记录。历史定量记录缺少账号时，按产品可能所在的建筑保护。
+- 手动生产方案的开工结果待核对时，终端避开相关建筑和产品，暂缓完整盘点及装备锻造。
+  日常收菜和自动切号按账号检查待核记录。定量进度按执行账号和队列内容匹配。
   先在游戏里查看对应批次。定量方案通过「重置定量进度」处理，其他模式通过「核对上次开工」逐笔处理。
 - 终端用 `reserve_start` 保存 `starting` 及原工位。`start_slot` 记录确认开工，
   通过 `allocations` 将本批数量分配给相符的请求 ID，扣除其他工位已分配的份额。
@@ -177,21 +178,30 @@ MAX 交给游戏选量，不能沿用定量的重发条件。工位已占用但�
 不计作成功交付。`deliver_reserved` 只提交符合预留的卡片。每次确认订单数减少一张才记录该张交付。
 中断后保留剩余预留，复查不追逐新卡。关闭随队制作的队列首访只登记缺口，后续交付需显式再运行看板。
 
-### 账本迁移和回退
+### 账号账本与交接
 
-`user_data/home/terminal.json` 使用 v3。`TerminalStore` 兼容读取 v1、v2，
-仅打开页面不会改写旧文件。首次写入新版前先校验并保留旧版原文到同目录的
-`terminal.json.pre-v3.bak`。已有备份不会被覆盖。写入时持有文件锁，验证可重新读取后以临时文件原子替换。
-保留旧账号、规则、装备请求、在制和交付预留。只有回访数量而没有原卡信息的旧预留不会自动交单。
-旧批次缺少新工位证据时，按提示核实后执行「更新背包库存」。
+终端的「查看账号」默认「跟随执行账号」。切换查看对象不会登录、清空库存或改变正在运行的任务。
+盘点、检查补货规则和制作前，请切回「执行账号」。编辑窗口提交时会再次核对打开时的账号。
+[会话层](../../src/tasks/account_session.py)为本次运行提供已绑定的 `TerminalStore`，
+后台回调沿用原实例。写入时短暂加锁并核对归属，游戏操作期间不持有文件锁。
 
-回退前停止任务，保存当前账本、升级备份和 `user_data/configs/production_progress/`。
-逐项核对升级后已开的工位与未交订单，先处理不能由旧版表达的待核对记录。
-原备份只代表升级前的状态。不要将旧文件直接覆盖到正在运行的实例，也不要依靠回退重放已完成的操作。
+| 身份 | 相对于 `user_data/home/` 的账本路径 |
+| --- | --- |
+| 已核验账号 | `accounts/<稳定账号ID>/terminal.json`，重新登记同名账号后沿用原账本 |
+| 本机会话 | `local/terminal.json`，没有已核验的执行账号时使用 |
 
-账本只有一个活跃账号。`saved_rules` 按账号保存非活跃规则，当前规则仍在 `rules`。
-切号前检查未完成业务，换绑时清除旧库存。编辑窗口提交时核对打开时的账号，
-避免把旧窗口的请求写进新账号。
+自动切号前检查当前与目标账号，块结束时再次检查。归属明确且已保存的普通请求和已确认在制批次可留在原账号。
+以下情况会停止交接，先在游戏和终端中核实结果，再处理相应记录。
+
+- 未确认开工、领取待复核、在制缺少工位证据、装备批次待核对，或仍有交付预留、待跟进订单。
+- 本机会话有未结事项、账本归属冲突、结果写入失败，或[手动生产方案](#开工和领取)存在冲突。
+
+离开前将原账号的库存快照标记为过期，目标账号的快照在登录核验成功后才标记过期。两边都保留原数量。
+再次进入时先核对原工位、收取结果和订单预留。重新登录不会确认完工，也不会自动重投整批。
+
+当前账本只使用版本 3。首次查看空账本不会创建文件，首次写入时才落盘。
+账本目录由 `ledger_for` 根据稳定 ID 选择。终端的查看选择只影响当前页面，
+不会给正在执行的任务改绑账本，也不把本机数据分配给第一个登记的账号。
 
 ## 家园每日和装备制作
 
@@ -208,7 +218,7 @@ MAX 交给游戏选量，不能沿用定量的重发条件。工位已占用但�
 两者都在同一次访问中先领取再补蛋。筛选模式沿用蛋名及词条校验，按序模式单独控制是否允许特殊标志蛋。
 
 在框架读取配置前，[迁移函数](../../src/core/config_migration.py)读取家园旧开关和旧孵蛋任务设置。
-旧「孵蛋」优先于「自动孵蛋」。账号独立设置按原账号迁移，已保存的新设置优先。
+这一步只读取独立任务的配置文件。账号覆盖直接使用 `HomeHatchTask` 的当前配置键。
 旧数字快捷方式 `-t 16` 保留隐藏的转接位置，调用按序补蛋的同一 `hatch` 步骤，后续任务序号不变。
 
 孵化桩按五列展示奇波蛋。`src/image/home_hatch.py` 通过巢右下角的麦秆定位，滚动后只读完整格子。
@@ -268,8 +278,9 @@ MAX 交给游戏选量，不能沿用定量的重发条件。工位已占用但�
 ```powershell
 $env:QT_QPA_PLATFORM = "offscreen"
 uv run --locked python -m unittest discover -s tests -p "test_home*.py"
+uv run --locked python -m unittest tests.test_account_ledger tests.test_account_batch_integration
 uv run --locked python -m unittest `
-    tests.test_daily_feature tests.test_task_login_patch `
+    tests.test_daily_settings tests.test_task_login_patch `
     tests.test_seed_shop_task tests.test_extract_home tests.test_extract_recipes
 ```
 

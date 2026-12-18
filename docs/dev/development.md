@@ -41,7 +41,7 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/image/` | 图像算法：`rotated_template`（旋转模板匹配）、`stability`（图像指纹）、`frame_processes`、`hsv_config`、`button_detector`（固定 Box 按钮检测，无 OCR）、`glow_target_detector`（可射击光圈，HSV+圆弧拟合）、`treasure_band_detector`（开锁颜色带，HSV+连通域）、`rhythm_detector`（音游音符及长条头尾）、`jenga_detector`（祖赞卡之梯的悬挂图腾与塔顶） |
 | `src/yolo/` | YOLO 模型注册（`models.py`）与 OpenVINO 推理 |
 | `src/tasks/onetime/` | 一次性任务 |
-| `src/tasks/home_production/` | 旧生产方案的建筑导航、配方选择、原料品质、工位确认和定量进度。产品目录在 `src/data/home_products.py`，日常与路线复用单轮补产 |
+| `src/tasks/home_production/` | 手动生产方案的建筑导航、配方选择、原料品质、工位确认和定量进度。产品目录在 `src/data/home_products.py`，日常与路线复用单轮补产 |
 | `src/tasks/home_production/reading.py` | 旧生产入口的工位、数量与材料识别，看板交付走 `src/home/orders/` |
 | `src/home/` | [家园操作与调度](home_refactor.md)。收菜、孵化、按需查料、建筑导航、工位核对、批次调度、装备锻造和共用 OCR。每次运行由宿主任务提供取帧、输入和活跃时间 |
 | `src/home/materials.py`、`src/home/demand.py` | 现场数量读取、按需查询和预留分配，复用 `planner.py` 的配方算法 |
@@ -55,8 +55,9 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/patrol/` | 巡游计划存储、飞行调度、发现定位、进度快照和报告。复用路线的定位、转向、停稳和按键释放 |
 | `src/tasks/trigger/` | 触发式任务 |
 | `src/tasks/test/` | 调试/测试任务 |
-| `src/tasks/daily/` | 多步骤任务的编排（四态统计、失败标记、分账号轮次、汇总报告） |
-| `src/tasks/account_session.py` | 解析家园终端账号归属，切号前检查家园请求并标记库存过期 |
+| `src/tasks/daily/` | 展开单账号日常步骤、处理依赖与结算、生成任务汇总 |
+| `src/tasks/account_batch.py`、`account_batch_store.py` | 校验有序块、冻结方案与配置、登录核验、单账号队列交接和结果汇总 |
+| `src/tasks/account_session.py`、`src/home/account_ledger.py` | 提供本次执行的配置、计时、保护和账本，检查交接条件 |
 | `src/gui/` | 按键映射、账号、角色、战斗、超级队列、家园终端、路线、巡游和创意工坊。编辑器管理方案草稿，业务调度留在执行器线程 |
 | `src/workshop/` | [创意工坊](../workshop.md)的包校验、地图预览、HTTP 客户端、发布签名验证、安装、回退、撤销检查和逐版本信任 |
 | `src/patches/` | 启动补丁。**是对框架内部实现的猴子补丁，升级 ok-script 前必须逐个复核** |
@@ -149,8 +150,8 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 
 `src/patches/task_login_patch.py` 在执行器运行一次性任务前重置登录状态，并按任务的
 `should_ensure_main_on_start()` 自动执行 `ensure_main()` 完成登录、领取小月卡并回到主界面。
-多账户日常（先在登录页切号）与仅调试当前画面的测试任务可显式关闭该前置步骤；
-经 `DailyFeature` 调用的子任务不经过执行器入口，不会重复归位。
+一键日常和超级队列由各步骤确认起始页面，启动时跳过自动归位。仅调试当前画面的任务也可以关闭该前置步骤。
+日常组内的步骤共用同一个执行器，由日常适配器决定是否需要返回主界面。
 
 生产队列的目录、编辑器、建筑编号识别和批次核验改编自
 [Pelom777 的 PR #253](https://github.com/longer-sausage/ok-ap/pull/253)，
@@ -190,7 +191,7 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 - 填写件数的行仍核对开工前的数量预览和开工后的工位总数，两者相符才累计进度。定量模式下开工结果不明时保留待核对记录。
 - 非定量模式通过 `StartGuard` 在 `user_data/configs/production_progress/pending/`
   记录本次点击，以账号、建筑、编号、原工位和配方区分。确认开工后移除记录。
-  未确认时在「生产队列」核对上次开工，独立定量进度仍由原进度文件维护。
+  未确认时在「生产队列」核对上次开工，定量进度按执行账号和队列内容分别保存。
 
 调度器每轮清空建筑和配方的识别失败记录。品质或数量预览失败只跳过当前建筑的该配方。
 日常和路线按方案补产一轮，不改变独立定量任务的进度。
@@ -405,7 +406,7 @@ uv run --locked python -m unittest discover -s tests -p "test_home*.py"
   作为队列成员时，开启随队制作才会自动跟进。详见[家园终端](super_queue.md#6-家园终端)。
 - `TerminalState.snapshot` 只接收完整扫描结果，按相邻快照计算库存变化。
   新批次按工位 ID、请求分配和收取结果核销。局部查询不覆盖完整库存，元素微粒只在元素石炉选料页核对。
-  旧账本的兼容与备份见[账本迁移和回退](home_refactor.md#账本迁移和回退)。
+  账本归属和交接条件见[账号账本与交接](home_refactor.md#账号账本与交接)。
 
 ##### 家园建筑识别与生产
 
@@ -522,7 +523,7 @@ uv run --locked python -m unittest discover -s tests -p "test_home*.py"
 在「巡游管理」中可直接新增、导入、调序、重命名、删除子路线，或将多条巡游合并为一条新巡游。
 
 「运行巡游」将所选巡游编译为顺序任务组，默认执行一轮。管理页单独试跑不改已配队列。
-方案仍在 `user_data/configs/patrol_plans.json`。在超级队列中也可以添加单个巡游包，或导入已有方案。
+方案仍在 `user_data/configs/patrol_plans.json`。在超级队列中可直接添加巡游包。
 [巡游接入层](../../src/patrol/queue_adapter.py)按行维护 `PatrolCheckpoint`。同一目录出现两次时，两个步骤独立记录进度和报告。
 
 - [PatrolRunner](../../src/patrol/runner.py)限制每条子路线的尝试次数。
@@ -967,32 +968,30 @@ OpenCV 定位单个清晰图标，在同一位置核对蓝紫主体、粉耳和�
 ### 角色模板与账号数据
 
 只有本项目功能自行读写的持久化用户数据放入 `./user_data/`。
-角色头像和绑定在 `char/`。超级队列兼容读取 `configs/super_queue_plans.json`。
-新版写入 `configs/super_queue_plans.v2.json`。
-原路线、巡游和生产方案仍由各自的手动入口维护，也可由用户导入超级队列草稿。
-按账号保存的闪光保护在 `super_queue/shiny_holds.json`，玩家手动解除后才清除对应记录。
-超级队列的正式运行和试跑各自从头调度。正式运行在 `super_queue/timing.json` 保存定时和冷却记录。
-试跑不读写这些记录。执行进度、重试和让位状态只保存在内存中。
-家园终端账本在 `home/terminal.json`。账号覆盖在
-`configs/account_scoped_overrides.json`，日常任务生成的汇总在 `reports/`。首次访问账号覆盖时，如果新文件尚未建立，
-存储层会迁入原先的 `./configs/account_scoped_overrides.json`。两个文件都存在时优先使用新文件，旧文件保留在原位。
+角色头像和绑定在 `char/`。超级队列方案存放在 `configs/super_queue_plans.v2.json`。
+路线、巡游和生产方案由各自的手动入口维护。正式运行在 `super_queue/timing.json` 保存定时和冷却记录，
+试跑不读写计时。按账号保存的闪光保护在 `super_queue/shiny_holds.json`，由玩家手动解除。
 
-`account_key` 将已登记的账号名解析为稳定 ID，未登记的本机标签按原值处理。账号列表与注册表分开保存，
-删减列表不回收 ID。注册和修改覆盖时用进程内锁和 `QLockFile` 保护读取、合并和原子写入。
-换绑终端时同时核对当前账号和已保存规则的归属，多个标识指向同一账号时拒绝合并。
+账号登记和覆盖存放在 `configs/account_scoped_overrides.json`。
+界面按登录名登记，生成的稳定 ID 用于引用和分账。
+账号编排存放在 `configs/account_batches.v1.json`，独立记录上次选择的编排和账号块。
+已核验账号使用 `home/accounts/<账号ID>/terminal.json`，
+本机会话使用 `home/local/terminal.json`。参见[账号账本与交接](home_refactor.md#账号账本与交接)。
+日常汇总在 `reports/`，每次执行一组日常可生成一份。
 
-`src/account/` 不依赖任务入口、家园、超级队列或 GUI。日常的 `AccountMixin` 在多账号登录前调用
-`prepare_account_switch` 检查家园请求并标记库存过期。默认的 `login_flow` 调用
-`login_account(task, username)`，账号列表和选中栏都唯一匹配时才允许点击登录。
-在同一账号的登录页仍可见时重试，看到登录完成标志后才返回成功。核对失败时停止后续轮次。
-多账号日常结束后，宿主结束本次队列。
+`src/account/` 不依赖任务入口、家园、超级队列或 GUI。
+普通启动沿用执行器上的会话，仅账号编排会在块开始前调用[登录流程](../../src/account/login.py)。
+已核验的会话绑定执行器、采集与输入后端和窗口。编排逐块检查登录记录、选中栏与进入游戏后的主界面。
+登记冲突、窗口变化或再次出现登录页时，停止当前执行。
 
-`AccountScope` 在单账号成员开始或每次登录核对成功后读取一次覆盖表。配置优先级从高到低为
-队列行参数、账号覆盖、任务配置、默认值。多账号轮次从共同的任务配置和行参数出发，
-不继承方案账号或上一轮的覆盖。账号覆盖不能改写登录模式、账号列表和全局控制项。
+`QueueEnvironment` 提供本次执行的配置快照和账本，按账号载入正式计时。
+调度器只接收不含账号字段的 `Plan` 和成员时间记录。生效顺序为成员参数、账号覆盖、任务配置、默认值。
+取消「应用账号配置」只跳过账号覆盖。详见[账号编排与交接](super_queue.md#账号编排与交接)
+和[验收矩阵](account_batch_refactor.md#验收矩阵)。
+
 `use_account` 用 `ContextVar` 将配置视图绑定到执行中的任务，结束、异常、取消或让位都恢复上层视图。
-框架持有的配置对象和 GUI 线程始终保留原值。嵌套任务通过 `DailyFeature` 复用同一个账号快照，
-只读取自己的配置键。新任务应直接读取 `self.config`，无需替换 `get` 或向其他任务写入账号属性。
+框架持有的配置对象和 GUI 线程始终保留原值。各日常步骤从同一个快照读取各自任务的配置键。
+新任务应直接读取 `self.config`，无需替换 `get` 或向其他任务写入账号属性。
 
 ok-script 维护安装根目录的 `configs/`（任务参数和界面设置）、`logs/`、
 `screenshots/`、`ok_tasks/` 和 `ok_import/`。
@@ -1716,6 +1715,12 @@ python tools/repair_po_locales.py --apply
 
 列表和开箱使用各自的取框。整框能读出带斜杠的体力时直接采用，允许当前体力超过上限。分隔不清时才在同一帧里定位白色斜线，把左右数字合为一批识别。无法分辨时返回未知，沿用原有等待逻辑。结算前仍核对所选倍数和实际消耗。
 
+独立委托、普通队列和账号块中的日常共用
+[CommissionDailyTask.advance_commission](../../src/tasks/onetime/commission_daily_task.py)。
+普通委托在目标分类和标题匹配的画面上确认体力低于战前。活动委托额外核对章节与单次消耗。
+同一步连续执行时保留关卡页，下一场重新读体力。手动添加的「一场委托」和体力不足的委托直接收尾。
+每块共用同一套委托原子步骤，切换账号后不沿用上一账号的章节和体力。
+
 ### 同步游戏文本
 
 在仓库根目录运行。默认核对三服，不修改项目文件。
@@ -1745,7 +1750,7 @@ uv run --locked python -m unittest discover -s tests -p test_game_text.py
 - `tests/fixtures/{cn,jp,tw}_ocr.json` 记录版本及各服可见文本。动态提示填入示例数量和道具名，
   按键提示去除按键标签。更换星结卡和资源完整性检查是不能自动确认的反例。
   测试无需联网，本地有对应缓存时还会从原表重新核对名称和样本。
-- 旧生产方案的建筑和产品 OCR 按同一份译名映射校验。中份、大份波波饼只出现在
+- 手动生产方案的建筑和产品 OCR 按同一份译名映射校验。中份、大份波波饼只出现在
   `food_group` 名称表，不能根据名称推定有可下单的终端配方。
   孵蛋名称和词条按 `pet_egg`、`egg_affix` 提取，选蛋时排除带特殊标志的反例。
   登录重启提示取客户端词条和错误码 1909。下载量窗口在游戏外生成，
@@ -1782,8 +1787,9 @@ OCR 数据在 `assets/lang/commission.json`，下拉菜单的本地化名称在 
   从关卡详情读取选中章节、当前体力和单次消耗，到编队页再次核对章节。
   活动副本的目标行和开箱体力位置与普通委托不同。结算后须确认仍为同一章节、
   单次消耗相同且体力已下降，才能再次挑战。
-  [日常队列](../../src/tasks/daily/queue_adapter.py)每场确认扣费后返回主界面，
-  让位时仅在本轮内存中保留上一场的章节、体力和消耗。结算未确认时不自动重打。
+  [日常队列](../../src/tasks/daily/queue_adapter.py)在本轮内存中保存已核实的章节、余额和消耗。
+  [插队后恢复](super_queue.md#委托连续挑战)时允许体力自然回复，仍须匹配章节和消耗。
+  结算未确认时不自动重打。
 - 台服 20 项均按 `dungeon_material` 的关卡 ID 核对各难度。菜单显示「無懼的戰砧」「急熾之御」等原文，
   OCR 另外接受「急熾之禦」和「千錘百錬」等字形。
 - 国服 `35102511` 和日服 `35107086` 的 20 项均按 `dungeon_material` 的关卡 ID 核对各难度。

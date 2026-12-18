@@ -36,14 +36,18 @@
   本地已知默认模板在启动时[先备份再迁移](docs/dev/route_strategy_refactor.md#迁移和回退)，
   禁止覆盖已有用户文件。自定义脚本与工坊包不做该迁移。
 - 超级队列方案存放在 `user_data/configs/super_queue_plans.v2.json`，
-  旧 `super_queue_plans.json` 只读。正式运行在
+  方案与成员均不绑定账号。正式运行在
   `user_data/super_queue/timing.json` 保存按方案、账号和成员区分的定时触发记录和冷却时间。
   试跑不读写这些时间。每次启动从头调度，游标、重试和让位进度仅在本次运行内有效。
   停止后不读写断点，不自动恢复旧运行。仅已保存且显式允许拉起的定时成员接受配套守护程序的到期请求。
-  旧手动入口在内存中编译为预设，导入的草稿只在用户保存时落盘。
+  手动启动只在内存中编译预设，使用当前已核验的会话，无核验记录时使用本机会话。
   闪光保护单独保存在 `user_data/super_queue/shiny_holds.json`，按账号手动解除。
-  `src/super_queue/` 管理方案和调度。`SuperQueueTask` 由队列、管理页、旧入口或[配套远控](docs/dev/super_queue.md#定时拉起与远控)启动，
-  与手动制作 `HomeProductionTask` 互斥。终端账本在 `user_data/home/terminal.json`。
+  `src/super_queue/` 管理方案和调度。`SuperQueueTask` 由队列、管理页、手动入口或[配套远控](docs/dev/super_queue.md#定时拉起与远控)启动，
+  与手动制作 `HomeProductionTask` 互斥。账号编排在 `user_data/configs/account_batches.v1.json`，
+  仅外层 `src/tasks/account_batch.py` 可以逐块登录并交接。
+  调度器只接收单账号 `Plan` 和本次计时，不能切号。
+  家园经 `ledger_for` 读写 `user_data/home/accounts/<账号ID>/terminal.json` 或 `user_data/home/local/`。
+  账号配置只负责登记和参数覆盖，详见[账号编排与分账](docs/dev/account_batch_refactor.md)。
 - 通用存储、导航和调度器在 `src/route/`，路线与巡游共用 `SuperQueueTask`。
   浏览列表只静态读取类型名称。只有自定义策略需要 `meta.py`，
   录制、回放和运行前按 `META` 加载。
