@@ -47,8 +47,7 @@ def _visit(task, ctx, standalone):
     minutes = options.get("minutes", 15)
     checkpoint = ctx.checkpoint
     if "queue" not in options:
-        task.run_plan(ctx.member.target)
-        return Done()
+        return task.run_plan(ctx.member.target) or Done()
     try:
         entries = _validate(options["queue"], mode, minutes, task.tr)
     except HomeReadError as exc:
@@ -63,14 +62,18 @@ def _visit(task, ctx, standalone):
             progress.clear()
             return Done()
     if standalone and not checkpoint.get("harvested"):
-        task._prepare_terminal()
-        claim_home(task)
+        if task._prepare_terminal(entries):
+            claim_home(task)
         checkpoint["harvested"] = True
-    task._execute(entries, progress=progress, checkpoint=checkpoint)
+    result = task._execute(entries, progress=progress, checkpoint=checkpoint)
     ctx.progress()
     if mode == ONCE or (mode == TARGET and all(row.scheduled == row.quantity for row in entries)):
-        return Done()
-    if not any(row.needs_batch or (mode == CONTINUOUS and not row.out_of_materials) for row in entries):
+        return result or Done()
+    if not any(
+        row.needs_batch or (mode == CONTINUOUS and not row.out_of_materials and not row.conflict) for row in entries
+    ):
+        if result:
+            return result
         reason = task.tr("原材料不足以再制作 1 件")
         task.log_warning(reason)
         return Done("materials", reason)

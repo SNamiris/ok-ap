@@ -4,10 +4,12 @@ from ok import WaitFailedException
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.data.home_products import HOME_PRODUCTS, MILL
+from src.home.execution import BatchStart
 from src.home.reading import HomeReadError
 from src.tasks.home_production.handlers import handler_for
 from src.tasks.home_production.models import BatchResult
 from src.tasks.home_production.navigator import QUEUE_SLOT_CENTERS, QUEUE_SLOT_COUNT, ProductionStation
+from src.tasks.home_production.progress import PendingStart
 
 MAX_COLLECTION_CLICKS = 5
 
@@ -17,9 +19,11 @@ class _CollectionUnconfirmed(HomeReadError):
 
 
 class ProductionScheduler:
-    def __init__(self, ui, progress=None):
+    def __init__(self, ui, progress=None, *, collect=True, start_guard=None):
         self.ui = ui
         self.progress = progress
+        self.collect = collect
+        self.start_guard = start_guard
         self._blocked_stations: dict[ProductionStation, str] = {}
         self._unavailable_recipes: set[tuple[ProductionStation, str]] = set()
         self._full = set()
@@ -59,6 +63,9 @@ class ProductionScheduler:
 
     def _make_room(self, station):
         frame, queue = self._read_station(self.ui._open_station(station), station)
+        if not self.collect:
+            # A collection click can claim multiple ready stacks at once.
+            return frame if queue.free_slot is not None else None
         if self._checked_station == station and queue.free_slot is not None:
             return frame
         self._checked_station = station
@@ -109,6 +116,7 @@ class ProductionScheduler:
         handler = self._handler(station.building)
         remaining = None if entry.quantity is None else entry.quantity - entry.scheduled
         may_have_started = False
+        attempt = BatchStart(self.ui)
 
         def verify_recipe(frame):
             return handler.verify(station, entry, frame)
@@ -116,17 +124,36 @@ class ProductionScheduler:
         def record_start(actual):
             nonlocal may_have_started
             if self.progress:
-                self.progress.save(pending=[entry.product, actual])
+                pending = [entry.product, actual]
+                if attempt.slot is None:
+                    self.progress.save(pending=pending)
+                else:
+                    start = PendingStart(
+                        self.ui.current_account_id,
+                        station.building,
+                        station.number,
+                        entry.product,
+                        entry.quality,
+                        attempt.slot,
+                        actual,
+                    )
+                    self.progress.save(pending=pending, start=start)
+            if self.start_guard is not None and attempt.slot is not None:
+                self.start_guard.reserve(station, entry, attempt.slot, actual)
             may_have_started = True
 
         def confirm(actual, new_index):
             # Only the row that was explicitly idle at the click can earn progress.
             def check(frame):
-                self._require_station(frame, station)
-                if entry.quantity is None:
-                    return self.ui._slot_occupied(frame, new_index)
-                slot = self.ui._observed_slot(frame, new_index)
-                return slot is not None and slot.total == actual
+                try:
+                    self._require_station(frame, station)
+                    if entry.quantity is None:
+                        return attempt.confirm(frame, actual, occupied=self.ui._slot_occupied(frame, new_index))
+                    slot = self.ui._observed_slot(frame, new_index)
+                except HomeReadError:
+                    attempt.stop_retry()
+                    raise
+                return attempt.confirm(frame, actual, occupied=slot is not None, total=slot.total if slot else None)
 
             frame = self.ui._wait_view(check, "new production slot")
             if new_index == QUEUE_SLOT_COUNT - 1:
@@ -139,6 +166,8 @@ class ProductionScheduler:
                 entry.scheduled += actual
             if self.progress:
                 self.progress.save()
+            if self.start_guard is not None:
+                self.start_guard.confirm(station, entry, new_index)
             self.ui.log_info(
                 f"Queued {station.building} / {station.number}: {product.name} x{actual or '?'} (remaining {remaining})"
             )
@@ -149,6 +178,7 @@ class ProductionScheduler:
                 verify=verify_recipe,
                 before_start=record_start,
                 after_start=confirm,
+                attempt=attempt,
             )
             if result is BatchResult.FULL:
                 self._full.add(station)
@@ -247,7 +277,8 @@ class ProductionScheduler:
         # Group references only. The original order indexes both UI rows and saved progress.
         groups = {}
         for index, entry in enumerate(entries):
-            groups.setdefault(entry.building, []).append((index, entry))
+            if entry.needs_batch:
+                groups.setdefault(entry.building, []).append((index, entry))
         for building, rows in groups.items():
             available = stations[building]
             rotate = [item for item in rows if item[1].quantity is None] if building == MILL else []
@@ -268,7 +299,9 @@ class ProductionScheduler:
 
     def run(self, entries):
         self.ui._publish_progress(entries)
-        buildings = tuple(dict.fromkeys(entry.building for entry in entries))
+        buildings = tuple(dict.fromkeys(entry.building for entry in entries if entry.needs_batch))
+        if not buildings:
+            return
         stations = self.ui._discover_stations(buildings)
         self._checked_station = None
         self._pass(entries, stations)

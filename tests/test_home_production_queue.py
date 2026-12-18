@@ -54,6 +54,7 @@ from src.tasks.home_production.navigator import (
     ObservedQueue,
     ProductionStation,
 )
+from src.tasks.home_production.progress import StartGuard, pending_starts
 from src.tasks.home_production.reading import QueueSlot
 from src.tasks.home_production.scheduler import ProductionScheduler
 from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask, ProductionUnconfirmed
@@ -66,6 +67,7 @@ WORKSHOP_STATION = ProductionStation(WORKSHOP, 19)
 class ProductionQueueTests(unittest.TestCase):
     def setUp(self):
         directory = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch("src.tasks.home_production.progress.PRODUCTION_PROGRESS_DIR", directory / "progress"))
         self.enterContext(
             patch(
                 "src.tasks.onetime.home_production_queue_task.terminal_store",
@@ -420,6 +422,51 @@ class ProductionQueueTests(unittest.TestCase):
             self.assertFalse(self.task.info)
             self.assertFalse(editor._groups)
             self.assertTrue(editor.add_button.isEnabled())
+
+    def test_unconfirmed_non_target_start_can_be_reviewed_without_clearing_fixed_progress(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        self.task.executor.current_task = self.task.executor.current_job = self.task.executor.exclusive_owner = None
+        self.task.config = dict(self.task.default_config)
+        mode = production_queue_editor.ProductionModeEditor({}, [ONCE, TARGET], self.task.config, MODE_KEY, self.task)
+        self.addCleanup(app.processEvents)
+        self.addCleanup(mode.deleteLater)
+        self.addCleanup(mode.hide)
+        mode.show()
+        self.assertTrue(mode.review_start.isHidden())
+        row = ProductionEntry(MILL, "salt", None)
+        guard = StartGuard("")
+        guard.reserve(ProductionStation(MILL, 2), row, 1, None)
+        mode._refresh_reset()
+        self.assertFalse(mode.review_start.isHidden())
+        self.assertTrue(mode.reset_progress.isHidden())
+        with (
+            patch.object(production_queue_editor, "Dialog") as dialog,
+            patch.object(self.task, "clear_progress") as clear,
+        ):
+            dialog.return_value.exec.return_value = False
+            mode.review_start.click()
+            self.assertEqual(len(pending_starts()), 1)
+            self.assertIn("MAX", dialog.call_args.args[2])
+            self.assertIn("#2", dialog.call_args.args[2])
+            self.assertIn("工位 2", dialog.call_args.args[2])
+
+            def start_during_confirmation():
+                self.task.executor.current_task = self.task
+                return True
+
+            dialog.return_value.exec.side_effect = start_during_confirmation
+            mode.review_start.click()
+            self.assertEqual(len(pending_starts()), 1)
+            self.assertTrue(mode.review_start.isHidden())
+            self.task.executor.current_task = None
+            mode._refresh_reset()
+            dialog.return_value.exec.side_effect = None
+            dialog.return_value.exec.return_value = True
+            mode.review_start.click()
+            self.assertFalse(pending_starts())
+            self.assertTrue(mode.review_start.isHidden())
+            self.assertIn("已解除", mode.message.text())
+            clear.assert_not_called()
 
     def test_progress_reset_lives_in_target_mode_and_respects_confirmation(self):
         app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])

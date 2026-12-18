@@ -11,10 +11,11 @@ from src.data.home_products import CONTINUOUS, INTERVAL_KEY, MODE_KEY, ONCE, QUE
 from src.home.buildings import BuildingNavigator
 from src.home.orders.board import BoardScan
 from src.home.reading import HomeReadError
-from src.home.terminal import TerminalStore
+from src.home.terminal import Slot, TerminalStore
 from src.super_queue.model import Member, Plan
 from src.super_queue.scheduler import Defer, Done, Scheduler, State
 from src.tasks.home_production.navigator import ProductionStation
+from src.tasks.home_production.progress import StartGuard, pending_starts
 from src.tasks.home_production.queue_adapter import execute_replenish, production_plan
 from src.tasks.home_production.scheduler import ProductionScheduler
 from src.tasks.onetime.home_order_task import HomeOrderTask
@@ -54,7 +55,7 @@ class ProductionAdapterTests(unittest.TestCase):
             task.sleep = Mock(side_effect=AssertionError("a single visit must not block the queue"))
         self.host.loop = Mock(return_value=range(4))
         self.task.config[QUEUE_KEY] = [{"building": "mill", "product": "salt", "quantity": 4}]
-        self.task._discover_stations = Mock(return_value={"mill": [ProductionStation("mill", 2)]})
+        self.discover = self.task._discover_stations = Mock(return_value={"mill": [ProductionStation("mill", 2)]})
         self.task.leave_building = Mock()
         self.ui_ensure = self.task.ui_ensure = Mock(return_value=True)
         self.dispatch = self.enterContext(patch.object(ProductionScheduler, "_schedule_on_station"))
@@ -169,15 +170,103 @@ class ProductionAdapterTests(unittest.TestCase):
         self.claim.assert_not_called()
         self.dispatch.assert_not_called()
 
-    def test_pending_terminal_demand_blocks_independent_recipe_before_harvest(self):
+    def test_pending_terminal_demand_allows_independent_recipe_without_credit(self):
         with self.store.edit() as state:
             state.request(350000, 1)
         ctx = self._pick(production_plan(self.task.config))
-        with self.assertRaises(ProductionUnavailable):
-            execute_replenish(self.host, ctx)
-        self.claim.assert_not_called()
-        self.dispatch.assert_not_called()
+        self.assertEqual(execute_replenish(self.host, ctx), Done())
+        self.claim.assert_called_once_with(self.task)
+        self.dispatch.assert_called_once()
+        self.assertEqual(self.dispatch.call_args.args[0].product, "salt")
         self.assertEqual(self.store.read().pending[0].remaining, 1)
+
+    def test_terminal_wave_skips_global_collection_and_only_visits_unrelated_buildings(self):
+        with self.store.edit() as state:
+            state.request(350000, 3)
+            state.start_slot(Slot("workbench", 1, 350000, 3, 100, 0))
+        before = self.store.path.read_bytes()
+        self.task.config[QUEUE_KEY].insert(0, {"building": "workbench", "product": "softwood_board", "quantity": 5})
+        ctx = self._pick(production_plan(self.task.config))
+        result = execute_replenish(self.host, ctx)
+        self.assertEqual(result.result, "pending")
+        self.claim.assert_not_called()
+        self.discover.assert_called_once_with(("mill",))
+        self.dispatch.assert_called_once()
+        self.assertEqual(self.dispatch.call_args.args[0].product, "salt")
+        self.assertEqual(self.task.production_progress[0][-1], result.detail)
+        self.assertEqual(self.store.path.read_bytes(), before)
+
+    def test_reserved_ingredient_blocks_only_dependent_row_and_keeps_fixed_target_progress(self):
+        with self.store.edit() as state:
+            state.delivery[350000] = 3
+        self.task.config[MODE_KEY] = TARGET
+        self.task.config[QUEUE_KEY].insert(0, {"building": "workbench", "product": "chick_woodcarving", "quantity": 2})
+        original = self.task._configured_entries()
+        original[0].scheduled = 1
+        progress = self.task._progress(original)
+        progress.save()
+
+        def finish_salt(row, station):
+            self.assertEqual(row.product, "salt")
+            row.scheduled = row.quantity
+            original[1] = row
+            self.task._progress(original).save()
+
+        self.dispatch.side_effect = finish_salt
+        ctx = self._pick(production_plan(self.task.config))
+        result = execute_replenish(self.host, ctx)
+        self.assertEqual(result.result, "pending")
+        self.assertIn("预留", result.detail)
+        self.assertTrue(progress.path.exists())
+        self.assertEqual(self.store.read().delivery, {350000: 3})
+        self.assertEqual(self.task.production_progress[0][1], "1 / 2")
+        with self.store.edit() as state:
+            state.delivery.clear()
+        self.discover.return_value = {"workbench": [ProductionStation("workbench", 1)]}
+        self.dispatch.reset_mock()
+
+        def finish_carving(row, station):
+            self.assertEqual(row.product, "chick_woodcarving")
+            self.assertEqual(row.quantity - row.scheduled, 1)
+            row.scheduled += 1
+
+        self.dispatch.side_effect = finish_carving
+        ctx = self._pick(production_plan(self.task.config))
+        self.assertEqual(execute_replenish(self.host, ctx), Done())
+        self.dispatch.assert_called_once()
+        self.assertFalse(progress.path.exists())
+
+    def test_blocked_loop_returns_without_retries_or_game_input(self):
+        with self.store.edit() as state:
+            state.snapshot({353006: 3})
+            state.request(353006, 5)
+        before = self.store.path.read_bytes()
+        self.task.config[MODE_KEY] = CONTINUOUS
+        ctx = self._pick(production_plan(self.task.config))
+        result = execute_replenish(self.host, ctx)
+        self.assertEqual(result.result, "pending")
+        self.claim.assert_not_called()
+        self.discover.assert_not_called()
+        self.ui_ensure.assert_not_called()
+        self.dispatch.assert_not_called()
+        self.assertEqual(self.store.path.read_bytes(), before)
+
+    def test_unconfirmed_non_target_click_survives_restart_and_blocks_conflicting_visits_only(self):
+        guard = StartGuard("")
+        guard.reserve(ProductionStation("mill", 2), self.task._configured_entries()[0], 2, 4)
+        ctx = self._pick(production_plan(self.task.config))
+        self.assertEqual(execute_replenish(self.host, ctx).result, "pending")
+        self.dispatch.assert_not_called()
+        self.claim.assert_not_called()
+        self.task.config[QUEUE_KEY].append({"building": "workbench", "product": "softwood_board", "quantity": 1})
+        self.discover.return_value = {"workbench": [ProductionStation("workbench", 1)]}
+        ctx = self._pick(production_plan(self.task.config))
+        self.assertEqual(execute_replenish(self.host, ctx).result, "pending")
+        self.claim.assert_not_called()
+        self.discover.assert_called_once_with(("workbench",))
+        self.dispatch.assert_called_once()
+        self.assertEqual(self.dispatch.call_args.args[0].product, "softwood_board")
+        self.assertEqual(pending_starts(""), [guard.pending])
 
     def test_queue_rechecks_ledger_owner_before_harvest(self):
         ctx = self._pick(production_plan(self.task.config))

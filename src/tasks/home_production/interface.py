@@ -11,6 +11,7 @@ from src.data.home_products import (
     WORKBENCH,
     WORKSHOP,
 )
+from src.home.execution import BatchStart
 from src.home.reading import HomeReadError, item_name
 from src.image.home_items import crop
 from src.tasks.home_production.models import BatchResult
@@ -231,7 +232,7 @@ class ProductionInterface(HomeBuildingNavigator):
         assert previous is not None
         return frame, previous
 
-    def _enqueue_batch(self, remaining, *, verify, before_start, after_start) -> BatchResult:
+    def _enqueue_batch(self, remaining, *, verify, before_start, after_start, attempt=None) -> BatchResult:
         self.click(0.865, QUANTITY_ROW_Y, after_sleep=0.4)
         if remaining is None:
             # MAX lets the game choose the batch size. Only verify recipe, quality and materials.
@@ -249,23 +250,19 @@ class ProductionInterface(HomeBuildingNavigator):
                 frame, actual = self._wait_quantity_preview(verify, limit=remaining)
             if actual == 0:
                 return BatchResult.SHORTAGE
-        try:
-            index = self._free_slot(frame)
-        except HomeReadError:
-            # Retry a transient queue read only while the same batch is still ready.
-            frame = self._wait_view(
-                lambda current: (
-                    verify(current)
-                    and (actual is None or self._quantity(current) == actual)
-                    and not self._has_red_ingredient_count(current)
-                ),
-                "the same production quantity" if actual is not None else "MAX production recipe",
+
+        def same_preview(current):
+            return (
+                verify(current)
+                and (actual is None or self._quantity(current) == actual)
+                and not self._has_red_ingredient_count(current)
             )
-            index = self._free_slot(frame)
+
+        index = (attempt or BatchStart(self)).submit(
+            frame, actual, first_free=self._free_slot, same_preview=same_preview, before_start=before_start
+        )
         if index is None:
             return BatchResult.FULL
-        before_start(actual)
-        self.click(0.820, 0.839)
         after_start(actual, index)
         return BatchResult.STARTED
 

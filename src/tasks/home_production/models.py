@@ -24,6 +24,7 @@ class ProductionEntry:
     uncertain: bool = False
     out_of_materials: bool = False
     count_incomplete: bool = False
+    conflict: str = ""
 
     @property
     def selection(self):
@@ -32,7 +33,7 @@ class ProductionEntry:
 
     @property
     def needs_batch(self):
-        return not (self.uncertain or self.out_of_materials) and (
+        return not (self.conflict or self.uncertain or self.out_of_materials) and (
             self.quantity is None or self.scheduled < self.quantity
         )
 
