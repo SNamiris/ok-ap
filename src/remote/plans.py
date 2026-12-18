@@ -93,7 +93,7 @@ class _Package:
     behavior: str
 
 
-def _package(kind, target):
+def package_info(kind, target):
     """Read package metadata only. Never install or import a user's meta.py."""
     from src.patrol.store import patrol_store
     from src.route.store import route_store
@@ -113,7 +113,7 @@ def _package(kind, target):
 
 def _names(tasks, plan, package=None):
     # Repeated folders within a preset share one read, never a persistent cache.
-    package = package or cache(_package)
+    package = package or cache(package_info)
     private = plan_private(plan)
 
     def display(row):
@@ -251,7 +251,7 @@ class PlanService:
     def detail(self, plan_id) -> dict:
         name, plan = self._find(plan_id)
         tasks = self._tasks()
-        package = cache(_package)
+        package = cache(package_info)
         display = _names(tasks, plan, package)
         members = []
         for row in plan.members:
@@ -310,7 +310,7 @@ class PlanService:
         if self.executor is None and task is not None:
             tasks[f"{type(task).__module__}.{type(task).__name__}"] = task
         member = snapshot_production(single).members[0]
-        package = cache(_package)
+        package = cache(package_info)
         for step in member.children or (member,):
             if not step.enabled:
                 continue

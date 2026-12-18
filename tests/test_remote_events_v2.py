@@ -50,6 +50,41 @@ class RemoteEventsTests(unittest.TestCase):
         hold = self.guard.protect(account, policy, area)
         return shiny_notice(self.host, "发现闪光", hold=hold, account=account)
 
+    def test_patrol_progress_uses_active_name_without_exposing_the_folder(self):
+        key = "12345678-1234-4321-8123-123456789abc"
+        self.host.queue_context = SimpleNamespace(member=Member("patrol", key))
+        self.host.info.update({"当前成员": key, "巡游": "1/1 · 新芽山谷78m"})
+        plan = SimpleNamespace(directory=Path(key), name="新芽山谷78m")
+        self.host.progress = SimpleNamespace(plan=plan)
+        with patch("src.patrol.store.patrol_store.load", side_effect=AssertionError):
+            info = progress(self.host, self.host)
+            self.assertEqual(info["当前成员"], "新芽山谷78m")
+            self.assertEqual(info["巡游"], "1/1 · 新芽山谷78m")
+            self.assertEqual(safe_text(key), "[已隐藏]")
+            plan.name = "private-player 的巡游"
+            notice = self.notice()
+        self.assertEqual(notice.info["当前成员"], "[已隐藏] 的巡游")
+        self.assertNotIn(key, str(notice.info))
+
+    def test_package_progress_ignores_stale_patrol_and_keeps_redaction(self):
+        self.host.progress = SimpleNamespace(plan=SimpleNamespace(directory=Path("old"), name="旧巡游"))
+        folder = Path(self.enterContext(TemporaryDirectory())) / "new"
+        folder.mkdir()
+        for kind in ("patrol", "route"):
+            with self.subTest(kind=kind), patch(f"src.{kind}.store.{kind}_store.load") as load:
+                self.host.queue_context = SimpleNamespace(member=Member(kind, "new"))
+                load.return_value = SimpleNamespace(name="新路线", directory=folder, type_id="collect", runnable=True)
+                self.assertEqual(progress(self.host, self.host)["当前成员"], "新路线")
+                load.assert_called_once_with("new", initialize_meta=False)
+                load.return_value.name = r"F:\private\secret"
+                self.assertEqual(progress(self.host, self.host)["当前成员"], "[已隐藏]")
+                load.side_effect = FileNotFoundError
+                self.assertEqual(
+                    progress(self.host, self.host)["当前成员"], "无效巡游" if kind == "patrol" else "无效路线"
+                )
+                self.host.queue_context.member = Member(kind, "new", label="指定名称")
+                self.assertEqual(progress(self.host, self.host)["当前成员"], "指定名称")
+
     def test_local_freeze_preserves_original_member_without_recording_a_stop(self):
         route = Member("route", "first", label="第一条路线")
         self.host._queue = Scheduler(State(Plan((route,), shiny_policy="map", production=False)))

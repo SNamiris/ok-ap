@@ -135,6 +135,22 @@ def private_identities(task, host=None, *, account="") -> tuple[str, ...] | None
     return tuple(sorted(identities, key=len, reverse=True))
 
 
+def _member_name(member, host):
+    if member.label:
+        return member.label
+    if member.kind not in ("patrol", "route"):
+        return member.target
+    # During a slot change the last progress snapshot may still belong to another patrol.
+    if member.kind == "patrol":
+        plan = getattr(getattr(host, "progress", None), "plan", None)
+        if plan is not None and plan.directory.name == member.target:
+            return plan.name
+
+    from .plans import package_info
+
+    return package_info(member.kind, member.target).name
+
+
 def progress(task, host=None, *, private=()):
     fields = getattr(task, "info", {}).copy()
     if host is not None:
@@ -142,7 +158,7 @@ def progress(task, host=None, *, private=()):
         session = getattr(host, "queue_context", None)
         member = getattr(session, "member", None)
         if member is not None:
-            fields["当前成员"] = member.label or member.target
+            fields["当前成员"] = _member_name(member, host)
     if private == ():
         private = private_identities(task, host)
     return {
