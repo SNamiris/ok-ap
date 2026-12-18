@@ -11,6 +11,7 @@ from src.interaction.mouse import InputFocusError
 from src.route.navigation import RouteInputReleaseError, RouteNavigationError, party_and_minimap_visible
 from src.route.shiny_scheduler import ShinyScheduler
 from src.tasks.onetime.super_queue_task import SuperQueueTask as NativeSuperQueueTask
+from src.tasks.queue_members import InvalidMember, ReviewRequired
 
 
 class CloudRouteStalled(TaskDisabledException):
@@ -65,9 +66,18 @@ class CloudRouteRecovery(NativeSuperQueueTask):
             self._watch_stream = True
             try:
                 return super().run_route(route, scheduler=scheduler)
-            except (TaskDisabledException, FinishedException, RouteInputReleaseError, InputFocusError):
+            except (
+                TaskDisabledException,
+                FinishedException,
+                RouteInputReleaseError,
+                InputFocusError,
+                InvalidMember,
+                ReviewRequired,
+            ):
                 raise
             except Exception as exc:
+                if not self._can_replay_route():
+                    raise
                 self.logger.warning(f"Cloud route interrupted: {type(exc).__name__}: {exc}")
                 if not isinstance(exc, CloudStreamInterrupted) and _page(device.capture.session) == "play":
                     frame = device.capture.get_frame()

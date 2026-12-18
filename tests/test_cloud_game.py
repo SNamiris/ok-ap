@@ -16,6 +16,7 @@ from src.interaction.key_mapping import key_mapping
 from src.route.base_scheduler import RoutePause
 from src.route.navigation import RouteKeys, RouteNavigationError, RouteNavigationMixin, RoutePathBlocked
 from src.route.store import RoutePose
+from src.tasks.queue_members import InvalidMember, ReviewRequired
 
 
 class CloudTests(unittest.TestCase):
@@ -128,6 +129,31 @@ class CloudTests(unittest.TestCase):
             with patch.object(NativeRoute, "run_route", side_effect=stop), self.assertRaises(type(stop)):
                 task.run_route(SimpleNamespace(type_id="shiny"))
         task.reconnect_cloud_stream.assert_not_called()
+
+    def test_cloud_recovery_respects_script_replay_and_review_failures(self):
+        from src.tasks.onetime.super_queue_task import SuperQueueTask as NativeRoute
+
+        for error, allowed in (
+            (CloudStreamInterrupted("ended"), False),
+            (ReviewRequired("player intervention"), True),
+            (InvalidMember("strategy changed"), True),
+        ):
+            with self.subTest(error=error):
+                task = SuperQueueTask(Mock(), SimpleNamespace(tr=str))
+                task._repeat_queue = True
+                task.watching = Mock(return_value=nullcontext())
+                task.reconnect_cloud_stream = Mock()
+                with (
+                    patch.object(task, "queue_context", Mock(retry_allowed=allowed)),
+                    patch.object(NativeRoute, "run_route", side_effect=error) as run,
+                    self.assertRaises(type(error)) as caught,
+                ):
+                    task.run_route(SimpleNamespace(type_id="shiny"))
+                self.assertIs(caught.exception, error)
+                run.assert_called_once()
+                task.watching.assert_not_called()
+                task.reconnect_cloud_stream.assert_not_called()
+                self.assertFalse(task._watch_stream)
 
     def test_route_reconnect_budget_resets_only_after_a_completed_point(self):
         task, scheduler = Mock(), Mock()
