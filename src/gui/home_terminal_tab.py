@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from src.data.home_buildings import HomeBuilding
 from src.data.home_forging import (
     EQUIPMENT_OPTION_GROUPS,
     EQUIPMENT_SLOTS,
@@ -38,7 +39,7 @@ from src.data.home_forging import (
 from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, TERMINAL_RECIPES, stock_count
 from src.data.lang import get_lang_accessor
 from src.gui.home_item_grid import KEY, EquipmentGrid, ItemGrid, item_icon, matches_item, priority_names
-from src.home.planner import PARTICLES
+from src.home.planner import PARTICLES, Plan
 from src.home.terminal import (
     MAX_EQUIP_QUANTITY,
     MAX_QUANTITY,
@@ -105,7 +106,7 @@ class HomeTerminalTab(CustomTab):
         self.state = TerminalState()
         self._updating = None
         self._completed_before_update = 0
-        self._review_after_scan = None
+        self._checking_rules = False
         self.names = {}
         for key, item in BACKPACK_ITEMS.items():
             name = item.name
@@ -141,9 +142,15 @@ class HomeTerminalTab(CustomTab):
         self.add_rule = Button(self.tr("新增请求"), icon="plus")
         self.add_rule.clicked.connect(lambda: self._rule_dialog())
         toolbar.addWidget(self.add_rule)
+        self.check_rules = Button(self.tr("检查补货规则"))
+        self.check_rules.clicked.connect(lambda: self._launch(True, rules_only=True))
+        toolbar.addWidget(self.check_rules)
         self.continue_button = Button(self.tr("制作"))
         self.continue_button.clicked.connect(lambda: self._launch(False))
         toolbar.addWidget(self.continue_button)
+        self.review_button = Button(self.tr("手动核对"))
+        self.review_button.clicked.connect(self._manual_review)
+        toolbar.addWidget(self.review_button)
         self.cancel_button = Button(self.tr("取消待办"))
         self.cancel_button.clicked.connect(self._cancel)
         toolbar.addWidget(self.cancel_button)
@@ -172,7 +179,9 @@ class HomeTerminalTab(CustomTab):
         details = QWidget()
         layout = QVBoxLayout(details)
         layout.setContentsMargins(0, 0, 0, 0)
-        self.details = _table(self.tr("物品"), self.tr("库存"), self.tr("制作中"), self.tr("排队中"), self.tr("状态"))
+        self.details = _table(
+            self.tr("物品"), self.tr("上次盘点"), self.tr("制作中"), self.tr("排队中"), self.tr("状态")
+        )
         self.details.cellDoubleClicked.connect(lambda row, _: self._edit_table_equip(self.details, row))
         layout.addWidget(self.details, 3)
         layout.addWidget(Label(self.tr("制作请求"), "strong"))
@@ -180,7 +189,9 @@ class HomeTerminalTab(CustomTab):
         self.history.cellDoubleClicked.connect(lambda row, _: self._edit_table_equip(self.history, row))
         layout.addWidget(self.history, 2)
         self.pages.addWidget(details)
-        self.rules = _table(self.tr("物品"), self.tr("库存"), self.tr("低于"), self.tr("下单数量"), self.tr("状态"), "")
+        self.rules = _table(
+            self.tr("物品"), self.tr("上次盘点"), self.tr("低于"), self.tr("下单数量"), self.tr("状态"), ""
+        )
         self.rules.cellDoubleClicked.connect(lambda row, _: self._rule_dialog(self.rules.item(row, 0).data(KEY)))
         self.pages.addWidget(self.rules)
 
@@ -221,9 +232,38 @@ class HomeTerminalTab(CustomTab):
     def _active(task):
         return task.enabled or task.running or start_pending(task)
 
-    def _track_update(self, task):
+    def _game_owned(self):
+        return self.executor and any(
+            getattr(t, "owns_game", False) is True and self._active(t) for t in self.executor.onetime_tasks
+        )
+
+    @staticmethod
+    def _needs_full_scan(state):
+        return bool(
+            (state.uncertain and not state.starting)
+            or (state.running and not state.slots)
+            or any(s.source == "legacy" for s in state.slots)
+        )
+
+    @staticmethod
+    def _has_tracked_slots(state):
+        return bool(state.starting or any(slot.source == "terminal" for slot in state.slots))
+
+    @staticmethod
+    def _review_slot(state):
+        return state.starting or next((s for s in state.slots if s.source == "terminal" and s.review), None)
+
+    def _review_hint(self, state):
+        if self._needs_full_scan(state):
+            return self.tr("有批次尚未核实入包，请检查游戏后更新库存。")
+        if self._review_slot(state):
+            return self.tr("点击「制作」自动核对工位，或在制作详情中手动核对。")
+        return ""
+
+    def _track_update(self, task, *, rules_only=False):
         self._updating = task
         self._completed_before_update = task.completed_runs
+        self._checking_rules = rules_only
         self.message.setText(self.tr("排队中"))
 
     def _refresh_equip_groups(self):
@@ -256,7 +296,6 @@ class HomeTerminalTab(CustomTab):
             self._filter()
 
     def _tick(self, force=False):
-        review = None
         completed = False
         was_production = False
         stopped_error = None
@@ -269,7 +308,10 @@ class HomeTerminalTab(CustomTab):
                     and self._active(task)
                     and not vars(task).get("queue_context")
                 ):
-                    self._track_update(task)
+                    rules_only = isinstance(task, HomeInventoryTask) and (task.config or {}).get(
+                        "仅检查补货规则", False
+                    )
+                    self._track_update(task, rules_only=rules_only)
                     force = True
                     break
         if self._updating and not self._active(self._updating):
@@ -278,17 +320,15 @@ class HomeTerminalTab(CustomTab):
             was_production = isinstance(task, HomeProductionTask)
             if was_production:
                 task.requested_store = None
-            completed = task.completed_runs != self._completed_before_update
-            if completed:
-                review = self._review_after_scan
             else:
+                task.rules_only_requested = None
+            self._checking_rules = False
+            completed = task.completed_runs != self._completed_before_update
+            if not completed:
                 was_stopped = True
                 stopped_error = task.info_get(task.tr("Error"))
                 if stopped_error:
                     self.message.setText(stopped_error)
-                else:
-                    self.message.setText(self.tr("已停止。再次生产前请更新库存。"))
-            self._review_after_scan = None
             force = True
         if not self._busy and not self.isVisible():
             self.timer.stop()
@@ -298,6 +338,9 @@ class HomeTerminalTab(CustomTab):
             self.message.setText(self.tr("无法读取家园终端数据。{error}").format(error=error))
             self.pages.setEnabled(False)
             self.refresh.setEnabled(False)
+            self.check_rules.setEnabled(False)
+            self.continue_button.setEnabled(False)
+            self.review_button.setEnabled(False)
             return
         if was_production and was_stopped and any(r.needs_review for r in state.equip_requests):
             self.message.setText(self.tr("请先在游戏中核对锻造队列，再点击「制作」确认。"))
@@ -305,7 +348,7 @@ class HomeTerminalTab(CustomTab):
             if was_production and not (state.pending or state.running or state.uncertain) and state.equip_requests:
                 self.message.setText(self.tr("已停止。未完成的装备请求已保留。"))
             else:
-                self.message.setText(self.tr("已停止。再次生产前请更新库存。"))
+                self.message.setText(self.tr("已停止"))
         if self._updating:
             task = self._updating
             if task.running and not task.paused:
@@ -323,10 +366,12 @@ class HomeTerminalTab(CustomTab):
                         self.message.setText(self.tr("正在锻造目标装备…"))
                     else:
                         self.message.setText(self.tr("正在盘点并锻造目标装备…"))
+                elif isinstance(task, HomeProductionTask):
+                    self.message.setText(self.tr("正在执行生产计划…"))
+                elif self._checking_rules:
+                    self.message.setText(self.tr("正在检查补货规则…"))
                 else:
-                    self.message.setText(
-                        self.tr("正在执行生产计划…") if state.running else self.tr("正在收集并扫描背包…")
-                    )
+                    self.message.setText(self.tr("正在收集并扫描背包…"))
             elif status := task_status(task, self.executor):
                 self.message.setText(status[0])
         elif completed:
@@ -340,9 +385,13 @@ class HomeTerminalTab(CustomTab):
                 else:
                     self.message.setText(self.tr("部分装备未能完成，已保留请求。"))
             else:
-                self.message.setText(self.tr("原料不足，已保留请求。") if state.pending else self.tr("已完成"))
+                self.message.setText(
+                    self.tr("原料不足，已保留请求。") if was_production and state.pending else self.tr("已完成")
+                )
         if force or self.state != state or not self.pages.isEnabled():
-            refresh_grid = not self.grid.count() or self.state.updated != state.updated
+            refresh_grid = (
+                not self.grid.count() or self.state.updated != state.updated or self.state.stale != state.stale
+            )
             refresh_equip = (
                 not self.equip_grid.count()
                 or self.state.equip_stock != state.equip_stock
@@ -350,9 +399,9 @@ class HomeTerminalTab(CustomTab):
             )
             self.state = state
             self.pages.setEnabled(True)
-            self.refresh.setEnabled(True)
             if refresh_grid:
-                self.grid.populate(self.names, state, self.tr("可制作"), self.tr("库存"))
+                craft = self.tr("可制作") if state.updated and not state.stale else self.tr("开工时检查")
+                self.grid.populate(self.names, state, craft, self.tr("上次盘点"))
                 if self.tabs.current_key() != "inventory":
                     self.grid.filter_items(self.search.text(), self.chinese, self.mode.currentIndex())
             if refresh_equip:
@@ -364,21 +413,25 @@ class HomeTerminalTab(CustomTab):
             self._update_details()
             self._update_rules()
             self._page(self.tabs.current_key())
-        owned = self.executor and any(
-            getattr(t, "owns_game", False) is True and self._active(t) for t in self.executor.onetime_tasks
-        )
+        owned = self._game_owned()
         self.continue_button.setEnabled(
             bool(
-                (state.pending or state.running or state.equip_requests)
-                and not (self._busy or owned or state.uncertain)
+                (state.pending or state.running or state.starting or state.equip_requests)
+                and not (self._busy or owned or self._needs_full_scan(state))
             )
         )
-        self.refresh.setEnabled(not owned)
+        self.review_button.setEnabled(not owned)
+        tracked = self._has_tracked_slots(state)
+        self.refresh.setEnabled(not owned and not tracked)
+        self.refresh.setToolTip(
+            self.tr("请先核对在制工位，再更新库存。")
+            if tracked
+            else self.tr("一键收集家园并扫描背包，按补货规则下单。")
+        )
+        self.check_rules.setEnabled(
+            bool(not owned and not self._review_hint(state) and any(rule.enabled for rule in state.rules.values()))
+        )
         self.continue_button.setText(self.tr("队列运行中") if owned and not self._busy else self.tr("制作"))
-        if review and self.isVisible() and self.tabs.current_key() == "inventory":
-            key, quantity, kiln = review
-            if self._plan_dialog(key, quantity, kiln):
-                self._choose_quantity(key, quantity, kiln)
 
     def _page(self, key):
         self.pages.setCurrentIndex(self.tabs.keys().index(key))
@@ -389,12 +442,13 @@ class HomeTerminalTab(CustomTab):
         self.equip_slot.setVisible(key == "equipment")
         self.equip_group.setVisible(key == "equipment")
         self.add_rule.setVisible(key == "rules")
+        self.check_rules.setVisible(key == "rules" and not self._busy)
+        self.review_button.setVisible(key == "details" and not self._busy and self._review_slot(self.state) is not None)
         self.cancel_button.setVisible(
             key == "details"
             and bool(
                 self.state.pending
-                or self.state.running
-                or self.state.uncertain
+                or self._needs_full_scan(self.state)
                 or self.state.delivery
                 or self.state.equip_requests
             )
@@ -407,42 +461,46 @@ class HomeTerminalTab(CustomTab):
         elif key == "equipment":
             self._filter_equip()
         elif key == "rules":
-            self.caption.setText(self.tr("更新库存时，低于阈值就按设定数量下单。同一物品有待办时不重复下单。"))
-        elif self.state.slots and self.state.next_check and not self.state.uncertain:
-            self.caption.setText(
-                self.tr("预计核对背包时间 {time}").format(
-                    time=datetime.fromtimestamp(self.state.next_check).strftime("%m-%d %H:%M:%S")
-                )
-            )
-        elif self.state.delivery_orders and not self.state.deliver_after:
-            self.caption.setText(self.tr("订单未全部确认交付，请核对看板和终端预留。"))
-        elif (
-            self.state.delivery and not self.state.deliver_after and not self.state.running and not self.state.uncertain
-        ):
-            self.caption.setText(self.tr("已下单，待制作后再次交付。"))
-        elif self.state.uncertain or (self.state.running and not self._busy):
-            self.caption.setText(self.tr("有批次尚未核实入包，请检查游戏后更新库存。"))
-        elif self.state.requests and self.state.equip_requests:
-            self.caption.setText(self.tr("道具按背包净增量确认；装备在开工盘点的起始件数基础上按新增入包件数核销。"))
-        elif self.state.requests:
-            self.caption.setText(self.tr("入包数量按相邻两次背包库存的净增量确认。"))
-        elif self.state.equip_requests:
-            self.caption.setText(
-                self.tr("装备在开工盘点的起始件数基础上按新增入包件数核销。双击装备行可修改数量或删除。")
-            )
+            self.caption.setText(self.tr("仅检查已启用规则的物品。低于阈值时登记请求，已有待办时跳过。"))
         else:
-            self.caption.setText(self.tr("还没有制作请求。请在道具或装备页选择目标。"))
+            parts = [self._details_caption()]
+            if self.state.last_verified:
+                stamp = datetime.fromtimestamp(self.state.last_verified).strftime("%m-%d %H:%M:%S")
+                parts.append(self.tr("上次核验 {time}").format(time=stamp))
+            self.caption.setText("   ·   ".join(parts))
+
+    def _details_caption(self):
+        state = self.state
+        if hint := self._review_hint(state):
+            return hint
+        if state.slots and state.next_check:
+            return self.tr("预计核对工位时间 {time}").format(
+                time=datetime.fromtimestamp(state.next_check).strftime("%m-%d %H:%M:%S")
+            )
+        if state.delivery_orders and not state.deliver_after:
+            return self.tr("订单未全部确认交付，请核对看板和终端预留。")
+        if state.deliver_after:
+            return self.tr("待交付 {count} 单").format(count=state.deliver_after)
+        if state.delivery and not state.deliver_after and not state.running:
+            return self.tr("已下单，待制作后再次交付。")
+        if state.requests or state.running or state.delivery:
+            return self.tr("开工时检查原料，收取后确认进度。")
+        if state.equip_requests:
+            return self.tr("装备在开工盘点的起始件数基础上按新增入包件数核销。双击装备行可修改数量或删除。")
+        if state.delivered:
+            return self.tr("已完成")
+        return self.tr("还没有制作请求。请在道具或装备页选择目标。")
 
     def _filter(self):
         count = self.grid.filter_items(self.search.text(), self.chinese, self.mode.currentIndex())
         status = self.tr("共 {count} 种物品").format(count=count) if count else self.tr("没有匹配的物品")
+        parts = [status, "+ " + self.tr("可制作")]
+        if self.state.updated:
+            stamp = datetime.fromtimestamp(self.state.updated).strftime("%m-%d %H:%M")
+            parts.append(self.tr("上次盘点") + " " + stamp)
         if not self.state.updated or self.state.stale:
-            stamp = self.tr("请先更新背包库存。")
-        else:
-            stamp = self.tr("上次更新 {time}").format(
-                time=datetime.fromtimestamp(self.state.updated).strftime("%m-%d %H:%M")
-            )
-        self.caption.setText("   ·   ".join((status, stamp, "+ " + self.tr("可制作"))))
+            parts.append(self.tr("开工时检查原料，收取后确认进度。"))
+        self.caption.setText("   ·   ".join(parts))
 
     def _filter_equip(self, *, update_caption=True):
         slot_id = self.equip_slot.currentData() or 0
@@ -473,36 +531,70 @@ class HomeTerminalTab(CustomTab):
         self.details.setRowCount(0)
         self.history.setRowCount(0)
         state = self.state
-        plan = state.schedule()
+        fresh = state.updated and not state.stale
+        if fresh:
+            plan = state.schedule()
+        else:
+            # A missing snapshot says nothing about material shortages or what is available.
+            plan = Plan()
+            for req in state.pending:
+                plan.targets[req.item] += req.remaining
         production = plan.production
+        review = {slot.item for slot in state.slots if slot.review}
+        if state.starting:
+            review.add(state.starting.item)
+        tracked = self._has_tracked_slots(state)
+        slots = [*state.slots, state.starting] if state.starting else state.slots
         for key in dict.fromkeys(
-            [*state.uncertain, *state.running, *plan.targets, *production, *plan.missing, *plan.used, *state.delivery]
+            [
+                *sorted(review),
+                *state.uncertain,
+                *state.running,
+                *plan.targets,
+                *production,
+                *plan.missing,
+                *plan.used,
+                *state.delivery,
+                *state.delivered,
+            ]
         ):
             busy = state.running[key]
-            queued = max(0, max(production[key], plan.targets[key]) - busy - state.uncertain[key])
-            if state.uncertain[key]:
+            # A cancelled batch may still occupy a slot but never satisfies a new request.
+            assigned = (
+                sum(sum(s.allocations.values()) for s in slots if s.item == key)
+                if tracked
+                else busy + state.uncertain[key]
+            )
+            queued = max(0, max(production[key], plan.targets[key]) - assigned)
+            if key in review or state.uncertain[key]:
                 status, role = self.tr("批次待核对"), "warning"
             elif busy:
                 status, role = self.tr("制作中"), "accent"
             elif plan.missing[key]:
                 status, role = self.tr("缺少 {count}").format(count=plan.missing[key]), "danger"
+            elif queued and not fresh:
+                status, role = self.tr("开工时检查"), "text_secondary"
             elif queued:
                 status, role = self.tr("排队中"), "text_secondary"
+            elif state.delivered[key]:
+                status, role = "", "success"
             elif key == PARTICLES:
                 status, role = self.tr("开工前核对"), "text_secondary"
             else:
                 status, role = self.tr("已备齐"), "success"
             if reserved := state.delivery[key]:
                 reservation = self.tr("订单预留 {count}").format(count=reserved)
-                if key in state.running or key in state.uncertain or queued or plan.missing[key]:
+                if key in review or key in state.running or key in state.uncertain or queued or plan.missing[key]:
                     status += " · " + reservation
                 else:
                     status, role = reservation, "warning" if not state.deliver_after else "text_secondary"
+            if delivered := state.delivered[key]:
+                status = " · ".join(filter(None, (status, self.tr("已交付 {count}").format(count=delivered))))
             _row(
                 self.details,
                 key,
                 self._item_name(key),
-                stock_count(state.stock, key) if key != PARTICLES else "—",
+                stock_count(state.stock, key) if state.updated and key != PARTICLES else "—",
                 busy or "—",
                 queued or "—",
                 status,
@@ -534,14 +626,17 @@ class HomeTerminalTab(CustomTab):
             "rule": self.tr("自动补货"),
         }
         for req in reversed(state.requests):
+            pending = sum(slot.allocations.get(req.id, 0) for slot in state.slots)
+            scheduled = req.done + pending
+            label = self.tr("已排产 {count}").format(count=scheduled) if scheduled else self.tr("已登记")
             _row(
                 self.history,
                 req.item,
                 self.names[req.item],
                 sources[req.source],
                 f"{req.done} / {req.quantity}",
-                self.tr("制作中") if state.running[req.item] else self.tr("排队中"),
-                role="text_secondary",
+                label,
+                role="accent" if pending else "text_secondary",
             )
         for req in reversed(state.equip_requests):
             status, role = self._equip_status(req)
@@ -758,6 +853,7 @@ class HomeTerminalTab(CustomTab):
         self._choose_quantity(key, 1, False)
 
     def _choose_quantity(self, key, quantity, allow_kiln):
+        account = self.state.account
         while True:
             dialog = Dialog(self, self.tr("选择数量"), ok_text=self.tr("下一页"), cancel_text=self.tr("取消"))
             heading = QHBoxLayout()
@@ -792,44 +888,48 @@ class HomeTerminalTab(CustomTab):
             quantity = int(number.value())
             allow_kiln = kiln.isChecked()
             dialog.deleteLater()
-            if not accepted or not self._plan_dialog(key, quantity, allow_kiln):
+            if not accepted:
+                break
+            if self.state.account != account:
+                self.message.setText(self.tr("运行记录已变化，请重新核对。"))
+                break
+            if not self._plan_dialog(key, quantity, allow_kiln):
                 break
 
     def _plan_dialog(self, key, quantity, kiln=False):
         state = self.state
-        needs_refresh = not state.updated or state.stale or bool(state.uncertain or (state.running and not state.slots))
+        if self._busy or self._game_owned():
+            self.message.setText(self.tr("请先停止正在运行的任务。"))
+            return False
+        if hint := self._review_hint(state):
+            self.message.setText(hint)
+            return False
         title = self.tr("生产计划")
         description = f"{self.names[key]}  ×  {quantity:,}"
         dialog = Dialog(self, title, description, ok_text=self.tr("确认下单"), cancel_text=self.tr("取消"), width=650)
         dialog.add_button("back", self.tr("上一步"))
-        if needs_refresh:
-            dialog.body.addWidget(Label(self.tr("请先更新背包库存。"), "secondary"))
-            dialog.ok_button.setText(self.tr("更新背包库存"))
-            dialog.ok_button.setEnabled(not self._busy)
-            _restore_default_cursors(dialog)
-            accepted = dialog.exec()
-            dialog.deleteLater()
-            if accepted:
-                self._launch(True)
-                if self._updating:
-                    self._review_after_scan = key, quantity, kiln
-            return dialog.choice == "back"
-
-        plan = state.preview(key, quantity, kiln=kiln)
-        production = plan.production
-        table = _table(self.tr("物品"), self.tr("使用库存"), self.tr("需制作"), self.tr("缺少"))
-        for k in dict.fromkeys([*plan.missing, key, *production, *plan.used]):
-            _row(
-                table,
-                k,
-                self._item_name(k),
-                plan.used[k] or "—",
-                production[k] or "—",
-                plan.missing[k] or "—",
-                role="danger" if plan.missing[k] else "text_tertiary",
-            )
-        table.setFixedHeight(min(max(146, self.window().height() - 310), table.rowCount() * 46 + 54))
-        dialog.body.addWidget(table)
+        if state.updated and not state.stale:
+            plan = state.preview(key, quantity, kiln=kiln)
+            production = plan.production
+            table = _table(self.tr("物品"), self.tr("使用库存"), self.tr("需制作"), self.tr("缺少"))
+            for k in dict.fromkeys([*plan.missing, key, *production, *plan.used]):
+                _row(
+                    table,
+                    k,
+                    self._item_name(k),
+                    plan.used[k] or "—",
+                    production[k] or "—",
+                    plan.missing[k] or "—",
+                    role="warning" if plan.missing[k] else "text_tertiary",
+                )
+            table.setFixedHeight(min(max(146, self.window().height() - 310), table.rowCount() * 46 + 54))
+            dialog.body.addWidget(table)
+            if plan.used[PARTICLES]:
+                dialog.body.addWidget(Label(self.tr("元素微粒将在开工前核对。"), "secondary"))
+            hint = self.tr("用量根据上次盘点估算。即使缺料也可登记，开工时再检查。")
+        else:
+            hint = self.tr("可以直接登记制作请求，开工时检查原料。")
+        dialog.body.addWidget(Label(hint, "secondary", word_wrap=True))
         if key in FOOD_PRIORITIES:
             dialog.body.addWidget(
                 Label(self.tr("由游戏按优先级选料，成品不限星级，各星级合计入包。"), "secondary", word_wrap=True)
@@ -842,29 +942,20 @@ class HomeTerminalTab(CustomTab):
                     word_wrap=True,
                 )
             )
-        if plan.missing:
-            dialog.body.addWidget(Label(self.tr("原料不足，无法开始生产。"), "secondary"))
-            dialog.ok_button.setEnabled(False)
-        elif plan.used[PARTICLES]:
-            dialog.body.addWidget(Label(self.tr("元素微粒将在开工前核对。"), "secondary"))
         _restore_default_cursors(dialog)
         accepted = dialog.exec()
         dialog.deleteLater()
         if accepted:
-            self._submit(key, quantity, plan, kiln, account=state.account)
+            self._submit(key, quantity, state, kiln)
         return dialog.choice == "back"
 
-    def _submit(self, key, quantity, plan, kiln=False, *, account=None):
+    def _submit(self, key, quantity, reviewed: TerminalState, kiln=False):
+        if self._busy or self._game_owned():
+            self.message.setText(self.tr("请先停止正在运行的任务。"))
+            return
         try:
-            with self.store.edit(account=self.state.account if account is None else account) as state:
-                if (
-                    not state.updated
-                    or state.stale
-                    or state.uncertain
-                    or (state.running and not state.slots)
-                    or state.preview(key, quantity, kiln=kiln) != plan
-                    or plan.missing
-                ):
+            with self.store.edit(account=reviewed.account) as state:
+                if state != reviewed or self._review_hint(state):
                     self.message.setText(self.tr("库存或请求已变化，请重新确认计划。"))
                     return
                 state.request(key, quantity, kiln=kiln)
@@ -872,32 +963,103 @@ class HomeTerminalTab(CustomTab):
             self.message.setText(str(error))
             return
         self.tabs.set_current("details")
+        self.message.setText(self.tr("已登记"))
         self._tick(force=True)
 
-    def _cancel(self):
-        account = self.state.account
+    def _idle(self):
         if self._busy or (
             self.executor
             and (
                 self.executor.current_job
                 or self.executor.current_task
+                or self.executor.exclusive_owner
                 or any(self._active(t) for t in self.executor.onetime_tasks)
             )
         ):
             self.message.setText(self.tr("请先停止正在运行的任务。"))
+            return False
+        return True
+
+    def _manual_review(self):
+        reviewed = self.state
+        slot = self._review_slot(reviewed)
+        if slot is None or not self._idle():
+            return
+        building = self.tr(HomeBuilding(slot.building).display_name)
+        label = self.tr("工位 {index}").format(index=slot.index + 1)
+        dialog = Dialog(
+            self,
+            self.tr("手动核对"),
+            f"{building} · {label} · {self.names[slot.item]} × {slot.quantity:,}",
+            ok_text=self.tr("确认"),
+            cancel_text=self.tr("取消"),
+            width=540,
+        )
+        dialog.body.addWidget(
+            Label(self.tr("请先核对游戏中的工位。仍在制作或仅收取部分时，请取消并等待。"), "secondary", word_wrap=True)
+        )
+        result = ComboBox()
+        result.addItem(self.tr("选择核对结果"), None)
+        result.addItem(self.tr("已全部收取"), "received")
+        result.addItem(self.tr("确认未开工") if reviewed.starting else self.tr("放弃此批次"), "discard")
+        dialog.body.addWidget(result)
+        warning = Label(
+            self.tr("仅清除本批工位记录，不计入已收取。原请求保留，下次制作可能重新排产。"),
+            "secondary",
+            word_wrap=True,
+        )
+        warning.hide()
+        dialog.body.addWidget(warning)
+        dialog.ok_button.setEnabled(False)
+
+        def selection_changed():
+            dialog.ok_button.setEnabled(result.currentData() is not None)
+            warning.setVisible(result.currentData() == "discard")
+            dialog.panel.adjustSize()
+
+        result.currentIndexChanged.connect(selection_changed)
+        _restore_default_cursors(dialog)
+        try:
+            if not dialog.exec() or result.currentData() is None or not self._idle():
+                return
+            with self.store.edit(account=reviewed.account) as state:
+                if state != reviewed:
+                    self.message.setText(self.tr("运行记录已变化，请重新核对。"))
+                    return
+                if result.currentData() == "received":
+                    if state.starting:
+                        state.start_slot(state.starting)
+                    state.credit_slots({slot.id: slot.quantity})
+                elif state.starting:
+                    state.discard_start(slot.id)
+                else:
+                    state.discard_review(slot.id)
+            self.message.setText(self.tr("已核对"))
+            self._tick(force=True)
+        except (ValueError, OSError) as error:
+            self.message.setText(str(error))
+        finally:
+            dialog.deleteLater()
+
+    def _cancel(self):
+        reviewed = self.state
+        if not self._idle():
             return
         dialog = Dialog(
             self,
             self.tr("取消待办"),
-            self.tr("清除所有未完成请求和待核对记录？游戏内已开工的批次会继续生产。"),
+            self.tr("取消未完成的请求？已开工的批次会继续生产，相关工位记录将保留。"),
             ok_text=self.tr("确认"),
             cancel_text=self.tr("取消"),
             danger=True,
         )
         _restore_default_cursors(dialog)
         try:
-            if dialog.exec():
-                with self.store.edit(account=account) as state:
+            if dialog.exec() and self._idle():
+                with self.store.edit(account=reviewed.account) as state:
+                    if state != reviewed:
+                        self.message.setText(self.tr("运行记录已变化，请重新核对。"))
+                        return
                     state.cancel_pending()
                 self._tick(force=True)
         except (ValueError, OSError) as error:
@@ -910,16 +1072,7 @@ class HomeTerminalTab(CustomTab):
         if executor is None or getattr(executor.device_manager, "capture_method", None) is None:
             self.message.setText(self.tr("请先连接游戏窗口。"))
             return False
-        if (
-            self._busy
-            or executor.current_task
-            or executor.current_job
-            or executor.exclusive_owner
-            or any(self._active(t) for t in executor.onetime_tasks)
-        ):
-            self.message.setText(self.tr("请先停止正在运行的任务。"))
-            return False
-        return True
+        return self._idle()
 
     def _review_forge(self):
         account = self.state.account
@@ -950,7 +1103,7 @@ class HomeTerminalTab(CustomTab):
         finally:
             dialog.deleteLater()
 
-    def _launch(self, refresh):
+    def _launch(self, refresh, *, rules_only=False):
         if self.executor is None:
             self.message.setText(self.tr("请先连接游戏窗口。"))
             return
@@ -958,32 +1111,53 @@ class HomeTerminalTab(CustomTab):
             return
         task = self.get_task(HomeInventoryTask if refresh else HomeProductionTask)
         try:
+            state = self.store.read()
+            if state.account != self.state.account:
+                self.message.setText(self.tr("运行记录已变化，请重新核对。"))
+                return
+            if ((not refresh and self._needs_full_scan(state)) or rules_only) and (hint := self._review_hint(state)):
+                self.message.setText(hint)
+                return
             if refresh:
+                if not rules_only and self._has_tracked_slots(state):
+                    self.message.setText(self.tr("请先核对在制工位，再更新库存。"))
+                    return
                 if (
                     self.executor.current_job
                     or self.executor.exclusive_owner
-                    or any(
-                        getattr(t, "owns_game", False) is True and self._active(t) for t in self.executor.onetime_tasks
-                    )
+                    or self._game_owned()
+                    or self._active(task)
                 ):
                     self.message.setText(self.tr("请先停止正在运行的任务。"))
                     return
+                if rules_only and not any(rule.enabled for rule in state.rules.values()):
+                    self._tick(force=True)
+                    return
+                task.rules_only_requested = rules_only
             elif self._ready() and self._review_forge():
                 task.requested_store = self.store
             else:
                 return
-            self._track_update(task)
+            self._track_update(task, rules_only=rules_only)
+            start_task(task, self)
             if not self._active(task):
-                start_task(task, self)
+                # The task page can reject a start without throwing (e.g. a cancelled alert).
+                self._tick(force=True)
+                return
             self._page(self.tabs.current_key())
             self.timer.start()
         except Exception as error:
             if isinstance(task, HomeProductionTask):
                 task.requested_store = None
+            elif isinstance(task, HomeInventoryTask) and not self._active(task):
+                task.rules_only_requested = None
+            self._checking_rules = False
             self._updating = None
             self.message.setText(str(error))
 
     def _stop(self):
         if self._updating:
-            self._review_after_scan = None
-            stop_task(self._updating)
+            task = self._updating
+            stop_task(task)
+            if isinstance(task, HomeInventoryTask) and not self._active(task):
+                task.rules_only_requested = None

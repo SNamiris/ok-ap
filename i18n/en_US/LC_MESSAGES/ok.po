@@ -3768,6 +3768,111 @@ msgstr "No equipment matches"
 msgid "制作时按目标部位自动盘点"
 msgstr "Target slot is counted automatically when crafting"
 
+msgid "检查补货规则"
+msgstr "Check rules"
+
+msgid "仅检查补货规则"
+msgstr "Check restock rules only"
+
+msgid "仅检查已启用规则涉及的物品，低于阈值时登记补货。"
+msgstr "Check only items with active rules. Request a restock when stock falls below the threshold."
+
+msgid "正在检查补货规则…"
+msgstr "Checking restock rules…"
+
+msgid "仅检查已启用规则的物品。低于阈值时登记请求，已有待办时跳过。"
+msgstr "Check only items with active rules. Request a restock below the threshold and skip items with pending requests."
+
+msgid "开工时检查"
+msgstr "Check at start"
+
+msgid "上次核验 {time}"
+msgstr "Last verified {time}"
+
+msgid "预计核对工位时间 {time}"
+msgstr "Next slot check around {time}"
+
+msgid "开工时检查原料，收取后确认进度。"
+msgstr "Materials are checked when crafting starts. Progress is verified after collection."
+
+msgid "已交付 {count}"
+msgstr "Delivered {count}"
+
+msgid "已排产 {count}"
+msgstr "Queued {count}"
+
+msgid "已登记"
+msgstr "Registered"
+
+msgid "用量根据上次盘点估算。即使缺料也可登记，开工时再检查。"
+msgstr "Estimates use the last inventory count. You can place the request even if materials are missing. They will be checked again when crafting starts."
+
+msgid "可以直接登记制作请求，开工时检查原料。"
+msgstr "Place a crafting request now. Materials will be checked when crafting starts."
+
+msgid "取消未完成的请求？已开工的批次会继续生产，相关工位记录将保留。"
+msgstr "Cancel unfinished requests? Batches already in progress will continue, and their slot records will be kept."
+
+msgid "请先核对在制工位，再更新库存。"
+msgstr "Check active production slots before updating the inventory."
+
+msgid "待补产订单"
+msgstr "Orders awaiting production"
+
+msgid "缺料订单"
+msgstr "Orders short on materials"
+
+msgid "待核对订单"
+msgstr "Orders to verify"
+
+msgid "生产与家园待办冲突"
+msgstr "Production conflicts with a pending home task"
+
+msgid "材料已为订单预留"
+msgstr "Materials reserved for orders"
+
+msgid "待交付 {count} 单"
+msgstr "Awaiting delivery {count}"
+
+msgid "核对上次开工"
+msgstr "Review last batch"
+
+msgid "已核对游戏内的批次？确认后将解除该产品的开工保护。"
+msgstr "Have you checked the batch in the game? Confirming allows production of this item to start again."
+
+msgid "已解除上次开工保护。"
+msgstr "Production can start again."
+
+msgid "手动核对"
+msgstr "Verify manually"
+
+msgid "工位 {index}"
+msgstr "Slot {index}"
+
+msgid "请先核对游戏中的工位。仍在制作或仅收取部分时，请取消并等待。"
+msgstr "Check the slot in the game first. If crafting is still in progress or you have collected only part of the batch, cancel and wait."
+
+msgid "选择核对结果"
+msgstr "Select the result"
+
+msgid "已全部收取"
+msgstr "Collected in full"
+
+msgid "确认未开工"
+msgstr "Confirm it never started"
+
+msgid "放弃此批次"
+msgstr "Discard this batch record"
+
+msgid "仅清除本批工位记录，不计入已收取。原请求保留，下次制作可能重新排产。"
+msgstr "Only the slot record for this batch will be cleared. Nothing will count as collected. The request stays pending and may be queued again next time."
+
+msgid "点击「制作」自动核对工位，或在制作详情中手动核对。"
+msgstr "Click “Craft” to check slots automatically, or verify them manually in Crafting details."
+
+msgid "原订单已不在看板，已解除对应预留。"
+msgstr "The original order is no longer on the board. The items reserved for it have been released."
+
 msgid "上次盘点"
 msgstr "Last counted"
 

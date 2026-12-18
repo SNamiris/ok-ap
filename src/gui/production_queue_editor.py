@@ -11,6 +11,7 @@ from ok.ui.qt.tasks.config_editors import SwitchEditor
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QMenu, QPushButton, QSizePolicy, QSpinBox, QVBoxLayout, QWidget
 
+from src.account.store import account_label
 from src.core import queue_plans
 from src.core.user_data import PRODUCTION_PLANS_FILE
 from src.data.home_products import (
@@ -26,6 +27,7 @@ from src.data.home_products import (
 from src.gui.queue_editor import QueueActions, QueueChoice, QueueEditor, QueueOptionEditor, queue_style
 from src.gui.queue_plan_dialogs import choose_plan_name, confirm_overwrite
 from src.home.reading import HomeReadError
+from src.tasks.home_production.progress import PendingStart, pending_starts
 
 QUANTITY_STYLE = (
     f"QSpinBox, QLineEdit {{ font-family: {MONO_FONT_FAMILY}; font-size: 16px; font-weight: 600; }}"
@@ -144,10 +146,13 @@ class ProductionModeEditor(QueueOptionEditor):
         self.task = task
         self.reset_progress = Button(_tr("重置定量进度"), size="small")
         self.column.addWidget(self.reset_progress, 0, Qt.AlignmentFlag.AlignRight)
+        self.review_start = Button(_tr("核对上次开工"), size="small")
+        self.column.addWidget(self.review_start, 0, Qt.AlignmentFlag.AlignRight)
         self.message = Label("", "secondary", word_wrap=True)
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.column.addWidget(self.message)
         self.reset_progress.clicked.connect(self._reset_target)
+        self.review_start.clicked.connect(self._review_start)
         self.value_changed.connect(self._mode_changed)
         self._mode_changed()
 
@@ -166,6 +171,64 @@ class ProductionModeEditor(QueueOptionEditor):
 
     def _refresh_reset(self, *_):
         self.reset_progress.setEnabled(self._can_reset())
+        review = False
+        if self.isVisible() and self._can_review():
+            try:
+                review = bool(pending_starts())
+            except (OSError, ValueError) as exc:
+                self._show_message(str(exc))
+        self.review_start.setVisible(review)
+
+    def _can_review(self):
+        executor = self.task.executor
+        return not (self.task.enabled or executor.current_job or executor.current_task or executor.exclusive_owner)
+
+    @staticmethod
+    def _start_label(record: PendingStart):
+        account = account_label(record.account) or _tr("默认")
+        building = _tr(BUILDINGS[record.building][0]) if record.building in BUILDINGS else record.building
+        if record.number is not None:
+            building += f" #{record.number}"
+        product = _tr(HOME_PRODUCTS[record.product].name) if record.product in HOME_PRODUCTS else record.product
+        slot = _tr("工位 {index}").format(index=record.index + 1)
+        return f"{account} · {building} · {slot} · {product} × {record.quantity or 'MAX'}"
+
+    def _review_start(self):
+        if not self._can_review():
+            return
+        try:
+            records = pending_starts()
+            if not records:
+                return
+            record = records[0]
+            if len(records) > 1:
+                menu = QMenu(self.review_start)
+                try:
+                    options = {menu.addAction(self._start_label(r)): r for r in records}
+                    selected = menu.exec(self.review_start.mapToGlobal(self.review_start.rect().bottomLeft()))
+                    if selected is None:
+                        return
+                    record = options[selected]
+                finally:
+                    menu.deleteLater()
+            dialog = Dialog(
+                self,
+                _tr("核对上次开工"),
+                self._start_label(record) + "\n" + _tr("已核对游戏内的批次？确认后将解除该产品的开工保护。"),
+                ok_text=_tr("确认"),
+                cancel_text=_tr("取消"),
+                danger=True,
+            )
+            try:
+                if dialog.exec() and self._can_review() and record in pending_starts(record.account):
+                    record.clear()
+                    self._show_message(_tr("已解除上次开工保护。"))
+            finally:
+                dialog.deleteLater()
+        except (OSError, ValueError) as exc:
+            self._show_message(str(exc))
+        finally:
+            self._refresh_reset()
 
     def showEvent(self, event):
         super().showEvent(event)
