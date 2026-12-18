@@ -1,7 +1,9 @@
-"""Stop notifications from ok-script. Never request a fresh game frame."""
+"""Bounded stop and protection events. Never request a fresh game frame."""
 
+import hashlib
 import io
 import logging
+import re
 import threading
 import time
 from collections import deque
@@ -12,7 +14,59 @@ from typing import Any
 
 from PIL import Image
 
+from src.super_queue import shiny
+
 SHINY_MESSAGE = "发现闪光奇波！已停止操作，请前往捕捉。"
+_PRIVATE_NAMES = (
+    r"密码|凭据|密钥|令牌|用户名|账号|账户|登录名|口令|用户ID|登录ID|密碼|帳號|帳戶|使用者名稱|"
+    r"アカウント|ユーザー名|パスワード|계정|비밀번호|usuario|cuenta|contraseña|"
+    r"user(?:name|[_ -]?id)?|account|login|token|auth|passw(?:or)?d|pwd|secret|cookie|session|api[_ -]?key|uid"
+)
+_PRIVATE_KEY = re.compile(_PRIVATE_NAMES, re.IGNORECASE)
+_PRIVATE_TEXT = re.compile(
+    r"(?i)[a-z]:[\\/]|\\\\|(?<![\w.])/(?:[^/\s]+/|[a-z\d_.-]+(?:\s|$))|"
+    r"(?<![\w.+-])[\w.+-]+@[\w.-]+|(?:\+?\d[- ]?){9,}|[a-z\d_-]{32,}|acc_[a-f\d]{12}\b|"
+    rf"\bbearer\s+|(?:{_PRIVATE_NAMES})[\"']?\s*[:=：]"
+)
+
+
+def safe_text(value, limit=180, *, private=()) -> str:
+    """Keep remote descriptions short, single-line and free of local identifiers."""
+    text = " ".join(str(value).split())
+    if private is None or _PRIVATE_TEXT.search(text):
+        # File names and exception descriptions may contain spaces and delimiters.
+        # Hiding the whole field avoids accidentally sending a path suffix.
+        return "[已隐藏]"[:limit]
+    for secret in private:
+        if not isinstance(secret, str) or not (key := " ".join(secret.split())):
+            continue
+        if len(key) < 3 and key.isascii():
+            # Keep short IDs out of English words, but redact them next to Chinese text.
+            text = re.sub(rf"(?<!\w){re.escape(key)}(?!\w)", "[已隐藏]", text, flags=re.ASCII)
+        else:
+            text = text.replace(key, "[已隐藏]")
+    return text[:limit]
+
+
+def account_tag(account: str) -> str:
+    """Pseudonymous account label shared with the plan and status views."""
+    if not isinstance(account, str) or not account.strip():
+        return "未绑定账号"
+    digest = hashlib.sha256(("ok-ap/account-tag/" + account.strip()).encode()).hexdigest()
+    return "账号 " + digest[:8].upper()
+
+
+def _hold_id(hold: shiny.ShinyHold) -> str:
+    return hashlib.sha256(("ok-ap/hold/" + hold.token).encode()).hexdigest()[:32]
+
+
+def _hold_fields(account: str, hold: shiny.ShinyHold) -> dict:
+    return {
+        "hold_id": _hold_id(hold),
+        "account": account_tag(account),
+        "policy": hold.policy,
+        "areas": sorted(hold.areas),
+    }
 
 
 def timestamp():
@@ -49,7 +103,39 @@ def active_queue(executor):
     return None, None
 
 
-def progress(task, host=None):
+def private_identities(task, host=None, *, account="") -> tuple[str, ...] | None:
+    """Include the registered display name even when the queue stores only its ID."""
+    values = [account]
+    for source in (task, host):
+        if source is None:
+            continue
+        values.extend(getattr(source, key, None) for key in ("current_user", "current_account_id", "_guard_account"))
+        active = getattr(getattr(source, "_queue", None), "state", None)
+        snapshot = getattr(source, "snapshot", None)
+        for plan in (
+            getattr(source, "pending_plan", None),
+            getattr(active, "plan", None),
+            getattr(snapshot, "plan", None),
+        ):
+            values.append(getattr(plan, "account", None))
+    identities = {value.strip() for value in values if isinstance(value, str) and value.strip()}
+    if not identities:
+        return ()
+    from src.account.store import load_overrides
+
+    try:
+        registry = load_overrides()["account_registry"]
+        for uid, entry in registry.items():
+            names = {uid, entry["username"], *entry.get("aliases", ())}
+            if names & identities:
+                identities.update(names)
+    except (OSError, ValueError, RuntimeError, TypeError, KeyError):
+        # Never expose labels just because account storage is temporarily unavailable.
+        return None
+    return tuple(sorted(identities, key=len, reverse=True))
+
+
+def progress(task, host=None, *, private=()):
     fields = getattr(task, "info", {}).copy()
     if host is not None:
         fields.update(getattr(host, "info", {}))
@@ -57,10 +143,14 @@ def progress(task, host=None):
         member = getattr(session, "member", None)
         if member is not None:
             fields["当前成员"] = member.label or member.target
+    if private == ():
+        private = private_identities(task, host)
     return {
-        str(key)[:48]: str(value)[:180]
+        safe_text(key, 48, private=private): safe_text(value, private=private)
         for key, value in fields.items()
-        if key not in ("Log", "Warning", "Error") and isinstance(value, (str, int, float, bool))
+        if key not in ("Log", "Warning", "Error")
+        and not _PRIVATE_KEY.search(str(key))
+        and isinstance(value, (str, int, float, bool))
     }
 
 
@@ -70,14 +160,25 @@ class _ShinyNotice(str):
     task_id: str
     task_name: str
     info: dict[str, str]
+    fields: dict
+    summary: str
 
 
-def shiny_notice(host, message: str) -> str:
+def shiny_notice(host, message: str, *, hold: shiny.ShinyHold | None = None, account: str = "") -> str:
     owner = getattr(host, "preset_owner", None) or host
     notice = _ShinyNotice(message)
     notice.task_id = type(owner).__name__
-    notice.task_name = owner.name
-    notice.info = progress(owner, host)
+    private = private_identities(owner, host, account=account)
+    notice.task_name = safe_text(owner.name, private=private)
+    notice.info = progress(owner, host, private=private)
+    notice.summary = safe_text(message, 500, private=private)
+    notice.fields = {}
+    if hold is not None:
+        notice.fields = {
+            **_hold_fields(account, hold),
+            "timestamp": hold.timestamp or timestamp(),
+            "kind": "shiny" if hold.policy == "stop" else "shiny_freeze",
+        }
     return notice
 
 
@@ -94,12 +195,65 @@ class Stop:
 
 
 class StopEvents:
-    def __init__(self, runtime):
+    def __init__(self, runtime, *, guard: shiny.ShinyGuard | None = None):
         self.runtime = runtime
+        self.guard = guard if guard is not None else shiny.shiny_guard
         self.lock = threading.Lock()
         self.history: deque[Stop] = deque(maxlen=32)
         self.seq = 0
         self.last_task = None
+        self._last_stop: Stop | None = None
+        self._disconnect = self.guard.on_clear(self._cleared)
+
+    def close(self):
+        self._disconnect()
+
+    def holds(self) -> list[dict]:
+        """Match by discovery, never by account or most recent screenshot."""
+        current = self.guard.holds()
+        with self.lock:
+            images = {
+                event.data["hold_id"]: event.data["seq"]
+                for event in self.history
+                if event.data.get("hold_id") and event.image is not None
+            }
+        result = []
+        for account, hold in current.items():
+            fields = _hold_fields(account, hold)
+            key = fields.pop("hold_id")
+            result.append({"id": key, **fields, "timestamp": hold.timestamp, "seq": images.get(key)})
+        return result
+
+    def clear_hold(self, hold_id: str) -> bool:
+        matches = [(key, hold) for key, hold in self.guard.holds().items() if _hold_id(hold) == hold_id]
+        if len(matches) != 1:
+            return False
+        account, expected = matches[0]
+        return self.guard.clear(account, expected=expected)
+
+    def _cleared(self, account: str, hold: shiny.ShinyHold):
+        self._record(
+            {
+                "kind": "shiny_clear",
+                "task": "闪光保护",
+                "summary": "已解除闪光保护",
+                "timestamp": timestamp(),
+                "info": {},
+                **_hold_fields(account, hold),
+            }
+        )
+
+    def _record(self, data, task_id="", frame=None):
+        with self.lock:
+            self.seq += 1
+            event = Stop({"seq": self.seq, **data}, task_id)
+            self.history.append(event)
+            if data["kind"] in ("shiny", "error"):
+                self._last_stop = event
+        if frame is not None:
+            self._attach(event, frame)
+        elif data["kind"] != "error":
+            event.ready.set()
 
     def track_task(self, task):
         executor = self.runtime.executor
@@ -116,7 +270,7 @@ class StopEvents:
         task_list = getattr(self.runtime.executor, "onetime_tasks", ())
         owner, host = active_queue(self.runtime.executor)
         if not error:
-            if frame is None:
+            if frame is None and not isinstance(message, _ShinyNotice):
                 return
             translate = getattr(self.runtime.app, "tr", str)
             if (
@@ -143,28 +297,27 @@ class StopEvents:
         if owner is not None and task is host:
             task = owner
         summary = str(message)
+        private = private_identities(task, host)
         if params:
+            if isinstance(params, dict) and private is not None:
+                private += tuple(str(value) for key, value in params.items() if _PRIVATE_KEY.search(str(key)))
             with suppress(KeyError, IndexError, ValueError, TypeError, AttributeError):
                 summary = summary.format(**params)
+        name = (owner.name if owner is not None and task is owner else title) or getattr(task, "name", None)
         data = {
             "kind": "error" if error else "shiny",
-            "task": (owner.name if owner is not None and task is owner else title)
-            or getattr(task, "name", None)
-            or ("未知任务" if error else "运行路线"),
-            "summary": summary[:500],
+            "task": safe_text(name or ("未知任务" if error else "运行路线"), private=private),
+            "summary": safe_text(summary, 500, private=private),
             "timestamp": timestamp(),
-            "info": progress(task, host if owner is task else None),
+            "info": progress(task, host if owner is task else None, private=private),
         }
+        if not error:
+            data.update(hold_id=None, account=account_tag(shiny.active_account(owner or task)), policy="stop", areas=[])
         task_id = type(task).__name__ if task else ""
         if isinstance(message, _ShinyNotice):
-            data.update(task=message.task_name, info=message.info)
+            data.update(task=message.task_name, info=message.info, summary=message.summary, **message.fields)
             task_id = message.task_id
-        with self.lock:
-            self.seq += 1
-            stop = Stop({"seq": self.seq, **data}, task_id)
-            self.history.append(stop)
-        if frame is not None:
-            self._attach(stop, frame)
+        self._record(data, task_id, frame)
 
     def screenshot(self, frame, name, *_args):
         # TaskExecutor emits error/error_<class>_<exception> AFTER the text notification.
@@ -187,9 +340,15 @@ class StopEvents:
     def _attach(self, stop, frame):
         try:
             processor = getattr(self.runtime.app, "config", {}).get("screenshot_processor")
-            if stop.data["kind"] == "error" and processor is not None:
-                frame = processor(frame.copy())
-            stop.image = jpeg(frame)
+            if processor is None:
+                from src.config import make_bottom_left_black
+
+                processor = make_bottom_left_black
+            if isinstance(frame, Image.Image):
+                import numpy as np
+
+                frame = np.asarray(frame.convert("RGB"))[:, :, ::-1]
+            stop.image = jpeg(processor(frame.copy()))
         except Exception:
             logging.getLogger(__name__).warning("Stop frame unavailable")
         finally:
@@ -197,7 +356,7 @@ class StopEvents:
 
     def latest(self):
         with self.lock:
-            return self.history[-1].metadata() if self.history else None
+            return self._last_stop.metadata() if self._last_stop is not None else None
 
     def since(self, seq):
         with self.lock:
@@ -209,4 +368,6 @@ class StopEvents:
 
     def image(self, seq):
         with self.lock:
+            if self._last_stop is not None and self._last_stop.data["seq"] == seq:
+                return self._last_stop.image
             return next((s.image for s in self.history if s.data["seq"] == seq), None)

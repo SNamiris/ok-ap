@@ -3,8 +3,9 @@
 import ast
 import json
 import logging
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from datetime import datetime
 from functools import cache, lru_cache
 from pathlib import Path
 from threading import RLock
@@ -97,6 +98,8 @@ class ShinyHold:
     areas: frozenset[int] = frozenset()
     # A dialog opened before another sighting cannot dismiss the newer protection.
     token: str = field(default_factory=lambda: uuid4().hex)
+    # Older records have no discovery time. Loading them must not manufacture one.
+    timestamp: str | None = None
 
 
 @dataclass(frozen=True)
@@ -171,7 +174,10 @@ def _parse(data: dict) -> dict[str, ShinyHold]:
             or not token
         ):
             raise ValueError("Invalid shiny hold")
-        result[account] = ShinyHold(policy, frozenset(areas), token)
+        when = item.get("timestamp")
+        if when is not None:
+            when = datetime.fromisoformat(when).isoformat(timespec="seconds")
+        result[account] = ShinyHold(policy, frozenset(areas), token, when)
     return result
 
 
@@ -182,6 +188,7 @@ class ShinyGuard:
         self.path = path
         self._lock = RLock()
         self._data: dict[str, ShinyHold] | None = None
+        self._clear_listeners: set[Callable[[str, ShinyHold], None]] = set()
 
     def _read(self) -> dict[str, ShinyHold]:
         if self._data is None:
@@ -196,7 +203,12 @@ class ShinyGuard:
 
     def _save(self, data: dict[str, ShinyHold]) -> None:
         accounts = {
-            owner: {"policy": hold.policy, "areas": sorted(hold.areas), "token": hold.token}
+            owner: {
+                "policy": hold.policy,
+                "areas": sorted(hold.areas),
+                "token": hold.token,
+                "timestamp": hold.timestamp,
+            }
             for owner, hold in data.items()
         }
         atomic_write(self.path, json.dumps({"version": 1, "accounts": accounts}, ensure_ascii=False).encode())
@@ -205,6 +217,17 @@ class ShinyGuard:
     def holds(self) -> dict[str, ShinyHold]:
         with self._lock:
             return self._read().copy()
+
+    def on_clear(self, callback: Callable[[str, ShinyHold], None]) -> Callable[[], None]:
+        """Subscribe to successful releases from either the desktop or the local bridge."""
+        with self._lock:
+            self._clear_listeners.add(callback)
+
+        def disconnect():
+            with self._lock:
+                self._clear_listeners.discard(callback)
+
+        return disconnect
 
     def protect(self, account: str, policy: str, area_id: int | None, *, released: bool = True) -> ShinyHold:
         account = _identity(account)
@@ -216,14 +239,15 @@ class ShinyGuard:
             if previous := data.get(account):
                 policy = max(previous.policy, policy, key=_POLICIES.index)
                 areas |= previous.areas
-            hold = ShinyHold(policy, areas)
+            when = datetime.now().astimezone().isoformat(timespec="seconds")
+            hold = ShinyHold(policy, areas, timestamp=when)
             data[account] = hold
             try:
                 self._save(data)
             except OSError:
                 # The player must still get control even on a read-only installation.
                 logger.exception("Unable to persist shiny protection. Stopping automation")
-                hold = data[account] = ShinyHold("stop", areas)
+                hold = data[account] = ShinyHold("stop", areas, timestamp=when)
                 self._data = data
             return data.get("", hold)
 
@@ -235,9 +259,15 @@ class ShinyGuard:
             data = self._read().copy()
             if account not in data or (expected is not None and data[account] != expected):
                 return False
-            del data[account]
+            removed = data.pop(account)
             self._save(data)
-            return True
+            listeners = tuple(self._clear_listeners)
+        for callback in listeners:
+            try:
+                callback(account, removed)
+            except Exception:
+                logger.exception("Could not report shiny protection release")
+        return True
 
     def _hold(self, account: str) -> ShinyHold | None:
         with self._lock:

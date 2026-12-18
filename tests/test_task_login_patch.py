@@ -993,6 +993,29 @@ class TestTaskLoginPatch(unittest.TestCase):
         self.assertFalse(controller.is_task_pending(host))
         self.assertEqual(ex.onetime_task_queue, [host])
 
+    def test_abandoned_wake_releases_only_its_own_request_without_a_desktop_tab(self):
+        from src.super_queue.control import prepare_start
+        from src.super_queue.model import Schedule
+
+        ex = _make_executor(paused=True)
+        controller = self._build_controller(ex, connected=True)
+        host = self._build_task(SuperQueueTask, ex)
+        ex.onetime_tasks = [host]
+        plan = Plan((Member("daily_step", "seed", schedule=Schedule(wake=True)),))
+        for cancelled in (False, True):
+            prepare_start(host, plan, wake_token="a" * 64, pending=controller.is_task_pending)
+            self.assertTrue(controller.start(host))
+            launch = controller.handler.post.call_args.args[0]
+            if cancelled:
+                self.assertTrue(controller.cancel_task(host))
+            with patch.object(controller, "start_device", return_value=False):
+                self.assertFalse(launch())
+            self.assertIsNone(host.pending_wake_token)
+            self.assertIsNone(host.pending_plan)
+            self.assertIsNone(host.queue_request_id)
+        prepare_start(host, Plan(), pending=controller.is_task_pending)
+        self.assertIsNotNone(host.pending_plan)
+
     def test_pending_preset_blocks_queue_and_input_jobs_but_not_screenshot(self):
         ex = _make_executor(paused=True)
         controller = self._build_controller(ex, connected=True)

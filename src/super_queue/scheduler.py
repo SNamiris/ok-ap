@@ -78,10 +78,13 @@ class State:
     history: dict[str, History] = field(default_factory=dict)
     runs: dict[str, Run] = field(default_factory=dict)
     events: list = field(default_factory=list)
+    action_token: str = ""
 
 
 class Scheduler:
-    def __init__(self, state: State, *, monotonic=time.monotonic, grouped=()):
+    def __init__(
+        self, state: State, *, monotonic=time.monotonic, grouped=(), due_slots: dict[str, float] | None = None
+    ):
         self.state = state
         # Option dictionaries may still be edited in the UI while the launch is running.
         plan = state.plan = deepcopy(state.plan)
@@ -99,7 +102,23 @@ class Scheduler:
         self._owner: str | None = None
         self._owner_since = 0.0
         self._busy_since = 0.0
-        self._held_slots: dict[str, float] = {}
+        # With no ordinary rows, a finite plan drains only its admitted slots. Seed those
+        # slots directly so a wake neither completes before dispatch nor polls later timers.
+        self._due_only = due_slots is not None
+        self._held_slots: dict[str, float] = dict(due_slots or {})
+        if self._due_only and (
+            not self._held_slots
+            or plan.repeat
+            or self.loop
+            or self._held_slots.keys() != self._timed.keys()
+            or any(not number(slot) for slot in self._held_slots.values())
+            or len(set(self._held_slots.values())) != 1
+            or any(
+                not rule.wake or (rule.wake_since and self._held_slots[key] <= rule.wake_since)
+                for key, rule in self._timed.items()
+            )
+        ):
+            raise ValueError("Invalid wake batch")
         self._served_timers: set[str] = set()
         self._tail_peers: dict[str, set[str]] = {}
         self._monotonic = monotonic
@@ -174,7 +193,7 @@ class Scheduler:
         """Queue a single between-route production visit without adding a recurring row."""
         if member.kind != "replenish" or not member.enabled or member.schedule or member.cooldown or member.depends_on:
             raise ValueError("Invalid supplemental visit")
-        if self._stopped or member.id in self.members or member.id in self._steps:
+        if self._due_only or self._stopped or member.id in self.members or member.id in self._steps:
             return False
         if any(r.phase == "running" for r in self.state.runs.values()):
             return False
@@ -232,6 +251,18 @@ class Scheduler:
         if stamp is not None and (self.next_at is None or stamp < self.next_at):
             self.next_at = stamp
 
+    def _held_slot(self, member, now):
+        slot = self._held_slots.get(member.id)
+        # Startup (including a pause) can outlast the trigger window. Once the
+        # first row starts, the rest of this batch may wait for it without expiry.
+        if slot is not None and self._due_only and not self._served_timers:
+            rule = member.schedule
+            if rule.window(now, self.state.plan.offset)[0] != slot or rule.is_late(now, slot):
+                self._held_slots.pop(member.id)
+                self.note(member.id, now, "late" if now >= slot else "skipped")
+                return None
+        return slot
+
     def _occurrence(self, member, now, pending):
         """Return a fresh due slot, consuming any missed or overlapping slot exactly once."""
         key = member.id
@@ -239,7 +270,7 @@ class Scheduler:
         if self._ordinary_done:
             # The finite launch has closed admission. Drain only the slots
             # actually owed when its last ordinary row finished.
-            slot = self._held_slots.get(key)
+            slot = self._held_slot(member, now)
         else:
             slot, future = member.schedule.window(now, self.state.plan.offset)
             self._later(future)
@@ -379,7 +410,7 @@ class Scheduler:
                 raise RuntimeError("Member cooling down")
             if member.schedule:
                 slot = (
-                    self._held_slots.get(key)
+                    self._held_slot(member, now)
                     if self._ordinary_done
                     else member.schedule.window(now, state.plan.offset)[0]
                 )
@@ -422,6 +453,9 @@ class Scheduler:
         return run
 
     def _consume_overlap(self, key, now):
+        if self._due_only:
+            # A later timestamp belongs to a separate batch, even on a slow retry.
+            return
         # A non-cooperative task may have crossed one or many occurrences
         # without a call to select(). They all overlapped this execution.
         if schedule := self.members[key].schedule:
@@ -430,6 +464,18 @@ class Scheduler:
             if slot is not None and slot > h.last_slot:
                 h.last_slot = slot
                 self.note(key, now, "overlap")
+
+    def close_blocked_batch(self, now):
+        """End a wake that cannot make progress, without holding the executor for a player."""
+        if not self._due_only or self.next_at is not None:
+            raise RuntimeError("Not a blocked wake batch")
+        for key, slot in self._held_slots.items():
+            history = self.state.history[key]
+            history.last_slot = max(history.last_slot, slot)
+            frozen = self._next_action(self.members[key], self._frozen) is None
+            self.note(key, now, "frozen" if frozen else "pending")
+        self._held_slots.clear()
+        self._stopped = True
 
     def _require_running(self, run):
         if self.state.runs.get(run.member_id) is not run or run.phase != "running":

@@ -4,6 +4,7 @@ import math
 import time
 from copy import deepcopy
 from dataclasses import replace
+from threading import Lock
 
 from ok import CannotFindException, FinishedException, TaskDisabledException, WaitFailedException
 from ok.task.exceptions import CaptureBusyException, CaptureException
@@ -23,10 +24,10 @@ from src.route.navigation import RouteInputReleaseError, RouteNavigationError
 from src.route.queue_adapter import RouteQueueMixin, execute_difficulty, execute_route
 from src.route.store import route_store
 from src.route.task import BaseRouteTask
-from src.super_queue.model import PRODUCTION, Member, Plan
+from src.super_queue.model import PRODUCTION, Member, Plan, digest, new_id
 from src.super_queue.scheduler import Defer, Done, Entry, Scheduler, State, Yield
 from src.super_queue.shiny import active_account, resolve_guard_account, shiny_guard
-from src.super_queue.store import TimingStore, snapshot_production
+from src.super_queue.store import TimingStore, plan_revision, snapshot_production
 from src.tasks.account_session import resolve_ledger_accounts
 from src.tasks.home_production.conflicts import pending_conflicts
 from src.tasks.onetime.home_inventory_task import HomeProductionTask
@@ -65,6 +66,21 @@ def _waits_for_production(step, plan):
     return step.target != "harvest" or plan.production or plan.repeat
 
 
+def _wake_plan(plan, slots):
+    # Filter before expansion. Unrelated presets and automatic route production
+    # must neither run nor require a valid configuration for this wake.
+    rows = []
+    for member in plan.members:
+        if member.id not in slots:
+            continue
+        if member.kind == "group" and "replenish" in member.options:
+            options = member.options.copy()
+            del options["replenish"]
+            member = replace(member, options=options)
+        rows.append(member)
+    return replace(plan, members=tuple(rows), repeat=False, production=False)
+
+
 class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
     """Only this task owns the executor while the queue runs. GUI commands never drive the game."""
 
@@ -79,6 +95,12 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         self.visible = False
         self.single_kind = ""
         self.pending_plan: Plan | None = None
+        self.pending_wake_token: str | None = None
+        self._wake_batch: tuple[Plan, dict[str, float]] | None = None
+        self.execution_id = ""
+        self.plan_revision = ""
+        self.dispatch_seq = 0
+        self._action_lock = Lock()
         self.queue_context: MemberSession | None = None
         self.progress = None
         self._capturing = False
@@ -140,9 +162,52 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             raise RuntimeError("Queue not initialized")
         return self._queue
 
-    def _publish(self):
+    @property
+    def wake_active(self) -> bool:
+        return self._wake_batch is not None
+
+    def current_action_token(self) -> str:
+        """Identify one dispatch, not a whole group, attempt sequence or preset."""
+        with self._action_lock:
+            ctx = self.queue_context
+            return ctx.queue.state.action_token if ctx is not None else ""
+
+    def request_skip(self, token: str) -> bool:
+        """Request a cooperative exit only for the action the caller actually saw."""
+        with self._action_lock:
+            ctx = self.queue_context
+            if (
+                not token
+                or ctx is None
+                or ctx.queue.state.action_token != token
+                or self.paused
+                or self.executor.paused is True
+                or (self.preset_owner and self.preset_owner.paused)
+            ):
+                return False
+            ctx.queue.state.action_token = ""
+            self.skip_id = ctx.run.id
+            return True
+
+    def _skip_token(self, ctx):
+        m = ctx.member
+        task = self._tasks.get(m.id)
+        # Never turn a physical settlement or a login into a skipped queue action.
+        if (
+            m.kind in ("production", "order", "replenish")
+            or (m.kind == "daily_step" and m.target in ("seed", "commission", "replenish", "incubate"))
+            or getattr(task, "uses_home", False)
+            or self._multi_account(m, task)
+        ):
+            return ""
+        return digest([self.execution_id, ctx.run.id, m.id, self.dispatch_seq])
+
+    def _publish(self, *, dispatch=None):
         if self._timing:
             self._timing.save(self.queue.state.history)
+        if dispatch is not None:
+            self.dispatch_seq += 1
+            self.queue.state.action_token = self._skip_token(dispatch)
         # Qt reads a separate copy while the executor continues scheduling.
         self.snapshot = deepcopy(self.queue.state)
         self.queue.dirty = False
@@ -229,12 +294,19 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
 
     def _load(self, plan):
         self.last_completed_step = None
+        self.execution_id = new_id()
+        self.plan_revision = plan_revision(self._wake_batch[0] if self._wake_batch else plan)
         self._guard_account = resolve_guard_account(plan.account, self.preset_owner or self)
         if self.trial:
             plan = replace(
                 plan, production=False, repeat=False, members=tuple(m for m in plan.members if not m.schedule)
             )
         plan = replace(plan, account=account_key(plan.account))
+        if self.wake_active:
+            if plan.account and self._guard_account != plan.account:
+                raise ReviewRequired(self.tr("请核对账号与家园终端的归属。"))
+            if shiny_guard.stopped(self._guard_account):
+                raise ReviewRequired(self.tr("请先解除闪光保护。"))
         # Trigger identity follows the saved row even when a legacy task compiles to a group.
         self._timing = None if self.trial else TimingStore(plan)
         history = self._timing.load() if self._timing else {}
@@ -248,7 +320,8 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             plan = expand_daily(plan, self.executor)
         plan = snapshot_production(plan, trial=self.trial, tr=self.tr)
         grouped = {m.id for m in plan.members if m.kind == "task" and m.target.endswith("DailyTask")}
-        self._queue = Scheduler(State(plan, history=history), grouped=grouped)
+        slots = self._wake_batch[1] if self._wake_batch else None
+        self._queue = Scheduler(State(plan, history=history), grouped=grouped, due_slots=slots)
         actions = [
             (row.id, action)
             for row in self.queue.members.values()
@@ -264,7 +337,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         for key, task in self._tasks.items():
             if task is None:
                 raise InvalidMember(self._actions[key].target)
-            if self._parents[key] != key and self._multi_account(self._actions[key], task):
+            if (self.wake_active or self._parents[key] != key) and self._multi_account(self._actions[key], task):
                 raise InvalidMember(self.tr("多账户任务必须单独运行。"))
         if self._uses_home() and self.home_store.read().account != plan.account:
             try:
@@ -279,6 +352,19 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
     def run(self):
         plan, self.pending_plan = self.pending_plan, None
         key, self.single_route_key = self.single_route_key, None
+        token, self.pending_wake_token = self.pending_wake_token, None
+        if token is not None:
+            from src.super_queue.wake import resolve_wake
+
+            # A queued launch can outlive the saved row, its eligibility or its account.
+            batch = resolve_wake(token, time.time())
+            if self.trial or key or plan is None or batch is None or batch[0] != plan:
+                raise ReviewRequired(self.tr("运行记录已变化，请重新核对。"))
+            self._wake_batch = batch
+            try:
+                return self._run_plan(_wake_plan(*batch))
+            finally:
+                self._wake_batch = None
         if key:
             return self._single(key)
         if plan is None:
@@ -291,6 +377,8 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             self._queue is not None
             or self.preset_owner is not None
             or self.pending_plan is not None
+            or self.pending_wake_token is not None
+            or self.wake_active
             or self.single_route_key
         ):
             raise InvalidMember(self.tr("已有待办"))
@@ -333,6 +421,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             try:
                 if self._queue is not None:
                     state = self.queue.state
+                    state.action_token = ""
                     if any(self.queue.members[key].options.get("daily_summary") for key in state.runs):
                         from src.tasks.daily.queue_adapter import abort_daily_groups
 
@@ -372,14 +461,15 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         # A later release failure upgrades this sighting to one global stop event.
         if hold.policy != "stop" and self.queue_context is not None and not final:
             return hold
-        if hold.policy == "stop":
-            from src.remote.events import shiny_notice
+        from src.remote.events import shiny_notice
 
+        if hold.policy == "stop":
             self.executor.pause()
-            message = shiny_notice(self, str(exc))
+            message = str(exc)
         else:
             message = self.tr("发现闪光，已冻结相关任务。")
-        self.log_info(message, notify=True, images=exc.notification_frame)
+        notice = shiny_notice(self, str(message), hold=hold, account=active_account(self))
+        self.log_info(notice, notify=True, images=exc.notification_frame)
         return hold
 
     def _dispatch(self):
@@ -406,7 +496,15 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             if not key:
                 if queue.finished:
                     return
-                if not self.trial and (visit := self.due_replenishment(pending=state.runs)) and queue.offer(visit, now):
+                if self.wake_active and queue.next_at is None:
+                    queue.close_blocked_batch(now)
+                    return
+                if (
+                    not self.wake_active
+                    and not self.trial
+                    and (visit := self.due_replenishment(pending=state.runs))
+                    and queue.offer(visit, now)
+                ):
                     continue
                 if queue.next_at:
                     self.wait_message = (
@@ -445,15 +543,26 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             return
         self.info_set(self.tr("轮次"), queue.state.cycle)
         self.info_set(self.tr("当前成员"), member.label or member.target)
-        self._publish()
-        ctx = self.queue_context = MemberSession(self, queue, run)
+        ctx = MemberSession(self, queue, run)
+        # Persist the claim before the first game input. A failed write must abort the
+        # dispatch, not enter the ordinary task retry path.
+        self._publish(dispatch=ctx)
+        self.queue_context = ctx
         check_popup = False
         completed = False
         try:
-            self.executor.check_enabled()
-            result = self._execute(ctx)
-            ctx.elapsed()
-            if self.skip_id == run.id and member != PRODUCTION:
+            try:
+                self.executor.check_enabled()
+                result = self._execute(ctx)
+                ctx.elapsed()
+            finally:
+                # Adjacent group steps share run.id. Retire this token atomically
+                # with reading the cooperative request, before publishing another step.
+                with self._action_lock:
+                    queue.state.action_token = ""
+                    skipped = self.skip_id == run.id
+                    self.skip_id = ""
+            if skipped and member != PRODUCTION:
                 result = Done("skipped")
         except RoutePause as exc:
             if self.on_shiny_found(exc, final=True).policy == "stop":
@@ -468,25 +577,28 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         except Exception as exc:
             self.logger.exception(f"Queue member {member.id} failed")
             permanent = isinstance(exc, (InvalidMember, FileNotFoundError, MapLockedError, WaypointLockedError))
-            check_popup = (
-                not permanent
-                and isinstance(exc, _SCREEN_ERRORS)
-                and member.kind != "order"
-                and getattr(self._tasks.get(member.id), "needs_frame", True)
-            )
-            queue.fail(
-                run,
-                time.time(),
-                exc,
-                retry=ctx.retry_allowed,
-                permanent=permanent,
-                recover_while_open=(
-                    member.kind == "route"
-                    and type(self.preset_owner).__name__ == "RunRouteTask"
-                    and member.options.get("recover_while_open") is True
-                    and self._window_open()
-                ),
-            )
+            if skipped and member != PRODUCTION and not permanent:
+                queue.apply(run, Done("skipped"), time.time())
+            else:
+                check_popup = (
+                    not permanent
+                    and isinstance(exc, _SCREEN_ERRORS)
+                    and member.kind != "order"
+                    and getattr(self._tasks.get(member.id), "needs_frame", True)
+                )
+                queue.fail(
+                    run,
+                    time.time(),
+                    exc,
+                    retry=ctx.retry_allowed,
+                    permanent=permanent,
+                    recover_while_open=(
+                        member.kind == "route"
+                        and type(self.preset_owner).__name__ == "RunRouteTask"
+                        and member.options.get("recover_while_open") is True
+                        and self._window_open()
+                    ),
+                )
         else:
             if isinstance(result, Done) and result.result == "failed":
                 queue.fail(run, time.time(), result.detail, retry=ctx.retry_allowed)
@@ -495,6 +607,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                 completed = isinstance(result, Done) and result.result == "done"
                 if (
                     not self.trial
+                    and not self.wake_active
                     and member.kind == "route"
                     and completed
                     and (visit := self.due_replenishment(parent))
@@ -503,7 +616,6 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         finally:
             self.last_completed_step = member.id if completed else None
             self.queue_context = None
-            self.skip_id = ""
         if check_popup and not queue.finished:
             self._recover_bond_level_up()
         if run.member_id not in queue.state.runs:

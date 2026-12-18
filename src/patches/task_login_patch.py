@@ -609,14 +609,27 @@ def install_task_login_patch():
         request_id = getattr(resolved, "queue_request_id", None)
 
         def launch():
-            with _launch_lock:
-                if resolved._launch_ticket is not ticket:
-                    return False
-                if not self.is_task_pending(resolved) or getattr(resolved, "queue_request_id", None) != request_id:
-                    self._discard_pending(resolved)
-                    self.starting = any(self.is_task_pending(t) for t in getattr(og.executor, "onetime_tasks", ()))
-                    return False
-            return self.do_start(resolved, exit_after, from_queue=True)
+            try:
+                with _launch_lock:
+                    if resolved._launch_ticket is not ticket:
+                        return False
+                    if not self.is_task_pending(resolved) or getattr(resolved, "queue_request_id", None) != request_id:
+                        self._discard_pending(resolved)
+                        self.starting = any(self.is_task_pending(t) for t in getattr(og.executor, "onetime_tasks", ()))
+                        return False
+                return self.do_start(resolved, exit_after, from_queue=True)
+            finally:
+                # A remote launch has no tab polling for a failed or cancelled login.
+                if (
+                    request_id
+                    and type(resolved).__name__ == "SuperQueueTask"
+                    and resolved._launch_ticket is ticket
+                    and not resolved.enabled
+                    and not self.is_task_pending(resolved)
+                ):
+                    from src.super_queue.control import cancel_start
+
+                    cancel_start(resolved, request_id)
 
         with _launch_lock:
             if self.exit_event.is_set():
