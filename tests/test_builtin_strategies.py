@@ -5,6 +5,7 @@ import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from src.core import local_meta, strategies
@@ -122,3 +123,25 @@ class BuiltinStrategies(unittest.TestCase):
         self.assertNotEqual(current, identity("route", second, False, type_id="collect"))
         (second / "actions/step.py").write_text("action = 2", encoding="utf-8")
         self.assertNotEqual(current, identity("route", second, True, type_id="collect"))
+
+    def test_desktop_attempts_migration_before_starting_an_opted_in_bridge(self):
+        from src import globals as hook
+
+        app = SimpleNamespace(start_controller=Mock(), config={"supported_resolution": {"min_size": (1, 1)}})
+        events = []
+
+        def migrate():
+            events.append("migrate")
+            raise OSError("sensitive path")
+
+        with (
+            patch.object(hook, "og", SimpleNamespace(app=app)),
+            patch.object(hook, "install_startup_patches"),
+            patch.dict(hook.os.environ, OK_AP_REMOTE_BRIDGE="1"),
+            patch("src.core.strategy_migration.migrate_defaults", side_effect=migrate),
+            patch("src.remote.local_bridge.start_bridge", side_effect=lambda *_: events.append("bridge")),
+            self.assertLogs(hook.__name__, level="WARNING") as logs,
+        ):
+            hook.Globals(Mock())
+        self.assertEqual(events, ["migrate", "bridge"])
+        self.assertNotIn("sensitive path", str(logs.output))
