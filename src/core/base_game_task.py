@@ -27,6 +27,7 @@ from src.data.page import (
 from src.image.button_detector import ButtonThresholds
 from src.image.frame_processes import make_hsv_isolator
 from src.image.hsv_config import HSVRange
+from src.image.panel_close import panel_close_visible
 from src.image.stability import hamming_distance, perceptual_hash
 from src.interaction.child_session import is_child_session_window
 from src.interaction.cloud_game import CloudInteraction
@@ -344,7 +345,7 @@ class BaseGameTask(AccountOverrideMixin, RuntimeMixin, UIMixin, MapMixin, Framew
                 return False
             if self.handle_login(frame) or self.handle_confirm(frame) or self.handle_claim_popup(frame):
                 self.sleep(self.once_sleep_time)
-            elif esc and self.find_one(FeatureList.close_button, frame=frame):
+            elif esc and (self.find_one(FeatureList.close_button, frame=frame) or panel_close_visible(frame)):
                 self.back()
                 self.sleep(self.once_sleep_time)
             return False

@@ -338,3 +338,45 @@ class TestMainRecovery(unittest.TestCase):
         task.back.assert_not_called()
         self.assertFalse(task._ensure_main(True))
         task.back.assert_called_once_with()
+
+    def fullscreen_task(self):
+        # F1 活动与建筑详情共用右上角四瓣叉，原 close_button 在屏幕中部。
+        panel = cv2.imread(str(ROOT / "ok_templates/screenshot_20261127_222930.png"))
+        assert panel is not None
+        task = self.navigation_task()
+        task.find_one = Mock(return_value=None)
+        task.handle_login = Mock(return_value=False)
+        task._ui_page_appear_in_frame = lambda page, frame: page is page_main and frame is page_main
+        return task, panel
+
+    def test_fullscreen_close_requires_permission_and_a_visible_exit_on_the_fresh_frame(self):
+        task, panel = self.fullscreen_task()
+        loading = panel.copy()
+        task.is_loading_screen = lambda frame: frame is loading
+        task.ui_ensure = Mock(side_effect=PageNotFoundError())
+        task.back = Mock()
+        task.next_frame = Mock(side_effect=[panel, None, loading, panel // 8, np.zeros_like(panel)])
+
+        # 不允许返回、转场、残影和退出入口消失时均不应发送输入。
+        self.assertFalse(task._ensure_main(False))
+        for _ in range(4):
+            self.assertFalse(task._ensure_main(True))
+        task.back.assert_not_called()
+
+    def test_fullscreen_close_rechecks_each_frame_and_waits_for_main(self):
+        # 前两次按键被吞，第三次后切页有延迟。始终使用新帧确认主界面。
+        task, panel = self.fullscreen_task()
+        blank = np.zeros_like(panel)
+        actions = []
+        task.back = lambda: actions.append(self.now)
+
+        def next_frame():
+            if len(actions) < 3:
+                return panel
+            return blank if self.now < actions[-1] + 1.8 else page_main
+
+        task.next_frame = next_frame
+        task.ensure_main(time_out=22)
+        self.assertEqual(len(actions), 3)
+        self.assertTrue(task._logged_in)
+        self.assertGreaterEqual(self.now - actions[-1], 1.8 + task.LOGIN_MAIN_STABLE_SECONDS)
