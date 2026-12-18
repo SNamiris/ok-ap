@@ -9,7 +9,9 @@ from ok import TaskDisabledException
 from src.core import queue_plans
 from src.data.home_products import AUTO_KEY, PLAN_KEY
 from src.data.page import page_main
+from src.home.terminal import Slot
 from src.super_queue.model import Member, Plan, Schedule
+from src.super_queue.scheduler import Done
 from src.super_queue.shiny import ShinyGuard
 from src.super_queue.store import load_plan, save_plan
 from src.tasks.daily.queue_adapter import daily_plan, expand_daily
@@ -21,7 +23,7 @@ from src.tasks.onetime.home_hatch_task import HomeHatchTask
 from src.tasks.onetime.home_incubate_task import HomeIncubateTask
 from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
-from src.tasks.queue_members import InvalidMember
+from src.tasks.queue_members import InvalidMember, ReviewRequired
 from tests.test_super_queue_host import ITEM, QueueFixture
 
 
@@ -248,6 +250,83 @@ class DailyQueueCase(QueueFixture):
             expand_daily(Plan((Member("daily_step", "seed", options={"settings": {"金麦种子": 1}}),)), self.executor)
         self.seed.run.assert_not_called()
         self.garden.claim.assert_not_called()
+
+    def start_production(self):
+        with self.home.edit() as state:
+            state.request(350000, 3)
+            slot = Slot("workbench", 1, 350000, 3, 100, 0)
+            state.start_slot(slot)
+        return slot
+
+    def run_plan(self, *rows, production=False):
+        self.host.loop = Mock(return_value=range(16))
+        self.host._load(Plan(rows, production=production, repeat=False))
+        self.host._dispatch()
+        self.assertTrue(self.host.queue.finished)
+
+    def test_standalone_and_explicit_seed_actions_leave_active_slots_untouched(self):
+        self.start_production()
+        before = self.home.path.read_bytes()
+        standalone = Member("task", f"{SeedShopTask.__module__}.SeedShopTask")
+        for row in (standalone, Member("daily_step", "seed")):
+            with self.subTest(kind=row.kind):
+                self.seed.run.reset_mock()
+                self.run_plan(row)
+                self.seed.run.assert_called_once()
+                self.garden.claim.assert_not_called()
+                self.assertEqual(self.home.path.read_bytes(), before)
+                with self.assertRaises(ReviewRequired):
+                    self.host._load(Plan((row,), account="other", production=False))
+
+    def test_daily_can_buy_while_harvest_is_pending_without_replaying_or_collecting(self):
+        self.start_production()
+        before = self.home.path.read_bytes()
+        del self.garden.claim  # Use the actual harvest guard.
+        self.garden.log_warning = Mock()
+        with patch("src.tasks.onetime.home_daily_task.claim_home") as claim:
+            self.run_plan(replace(self.row, options={"家园每日": True, "自动买种子": True}))
+        claim.assert_not_called()
+        self.collect.run.assert_not_called()
+        self.seed.run.assert_called_once()
+        self.assertEqual(self.home.path.read_bytes(), before)
+        self.report.assert_called_once()
+        (summary,) = self.report.call_args.args[2]["per_round"]
+        self.assertEqual(summary["all"], ["家园每日"])
+        self.assertEqual(summary["success"], ["自动买种子"])
+
+    def test_home_preset_can_buy_then_add_without_waiting_for_production(self):
+        self.start_production()
+        before = self.home.path.read_bytes()
+        del self.garden.claim
+        self.garden.log_warning = Mock()
+        self.garden.config.update({"自动买种子": True, "自动添加种子": True})
+        steps = Mock()
+        self.seed.run = steps.buy
+        self.garden.add_seeds = steps.add
+        with patch("src.tasks.onetime.home_daily_task.claim_home") as claim:
+            self.run_plan(Member("task", f"{HomeDailyTask.__module__}.HomeDailyTask"))
+        claim.assert_not_called()
+        self.assertEqual(steps.mock_calls, [call.buy(), call.add()])
+        self.assertEqual(self.home.path.read_bytes(), before)
+
+    def test_seed_visit_does_not_replay_when_production_releases_harvest(self):
+        slot = self.start_production()
+        self.garden.config.update({"自动买种子": True, "自动添加种子": True, "自动孵化桩": False})
+        events = []
+        self.garden.claim.side_effect = lambda: events.append("harvest")
+        self.seed.run.side_effect = lambda: events.append("buy")
+        self.garden.add_seeds.side_effect = lambda: events.append("add")
+
+        def finish(_):
+            events.append("production")
+            with self.home.edit() as state:
+                state.credit_slots({slot.id: 3})
+            return Done()
+
+        self.host._produce = finish
+        self.run_plan(self.row, production=True)
+        self.assertEqual(events, ["buy", "add", "production", "harvest"])
+        self.report.assert_called_once()
 
     def test_direct_step_validates_options_and_captures_current_task_settings(self):
         self.seed.config["派派种子"] = True

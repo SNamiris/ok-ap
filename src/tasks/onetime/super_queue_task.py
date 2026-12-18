@@ -31,6 +31,7 @@ from src.tasks.account_session import resolve_ledger_accounts
 from src.tasks.home_production.conflicts import pending_conflicts
 from src.tasks.onetime.home_inventory_task import HomeProductionTask
 from src.tasks.onetime.home_order_task import deliver_reserved, recheck_reserved
+from src.tasks.onetime.seed_shop_task import SeedShopTask
 from src.tasks.queue_members import InvalidMember, MemberSession, ReviewRequired, _temporary, registered
 
 _SCREEN_ERRORS = (
@@ -53,6 +54,15 @@ def _home_step(member):
         "seed",
         "replenish",
     }
+
+
+def _waits_for_production(step, plan):
+    # Shopping and moving seeds to storage never collect building output.
+    if not _home_step(step) or step.target in ("seed", "add_seeds"):
+        return False
+    # A finite preset without production has no wake to release the harvest.
+    # Its normal claim guard returns pending and skips only dependent steps.
+    return step.target != "harvest" or plan.production or plan.repeat
 
 
 class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
@@ -171,7 +181,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         if isinstance(self.preset_owner, HomeProductionTask):
             return False
         if ledger.running or ledger.uncertain:
-            self.blocked.update(m.id for m in self._actions.values() if _home_step(m))
+            self.blocked.update(m.id for m in self._actions.values() if _waits_for_production(m, state.plan))
         for key, task in self._tasks.items():
             m = self._actions[key]
             active = state.runs.get(self._parents[key])
@@ -184,6 +194,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                     (ledger.running or ledger.uncertain)
                     and getattr(task, "uses_home", False)
                     and not getattr(task, "refreshes_inventory", False)
+                    and not isinstance(task, SeedShopTask)
                 )
                 or (state.plan.production and ledger.deliver_after and getattr(task, "submits_home_orders", False))
                 or ((ledger.unsettled or state.runs.keys() - {m.id}) and self._multi_account(m, task))

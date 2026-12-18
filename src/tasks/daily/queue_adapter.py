@@ -99,7 +99,8 @@ def _compile(row, settings, home, *, tr=str, upstream=False):
                     add("incubate", "家园每日", after=harvest)
                 else:
                     add("hatch", "家园每日", after=harvest)
-            shop = add("seed", "家园每日", after=harvest) if buy_in_home else None
+            # The shop re-enters home from the main HUD and needs no harvest result.
+            shop = add("seed", "家园每日") if buy_in_home else None
             if add_last and home.get("自动添加种子"):
                 add("add_seeds", "家园每日", after=shop or harvest)
         if production:
