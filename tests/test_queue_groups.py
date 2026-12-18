@@ -320,6 +320,27 @@ class QueueGroupTests(unittest.TestCase):
         self.complete(self.b)
         self.assertTrue(queue.finished)
 
+    def test_pending_run_preview_is_read_only_and_distinguishes_same_named_siblings(self):
+        first = Member("daily_step", "commission")
+        second = Member("daily_step", "commission")
+        row = group(first, second)
+        queue = self.launch(row, repeat=False)
+        key = queue.select(self.now)
+        self.assertIsNone(queue.pending_run(key, self.now))
+        self.assertFalse(queue.state.runs)
+        one = self.pick(first)
+        queue.apply(one, Yield({"battles": 1}), self.now)
+        self.assertIs(queue.pending_run(queue.select(self.now), self.now), one)
+        key = queue.select(self.now, frozen={first.id})
+        before = asdict(queue.state)
+        preview = queue.pending_run(key, self.now)
+        self.assertEqual(asdict(queue.state), before)
+        self.assertIsNot(preview, one)
+        self.assertIsNotNone(preview)
+        self.assertEqual(preview.id, one.id)
+        self.assertEqual(preview.action_id, second.id)
+        self.assertIs(queue.acquire(key, self.now), preview)
+
     def test_tail_retry_keeps_budget_and_dependencies(self):
         first = replace(self.a, retries=1, retry_interval=5, on_failure="tail")
         child = replace(self.b, depends_on=(first.id,))

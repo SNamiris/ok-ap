@@ -21,6 +21,17 @@ class Done:
 
 
 @dataclass(frozen=True)
+class QueueOutcome:
+    """Final member results from this execution. Persisted cooldowns carry no result."""
+
+    execution_id: str
+    status: str
+    results: tuple[tuple[str, Done], ...]
+    review: str = ""
+    released: bool = True
+
+
+@dataclass(frozen=True)
 class Defer:
     due: float
     checkpoint: dict
@@ -137,12 +148,37 @@ class Scheduler:
         return not self.state.plan.repeat and all(m == PRODUCTION or m.id in self._completed for m in self.loop)
 
     @property
+    def stopped(self):
+        """A stop policy ended this run, even when all remaining rows were skipped."""
+        return self._stopped
+
+    def outcome(self, execution_id: str, review: str = "") -> QueueOutcome:
+        results = tuple((key, Done(h.result, h.detail)) for key, h in self.state.history.items() if h.result)
+        status = "completed"
+        if review:
+            status = "failed"
+        elif self.stopped or not self.finished:
+            status = "stopped"
+        elif any(result.result == "failed" for _, result in results):
+            status = "partial"
+        return QueueOutcome(execution_id, status, results, review)
+
+    @property
     def finished(self):
         """Drain the last action's due work and retries, without waiting for another cycle."""
         return self._stopped or (self._ordinary_done and not self.state.runs and not self._held_slots)
 
     def action(self, run: Run) -> Member:
         return self._steps[run.action_id] if run.action_id else self.members[run.member_id]
+
+    def pending_run(self, key: str, now: float) -> Run | None:
+        """Read the existing step selected for this key without claiming a new occurrence."""
+        action_id = self._next_action(self.members[key], self._blocked | self._frozen, now)
+        if action_id is None:
+            return None
+        if key in self._pending:
+            return self._pending[key][action_id]
+        return self.state.runs.get(key)
 
     def _next_action(self, member, blocked, now=None):
         if member.id in blocked:
