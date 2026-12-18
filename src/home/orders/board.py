@@ -1,12 +1,13 @@
-"""Read each board row once. Submitted cards leave holes until the board is reopened."""
+"""Read home orders, retaining quantities only from a consistent view of the board."""
 
 import re
+from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import cv2
 
-from src.data.page import page_home_order
+from src.data.page import page_home, page_home_order
 from src.home.planner import Order
 from src.home.reading import HomeReadError, clean, ratio, recognize
 from src.image.home_items import reference_frame
@@ -17,6 +18,29 @@ from src.image.home_order_board import board_row
 class BoardScan:
     orders: list[Order]
     submitted: int
+    # Backpack item IDs already distinguish grades. Missing keys require a targeted read.
+    counts: dict[int, int] = field(default_factory=dict)
+
+
+def _observed_orders(readings, expected):
+    """A quantity is shared across cards, but each identical card is a separate obligation."""
+    available = Counter(order for order, _ in readings)
+    orders = []
+    for order in expected:
+        if available[order]:
+            orders.append(order)
+            available[order] -= 1
+    items = {order.item for order in orders}
+    counts = {}
+    conflicts = set()
+    for order, amount in readings:
+        if order.item not in items:
+            continue
+        if amount is None or counts.setdefault(order.item, amount) != amount:
+            conflicts.add(order.item)
+    for item in conflicts:
+        counts.pop(item, None)
+    return orders, counts, conflicts
 
 
 class OrderBoard:
@@ -136,50 +160,70 @@ class OrderBoard:
             self.task.sleep(0.04)
         raise HomeReadError(f"Could not verify order row {row + 1} ({size} cards)")
 
-    def _orders(self, frame, cards):
-        targets = [card for card in cards if card.tier > 1 and not card.ready]
+    def _read_cards(self, frame, cards, *, include_ready=False):
+        targets = [card for card in cards if card.tier > 1 and (include_ready or not card.ready)]
         labels = recognize(self.task, [card.quantity(frame) for card in targets])
         for card, text in zip(targets, labels, strict=True):
             amount = ratio(text)
-            if (
-                amount
-                and amount[0].isdecimal()
-                and int(amount[0]) < amount[1]
-                and (item := card.identify(frame, amount[1]))
-            ):
-                yield Order(item, amount[1])
-                continue
-            raise HomeReadError(f"Unknown tier {card.tier} order at {card.x}, {card.y}: {text!r}")
+            if not amount or not (item := card.identify(frame, amount[1])):
+                raise HomeReadError(f"Unknown tier {card.tier} order at {card.x}, {card.y}: {text!r}")
+            held = int(amount[0]) if amount[0].isdecimal() else None
+            if held is not None and (held >= amount[1]) != card.ready:
+                raise HomeReadError(f"Order quantity changed at {card.x}, {card.y}: {text!r}")
+            yield Order(item, amount[1]), held
+
+    def _orders(self, frame, cards):
+        for order, _ in self._read_cards(frame, cards):
+            yield order
+
+    def _rows(self, initial):
+        previous_y = None
+        for offset in range(0, initial, 4):
+            image, cards = self._row(offset // 4, min(4, initial - offset), previous_y)
+            previous_y = cards[0].y
+            yield image, cards
+
+    def _reread(self, expected):
+        # Submissions leave holes until the board is reopened. Never submit on this pass.
+        if not self.task.ui_ensure(page_home) or not self.task.ui_ensure(page_home_order):
+            raise HomeReadError("Could not reopen the order board")
+        readings = []
+        for image, cards in self._rows(self._read_count()):
+            readings.extend(self._read_cards(image, cards, include_ready=True))
+        return _observed_orders(readings, expected)
 
     def scan(
         self,
         *,
         ordinary=False,
         planned: list[Order] | None = None,
+        recheck=False,
         on_delivery: Callable[[Order], None] | None = None,
         on_submit: Callable[[int], None] | None = None,
     ) -> BoardScan:
-        """On a return visit, only submit freshly identified cards still in the plan."""
+        """On a return visit, submit only original cards. Recheck also lists surviving reservations."""
         pending = list(planned) if planned is not None else None
+        if recheck and pending is None:
+            raise ValueError("Only an existing reservation can be rechecked")
         if pending == []:
             return BoardScan([], 0)
         if not self.task.ui_ensure(page_home_order):
             raise HomeReadError("Could not open the order board")
         initial = remaining = self._read_count()
-        orders = []
-        previous_y = None
-        for offset in range(0, initial, 4):
-            image, cards = self._row(offset // 4, min(4, initial - offset), previous_y)
-            previous_y = cards[0].y
-            if pending is None:
-                orders.extend(self._orders(image, cards))
+        readings = []
+        refresh = False
+        for image, cards in self._rows(initial):
+            if pending is None or recheck:
+                readings.extend(self._read_cards(image, cards, include_ready=recheck))
             for card in cards:
                 if not card.ready or (card.tier == 1 and (pending is not None or not ordinary)):
                     continue
                 delivered, order, updated = self._submit(card, remaining, pending)
-                orders.extend(updated)
+                readings.extend((entry, None) for entry in updated)
                 if not delivered:
                     continue
+                # Even ordinary, multi-item cards can consume stock read on an earlier row.
+                refresh |= bool(readings)
                 remaining -= 1
                 if pending is not None and order is not None:
                     pending.remove(order)
@@ -190,4 +234,9 @@ class OrderBoard:
                 if pending == []:
                     return BoardScan([], initial - remaining)
 
-        return BoardScan(orders, initial - remaining)
+        expected = pending if pending is not None else [order for order, _ in readings]
+        orders, counts, conflicts = _observed_orders(readings, expected)
+        # A transient empty row or stale count must not release a saved card.
+        if expected and (refresh or conflicts or (recheck and len(orders) < len(expected))):
+            orders, counts, _ = self._reread(expected)
+        return BoardScan(orders, initial - remaining, counts)

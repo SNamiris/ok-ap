@@ -34,6 +34,7 @@ _SAFE_TASKS = {
         "home_hatch_task.HomeHatchTask",
         "home_incubate_task.HomeIncubateTask",
         "home_inventory_task.HomeInventoryTask",
+        "home_inventory_task.HomeProductionTask",
         "home_order_task.HomeOrderTask",
         "home_production_queue_task.HomeProductionQueueTask",
         "seed_shop_task.SeedShopTask",

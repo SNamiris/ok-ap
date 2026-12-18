@@ -316,17 +316,24 @@ class BoardAndInventoryTests(unittest.TestCase):
         board = OrderBoard(task)
         first = fixture_frame("mixed_board.jpg", 618, 79)
         second = fixture_frame("second_row.jpg", 618, 79)
-        board._row = Mock(side_effect=[(f, board_row(f)) for f in (first, second)])
-        board._read_count = Mock(return_value=8)
+        # The second visit refreshes held quantities after the successful submission.
+        rows = [(f, board_row(f)) for f in (first, second)]
+        board._row = Mock(
+            side_effect=[*rows, rows[0], (second, [c for c in board_row(second) if c.tier != 2 or not c.ready])]
+        )
+        board._read_count = Mock(side_effect=[8, 7])
         task.loop.return_value = [second, second]
         task.active_time.return_value = 0
         board._count = Mock(side_effect=[8, 7])
         task.next_frame.return_value = second
-        with patch("src.home.orders.board.recognize", side_effect=[["0/35", "3/21", "4/28"], ["0/73", "3/60"]]) as read:
+        quantities = [["0/35", "3/21", "4/28"], ["0/73", "3/60"]]
+        with patch("src.home.orders.board.recognize", side_effect=quantities * 2) as read:
             scan = board.scan()
         self.assertEqual([o.item for o in scan.orders], [1200007, 1200016, 1200025, 313002, 1200019])
-        self.assertEqual(read.call_count, 2)
-        self.assertEqual(board._row.call_count, 2)
+        self.assertEqual(scan.counts, {1200007: 0, 1200016: 3, 1200025: 4, 313002: 0, 1200019: 3})
+        self.assertEqual(read.call_count, 4)
+        self.assertEqual(board._row.call_count, 4)
+        self.assertEqual(task.click.call_count, 1)
         self.assertEqual(scan.submitted, 1)
 
     def test_delivery_pass_stops_when_the_planned_count_is_reached(self):

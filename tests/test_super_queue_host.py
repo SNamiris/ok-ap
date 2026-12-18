@@ -27,6 +27,8 @@ from src.gui.account_config_tab import AccountConfigTab
 from src.gui.super_queue_tab import MemberDialog, SuperQueueTab
 from src.home.orders.board import BoardScan
 from src.home.planner import Order
+from src.home.reading import HomeReadError
+from src.home.scheduler import Visit
 from src.home.terminal import Rule, TerminalStore
 from src.route.default_scheduler import DefaultScheduler, PointResult
 from src.route.navigation import RouteInputReleaseError, RouteNavigationError, RoutePathBlocked
@@ -127,22 +129,34 @@ class HostCase(QueueFixture):
         self.assertTrue(task.ocr.call_args.kwargs["match"].fullmatch("138****1111"))
         task.click_at_box.assert_called_with(FeatureList.login_in)
 
-    def test_rescan_that_covers_board_demand_preserves_fresh_snapshot(self):
+    def test_ready_board_uses_confirmed_card_and_does_not_replace_inventory(self):
         card = Order(ITEM, 1)
         with self.home.edit() as ledger:
             ledger.snapshot({})
             ledger.order({ITEM: 1}, kiln=False, followup=[card])
             ledger.stale = True
         self.host._load(Plan())
+
+        def submit(*, planned, on_delivery, recheck):
+            self.assertTrue(recheck)
+            self.assertEqual(planned, [card])
+            on_delivery(card)
+            return BoardScan([], 1)
+
         with (
-            patch("src.home.scheduler.claim_home"),
-            patch("src.home.scheduler.HomeInventory.scan", return_value={ITEM: 1}),
+            patch("src.tasks.onetime.home_order_task.OrderBoard") as board,
+            patch("src.home.scheduler.HomeInventory.scan") as scan,
+            patch("src.home.scheduler.TerminalRunner.advance") as advance,
         ):
+            board.return_value.scan.side_effect = submit
             self.host._run_member(self.host.queue.acquire(PRODUCTION.id, time.time()))
+            advance.assert_not_called()
+            scan.assert_not_called()
         state = self.home.read()
-        self.assertFalse(state.stale)
+        self.assertTrue(state.stale)
         self.assertFalse(state.pending)
-        self.assertEqual(state.delivery_orders, [card])
+        self.assertEqual(state.delivery_orders, [])
+        self.assertEqual(state.delivered, {ITEM: 1})
         self.assertEqual(self.host.queue.state.history[PRODUCTION.id].blocked_until, 0)
 
     def test_unowned_nonempty_ledger_never_changes_owner_on_launch(self):
@@ -279,25 +293,34 @@ class HostCase(QueueFixture):
         self.host.run()
         self.child.run.assert_called_once()
 
-    def test_materials_backoff_rescans_once_and_sees_acquired_items(self):
+    def test_materials_backoff_rechecks_only_the_missing_input_and_never_credits_unrelated_gains(self):
         with self.home.edit() as ledger:
             ledger.snapshot({})
             ledger.request(350000, 1)
         self.host._load(Plan())
         queue = self.host.queue
         with (
-            patch("src.home.scheduler.claim_home"),
-            patch("src.home.scheduler.HomeInventory.scan", return_value={350000: 1}) as scan,
+            patch("src.home.scheduler.TerminalRunner._read_inputs", side_effect=[{300000: 0}, {300000: 3}]) as read,
+            patch("src.home.scheduler.TerminalRunner._index", autospec=True) as index,
+            patch("src.home.scheduler.TerminalRunner._dispatch", return_value={}) as dispatch,
+            patch("src.home.scheduler.HomeInventory.scan") as scan,
         ):
+            index.side_effect = lambda runner, jobs: runner.locations.update({jobs[0].recipe.buildings[0]: [(0, None)]})
             self.host._run_member(queue.acquire(PRODUCTION.id, time.time()))
-            scan.assert_not_called()
+            dispatch.assert_not_called()
             due = queue.state.history[PRODUCTION.id].blocked_until
             self.assertIsNone(queue.select(due - 0.1, production=True))
             self.assertEqual(queue.select(due, production=True), PRODUCTION.id)
-            self.host._run_member(queue.acquire(PRODUCTION.id, due))
-            scan.assert_called_once_with()
-        self.assertFalse(self.home.read().pending)
-        self.assertFalse(self.home.read().stale)
+            # The second visit finds raw wood. Starting this job still requires a free slot.
+            with patch("src.home.scheduler.TerminalRunner._wait_for_wave", return_value=Visit(check_at=due + 5)):
+                dispatch.return_value = {"active": True}
+                self.host._run_member(queue.acquire(PRODUCTION.id, due))
+            dispatch.assert_called_once()
+            self.assertEqual(dispatch.call_args.args[1], {300000: 3})
+            self.assertEqual([c.args[1] for c in read.call_args_list], [{300000}, {300000}])
+            scan.assert_not_called()
+        self.assertEqual(self.home.read().pending[0].remaining, 1)
+        self.assertFalse(self.home.read().stock)
 
     def test_blocked_route_respects_disabled_retries_without_leaving_pending_work(self):
         member = Member("route", "demo")
@@ -480,26 +503,30 @@ class HostCase(QueueFixture):
         self.host._load(plan)
         self.assertIsNone(self.host.queue.select(time.time()))
 
-    def test_stale_stock_must_be_rescanned_before_board_delivery(self):
+    def test_stale_stock_cannot_authorize_delivery_without_current_card_counts(self):
+        card = Order(353016, 35)
         with self.home.edit() as state:
             state.snapshot({353016: 35})
-            state.order({353016: 35}, kiln=False, followup=[Order(353016, 35)])
+            state.order({353016: 35}, kiln=False, followup=[card])
             state.stale = True
         self.host._load(Plan())
         with (
-            patch("src.tasks.onetime.super_queue_task.OrderBoard") as board,
-            patch("src.home.scheduler.claim_home"),
-            patch("src.home.scheduler.HomeInventory.scan", return_value={353016: 5}) as scan,
+            patch("src.tasks.onetime.home_order_task.OrderBoard") as board,
+            patch("src.home.scheduler.HomeInventory.scan") as scan,
+            patch("src.home.scheduler.TerminalRunner.advance", return_value=Visit(blocked=True)) as advance,
         ):
+            board.return_value.scan.return_value = BoardScan([card], 0, {353016: 5})
             self.host._run_member(self.host.queue.acquire(PRODUCTION.id, time.time()))
-            board.assert_not_called()
-            scan.assert_called_once_with()
+            self.assertTrue(board.return_value.scan.call_args.kwargs["recheck"])
+            self.assertEqual(advance.call_args.kwargs["counts"], {353016: 5})
+            scan.assert_not_called()
         current = self.home.read()
-        self.assertEqual(current.stock[353016], 5)
+        self.assertTrue(current.stale)
+        self.assertEqual(current.stock[353016], 35)
         self.assertEqual(current.delivery[353016], 35)
         self.assertEqual(current.deliver_after, 1)
 
-    def test_delivery_releases_only_acknowledged_cards_and_stops_on_partial_result(self):
+    def test_delivery_releases_only_acknowledged_cards_and_preserves_remaining_on_partial_result(self):
         card = Order(ITEM, 1)
         for submitted in range(3):
             with self.home.edit() as state:
@@ -509,14 +536,17 @@ class HostCase(QueueFixture):
             q = self.host.queue
             run = q.acquire(PRODUCTION.id, time.time())
 
-            def scan(*, planned, on_delivery):
+            def scan(*, planned, on_delivery, recheck):
+                self.assertTrue(recheck)
                 self.assertEqual(planned, [card, card])
-                self.assertEqual(self.home.read().deliver_after, 0)
+                self.assertEqual(self.home.read().deliver_after, 2)
                 for _ in range(submitted):
                     on_delivery(card)
+                if submitted < 2:
+                    raise HomeReadError("Unreadable card")
                 return BoardScan([], submitted)
 
-            with patch("src.tasks.onetime.super_queue_task.OrderBoard") as board:
+            with patch("src.tasks.onetime.home_order_task.OrderBoard") as board:
                 board.return_value.scan.side_effect = scan
                 if submitted < 2:
                     with self.assertRaises(ReviewRequired):
@@ -527,8 +557,10 @@ class HostCase(QueueFixture):
             current = self.home.read()
             self.assertEqual(current.delivery[ITEM], 2 - submitted)
             self.assertEqual(current.delivery_orders, [card] * (2 - submitted))
-            self.assertTrue(current.stale)
-            self.assertEqual(current.deliver_after, 0)
+            self.assertEqual(current.delivered[ITEM], submitted)
+            self.assertEqual(current.deliver_after, 2 - submitted)
+            if submitted:
+                self.assertTrue(current.stale)
 
     def test_task_defer_wake_and_cooperative_skip(self):
         self.child.ensure_main_on_start = False

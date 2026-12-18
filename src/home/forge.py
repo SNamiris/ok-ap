@@ -641,8 +641,9 @@ class ForgeRunner:
         done: int = 0,
         previous_count: int | None = None,
         on_progress: Callable[[ForgeRunResult], None] | None = None,
+        single_wave: bool = False,
     ) -> ForgeRunResult:
-        """Forge waves of ``target_equip`` until meeting ``target_count`` or ``+additional`` above ``baseline``."""
+        """Forge to the requested count, optionally yielding after one collected and recounted wave."""
         if additional is not None:
             if additional <= 0:
                 raise ValueError("Forge additional quantity must be positive")
@@ -732,8 +733,10 @@ class ForgeRunner:
                     break
 
                 if protected:
-                    counts = inventory.scan(protected)
-                    panel.surplus = {key: max(0, counts.get(key, 0) - self.reserved[key]) for key in protected}
+                    counts = inventory.read_counts(protected)
+                    if not protected.issubset(counts):
+                        raise HomeReadError("Incomplete reserved ingredient counts")
+                    panel.surplus = {key: max(0, counts[key] - self.reserved[key]) for key in protected}
                 if not self._enter_forge(panel):
                     result.status = ForgeStatus.BUILDING_NOT_FOUND
                     if on_progress is not None:
@@ -750,7 +753,8 @@ class ForgeRunner:
                             on_progress(result)
                         return result
                     busy_waits += 1
-                    if prior_busy and (resuming or baskets <= 0):
+                    observed_wave = prior_busy > 0 and (resuming or baskets <= 0)
+                    if observed_wave:
                         self._observe_wave_on_forge(
                             panel,
                             started_at=self.task.active_time(),
@@ -760,6 +764,7 @@ class ForgeRunner:
                         )
                     self._leave_forge(panel)
                     claim_home(self.task)
+                    previous_have = have
                     have = inventory.count_equipment(target_equip)
                     goal_met = reconcile_count(have)
                     self._notify_queue_progress()
@@ -767,6 +772,9 @@ class ForgeRunner:
                         break
                     if on_progress is not None:
                         on_progress(result)
+                    # A stale basket alone cannot reset the bounded busy-queue retry loop.
+                    if single_wave and (observed_wave or have > previous_have):
+                        return result
                     continue
 
                 busy_waits = 0
@@ -814,6 +822,8 @@ class ForgeRunner:
                     break
                 if on_progress is not None:
                     on_progress(result)
+                if single_wave:
+                    return result
 
         except BatchUnconfirmed as exc:
             self.task.log_warning(f"{HomeBuilding.FORGE}: {exc}")

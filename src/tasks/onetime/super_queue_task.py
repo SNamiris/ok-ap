@@ -12,7 +12,6 @@ from src.account.store import account_key
 from src.core.base_mixin.map_mixin import MapLockedError, MapUnavailableError, WaypointLockedError
 from src.core.game_window import capture_manual_frame
 from src.data.page import PageNotFoundError
-from src.home.orders.board import OrderBoard
 from src.home.reading import HomeReadError
 from src.home.scheduler import TerminalRunner
 from src.home.terminal import terminal_store
@@ -29,6 +28,9 @@ from src.super_queue.scheduler import Defer, Done, Entry, Scheduler, State, Yiel
 from src.super_queue.shiny import active_account, resolve_guard_account, shiny_guard
 from src.super_queue.store import TimingStore, snapshot_production
 from src.tasks.account_session import resolve_ledger_accounts
+from src.tasks.home_production.conflicts import pending_conflicts
+from src.tasks.onetime.home_inventory_task import HomeProductionTask
+from src.tasks.onetime.home_order_task import deliver_reserved, recheck_reserved
 from src.tasks.queue_members import InvalidMember, MemberSession, ReviewRequired, _temporary, registered
 
 _SCREEN_ERRORS = (
@@ -137,12 +139,17 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
 
     @property
     def home_store(self):
+        if isinstance(self.preset_owner, HomeProductionTask) and self.preset_owner.active_store is not None:
+            return self.preset_owner.active_store
         return terminal_store
 
     def _member_tasks(self):
         if not any(m.kind == "task" for m in self._actions.values()):
             return {}
         registered_tasks = registered(self.executor)
+        # Hidden production is armed only by the terminal and is never a selectable task.
+        if isinstance(self.preset_owner, HomeProductionTask) and self.preset_owner.active_store is not None:
+            registered_tasks[HomeProductionTask.target] = self.preset_owner
         return {m.id: registered_tasks.get(m.target) for m in self._actions.values() if m.kind == "task"}
 
     def _uses_home(self):
@@ -159,22 +166,38 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             return False
         ledger = self.home_store.read()
         self.blocked.clear()
+        if ledger.account != state.plan.account:
+            raise ReviewRequired(self.tr("请核对账号与家园终端的归属。"))
+        if isinstance(self.preset_owner, HomeProductionTask):
+            return False
         if ledger.running or ledger.uncertain:
             self.blocked.update(m.id for m in self._actions.values() if _home_step(m))
         for key, task in self._tasks.items():
             m = self._actions[key]
             active = state.runs.get(self._parents[key])
-            if active and active.checkpoint.get("board_followup") and self.queue.action(active).id == key:
+            if (active and active.checkpoint.get("board_followup") and self.queue.action(active).id == key) or (
+                task is self.preset_owner and ledger.deliver_after and getattr(task, "submits_home_orders", False)
+            ):
                 continue
             if (
-                ((ledger.running or ledger.uncertain) and not getattr(task, "refreshes_inventory", False))
+                (
+                    (ledger.running or ledger.uncertain)
+                    and getattr(task, "uses_home", False)
+                    and not getattr(task, "refreshes_inventory", False)
+                )
                 or (state.plan.production and ledger.deliver_after and getattr(task, "submits_home_orders", False))
                 or ((ledger.unsettled or state.runs.keys() - {m.id}) and self._multi_account(m, task))
             ):
                 self.blocked.add(m.id)
-        if ledger.uncertain or (ledger.running and not ledger.slots):
+        if (
+            ledger.uncertain
+            or (ledger.running and not ledger.slots)
+            or any(s.review or s.source == "legacy" for s in ledger.slots)
+        ):
             self.blocked.add(PRODUCTION.id)
             if state.plan.production:
+                if ledger.starting or any(s.review for s in ledger.slots):
+                    raise ReviewRequired(self.tr("请先核对在制工位，再更新库存。"))
                 raise ReviewRequired(self.tr("有批次尚未核实入包，请检查游戏后更新库存。"))
         for req in ledger.pending:
             # An existing request completes a finite order step as "pending".
@@ -506,12 +529,14 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
     def _execute(self, ctx):
         m = ctx.member
         if m.kind == "order":
-            with terminal_store.edit() as state:
+            with self.home_store.edit(account=ctx.queue.state.plan.account) as state:
                 added = state.queue_order(
                     m.id, int(m.target), m.options.get("quantity", 1), kiln=m.options.get("kiln", False)
                 )
             return Done() if added else Done("pending")
         if m.kind == "task":
+            if m.target == HomeProductionTask.target and isinstance(self.preset_owner, HomeProductionTask):
+                return self.preset_owner.advance(ctx)
             return ctx.task()
         if m.kind == "daily_step":
             from src.tasks.daily.queue_adapter import execute_daily_step
@@ -534,42 +559,52 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         raise InvalidMember(m.kind)
 
     def _produce(self, ctx):
-        state = terminal_store.read()
+        store = self.home_store
+        state = store.read()
+        account = ctx.queue.state.plan.account
+        if state.account != account:
+            raise ReviewRequired(self.tr("请核对账号与家园终端的归属。"))
         self._logged_in = False
         self.ensure_main(time_out=self.start_ensure_main_timeout)
-        if state.deliver_after and state.delivery <= state.stock and not state.running and not state.stale:
+        counts = None
+        has_orders = bool(state.deliver_after and state.delivery_orders)
+
+        def board_visit(action):
             ctx.retry_allowed = False
-            # Disarm before clicking. Always reopen the board and verify each current card.
-            with terminal_store.edit() as current:
-                current.deliver_after = 0
-                current.stale = True
+            try:
+                return action(self, store, expected=state.delivery_orders, account=account)
+            except HomeReadError as exc:
+                raise ReviewRequired(str(exc)) from exc
 
-            def acknowledge(order):
-                with terminal_store.edit() as current:
-                    current.confirm_delivery(order)
-
-            scan = OrderBoard(self).scan(planned=state.delivery_orders, on_delivery=acknowledge)
-            if scan.submitted != state.deliver_after or terminal_store.read().delivery:
-                raise ReviewRequired(self.tr("订单未全部确认交付，请核对看板和终端预留。"))
-            return Done()
-        visit = TerminalRunner(self, terminal_store).advance(
+        if has_orders and not (state.slots or state.starting):
+            scan = board_visit(recheck_reserved)
+            if not scan.orders:
+                return Done()
+            state = store.read()
+            counts = scan.counts
+        visit = TerminalRunner(self, store).advance(
             threshold=ctx.queue.state.plan.threshold,
             should_yield=ctx.should_yield,
+            delivery_kiln=state.delivery_kiln if has_orders else None,
+            counts=counts,
+            conflicts=pending_conflicts(account),
         )
-        if visit.blocked or (not visit.progressed and not visit.check_at and state.deliver_after):
-            # Gathering and harvest can change the backpack without updating the ledger.
-            # Recheck once after backoff, unless another member already supplied a fresh scan.
-            with terminal_store.edit() as current:
-                if current.deliver_after and not current.stale and current.delivery <= current.stock:
-                    # The new scan satisfied the reservation. Leave it valid for the board visit.
-                    return Done()
-                if not current.running and not current.uncertain:
-                    current.stale = True
+        if has_orders and visit.delivery_ready:
+            board_visit(deliver_reserved)
+            return Done()
+        if visit.blocked:
+            # Back off the member without invalidating the last explicit display snapshot.
             ctx.queue.state.history[PRODUCTION.id].blocked_until = time.time() + 60
+            if visit.conflict:
+                return Done("pending", self.tr("生产与家园待办冲突"))
             return Done("materials")
+        if visit.progressed:
+            ctx.progress()
+            if has_orders and not store.read().slots:
+                board_visit(recheck_reserved)
         if visit.check_at:
-            pending = terminal_store.read().slots
-            slots = {"observed": [r.observed for r in pending]}
+            pending = store.read().slots
+            slots = {"observed": [(r.id, r.observed) for r in pending]}
             if ctx.entry == Entry.WAKE and slots["observed"] == ctx.checkpoint.get("observed"):
                 slots["stalls"] = ctx.checkpoint.get("stalls", 0) + 1
                 if slots["stalls"] >= 6:

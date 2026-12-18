@@ -1164,6 +1164,7 @@ class TerminalEquipmentBackendTests(unittest.TestCase):
         """Replay the game boundaries while keeping the runner, progress writes and ledger real."""
         self.claim = self.enterContext(patch("src.home.forge.claim_home"))
         self.scan = self.enterContext(patch.object(HomeInventory, "scan"))
+        self.read_counts = self.enterContext(patch.object(HomeInventory, "read_counts"))
         self.count = self.enterContext(patch.object(HomeInventory, "count_equipment", side_effect=counts))
         self.enter = self.enterContext(patch.object(ForgeRunner, "_enter_forge", return_value=True))
         self.leave = self.enterContext(patch.object(ForgeRunner, "_leave_forge"))
@@ -1180,11 +1181,12 @@ class TerminalEquipmentBackendTests(unittest.TestCase):
             state.order(Counter({bronze: 35}), kiln=False, followup=[Order(bronze, 35)])
             state.request_equipment(50016, 2)
         self._forge_ui([0, 1])
-        self.scan.side_effect = [Counter({bronze: 45}), Counter({bronze: 35})]
+        self.read_counts.side_effect = [Counter({bronze: 45}), Counter({bronze: 35})]
         self.claim.side_effect = lambda _task: self.assertTrue(self.store.read().stale)
         with patch.object(ForgePanel, "start_batch", return_value=1) as start:
             self.runner.run()
-        self.assertEqual(self.scan.call_args_list, [call({bronze}), call({bronze})])
+        self.assertEqual(self.read_counts.call_args_list, [call({bronze}), call({bronze})])
+        self.scan.assert_not_called()
         start.assert_called_once()
         self.assertEqual(start.call_args.args[1:], (FORGING_RECIPES["azure_thunder_guard_1"], 1, 4))
         state = self.store.read()
@@ -1192,12 +1194,125 @@ class TerminalEquipmentBackendTests(unittest.TestCase):
         self.assertEqual(state.delivery, {bronze: 35})
         self.assertEqual(state.equip_requests[0].status, ForgeStatus.OUT_OF_MATERIALS.value)
         self.assertEqual(state.equip_requests[0].done, 1)
-        self.scan.side_effect = [Counter({bronze: 35})]
-        with patch("src.home.scheduler.claim_home"):
+        with patch("src.home.scheduler.claim_home") as claim:
             self.runner.advance()
-        self.scan.assert_called_with()
+            claim.assert_not_called()
+            self.scan.assert_not_called()
+            self.assertTrue(self.store.read().stale)
+            self.assertEqual(self.store.read().stock[bronze], 65)
+            self.scan.return_value = Counter({bronze: 35})
+            self.runner.refresh()
+            claim.assert_called_once_with(self.task)
+        self.scan.assert_called_once_with()
         self.assertFalse(self.store.read().stale)
         self.assertEqual(self.store.read().stock[bronze], 35)
+        self.assertEqual(self.store.read().delivery, {bronze: 35})
+
+    def test_manual_visit_reopens_forge_one_wave_at_a_time_and_preserves_the_order(self) -> None:
+        bronze, sword = 353016, 50016
+        card = Order(bronze, 35)
+        with self.store.edit() as state:
+            state.snapshot({bronze: 100})
+            state.order(Counter({bronze: card.quantity}), kiln=False, followup=[card])
+            state.request_equipment(sword, 2)
+        self._forge_ui([0, 1, 1, 2])
+        self.read_counts.side_effect = [Counter({bronze: 55}), Counter({bronze: 45})]
+        checkpoint = {}
+        with patch.object(ForgePanel, "start_batch", return_value=1) as start:
+            first = self.runner.manual_visit(checkpoint)
+            self.assertTrue(first.progressed)
+            self.assertGreater(first.check_at, 0)
+            start.assert_called_once()
+            self.read_counts.assert_called_once_with({bronze})
+            state = self.store.read()
+            request = state.equip_requests[0]
+            self.assertEqual((request.baseline, request.current, request.done), (0, 1, 1))
+            self.assertEqual((request.started, request.in_flight, request.remaining), (1, 0, 1))
+            self.assertEqual(state.delivery_orders, [card])
+            final = TerminalRunner(self.task, self.store).manual_visit(checkpoint)
+        self.assertFalse(final.check_at)
+        self.assertFalse(final.blocked)
+        self.assertEqual(start.call_count, 2)
+        self.assertEqual(self.read_counts.call_args_list, [call({bronze}), call({bronze})])
+        self.scan.assert_not_called()
+        state = self.store.read()
+        self.assertFalse(state.equip_requests)
+        self.assertEqual(state.equip_stock[sword], 2)
+        self.assertEqual(state.delivery, {bronze: 35})
+        self.assertEqual(state.delivery_orders, [card])
+        self.assertTrue(state.stale)
+        self.assertEqual(state.stock[bronze], 100)
+
+    def test_missing_protected_ingredient_count_cannot_start_a_forge_wave(self) -> None:
+        self._forge_ui([0])
+        self.read_counts.return_value = Counter()
+        runner = ForgeRunner(self.task, reserved={353016: 35, 300000: 10})
+        result = runner.run(EQUIPMENT_TARGETS_BY_ID[50016], additional=1)
+        self.assertEqual(result.status, ForgeStatus.READ_FAILED)
+        self.assertEqual((result.started, result.in_flight), (0, 0))
+        self.read_counts.assert_called_once_with({353016})
+        self.enter.assert_not_called()
+        self.scan.assert_not_called()
+
+    def test_single_wave_recounts_before_yield_and_keeps_the_baseline_on_resume(self) -> None:
+        self._forge_ui([0, 1, 1, 2])
+        target = EQUIPMENT_TARGETS_BY_ID[50016]
+        runner = ForgeRunner(self.task)
+        progress = []
+        with patch.object(ForgePanel, "start_batch", return_value=1) as start:
+            first = runner.run(
+                target,
+                additional=2,
+                single_wave=True,
+                on_progress=lambda r: progress.append((r.status, r.done, r.in_flight)),
+            )
+            self.assertEqual(first.status, ForgeStatus.IN_PROGRESS)
+            self.assertEqual((first.baseline, first.done, first.current_count), (0, 1, 1))
+            self.assertEqual((first.claimed_batches, first.started, first.in_flight), (1, 1, 0))
+            self.assertEqual(progress[-1], (ForgeStatus.IN_PROGRESS, 1, 0))
+            start.assert_called_once()
+            resumed = runner.run(
+                target,
+                additional=2,
+                single_wave=True,
+                baseline=first.baseline,
+                previous_count=first.current_count,
+                done=first.done,
+            )
+        self.assertEqual(resumed.status, ForgeStatus.COMPLETED)
+        self.assertEqual((resumed.done, resumed.started, resumed.in_flight), (2, 1, 0))
+        self.assertEqual(start.call_count, 2)
+        self.read_counts.assert_not_called()
+        self.scan.assert_not_called()
+
+    def test_single_wave_without_a_target_drop_never_starts_another_wave(self) -> None:
+        self._forge_ui([3, 3])
+        with patch.object(ForgePanel, "start_batch", return_value=2) as start:
+            result = ForgeRunner(self.task).run(EQUIPMENT_TARGETS_BY_ID[50016], additional=1, single_wave=True)
+        self.assertEqual(result.status, ForgeStatus.IN_PROGRESS)
+        self.assertEqual((result.current_count, result.done, result.in_flight, result.claimed_batches), (3, 0, 0, 1))
+        start.assert_called_once()
+
+    def test_single_wave_on_resume_collects_existing_slots_before_starting_another_wave(self) -> None:
+        self._forge_ui([0, 1])
+        self.queue.return_value = (None, 3, 0)
+        with patch.object(ForgePanel, "start_batch") as start:
+            result = ForgeRunner(self.task).run(
+                EQUIPMENT_TARGETS_BY_ID[50016], additional=2, baseline=0, single_wave=True
+            )
+        self.assertEqual(result.status, ForgeStatus.IN_PROGRESS)
+        self.assertEqual((result.done, result.started, result.in_flight), (1, 0, 0))
+        self.observe.assert_called_once()
+        start.assert_not_called()
+
+    def test_single_wave_stale_baskets_still_reach_the_busy_limit(self) -> None:
+        self._forge_ui([0] * (QUEUE_CAPACITY + 1))
+        self.queue.return_value = (None, 0, QUEUE_CAPACITY)
+        with patch.object(ForgePanel, "start_batch") as start:
+            result = ForgeRunner(self.task).run(EQUIPMENT_TARGETS_BY_ID[50016], additional=1, single_wave=True)
+        self.assertEqual(result.status, ForgeStatus.BUSY)
+        self.assertEqual(self.enter.call_count, QUEUE_CAPACITY + 1)
+        start.assert_not_called()
 
     def test_interrupted_first_claim_invalidates_ordinary_inventory_without_scanning(self) -> None:
         with self.store.edit() as state:
@@ -1581,12 +1696,13 @@ class TerminalEquipmentBackendTests(unittest.TestCase):
 
     def test_terminal_runner_mixed_blocked_items_multi_equip_continuation_errors_and_stop_cleanup(self) -> None:
         board = 350000
+        wood = 300000
         purple = 50026  # 流光之音
         locked_gold = 50132  # 旷野烈阳
         sword = 50144  # 无瑕重刃
 
         with self.store.edit() as state:
-            state.snapshot({})  # 0 wood -> board request will be blocked in Phase 1
+            state.snapshot({wood: 6})  # Only the current recipe read can confirm a shortage.
             state.request(board, 2)
             state.request_equipment(purple, 3)
             state.request_equipment(locked_gold, 1)
@@ -1601,7 +1717,9 @@ class TerminalEquipmentBackendTests(unittest.TestCase):
             done: int = 0,
             previous_count: int | None = None,
             on_progress: object = None,
+            single_wave: bool = False,
         ) -> ForgeRunResult:
+            self.assertFalse(single_wave)
             self.assertIsNotNone(additional)
             self.assertIsNone(baseline)
             self.assertEqual(done, 0)
@@ -1648,12 +1766,13 @@ class TerminalEquipmentBackendTests(unittest.TestCase):
         runner = TerminalRunner(self.task, self.store)
         with (
             patch("src.home.scheduler.HomeInventory") as inv_cls,
-            patch("src.home.scheduler.claim_home"),
+            patch.object(runner, "_read_inputs", return_value={wood: 0}) as read_inputs,
             patch("src.home.scheduler.ForgeRunner") as forge_cls,
         ):
-            inv_cls.return_value.scan.return_value = Counter()
             forge_cls.return_value.run.side_effect = multi_forge_side_effect
             runner.run()
+        read_inputs.assert_called_once_with({board}, {wood})
+        inv_cls.assert_not_called()
 
         after_mixed = self.store.read()
         # Ordinary blocked request preserved, completed sword removed, shortage & locked requests kept!
@@ -1681,7 +1800,9 @@ class TerminalEquipmentBackendTests(unittest.TestCase):
             done: int = 0,
             previous_count: int | None = None,
             on_progress: object = None,
+            single_wave: bool = False,
         ) -> ForgeRunResult:
+            self.assertFalse(single_wave)
             assert additional is not None and callable(on_progress)
             on_progress(
                 ForgeRunResult(
