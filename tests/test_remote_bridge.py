@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock, patch
+from uuid import uuid4
 
 import numpy as np
 from ok.core import events
@@ -22,12 +23,16 @@ from PySide6.QtWidgets import QApplication
 
 from src.config import config
 from src.remote.events import SHINY_MESSAGE, jpeg, shiny_notice
-from src.remote.local_bridge import TASKS, LocalBridge
+from src.remote.local_bridge import LocalBridge
+from src.super_queue.shiny import ShinyGuard
 
 
 def manual(module, key):
     task: Any = type(key, (), {"__module__": module})()
-    task.name = TASKS.get(key, ("", key))[1]
+    task.name = {"DailyTask": "一键日常", "RunRouteTask": "运行路线"}.get(key, key)
+    task.config = {}
+    task.visible = key != "HomeHatchTask"
+    task.pause = Mock(side_effect=lambda: setattr(task, "paused", True))
     task.enabled = task.paused = task.running = False
     task.info = {}
     task.disable = Mock(side_effect=lambda: setattr(task, "enabled", False))
@@ -37,13 +42,21 @@ def manual(module, key):
 
 class RemoteTests(unittest.TestCase):
     def setUp(self):
-        root = Path(self.enterContext(TemporaryDirectory()))
+        root = self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.guard = ShinyGuard(root / "holds.json")
         self.tasks = [manual(*spec) for spec in config["onetime_tasks"]]
         self.route = next(t for t in self.tasks if type(t).__name__ == "RunRouteTask")
         self.trigger = Mock(enabled=True, running=True)
         self.executor = SimpleNamespace(
             onetime_tasks=self.tasks, trigger_tasks=[self.trigger], current_task=None, pause=Mock()
         )
+        self.host = next(t for t in self.tasks if type(t).__name__ == "SuperQueueTask")
+        for t in self.tasks:
+            t.executor = self.executor
+            t.tr = str
+        self.executor.paused = False
+        self.executor.exclusive_owner = self.executor.current_job = None
+        self.host.pending_plan = self.host.preset_owner = None
         self.pending = set()
         self.controller = Mock()
         self.controller.is_task_pending.side_effect = self.pending.__contains__
@@ -53,17 +66,28 @@ class RemoteTests(unittest.TestCase):
         self.runtime = SimpleNamespace(executor=self.executor, app=app)
         self.bus: Any = EventBus()
         self.exit = ExitEvent()
-        self.bridge = LocalBridge(self.runtime, self.bus, root).start(self.exit)
+        self.bridge = LocalBridge(self.runtime, self.bus, root, guard=self.guard, plans_path=root / "plans.json").start(
+            self.exit
+        )
         self.addCleanup(self.bridge.stop)
 
-    def request(self, path, body=None, auth=True):
+    def request(self, path, body=None, auth=True, *, versioned=True):
+        if versioned:
+            path = "/v2" + path
+        if isinstance(body, dict):
+            body = {"instance": self.bridge.instance, "request_id": uuid4().hex, **body}
         conn = HTTPConnection("127.0.0.1", self.bridge.server.server_port, timeout=7)
         try:
             headers = {} if auth is None else {"Authorization": f"Bearer {self.bridge.token}" if auth is True else auth}
             conn.request("GET" if body is None else "POST", path, None if body is None else json.dumps(body), headers)
             response = conn.getresponse()
             raw = response.read()
-            return response.status, raw if response.getheader("Content-Type") == "image/jpeg" else json.loads(raw)
+            self.assertEqual(response.getheader("X-OK-AP-Instance"), self.bridge.instance)
+            if response.getheader("Content-Type") == "image/jpeg":
+                return response.status, raw
+            payload = json.loads(raw)
+            self.assertEqual((payload["protocol"], payload["instance"]), (2, self.bridge.instance))
+            return response.status, payload
         finally:
             conn.close()
 
@@ -84,14 +108,24 @@ class RemoteTests(unittest.TestCase):
 
     def test_auth_and_cleanup(self):
         record = json.loads(self.bridge.path.read_text("utf-8"))
+        self.assertEqual(record["protocol"], 2)
         self.assertEqual(record["url"], self.bridge.url)
         self.assertTrue(record["url"].startswith("http://127.0.0.1:"))
         self.assertEqual(record["pid"], os.getpid())
         self.assertGreater(record["process_start_time"], 0)
         self.assertEqual(record["project_directory"], str(self.bridge.path.parent.parent))
-        for path in ("/health", "/tasks", "/status", "/events?since=0", "/events/1/image", "/start", "/stop", "/quit"):
+        for path in (
+            "/health",
+            "/tasks",
+            "/status",
+            "/events?since=0",
+            "/events/1/image",
+            "/tasks/start",
+            "/queue/control",
+            "/quit",
+        ):
             for auth in (None, "Bearer wrong", record["token"]):
-                body = {} if path in ("/start", "/stop", "/quit") else None
+                body = {} if path in ("/tasks/start", "/queue/control", "/quit") else None
                 self.assertEqual(self.request(path, body, auth)[0], 401)
         self.assertTrue(self.request("/health")[1]["ready"])
         for method in ("HEAD", "OPTIONS", "DELETE"):
@@ -103,7 +137,7 @@ class RemoteTests(unittest.TestCase):
             finally:
                 connection.close()
         self.assertEqual(self.request("/events?since=-1")[0], 400)
-        self.assertEqual(self.request("/start", [1])[0], 400)
+        self.assertEqual(self.request("/tasks/start", [1])[0], 400)
         self.exit.set()
         self.bridge.thread.join(1)
         self.assertFalse(self.bridge.thread.is_alive())
@@ -115,62 +149,121 @@ class RemoteTests(unittest.TestCase):
         self.assertTrue(self.bridge.path.exists())
         self.assertTrue(self.bridge.closed.is_set())
 
+    def task_data(self, index=0):
+        item = self.request("/tasks")[1]["tasks"][index]
+        return {"task_id": item["id"], "revision": item["revision"]}
+
+    def test_only_current_protocol_and_strict_command_payloads(self):
+        for path in ("/tasks", "/status", "/health", "/events"):
+            self.assertEqual(self.request(path, versioned=False)[0], 404)
+        for path in ("/start", "/stop", "/quit"):
+            self.assertEqual(self.request(path, {}, versioned=False)[0], 404)
+        task = self.task_data()
+        for extra, expected in (({"task": "daily"}, 400), ({"request_id": "bad"}, 400), ({"instance": "old"}, 409)):
+            self.assertEqual(self.request("/tasks/start", {**task, **extra})[0], expected)
+        self.assertEqual(self.request("/schedules?plan_id=invalid")[0], 400)
+        self.assertEqual(self.request("/events?since=1&since=2")[0], 400)
+        self.assertEqual(self.request("/queue/wake", {"token": "bad"})[0], 400)
+        self.controller.start.assert_not_called()
+
     def test_catalog_starts_and_conflicts(self):
         self.tasks.append(manual("src.tasks.onetime.next", "FutureDailyTask"))
         items = self.request("/tasks")[1]["tasks"]
-        self.assertEqual(
-            [t["alias"] for t in items],
-            [
-                "daily",
-                "home_daily",
-                "hatch",
-                "commission",
-                "claim",
-                "order",
-                "production",
-                "seed",
-                "route",
-                "patrol",
-                "home_incubate",
-                "home_inventory",
-                "chiyo",
-                "future_daily",
-            ],
-        )
+        self.assertEqual(len(items), 14)
+        self.assertEqual(len({item["id"] for item in items}), 14)
+        self.assertIn("HomeHatchTask", [i["name"] for i in items])
         for key in ("TestScreenshotTask", "SuperQueueTask", "HomeProductionTask"):
-            self.assertEqual(self.request("/start", {"task": key})[0], 400)
+            self.assertNotIn(key, [i["name"] for i in items])
         for item in items:
-            for selector in ("alias", "id", "name"):
-                with self.subTest(key=item[selector]):
-                    code, reply = self.request("/start", {"task": item[selector]})
-                    self.assertEqual((code, reply["started"]["id"]), (200, item["id"]))
-                    code, conflict = self.request("/start", {"task": "route"})
-                    self.assertEqual(code, 409)
-                    self.assertIn(item["name"], conflict["error"])
-                    self.assertEqual(self.request("/stop", {})[1]["stopped"], [item["name"]])
+            with self.subTest(task=item["name"]):
+                self.assertNotIn("alias", item)
+                data = {"task_id": item["id"], "revision": item["revision"]}
+                code, reply = self.request("/tasks/start", data)
+                self.assertEqual((code, reply["name"]), (200, item["name"]))
+                self.assertEqual(self.request("/tasks/start", data)[0], 409)
+                current = self.request("/status")[1]["current"]
+                self.assertEqual((current["run_id"], current["state"]), (reply["run_id"], "pending"))
+                self.assertEqual(self.request("/queue/control", {"op": "stop", "run_id": reply["run_id"]})[0], 200)
+                self.assertFalse(self.pending)
 
-    def test_route_preserves_config_and_needs_no_confirmation(self):
+    def test_route_configuration_not_exposed_and_rechecked(self):
         self.route.single_route_key = "editor"
-        self.route.config = {"queue": ["A", "B"], "repeat": True, "difficulty": 3, "production": True}
+        self.route.config = {
+            "queue": ["A", "B"],
+            "repeat": True,
+            "difficulty": 3,
+            "production": True,
+            "账号列表": "private login",
+        }
         before = self.route.config.copy()
         self.executor.current_task = self.trigger
-        self.bus.notification.emit(SHINY_MESSAGE, None, False, True, None, None, [np.zeros((80, 120, 3), np.uint8)])
-        self.assertEqual(self.request("/start", {"task": "route"})[0], 200)
+        data = self.task_data(8)
+        self.assertNotIn("private login", str(self.request("/tasks")))
+        self.route.config["repeat"] = False
+        self.assertEqual(self.request("/tasks/start", data)[0], 409)
+        self.route.config.update(before)
+        self.assertEqual(self.request("/tasks/start", data)[0], 200)
         self.controller.start.assert_called_once_with(self.route)
         self.assertIsNone(self.route.single_route_key)
         self.assertEqual(self.route.config, before)
 
     def test_remote_start_reports_denied_launch_and_exclusive_ownership(self):
+        task = self.task_data()
         self.executor.exclusive_owner = "mcp:operation"
-        self.assertEqual(self.request("/start", {"task": "daily"})[0], 409)
+        self.assertEqual(self.request("/tasks/start", task)[0], 409)
         self.controller.start.assert_not_called()
         self.executor.exclusive_owner = None
         self.controller.start.side_effect = lambda task: False
-        self.assertEqual(self.request("/start", {"task": "daily"})[0], 409)
-        self.assertEqual(self.request("/status")[1]["tasks"], [])
+        self.assertEqual(self.request("/tasks/start", task)[0], 409)
+        self.assertIsNone(self.request("/status")[1]["current"])
+
+    def test_receipt_replay_different_argument_and_retirement(self):
+        request = {"request_id": uuid4().hex, **self.task_data()}
+        code, response = self.request("/tasks/start", request)
+        self.assertEqual(code, 200)
+        self.assertEqual(self.request("/tasks/start", request), (code, response))
+        self.assertEqual(self.request("/tasks/start", {**request, "revision": "old"})[0], 409)
+        self.controller.start.assert_called_once()
+        receipt = self.request("/requests/" + request["request_id"])[1]
+        self.assertEqual(receipt["state"], "done")
+        self.assertEqual(receipt["result"], response)
+        with patch("src.remote.local_bridge._MAX_RECEIPTS", 1):
+            self.assertEqual(self.request("/queue/control", {"op": "stop", "run_id": response["run_id"]})[0], 200)
+            self.assertEqual(self.request("/tasks/start", request)[0], 409)
+        self.controller.start.assert_called_once()
+
+    def test_account_aliases_are_hidden_in_the_catalog_status_and_control_receipts(self):
+        account = "hidden-id"
+        registry = {account: {"username": "hidden-name", "aliases": ["old-nickname"]}}
+        self.route.current_account_id = account
+        self.route.name = "路线 hidden-name old-nickname"
+        self.route.info["步骤"] = "等待 old-nickname"
+        with patch("src.account.store.load_overrides", return_value={"account_registry": registry}):
+            rows = self.request("/tasks")[1]["tasks"]
+            row = next(r for r in rows if r["name"].startswith("路线 "))
+            start = self.request("/tasks/start", {"task_id": row["id"], "revision": row["revision"]})[1]
+            current = self.request("/status")[1]["current"]
+            stop = self.request("/queue/control", {"op": "stop", "run_id": current["run_id"]})[1]
+            self.assertEqual(stop["state"], "stopped")
+        for response in (row, start, current, stop):
+            self.assertIn("[已隐藏]", response["name"])
+            for private in ("hidden-name", "old-nickname", account):
+                self.assertNotIn(private, str(response))
+
+    def test_hold_requires_exact_confirmation_and_keeps_current_discovery(self):
+        self.guard.protect("name-here", "stop", 100000)
+        old = self.request("/holds")[1]["holds"][0]
+        self.assertNotIn("name-here", str(old))
+        self.assertEqual(self.request("/tasks/start", self.task_data())[0], 409)
+        self.guard.protect("name-here", "stop", 101000)
+        self.assertEqual(self.request("/holds/clear", {"hold_id": old["id"]})[0], 409)
+        new = self.request("/holds")[1]["holds"][0]
+        self.assertEqual(self.request("/holds/clear", {"hold_id": new["id"]})[1]["holds"], [])
+        self.assertEqual(self.request("/events")[1]["events"][0]["kind"], "shiny_clear")
+        self.assertIsNone(self.request("/status")[1]["last_stop"])
 
     def test_only_top_level_queue_is_visible_and_cancelled(self):
-        host = next(t for t in self.tasks if type(t).__name__ == "SuperQueueTask")
+        host = self.host
         child = self.tasks[1]
         host.info = {"轮次": 3, "路线": "A"}
         host.queue_context = child.queue_context = SimpleNamespace(
@@ -184,17 +277,46 @@ class RemoteTests(unittest.TestCase):
                 host.enabled = child.enabled = owner.enabled = True
                 self.bus.task.emit(child)
                 status = self.request("/status")[1]
-                self.assertEqual([row["id"] for row in status["tasks"]], [type(owner).__name__])
-                self.assertEqual(status["last_task"]["name"], owner.name)
-                self.assertEqual(status["current_task"]["info"]["当前成员"], "收菜")
-                self.assertEqual(status["current_task"]["info"]["轮次"], "3")
-                self.assertEqual(self.request("/stop", {})[1]["stopped"], [owner.name])
+                current = status["current"]
+                self.assertEqual(current["name"], owner.name)
+                self.assertEqual(current["info"]["当前成员"], "收菜")
+                self.assertEqual(current["info"]["轮次"], "3")
+                self.assertEqual(
+                    self.request("/queue/control", {"op": "stop", "run_id": current["run_id"]})[1]["name"], owner.name
+                )
                 child.disable.assert_not_called()
                 child.unpause.assert_not_called()
                 owner.disable.assert_called_once_with()
                 if owner is self.route:
                     host.disable.assert_not_called()
                 owner.running = False
+
+    def test_old_control_cannot_stop_next_run_or_skip_next_dispatch(self):
+        host = self.host
+        host.running = host.enabled = True
+        host.execution_id = uuid4().hex
+        host.current_action_token = Mock(return_value="A")
+        host.request_skip = Mock(side_effect=lambda token: token == host.current_action_token())
+        old = self.request("/status")[1]["current"]
+        host.current_action_token.return_value = "B"
+        self.assertEqual(
+            self.request("/queue/control", {"op": "skip", "run_id": old["run_id"], "action_token": "A"})[0], 409
+        )
+        host.execution_id = uuid4().hex
+        self.assertEqual(self.request("/queue/control", {"op": "stop", "run_id": old["run_id"]})[0], 409)
+        host.disable.assert_not_called()
+
+    def test_pause_resume_are_idempotent(self):
+        owner = self.route
+        owner.running = owner.enabled = True
+        current = self.request("/status")[1]["current"]
+        for op in ("pause", "pause", "resume", "resume"):
+            status, response = self.request("/queue/control", {"op": op, "run_id": current["run_id"]})
+            self.assertEqual(status, 200)
+            self.assertEqual(response["state"], "paused" if op == "pause" else "running")
+        owner.pause.assert_called_once()
+        owner.unpause.assert_called_once()
+        self.executor.pause.assert_not_called()
 
     def test_member_error_and_local_freeze_are_not_queue_stops(self):
         host = next(t for t in self.tasks if type(t).__name__ == "SuperQueueTask")
@@ -233,30 +355,16 @@ class RemoteTests(unittest.TestCase):
         self.assertEqual(event["info"], {"轮次": "5", "路线": "A", "当前成员": "路线 A"})
 
     def test_status_and_stop_do_not_touch_triggers(self):
-        running, paused, queued, pending = self.tasks[:4]
-        running.running = True
-        running.info = {"轮次": 3, "路线": "A", "途径点": "2/6"}
-        self.executor.current_task = running
-        paused.paused = True
-        queued.enabled = True
-        self.pending.add(pending)
-        self.tasks[-1].enabled = True
-        self.bus.task.emit(running)
-        status = self.request("/status")[1]
-        self.assertEqual(status["current_task"]["info"]["轮次"], "3")
-        self.assertEqual([t["state"] for t in status["tasks"]], ["running", "paused", "queued", "pending", "queued"])
-        self.assertEqual(self.request("/start", {"task": "route"})[0], 409)
+        owner = self.route
+        owner.running = owner.enabled = True
+        owner.info = {"轮次": 3, "路线": "A", "途径点": "2/6"}
+        self.executor.current_task = owner
+        current = self.request("/status")[1]["current"]
+        self.assertEqual(current["info"]["轮次"], "3")
+        self.assertEqual(self.request("/tasks/start", self.task_data())[0], 409)
         self.controller.start.assert_not_called()
-        self.controller.cancel_task.assert_not_called()
-        self.assertEqual(len(self.request("/stop", {})[1]["stopped"]), 5)
-        self.controller.cancel_task.assert_called_once_with(pending)
-        for task in (running, paused, queued, self.tasks[-1]):
-            task.disable.assert_called_once()
-            task.unpause.assert_called_once()
-        self.executor.current_task = self.trigger
-        running.running = False
-        self.assertEqual(self.request("/stop", {})[1]["stopped"], [])
-        self.assertEqual(self.request("/status")[1]["last_task"]["name"], running.name)
+        self.assertEqual(self.request("/queue/control", {"op": "stop", "run_id": current["run_id"]})[0], 200)
+        owner.disable.assert_called_once()
         self.executor.pause.assert_not_called()
         self.assertTrue(self.trigger.enabled and self.trigger.running)
         self.assertEqual(self.trigger.mock_calls, [])
@@ -275,7 +383,7 @@ class RemoteTests(unittest.TestCase):
 
         self.controller.start.side_effect = start
         with patch.object(events, "_dispatcher", dispatcher.dispatch), ThreadPoolExecutor(2) as pool:
-            calls = [pool.submit(self.request, "/start", {"task": key}) for key in ("route", "daily")]
+            calls = [pool.submit(self.request, "/tasks/start", self.task_data(index)) for index in (8, 0)]
             deadline = time.monotonic() + 6
             while not all(call.done() for call in calls) and time.monotonic() < deadline:
                 app.processEvents()
@@ -285,10 +393,13 @@ class RemoteTests(unittest.TestCase):
 
     def test_cancel_late_qt_action(self):
         queued = []
+        data = {"request_id": uuid4().hex, **self.task_data()}
         self.bridge.dispatch = queued.append
         with patch("src.remote.local_bridge.Future.result", side_effect=TimeoutError()):
-            self.assertEqual(self.request("/start", {"task": "daily"})[0], 503)
+            self.assertEqual(self.request("/tasks/start", data)[0], 503)
         queued[0]()
+        receipt = self.request("/requests/" + data["request_id"])[1]
+        self.assertEqual((receipt["state"], receipt["status"]), ("failed", 503))
         self.controller.start.assert_not_called()
 
     def test_ready_only_after_framework_initializes_tasks(self):

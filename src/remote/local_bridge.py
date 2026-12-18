@@ -6,48 +6,40 @@ import os
 import re
 import secrets
 import threading
-from concurrent.futures import Future
+from collections import OrderedDict
+from concurrent.futures import CancelledError, Future
 from contextlib import suppress
+from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
 import psutil
 
-from .events import StopEvents, active_queue, progress, timestamp
+from .control import BridgeError, RemoteControl
+from .events import StopEvents, safe_text, timestamp
+from .plans import PlanConflict, PlanInputError
 
-TASKS = {
-    "DailyTask": ("daily", "一键日常"),
-    "HomeDailyTask": ("home_daily", "家园每日"),
-    "HomeHatchTask": ("hatch", "自动孵化"),
-    "CommissionDailyTask": ("commission", "委托每日"),
-    "ClaimDailyTask": ("claim", "每日收菜"),
-    "HomeOrderTask": ("order", "一键家园订单"),
-    "HomeProductionQueueTask": ("production", "生产队列"),
-    "SeedShopTask": ("seed", "自动买种子"),
-    "RunRouteTask": ("route", "运行路线"),
-    "RunPatrolTask": ("patrol", "运行巡游"),
-}
+PROTOCOL = 2
+_ID = re.compile(r"[0-9a-f]{32}")
+_MAX_RECEIPTS = 512
 
 
-def task_identity(task):
-    key = type(task).__name__
-    alias = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", key.removesuffix("Task")).lower()
-    alias, name = TASKS.get(key, (alias or key.lower(), task.name))
-    return {"id": key, "alias": alias, "name": name}
-
-
-class BridgeError(Exception):
-    def __init__(self, status, message):
-        super().__init__(message)
-        self.status = status
+@dataclass
+class _Request:
+    signature: str
+    future: Future = field(default_factory=Future)
 
 
 class LocalBridge:
-    def __init__(self, runtime, bus, root: Path, *, dispatch=None):
+    def __init__(self, runtime, bus, root: Path, *, dispatch=None, guard=None, plans_path=None):
         self.runtime = runtime
         self.bus = bus
-        self.events = StopEvents(runtime)
+        self.events = StopEvents(runtime, guard=guard)
+        self.control = RemoteControl(runtime, guard=guard, plans_path=plans_path)
+        self._requests: OrderedDict[str, _Request] = OrderedDict()
+        self._retired: set[str] = set()
+        self._request_lock = threading.Lock()
         self.dispatch = dispatch
         self.control_lock = threading.Lock()
         self.path = root.resolve() / "logs" / "remote_bridge.json"
@@ -66,6 +58,7 @@ class LocalBridge:
 
     def start(self, exit_event=None):
         record = {
+            "protocol": PROTOCOL,
             "url": self.url,
             "token": self.token,
             "pid": os.getpid(),
@@ -105,6 +98,7 @@ class LocalBridge:
         if self.closed.is_set():
             return
         self.closed.set()
+        self.events.close()
         atexit.unregister(self.stop)
         for signal, callback in self.subscriptions:
             signal.disconnect(callback)
@@ -115,157 +109,178 @@ class LocalBridge:
         self.server.shutdown()
         self.server.server_close()
 
-    @property
-    def controller(self):
-        return self.runtime.app.start_controller
+    def _ready(self):
+        return bool(getattr(self.runtime.executor, "onetime_tasks", None))
 
-    def _state(self, task):
-        if task.paused:
-            return "paused"
-        if task.running or self.runtime.executor.current_task is task:
-            return "paused" if getattr(self.runtime.executor, "paused", False) is True else "running"
-        if self.controller.is_task_pending(task):
-            return "pending"
-        return "queued" if task.enabled else "idle"
+    def _receipt(self, request_id):
+        with self._request_lock:
+            entry = self._requests.get(request_id)
+        state = "unknown" if entry is None else "pending"
+        status, result, error = 0, None, ""
+        if entry is not None and entry.future.done():
+            if entry.future.cancelled():
+                state, status, error = "failed", 503, "请求已取消"
+            else:
+                status, response = entry.future.result()
+                if status == 200:
+                    state, result = "done", response
+                else:
+                    state, error = "failed", response["error"]
+        return {"request_id": request_id, "state": state, "status": status, "result": result, "error": error}
 
-    def _business(self):
-        return [
-            t
-            for t in self.runtime.executor.onetime_tasks
-            if not type(t).__module__.startswith("src.tasks.test.")
-            and type(t).__name__ not in ("SuperQueueTask", "HomeProductionTask")
-            and (type(t).__name__ in TASKS or getattr(t, "visible", True))
-        ]
+    def _read(self, path, query):
+        if query and path not in ("/v2/events", "/v2/schedules"):
+            raise BridgeError(400, "请求参数无效")
+        if path == "/v2/health":
+            return {"online": True, "ready": self._ready()}
+        if match := re.fullmatch(r"/v2/requests/([0-9a-f]{32})", path):
+            return self._receipt(match[1])
+        if path == "/v2/events":
+            if not re.fullmatch(r"(?:since=[0-9]{1,20})?", query):
+                raise BridgeError(400, "无效游标")
+            return {"events": self.events.since(int(query[6:] or "0"))}
+        if match := re.fullmatch(r"/v2/events/([0-9]{1,20})/image", path):
+            image = self.events.image(int(match[1]))
+            if image is None:
+                raise BridgeError(404, "没有对应图片")
+            return image
+        if path == "/v2/holds":
+            return {"holds": self.events.holds()}
+        if not self._ready():
+            raise BridgeError(503, "OK-AP 任务尚未就绪")
+        if path == "/v2/tasks":
+            return {"tasks": self.control.tasks()}
+        if path == "/v2/status":
+            with self.control_lock:
+                current = self.control.current()
+            return {
+                "online": True,
+                "timestamp": timestamp(),
+                "current": current,
+                "last_stop": self.events.latest(),
+                "holds": self.events.holds(),
+            }
+        if path == "/v2/queue/log":
+            return {"events": self.control.log()}
+        if path == "/v2/plans":
+            return {"plans": self.control.plans.plans()}
+        if match := re.fullmatch(r"/v2/plans/([0-9a-f]{32})", path):
+            return {"plan": self.control.plans.detail(match[1])}
+        if path == "/v2/schedules":
+            if query and not re.fullmatch(r"plan_id=[0-9a-f]{32}", query):
+                raise BridgeError(400, "无效方案编号")
+            return {"schedules": self.control.plans.schedules(query[8:] or None)}
+        raise BridgeError(404, "无此接口")
 
-    def _controlled_tasks(self):
-        owner, host = active_queue(self.runtime.executor)
-        if owner is not None:
-            yield owner, host
-            return
-        for task in self.runtime.executor.onetime_tasks:
-            if getattr(task, "queue_context", None) is None:
-                yield task, None
+    def _write(self, path, data):
+        if self.closed.is_set():
+            raise BridgeError(503, "OK-AP 正在退出")
+        if path == "/v2/quit":
+            if data:
+                raise BridgeError(400, "请求参数无效")
+            self.bus.quit.emit()
+            return {"quitting": True}
+        if not self._ready():
+            raise BridgeError(503, "OK-AP 任务尚未就绪")
+        if path == "/v2/tasks/start":
+            return self.control.start_task(data)
+        if path == "/v2/queue/start":
+            return self.control.start_plan(data)
+        if path == "/v2/queue/control":
+            return self.control.control(data)
+        if path == "/v2/queue/wake":
+            return self.control.wake_due(data)
+        if path == "/v2/schedules":
+            return self.control.edit_schedule(data)
+        if path == "/v2/holds/clear":
+            if data.keys() != {"hold_id"} or not isinstance(data["hold_id"], str) or not data["hold_id"]:
+                raise BridgeError(400, "请选择要解除的保护记录")
+            if not self.events.clear_hold(data["hold_id"]):
+                raise BridgeError(409, "保护记录已变化，请重新确认")
+            return {"state": "cleared", "holds": self.events.holds()}
+        raise BridgeError(404, "无此接口")
 
-    def _status(self):
-        active = []
-        for task, host in self._controlled_tasks():
-            state = self._state(task)
-            if state != "idle":
-                active.append({**task_identity(task), "state": state, "info": progress(task, host)})
-        current = next((item for item in active if item["state"] == "running"), None)
-        if current is None:
-            current = next((item for item in active if item["state"] == "paused"), None)
-        last = self.events.last_task
-        return {
-            "online": True,
-            "timestamp": timestamp(),
-            "current_task": current,
-            "tasks": active,
-            "last_task": task_identity(last) if last else None,
-            "last_stop": self.events.latest(),
-        }
+    def _response(self, action, request_id=None):
+        try:
+            payload = action()
+            if isinstance(payload, bytes):
+                return 200, payload
+            status = 200
+        except BridgeError as exc:
+            status, payload = exc.status, {"error": str(exc)}
+        except PlanConflict as exc:
+            status, payload = 409, {"error": safe_text(str(exc))}
+        except PlanInputError as exc:
+            status, payload = 400, {"error": safe_text(str(exc))}
+        except KeyError:
+            status, payload = 404, {"error": "目标不存在，请刷新列表"}
+        except (ValueError, TypeError, RecursionError):
+            status, payload = 400, {"error": "参数或配置无效，请核对后重试"}
+        except Exception:
+            status, payload = 500, {"error": "OK-AP 操作失败"}
+        if request_id is not None:
+            payload["request_id"] = request_id
+        return status, {**payload, "protocol": PROTOCOL, "instance": self.instance}
 
-    def _start_task(self, key):
-        if not isinstance(key, str) or not key.strip():
-            raise BridgeError(400, "请指定任务")
-        key = key.strip().casefold()
-        tasks = self._business()
-        target = next((t for t in tasks if key == type(t).__name__.casefold()), None)
-        if target is None:
-            matches = [t for t in tasks if key in {value.casefold() for value in (*task_identity(t).values(), t.name)}]
-            if len(matches) != 1:
-                raise BridgeError(400, "未找到唯一的主页任务，请使用 /start 选择")
-            target = matches[0]
-        for task in self.runtime.executor.onetime_tasks:
-            if self._state(task) != "idle":
-                raise BridgeError(409, f"{task.name} 正在运行、暂停或等待启动，请先 /stop")
-        if getattr(self.runtime.executor, "exclusive_owner", None) or getattr(
-            self.runtime.executor, "current_job", None
-        ):
-            raise BridgeError(409, "游戏正在被其他操作占用")
-        if type(target).__name__ in ("RunRouteTask", "RunPatrolTask"):
-            target.single_route_key = None
-        if self.controller.start(target) is False:
-            raise BridgeError(409, "启动请求被拒绝，请检查其他任务和闪光保护")
-        return {"started": task_identity(target)}
+    def _submit(self, path, data):
+        if data.pop("instance", None) != self.instance:
+            raise BridgeError(409, "OK-AP 实例已变化，请刷新")
+        request_id = data.pop("request_id", None)
+        if not isinstance(request_id, str) or not _ID.fullmatch(request_id):
+            raise BridgeError(400, "需要有效的请求编号")
+        signature = json.dumps([path, data], sort_keys=True, allow_nan=False)
+        with self._request_lock:
+            entry = self._requests.get(request_id)
+            first = entry is None
+            if entry is not None:
+                if entry.signature != signature:
+                    raise BridgeError(409, "请求编号已被其他操作使用")
+            else:
+                if request_id in self._retired:
+                    raise BridgeError(409, "请求回执已过期，请核对状态")
+                # Keep old IDs as tombstones so evicting a response can never replay a write.
+                if len(self._requests) >= _MAX_RECEIPTS:
+                    oldest = next((k for k, v in self._requests.items() if v.future.done()), None)
+                    if oldest is None:
+                        raise BridgeError(503, "请求过多，请稍后再试")
+                    del self._requests[oldest]
+                    self._retired.add(oldest)
+                entry = self._requests[request_id] = _Request(signature)
+        future = entry.future
 
-    def _stop_tasks(self):
-        stopped = []
-        for task, _ in self._controlled_tasks():
-            pending = self.controller.is_task_pending(task)
-            if pending:
-                self.controller.cancel_task(task)
-            active = task.enabled or task.paused or task.running or self.runtime.executor.current_task is task
-            if active:
-                task.disable()
-                task.unpause()
-            if pending or active:
-                stopped.append(task.name)
-        return {"stopped": stopped}
+        def invoke():
+            if future.set_running_or_notify_cancel():
+                with self.control_lock:
+                    future.set_result(self._response(lambda: self._write(path, data), request_id))
 
-    def _control(self, action):
-        # One critical section for conflict check + enqueue, including in headless mode.
-        with self.control_lock:
-            if self.closed.is_set():
-                raise BridgeError(503, "OK-AP 正在退出")
+        if first:
             if self.dispatch is None:
-                return action()
-            future = Future()
-
-            def invoke():
-                if future.set_running_or_notify_cancel():
-                    try:
-                        future.set_result(action())
-                    except Exception as error:
-                        future.set_exception(error)
-
-            self.dispatch(invoke)
-            try:
-                return future.result(timeout=4)
-            except TimeoutError:
-                future.cancel()  # A late Qt event must not enqueue a timed-out request.
-                raise BridgeError(503, "OK-AP 主线程忙，请核对 /status") from None
+                invoke()
+            else:
+                try:
+                    self.dispatch(invoke)
+                except Exception:
+                    if future.cancel():
+                        raise BridgeError(503, "无法提交主线程请求") from None
+        try:
+            return future.result(timeout=4)
+        except CancelledError:
+            raise BridgeError(503, "请求已取消") from None
+        except TimeoutError:
+            if first and future.cancel():
+                raise BridgeError(503, "主线程忙，未执行请求") from None
+            # Already running. Its original Future will publish the actual result.
+            raise BridgeError(504, "请求仍在处理，请查询回执") from None
 
     def _route(self, method, target, body):
         url = urlsplit(target)
-        path = url.path
+        if url.scheme or url.netloc or url.fragment or not url.path.startswith("/v2/"):
+            raise BridgeError(404, "无此接口")
         if method == "GET":
-            if path == "/health":
-                return {
-                    "online": True,
-                    "instance": self.instance,
-                    "ready": bool(getattr(self.runtime.executor, "onetime_tasks", None)),
-                }
-            if path == "/events":
-                value = parse_qs(url.query).get("since", ["0"])[0]
-                if not re.fullmatch(r"[0-9]{1,20}", value):
-                    raise BridgeError(400, "无效游标")
-                return {"instance": self.instance, "events": self.events.since(int(value))}
-            if match := re.fullmatch(r"/events/([0-9]{1,20})/image", path):
-                image = self.events.image(int(match[1]))
-                if image is None:
-                    raise BridgeError(404, "无停机图")
-                return image
-        if method == "POST" and path == "/quit":
-            self.bus.quit.emit()
-            return {"quitting": True}
-        if not getattr(self.runtime.executor, "onetime_tasks", None):
-            raise BridgeError(503, "OK-AP 任务尚未就绪")
-        if method == "GET" and path == "/tasks":
-            owner, _ = active_queue(self.runtime.executor)
-            return {
-                "tasks": [
-                    {**task_identity(t), "state": self._state(t) if owner is None or owner is t else "idle"}
-                    for t in self._business()
-                ]
-            }
-        if method == "GET" and path == "/status":
-            return self._status()
-        if method == "POST" and path == "/start":
-            return self._control(lambda: self._start_task(body.get("task")))
-        if method == "POST" and path == "/stop":
-            return self._control(self._stop_tasks)
-        raise BridgeError(404, "无此接口")
+            return self._response(lambda: self._read(url.path, url.query))
+        if url.query:
+            raise BridgeError(400, "请求参数无效")
+        return self._submit(url.path, body)
 
     def _handler(self):
         bridge = self
@@ -303,8 +318,7 @@ class LocalBridge:
                         body = json.loads(self.rfile.read(size)) if size else {}
                         if not isinstance(body, dict):
                             raise BridgeError(400, "无效 JSON")
-                    payload = bridge._route(self.command, self.path, body)
-                    status = 200
+                    status, payload = bridge._route(self.command, self.path, body)
                 except BridgeError as error:
                     status, payload = error.status, {"error": str(error)}
                 except (ValueError, RecursionError):
@@ -314,12 +328,17 @@ class LocalBridge:
                 self._reply(status, payload)
 
             def _reply(self, status, payload):
-                picture = isinstance(payload, bytes)
-                data = payload if picture else json.dumps(payload).encode()
+                if isinstance(payload, bytes):
+                    data = payload
+                    content_type = "image/jpeg"
+                else:
+                    data = json.dumps({**payload, "protocol": PROTOCOL, "instance": bridge.instance}).encode()
+                    content_type = "application/json"
                 with suppress(OSError):
                     self.send_response(status)
-                    self.send_header("Content-Type", "image/jpeg" if picture else "application/json")
+                    self.send_header("Content-Type", content_type)
                     self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-OK-AP-Instance", bridge.instance)
                     self.send_header("Content-Length", str(len(data)))
                     self.end_headers()
                     if self.command != "HEAD":
