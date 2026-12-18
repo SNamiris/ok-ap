@@ -6746,3 +6746,19 @@ msgstr "{idx} 周目 | 失敗したタスク：{failed}"
 
 msgid "第 {idx} 轮 | 日常完成!"
 msgstr "{idx} 周目 | デイリー完了！"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "活动"
+msgstr "イベント"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "祖灵战歌"
+msgstr "御霊の戦歌"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "活动委托会挑战游戏中当前选中的关卡，请先三星通关。"
+msgstr "イベント依頼ではゲーム内で選択中のステージに挑戦します。事前に星3でクリアしてください。"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "未能确认活动入口、关卡或体力，已停止委托。"
+msgstr "イベントの入口、ステージ、またはスタミナを確認できなかったため、依頼を停止しました。"

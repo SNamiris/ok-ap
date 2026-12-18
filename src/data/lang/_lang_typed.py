@@ -69,6 +69,15 @@ class CommissionModule(_LangModuleBaseT):
     reward_objective: re.Pattern[str]
     """宝箱|领取任务奖励"""
 
+    event_menu: str
+    """活动"""
+
+    event_view: str
+    """前往查看"""
+
+    ancestral_war_song: str
+    """祖灵战歌"""
+
     silver_glimmer: str
     """银光闪闪"""
 

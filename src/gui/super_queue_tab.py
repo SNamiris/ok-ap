@@ -63,7 +63,16 @@ from src.super_queue.control import cancel_start, prepare_start, set_paused
 from src.super_queue.model import PRODUCTION, Member, Plan, Schedule, new_id, prepare_wakes
 from src.super_queue.scheduler import History
 from src.super_queue.shiny import shiny_guard
-from src.super_queue.store import TimingStore, legacy_presets, load_plan, plan_names, plan_revision, save_plan
+from src.super_queue.store import (
+    TimingStore,
+    legacy_presets,
+    load_plan,
+    plan_names,
+    plan_revision,
+    save_plan,
+    select_plan,
+    selected_plan,
+)
 from src.super_queue.wake import scheduled_slots, wake_account
 from src.tasks.account_session import resolve_ledger_accounts
 from src.tasks.onetime.super_queue_task import SuperQueueTask
@@ -533,6 +542,7 @@ class SuperQueueTab(CustomTab):
         self.plans = plans
         self._saved_name = ""
         self._saved_plan: Plan | None = None
+        self._restore_on_show = True
         self.host = None
         self.preview = None
         self._launching = None
@@ -700,12 +710,22 @@ class SuperQueueTab(CustomTab):
         return _folders(route_store if kind == "route" else patrol_store)
 
     def set_plan(self, plan, name="", *, imported=False):
+        self._restore_on_show = False
         self.plan = plan
         self._saved_name = name
         self._saved_plan = deepcopy(plan) if name and not imported else None
         self.title.setText(name or self.tr("新方案"))
         self._names = {}
         self._render()
+
+    def _restore_plan(self):
+        try:
+            if name := selected_plan(self.plans):
+                self.set_plan(load_plan(name, self.plans), name)
+                return
+        except (OSError, KeyError, TypeError, AttributeError, ValueError, RuntimeError, OverflowError) as exc:
+            self.logger.warning(f"Could not restore the last queue plan: {exc}")
+        self.set_plan(Plan())
 
     def _open(self):
         names = plan_names(self.plans)
@@ -715,6 +735,7 @@ class SuperQueueTab(CustomTab):
         name = choose_plan_name(self, names, saving=False, load_prompt=self.tr("读取方案"))
         if name:
             self.set_plan(load_plan(name, self.plans), name)
+            select_plan(name, self.plans)
 
     def _save(self):
         names = plan_names(self.plans)
@@ -726,6 +747,7 @@ class SuperQueueTab(CustomTab):
             plan = replace(plan, id=new_id(), members=tuple(row.copy_row() for row in plan.members))
         if saved := self._write_plan(name, plan, name in names):
             self.set_plan(saved, name)
+            select_plan(name, self.plans)
 
     def _write_plan(self, name, plan, existing):
         # Compare with what the user opened, not a newer copy fetched when saving.
@@ -1272,8 +1294,11 @@ class SuperQueueTab(CustomTab):
 
     def showEvent(self, event):
         super().showEvent(event)
-        self._names = {}
-        self._render()
+        if self._restore_on_show:
+            self._restore_plan()
+        else:
+            self._names = {}
+            self._render()
         self._tick()
         self.timer.start()
 

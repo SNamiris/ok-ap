@@ -202,22 +202,34 @@ def expand_daily(plan, executor):
 
 def _commission(task, ctx):
     """One dispatched battle, including settlement. A later turn rechecks the actual balance."""
-    if not task.ui_ensure(COMMISSION_PAGES[task.commission_type]):
-        raise TaskDisabledException()
-    cost = COMMISSION_COSTS[task.commission_type]
-    before = task._get_power()
-    if before is None:
-        return Done("failed", task.tr("任务执行失败"))
-    if before >= cost:
+    checkpoint = {"battles": ctx.checkpoint.get("battles", 0) + 1}
+    if task.commission_type == "event":
+        # A failed return from an event can mean the reward was already claimed.
+        ctx.retry_allowed = False
+        stage = task.run_once(ctx.checkpoint.get("event_stage"))
+        if stage is None:
+            return Done()
+        after = task.leave_event(stage)
+        cost = stage.cost
+        checkpoint["event_stage"] = stage
+    else:
+        if not task.ui_ensure(COMMISSION_PAGES[task.commission_type]):
+            raise TaskDisabledException()
+        cost = COMMISSION_COSTS[task.commission_type]
+        before = task._get_power()
+        if before is None:
+            return Done("failed", task.tr("任务执行失败"))
+        if before < cost:
+            return Done()
         task.run_once()
         after = task._get_power()
         if after is None or after >= before:
             return Done("failed", task.tr("任务执行失败"))
-        if ctx.member.options.get("until_empty") and after >= cost:
-            # The next battle gets a fresh retry budget, while keeping one daily occurrence.
-            ctx.progress()
-            ctx.run.attempts = 0
-            return Yield({"battles": ctx.checkpoint.get("battles", 0) + 1})
+    if ctx.member.options.get("until_empty") and after >= cost:
+        # The next battle gets a fresh retry budget, while keeping one daily occurrence.
+        ctx.progress()
+        ctx.run.attempts = 0
+        return Yield(checkpoint)
     return Done()
 
 
@@ -279,7 +291,8 @@ def execute_daily_step(host, ctx):
                     task.screenshot(f"DailyTask_FailTask_{step.target}")
 
         try:
-            if ctx.run.attempts or not same_visit:
+            event = step.target == "commission" and task.commission_type == "event"
+            if (ctx.run.attempts or not same_visit) and (not event or task.should_ensure_main_on_start()):
                 task.ensure_main(time_out=90)
             result = _perform(task, ctx, shared)
             return_home = step.target in ("harvest", "add_seeds") and not shared

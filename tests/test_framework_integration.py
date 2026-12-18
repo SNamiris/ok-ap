@@ -427,9 +427,11 @@ class TestFrameworkIntegration(unittest.TestCase):
             choices = [action for group in groups for action in group.menu().actions()]
             self.assertEqual([action.data() for action in choices], types[key]["options"])
             self.assertEqual(editor.button.text(), defaults[key])
-            choices[-1].trigger()
-            self.assertEqual(editor.button.text(), choices[-1].text())
-            self.assertEqual(values[key], choices[-1].data())
+            events = next(group.menu() for group in groups if group.text() == "活动")
+            song = next(action for action in events.actions() if action.text() == "祖灵战歌")
+            song.trigger()
+            self.assertEqual(editor.button.text(), "祖灵战歌")
+            self.assertEqual(values[key], "祖灵战歌")
             tab.deleteLater()
             app.processEvents()
 

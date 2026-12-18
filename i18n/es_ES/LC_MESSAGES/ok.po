@@ -5067,3 +5067,19 @@ msgid ""
 msgstr ""
 "Usa ajustes distintos para cada cuenta.\n"
 "Elige qué opciones se aplican a cada cuenta en Ajustes de cuenta."
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "活动"
+msgstr "Eventos"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "祖灵战歌"
+msgstr "Canto de guerra ancestral"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "活动委托会挑战游戏中当前选中的关卡，请先三星通关。"
+msgstr "Los encargos de evento usan la fase seleccionada en el juego. Complétala primero con tres estrellas."
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "未能确认活动入口、关卡或体力，已停止委托。"
+msgstr "Se detuvo el encargo porque no se pudo confirmar el evento, la fase o la energía."

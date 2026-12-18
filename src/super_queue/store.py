@@ -13,6 +13,7 @@ from src.core.user_data import (
     QUEUE_PLANS_V2_FILE,
     QUEUE_TIMING_FILE,
     ROUTE_PLANS_FILE,
+    queue_selection_file,
 )
 from src.super_queue.model import Member, Plan, digest, number
 from src.super_queue.scheduler import History
@@ -146,6 +147,22 @@ def load_plan(name, path=QUEUE_PLANS_FILE):
     if name not in data and target != path:
         data = queue_plans.read_plans(path)
     return Plan.parse(data[name])
+
+
+def select_plan(name: str, path=QUEUE_PLANS_FILE):
+    from src.workshop.store import atomic_write
+
+    atomic_write(queue_selection_file(path), json.dumps({"plan": name}, ensure_ascii=False).encode())
+
+
+def selected_plan(path=QUEUE_PLANS_FILE) -> str:
+    try:
+        data = json.loads(queue_selection_file(path).read_bytes())
+    except FileNotFoundError:
+        return ""
+    if not isinstance(data, dict) or not isinstance(data.get("plan"), str):
+        raise ValueError("Invalid queue selection")
+    return data["plan"]
 
 
 def snapshot_production(plan, *, trial=False, tr=str):

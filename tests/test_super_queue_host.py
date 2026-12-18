@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QApplication
 from src.account import store as accounts
 from src.config import config
 from src.core.base_game_task import BaseGameTask
+from src.core.user_data import queue_selection_file
 from src.data.feature_list import FeatureList
 from src.data.home_orders import FOOD_PRIORITIES, ITEM_RECIPES
 from src.gui.account_config_tab import AccountConfigTab
@@ -1147,6 +1148,73 @@ class GuiCase(QueueFixture):
         save_plan("manual", Plan(production=False), self.tab.plans)
         self.tab.set_plan(load_plan("manual", self.tab.plans))
         self.assertFalse(self.tab.plan.production)
+
+    def reopen_tab(self):
+        tab = SuperQueueTab(self.tab.plans)
+        self.addCleanup(self.close_tab, tab)
+        tab.executor = self.executor
+        tab.show()
+        return tab
+
+    def test_reopen_restores_last_saved_or_opened_plan_without_starting(self):
+        saved = self.tab.plan
+        other = Plan((self.member,), production=False)
+        save_plan("夜间", other, self.tab.plans)
+        with patch("src.gui.super_queue_tab.choose_plan_name", return_value="日常"):
+            self.tab._save()
+        self.tab.copy.click()
+        self.tab.hide()
+        self.tab.show()
+        self.assertEqual(len(self.tab.plan.members), len(saved.members) + 1)
+        tab = self.reopen_tab()
+        self.assertEqual((tab.title.text(), tab.plan), ("日常", saved))
+        self.assertEqual(tab.table.rowCount(), 2)
+
+        before = self.tab.plans.read_bytes()
+        with patch("src.gui.super_queue_tab.choose_plan_name", return_value="夜间"):
+            self.tab._open()
+        with (
+            patch("src.gui.super_queue_tab.choose_plan_name", return_value="日常"),
+            patch("src.gui.super_queue_tab.confirm_overwrite", return_value=False),
+        ):
+            self.tab._save()
+        tab = self.reopen_tab()
+        self.assertEqual((tab.title.text(), tab.plan), ("夜间", other))
+        self.assertEqual(self.tab.plans.read_bytes(), before)
+        self.assertIsNone(self.host.pending_plan)
+        self.controller.handler.post.assert_not_called()
+
+    def test_missing_or_invalid_last_plan_falls_back_to_new_plan(self):
+        with patch("src.gui.super_queue_tab.choose_plan_name", return_value="日常"):
+            self.tab._save()
+        for data in ('{"日常": {}}', "{", "{}"):
+            with self.subTest(data=data):
+                self.tab.plans.write_text(data, encoding="utf-8")
+                tab = self.reopen_tab()
+                self.assertEqual(tab.title.text(), "新方案")
+                self.assertFalse(tab.plan.members)
+                self.assertEqual(self.tab.plans.read_text(encoding="utf-8"), data)
+
+    def test_bad_selection_can_be_replaced_and_imported_drafts_do_not_change_it(self):
+        plan = self.tab.plan
+        save_plan("日常", plan, self.tab.plans)
+        selection = queue_selection_file(self.tab.plans)
+        selection.write_text('{"plan": []}', encoding="utf-8")
+        tab = self.reopen_tab()
+        self.assertEqual(tab.title.text(), "新方案")
+        with patch("src.gui.super_queue_tab.choose_plan_name", return_value="日常"):
+            tab._open()
+        tab.set_plan(Plan())
+        draft = Plan((self.member,), production=False)
+        with (
+            patch("src.gui.super_queue_tab.legacy_presets", return_value=[("旧路线", draft)]),
+            patch("src.gui.super_queue_tab.choose_plan_name", return_value="旧路线"),
+            patch("src.gui.super_queue_tab.Dialog.exec", return_value=True),
+        ):
+            tab._import()
+        self.assertEqual(tab.title.text(), "旧路线")
+        self.assertEqual(tab.plan, draft)
+        self.assertEqual(self.reopen_tab().plan, plan)
 
     def test_overwrite_confirmation_and_failed_save_leave_file_unchanged(self):
         path = self.tab.plans

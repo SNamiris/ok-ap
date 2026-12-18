@@ -1751,6 +1751,25 @@ uv run --locked python -m unittest discover -s tests -p test_game_text.py
   登录重启提示取客户端词条和错误码 1909。下载量窗口在游戏外生成，
   简繁样本沿用启动回归文本，日文用错误码 105 的提示加示例容量构造，不代表实机截图。
 
+### 源千代活动入口
+
+国服表 `35102511` 的 `game_events[60002]` 给出「刃鸣！狩猎盛典！」和序章任务
+`guideTaskId=900001`「开幕，狩猎盛典！」。文本同步工具按 `systemId` 核对
+`game_events_cul` 的角色 `104001`，并用活动名和任务名填入解锁提示。
+「花会缘结之约」与盛典共用列表图标，进入前需核对活动名所在行的选中状态。
+重置修行和离开盛典的弹窗也含活动名，均作为解锁提示的反例。
+
+国服资源包 `3403586` 的 `pageActivityScenarioMain` 中，`go_104001` 下的
+`btnStartCultivation` 包含直径 96 的圆钮和独立的重置键。画面缩放到 800×450 后，
+国服截图的启行圆心约为 (580, 289)，日服截图约为 (580, 319)。
+日服客户端切换简中后仍会沿用日服布局。
+[识别器](../../src/image/chiyo.py)按当前帧定位圆钮，首次引导也复用该坐标。
+以下命令可复验两种布局和三服文本。
+
+```powershell
+uv run --locked python -m unittest tests.test_chiyo_task tests.test_game_text
+```
+
 ### 每日委托名称的来源
 
 委托配置和账号覆盖保存国服关名。选关时，
@@ -1758,6 +1777,13 @@ uv run --locked python -m unittest discover -s tests -p test_game_text.py
 OCR 数据在 `assets/lang/commission.json`，下拉菜单的本地化名称在 gettext
 目录中。待核实的语言节点留空。
 
+- 「活动」单独走 F1 入口。「祖灵战歌」按 `ui_top_bar` 121 核对三服标题，
+  国服和日服另核对 `game_events` 10001 的列表名。活动配置只保存活动名。
+  从关卡详情读取选中章节、当前体力和单次消耗，到编队页再次核对章节。
+  活动副本的目标行和开箱体力位置与普通委托不同。结算后须确认仍为同一章节、
+  单次消耗相同且体力已下降，才能再次挑战。
+  [日常队列](../../src/tasks/daily/queue_adapter.py)每场确认扣费后返回主界面，
+  让位时仅在本轮内存中保留上一场的章节、体力和消耗。结算未确认时不自动重打。
 - 台服 20 项均按 `dungeon_material` 的关卡 ID 核对各难度。菜单显示「無懼的戰砧」「急熾之御」等原文，
   OCR 另外接受「急熾之禦」和「千錘百錬」等字形。
 - 国服 `35102511` 和日服 `35107086` 的 20 项均按 `dungeon_material` 的关卡 ID 核对各难度。

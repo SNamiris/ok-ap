@@ -124,7 +124,7 @@ class GameLanguageTests(unittest.TestCase):
             for module in ("commission", "home_order"):
                 cases = self.snapshots[server]["examples"][module]
                 for key, (source,) in self.snapshots["cn"]["examples"][module].items():
-                    if key.endswith("_objective"):
+                    if key.endswith("_objective") or key == "event_view":
                         continue
                     with self.subTest(server=server, key=key):
                         self.assertEqual(self.catalogs[server][source], cases[key][0])

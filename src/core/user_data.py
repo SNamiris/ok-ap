@@ -22,3 +22,7 @@ QUEUE_TIMING_FILE = USER_DATA / "super_queue" / "timing.json"
 SHINY_HOLDS_FILE = QUEUE_TIMING_FILE.with_name("shiny_holds.json")
 HOME_TERMINAL_FILE = USER_DATA / "home" / "terminal.json"
 REPORTS_DIR = USER_DATA / "reports"
+
+
+def queue_selection_file(plans: Path) -> Path:
+    return plans.with_suffix(".selected.json")

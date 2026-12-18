@@ -1,3 +1,5 @@
+import json
+import logging
 import re
 import unittest
 from pathlib import Path
@@ -6,6 +8,7 @@ from unittest.mock import ANY, Mock, call, patch
 
 import cv2
 import numpy as np
+from onnxocr.onnx_paddleocr import ONNXPaddleOcr
 
 from src.config import config
 from src.data.lang import get_lang_accessor
@@ -20,10 +23,12 @@ def read(name):
     return image
 
 
-def task_with_mocks():
-    executor = Mock(pause_start=None)
-    executor.method.width, executor.method.height = 800, 450
+def task_with_mocks(ocr=None, size=(800, 450)):
+    executor = Mock(config=config, locale="ja_JP", pause_start=None, text_fix={}, ocr_po_translation=None)
+    executor.method.width, executor.method.height = size
     executor.device_manager.supported_ratio = 16 / 9
+    executor.blocked_by_pause.return_value = False
+    executor.ocr_lib.return_value = ocr
     task = ChiyoTask(executor, Mock())
     task.click_relative = Mock()
     task.send_key = Mock()
@@ -33,7 +38,8 @@ def task_with_mocks():
     task.find_skip_story_button = Mock(return_value=None)
     task.is_loading_screen = Mock(return_value=False)
     task._ui_page_appear_in_frame = Mock(return_value=False)
-    task.ocr = Mock(return_value=[])
+    if ocr is None:
+        task.ocr = Mock(return_value=[])
     task.log_info = Mock()
     task.info_set = Mock()
     task.purchase = task.upgrade = None
@@ -51,8 +57,32 @@ class TestChiyoRecognition(unittest.TestCase):
         target = ui.tutorial(read("guide"))
         assert target is not None
         self.assertAlmostEqual(target[0], 580, delta=4)
+        self.assertAlmostEqual(target[1], 319, delta=2)
+        self.assertIsNone(ui.hub(read("guide")))
         self.assertTrue(ui.hub(read("lobby")))
         self.assertFalse(ui.hub(read("activity")))
+
+    def test_journey_arrow_follows_client_layout(self):
+        for name, y in (("cn_lobby", 289), ("lobby", 319), ("ready", 319)):
+            with self.subTest(name=name):
+                view = read(name)
+                point = ui.hub(view)
+                assert point is not None
+                x, cy = point
+                self.assertAlmostEqual(x, 580, delta=2)
+                self.assertAlmostEqual(cy, y, delta=2)
+                # 仍有益友圆钮和追忆图标时，也不能猜测已消失的启行入口。
+                view[y - 18 : y + 18, 562:599] = 0
+                self.assertIsNone(ui.hub(view))
+
+    def test_highlighted_journey_uses_visible_arrow(self):
+        # 保留首次引导的高亮边框，模拟国服的启行按钮和按钮尚未出现的过渡帧。
+        guide = read("guide")
+        guide[250:350, 557:602] = read("cn_lobby")[250:350, 557:602]
+        self.assertEqual(ui.tutorial(guide), (580, 289))
+        self.assertIsNone(ui.hub(guide))
+        guide[250:350, 557:602] = 0
+        self.assertIsNone(ui.tutorial(guide))
 
     def test_day(self):
         self.assertEqual(ui.day_action(read("training"), 1), ("training", (666, 215)))
@@ -109,6 +139,47 @@ class TestChiyoRecognition(unittest.TestCase):
 
 
 class TestChiyoActions(unittest.TestCase):
+    def test_chinese_activity_entry_and_progress_with_real_ocr(self):
+        ocr = ONNXPaddleOcr(logger=logging.getLogger(__name__), use_angle_cls=False, use_npu=False, use_openvino=True)
+        for size in ((1280, 720), (1920, 1080)):
+            with self.subTest(size=size):
+                task = task_with_mocks(ocr, size)
+                task._progress_reset()
+                task.fighting = task.opening = task.in_event = False
+                task.focus = task.direction = 0
+                task.active_time = Mock(return_value=0.0)
+                menu, banner, hub = (
+                    cv2.resize(read(name), size) for name in ("cn_activity_list", "cn_activity", "cn_lobby")
+                )
+                label, (_, y) = task._step(menu)
+                self.assertEqual(label, "event")
+                self.assertAlmostEqual(y, 280, delta=3)
+                self.assertEqual(task._step(banner), ("enter", (653, 350)))
+                # 也可在国服主页直接启动。等待稳定时不能退回 F1 导航。
+                task._ui_page_appear_in_frame.return_value = True
+                self.assertIsNone(task._step(hub))
+                task.active_time.return_value = 1.5
+                self.assertEqual(task._step(hub), ("missions", (79, 420)))
+                task.checked = {0: False, 1: False}
+                self.assertEqual(task._step(hub), ("book", (760, 414)))
+                self.assertEqual(task.book_count, 2)
+                task.book = ui.ending_book(read("book_two"))
+                task.bonuses = set(range(12))
+                self.assertEqual(task._step(hub), ("journey", (580, 289)))
+                self.assertEqual(task.direction, 2)
+
+    def test_only_enter_when_matched_activity_row_is_selected(self):
+        task = task_with_mocks()
+        banner = read("cn_activity")
+        first, second = Mock(), Mock()
+        first.center.return_value = (70, 232)
+        second.center.return_value = (110, 285)
+        task._read = Mock(side_effect=[[Mock()], [first], [Mock()], [first, second], [Mock()], [second]])
+        self.assertEqual(task._navigate(banner, banner), ("event", (83, 232)))
+        self.assertIsNone(task._navigate(banner, banner))
+        banner[335:366, 570:740] = 0
+        self.assertIsNone(task._navigate(banner, banner))
+
     def test_simplified_chinese_after_switching_game_language(self):
         # 游戏已切换到简中，脚本仍保留日语。按实际取词范围返回简中 OCR 文本，使用任务自己的匹配规则。
         task = task_with_mocks()
@@ -219,7 +290,9 @@ class TestChiyoActions(unittest.TestCase):
         task.active_time = Mock(return_value=0.0)
         task.loop = frames
         task._ui_page_appear_in_frame.side_effect = lambda _, f: f is main
-        task._read = Mock(side_effect=lambda f, *_: [Mock()] if f is menu else [])
+        row = Mock()
+        row.center.return_value = (125, 285)
+        task._read = Mock(side_effect=lambda f, *_: [row] if f is menu else [])
         # 活动列表的转场有时也会被识别为高亮引导，进入活动前不能点击它。
         with patch("src.tasks.onetime.chiyo_task.ui.tutorial", return_value=(46, 83)) as tutorial:
             task.fighting = task.opening = task.in_event = False
@@ -232,6 +305,46 @@ class TestChiyoActions(unittest.TestCase):
         self.assertEqual(task.send_key.call_count, 3)
         self.assertEqual(task.click_relative.call_count, 2)
         self.assertEqual(seen[-1], 6.0)
+        combat.return_value.combat_once.assert_not_called()
+
+    @patch("src.tasks.onetime.chiyo_task.Combat")
+    def test_cn_journey_retries_only_while_arrow_is_visible(self, combat):
+        task = task_with_mocks()
+        task.active_time = Mock(return_value=0.0)
+        lobby = read("cn_lobby")
+        covered = lobby.copy()
+        covered[270:307, 562:599] = 0
+        directions = read("cn_directions")
+
+        def frames(**kwargs):
+            task.checked = {0: False, 1: False}
+            task.book = ui.ending_book(read("book_two"))
+            task.bonuses = set(range(12))
+            for t, frame in (
+                (0, lobby),
+                (1.0, covered),
+                (1.5, lobby),
+                (2.5, None),
+                (3.0, lobby),
+                (4.3, lobby),
+                (4.5, lobby),
+                (5.0, lobby),
+                (5.6, lobby),
+                (6.2, covered),
+                (7.0, directions),
+                (8.1, directions),
+                (34.0, covered),
+            ):
+                task.active_time.return_value = t
+                yield frame
+
+        task.loop = frames
+        with self.assertRaises(TimeoutError):
+            task.run()
+        self.assertEqual(
+            task.click_relative.call_args_list, [call(580 / 800, 289 / 450)] * 3 + [call(529 / 800, 206 / 450)]
+        )
+        task.send_key.assert_not_called()
         combat.return_value.combat_once.assert_not_called()
 
     def test_all_done_is_idempotent(self):
@@ -542,12 +655,15 @@ class TestChiyoActions(unittest.TestCase):
         task = task_with_mocks()
         task._progress_reset()
         task.fighting = task.opening = task.in_event = False
-        task._read = Mock(side_effect=lambda _, rect, key: [Mock()] if key == "event" else [])
+        samples = json.loads((Path(__file__).parent / "fixtures/cn_ocr.json").read_text(encoding="utf-8"))
+        task.ocr.side_effect = lambda *, match, **_: [Mock()] if any(re.search(m, text) for m in match) else []
         frame = read("restart")
         self.assertTrue(ui.confirm_dialog(frame))
-        self.assertIsNone(task._navigate(frame, frame))
-        self.assertFalse(task.opening)
-        task._read = Mock(return_value=[Mock()])
+        for text in samples["exclusions"]["chiyo"]["quest_prompt"]:
+            with self.subTest(prompt=text):
+                self.assertIsNone(task._navigate(frame, frame))
+                self.assertFalse(task.opening)
+        text = samples["examples"]["chiyo"]["quest_prompt"][0]
         self.assertEqual(task._navigate(frame, frame), ("go_to_quest", (521, 276)))
 
     def test_heart_route_after_unlock_keeps_its_attribute_and_party(self):

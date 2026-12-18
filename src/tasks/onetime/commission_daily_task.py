@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import ClassVar
 
 from ok import CannotFindException, find_boxes_by_name
@@ -49,6 +50,7 @@ COMMISSION_NAME_KEYS = {
         "日月之捍": "sun_moon_guard",
         "急炽之御": "searing_guard",
     },
+    "event": {"祖灵战歌": "ancestral_war_song"},
 }
 ALL_COMISSIONS = {group: list(stages) for group, stages in COMMISSION_NAME_KEYS.items()}
 
@@ -96,13 +98,36 @@ COMMISSION_RETURN_BUTTON = ButtonThresholds.for_dark_button(
     box_name="commission_return",
 )
 
-# 开箱弹窗右侧是「领取结算」，左侧是「不领取结算」。体力位置与委托列表不同。
 BOARD_POWER_BOX = (0.870, 0.038, 0.923, 0.064)
+
+# F1 活动列表和活动关卡页共用左上标题位置。关卡页的体力在活动货币左边。
+EVENT_HEADER_BOX = (0.043, 0.012, 0.19, 0.068)
+EVENT_LIST_BOX = (0.012, 0.105, 0.214, 0.936)
+EVENT_VIEW_BOX = (0.710, 0.773, 0.925, 0.836)
+EVENT_POWER_BOX = (0.763, 0.023, 0.818, 0.058)
+EVENT_COST_BOX = (0.900, 0.600, 0.921, 0.645)
+EVENT_CHAPTER_BOX = (0.68, 0.150, 0.915, 0.215)
+EVENT_TEAM_TITLE_BOX = (0.14, 0.34, 0.445, 0.418)
+EVENT_CHALLENGE_BOX = (0.731, 0.900, 0.862, 0.942)
+EVENT_OBJECTIVE_BOX = (0.022, 0.296, 0.350, 0.337)
+
+# 开箱弹窗右侧是「领取结算」，左侧是「不领取结算」。体力位置与委托列表不同。
+EVENT_CHEST_POWER_BOX = (0.797, 0.021, 0.858, 0.060)
 CHEST_POWER_BOX = (0.910, 0.032, 0.963, 0.071)
 CHEST_CLAIM_BOX = (0.676, 0.673, 0.781, 0.714)
 CHEST_CLAIM_BUTTON = COMMISSION_RETURN_BUTTON.with_(box_name="commission_claim")
 # 同一行显示消耗和当前倍数，下拉选项在其下方。按数字定位，兼容不同语言的文字宽度。
 CHEST_REWARD_BOX = (0.22, 0.35, 0.805, 0.528)
+
+
+@dataclass(frozen=True)
+class EventStage:
+    chapter: str
+    power: int
+    cost: int
+
+    def follows(self, previous: EventStage) -> bool:
+        return self.chapter == previous.chapter and self.cost == previous.cost and self.power < previous.power
 
 
 class CommissionDailyTask(BaseGameTask):
@@ -126,6 +151,7 @@ class CommissionDailyTask(BaseGameTask):
     }
     # 与 sub_task_default_config 同键的说明文案
     sub_task_config_description: ClassVar[dict] = {
+        "选择委托": "活动委托会挑战游戏中当前选中的关卡，请先三星通关。",
         "使用游戏内自动战斗": "关闭时由脚本战斗，通关后开启游戏内自动战斗领取奖励。",
     }
     # 与 sub_task_default_config 同键的控件类型
@@ -137,6 +163,7 @@ class CommissionDailyTask(BaseGameTask):
                 "每日委托-基础材料": ALL_COMISSIONS["daily_material"],
                 "每日委托-首领挑战": ALL_COMISSIONS["daily_boss"],
                 "每日委托-武备获取": ALL_COMISSIONS["daily_equipment"],
+                "活动": ALL_COMISSIONS["event"],
             },
         },
     }
@@ -168,6 +195,23 @@ class CommissionDailyTask(BaseGameTask):
     @property
     def commission_type(self):
         return self.commission_types[self.commission_name]
+
+    def _commission_names(self):
+        name = self.commission_name
+        key = COMMISSION_NAME_KEYS[self.commission_types[name]][name]
+        return self.lang.commission.matchers_for_all_locales(key) or [name]
+
+    def should_ensure_main_on_start(self):
+        if self.commission_type == "event":
+            # 允许在 F1 菜单或手动选好章节后直接启动，保留其它页面的登录和归位流程。
+            frame = self.next_frame()
+            if (
+                frame is not None
+                and not self.is_loading_screen(frame)
+                and (self._event_challenge(frame, self._commission_names()) or self._event_menu_visible(frame))
+            ):
+                return False
+        return super().should_ensure_main_on_start()
 
     @property
     def scroll_box(self):
@@ -259,12 +303,12 @@ class CommissionDailyTask(BaseGameTask):
             return False
         return None
 
-    def _fight_commission(self):
+    def _fight_commission(self, objective_bounds=COMMISSION_OBJECTIVE_BOX):
         combat = Combat(self)
         time_out = 480
         deadline = self.active_time() + time_out
         combat.combat_end_condition = lambda: self.active_time() >= deadline
-        objective_box = self.box_of_screen(*COMMISSION_OBJECTIVE_BOX)
+        objective_box = self.box_of_screen(*objective_bounds)
         investigate = self.lang.commission.matchers_for_all_locales("investigate_objective")
         reward = self.lang.commission.matchers_for_all_locales("reward_objective")
         for frame in self.loop(time_out):
@@ -286,13 +330,105 @@ class CommissionDailyTask(BaseGameTask):
             if find_boxes_by_name(objective, investigate):
                 self.send_key("w", down_time=0.6)
 
-    def run_once(self):
-        stage = self.commission_name
-        use_game_auto = self._sub_task_cfg("使用游戏内自动战斗")
-        group = self.commission_types[stage]
-        page = COMMISSION_PAGES[group]
-        key = COMMISSION_NAME_KEYS[group][stage]
-        names = self.lang.commission.matchers_for_all_locales(key) or [stage]
+    def _event_challenge(self, frame, names):
+        button = self.find_button(
+            self.box_of_screen(*EVENT_CHALLENGE_BOX), frame=frame, thresholds=COMMISSION_START_BUTTON
+        )
+        if button and self.ocr(box=self.box_of_screen(*EVENT_HEADER_BOX), frame=frame, match=names):
+            return button
+        return None
+
+    def _read_event_stage(self, frame) -> EventStage | None:
+        power = self._read_power(frame, EVENT_POWER_BOX)
+        if power is None:
+            return None
+        costs = self.ocr(box=self.box_of_screen(*EVENT_COST_BOX), frame=frame)
+        if len(costs) != 1 or costs[0].name not in ("20", "30"):
+            return None
+        chapters = self.ocr(box=self.box_of_screen(*EVENT_CHAPTER_BOX), frame=frame)
+        if len(chapters) == 1 and chapters[0].name:
+            return EventStage(chapters[0].name, power, int(costs[0].name))
+        return None
+
+    def _event_menu_visible(self, frame):
+        menu = self.lang.commission.matchers_for_all_locales("event_menu")
+        return bool(self.ocr(box=self.box_of_screen(*EVENT_HEADER_BOX), frame=frame, match=menu))
+
+    def _event_menu_target(self, frame, names):
+        rows = self.ocr(box=self.box_of_screen(*EVENT_LIST_BOX), frame=frame, match=names)
+        if len(rows) != 1:
+            return None
+        # 选中行的文字会从图标旁移到立绘右侧。其它活动也有「前往查看」。
+        if rows[0].x < self.width * 0.072:
+            return rows[0]
+        view = self.lang.commission.matchers_for_all_locales("event_view")
+        buttons = self.ocr(box=self.box_of_screen(*EVENT_VIEW_BOX), frame=frame, match=view)
+        return buttons[0] if len(buttons) == 1 else None
+
+    def leave_event(self, previous: EventStage | None = None) -> int | None:
+        """队列每战交还主界面。打过一场时先确认同一章节的体力已扣除。"""
+        names = self._commission_names()
+        remaining = None
+        next_input = 0.0
+        error = TimeoutError(self.tr("未能确认活动入口、关卡或体力，已停止委托。"))
+        for frame in self.loop(60, raise_if_time_out=error):
+            if frame is None or self.is_loading_screen(frame) or self._handle_bond_level_up(frame):
+                continue
+            board = self._event_challenge(frame, names)
+            if previous is not None and remaining is None:
+                stage = self._read_event_stage(frame) if board else None
+                if stage is None or not stage.follows(previous):
+                    continue
+                remaining = stage.power
+            if self._ui_page_appear_in_frame(page_main, frame):
+                return remaining
+            if self.active_time() >= next_input and (board or self._event_menu_visible(frame)):
+                self.send_key("esc")
+                next_input = self.active_time() + 0.8
+
+    def _enter_event(self, names, previous: EventStage | None):
+        """只挑战活动页当前选中的章节。体力不足时从关卡页逐层退出。"""
+        next_input = 0.0
+        selected = None
+        error = TimeoutError(self.tr("未能确认活动入口、关卡或体力，已停止委托。"))
+        for frame in self.loop(60, raise_if_time_out=error):
+            if frame is None or self.is_loading_screen(frame) or self._handle_bond_level_up(frame):
+                continue
+            if selected is not None and (enabled := self._game_auto_combat_enabled(frame)) is not None:
+                return selected, enabled
+            if self.active_time() < next_input:
+                continue
+            if selected is not None and (
+                start := self.find_button(
+                    self.box_of_screen(*COMMISSION_START_BOX), frame=frame, thresholds=COMMISSION_START_BUTTON
+                )
+            ):
+                if not self.ocr(box=self.box_of_screen(*EVENT_TEAM_TITLE_BOX), frame=frame, match=selected.chapter):
+                    continue
+                self.click(start)
+            elif challenge := self._event_challenge(frame, names):
+                stage = self._read_event_stage(frame)
+                # 结算返回时可能暂时显示旧体力。未确认扣除或章节变化时不再开战。
+                if stage is None or (previous and not stage.follows(previous)):
+                    continue
+                if selected and (stage.chapter != selected.chapter or stage.cost != selected.cost):
+                    continue
+                if stage.power < stage.cost:
+                    self.leave_event()
+                    return None
+                selected = stage
+                self.click(challenge)
+            elif self._event_menu_visible(frame):
+                if not (target := self._event_menu_target(frame, names)):
+                    continue
+                self.click(target)
+            elif self._ui_page_appear_in_frame(page_main, frame):
+                self.send_key("f1")
+            else:
+                continue
+            next_input = self.active_time() + 0.8
+
+    def _enter_daily(self, page, names):
         self.ui_ensure(page)
         scroll_box = self.scroll_box
         title_box = self.box_of_screen(*COMMISSION_TITLE_BOX)
@@ -303,7 +439,7 @@ class CommissionDailyTask(BaseGameTask):
                 continue
             initial_auto = self._game_auto_combat_enabled(frame)
             if initial_auto is not None:
-                break
+                return initial_auto
 
             if box := self.find_button(
                 self.box_of_screen(*COMMISSION_START_BOX),
@@ -332,14 +468,32 @@ class CommissionDailyTask(BaseGameTask):
                 self.sleep(0.1)
                 continue
 
+    def run_once(self, previous: EventStage | None = None):
+        use_game_auto = self._sub_task_cfg("使用游戏内自动战斗")
+        group = self.commission_type
+        names = self._commission_names()
+        event = None
+        if group == "event":
+            entry = self._enter_event(names, previous)
+            if entry is None:
+                return None
+            event, initial_auto = entry
+            cost = event.cost
+        else:
+            initial_auto = self._enter_daily(COMMISSION_PAGES[group], names)
+            cost = COMMISSION_COSTS[group]
+
         if not use_game_auto:
-            self._fight_commission()
+            self._fight_commission(EVENT_OBJECTIVE_BOX if event else COMMISSION_OBJECTIVE_BOX)
 
-        self._finish_commission(use_game_auto and initial_auto, COMMISSION_COSTS[group])
+        self._finish_commission(use_game_auto and initial_auto, cost, event_names=names if event else None)
+        return event
 
-    def _finish_commission(self, auto_confirmed, cost):
+    def _finish_commission(self, auto_confirmed, cost, *, event_names=None):
+        power_box = EVENT_CHEST_POWER_BOX if event_names else CHEST_POWER_BOX
         submitted_power = None
         settled = False
+        next_return = 0.0
         for frame in self.loop(480):
             if frame is None:
                 continue
@@ -361,15 +515,16 @@ class CommissionDailyTask(BaseGameTask):
                 thresholds=COMMISSION_RETURN_BUTTON,
             ):
                 settled = True
-                self.click(box)
-                self.sleep(0.1)
+                if self.active_time() >= next_return:
+                    self.click(box)
+                    next_return = self.active_time() + 0.6
                 continue
             if claim := self.find_button(
                 self.box_of_screen(*CHEST_CLAIM_BOX),
                 frame=frame,
                 thresholds=CHEST_CLAIM_BUTTON,
             ):
-                power = self._read_power(frame, CHEST_POWER_BOX)
+                power = self._read_power(frame, power_box)
                 if submitted_power is not None and power is not None and power != submitted_power:
                     settled = True
                 if (
@@ -382,12 +537,21 @@ class CommissionDailyTask(BaseGameTask):
                     self.click(action)
                 self.sleep(self.once_sleep_time)
                 continue
-            if any(self._ui_page_appear_in_frame(page, frame) for page in COMMISSION_PAGES.values()):
+            if event_names:
+                if settled and self._event_challenge(frame, event_names):
+                    return
+            elif any(self._ui_page_appear_in_frame(page, frame) for page in COMMISSION_PAGES.values()):
                 break
 
     def run(self):
         if run_as_preset(self):
             return
+        if self.commission_type == "event":
+            previous = None
+            for _ in self.loop(7200, yield_frame=False):
+                previous = self.run_once(previous)
+                if previous is None:
+                    return
         self.ui_ensure(COMMISSION_PAGES[self.commission_type])
         while self._get_power() >= COMMISSION_COSTS[self.commission_type]:
             self.run_once()

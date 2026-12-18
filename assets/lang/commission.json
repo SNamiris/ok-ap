@@ -15,6 +15,30 @@
         "ko_KR": {"pattern": "보물\\s*상자|보상.{0,6}받"},
         "es_ES": {"pattern": "(?i)cofre|recog.{0,16}recompensa"}
     },
+    "event_menu": {
+        "zh_CN": {"string": "活动"},
+        "zh_TW": {"string": "活動"},
+        "en_US": {"pattern": "(?i)^events?$"},
+        "ja_JP": {"string": "イベント"},
+        "ko_KR": {"string": "이벤트"},
+        "es_ES": {"pattern": "(?i)^eventos?$"}
+    },
+    "event_view": {
+        "zh_CN": {"string": "前往查看"},
+        "zh_TW": {"string": "前往查看"},
+        "en_US": {"string": "View"},
+        "ja_JP": {"string": "確認"},
+        "ko_KR": {"string": ""},
+        "es_ES": {"string": ""}
+    },
+    "ancestral_war_song": {
+        "zh_CN": {"string": "祖灵战歌"},
+        "zh_TW": {"string": "祖靈戰歌"},
+        "en_US": {"string": ""},
+        "ja_JP": {"string": "御霊の戦歌"},
+        "ko_KR": {"string": ""},
+        "es_ES": {"string": ""}
+    },
     "silver_glimmer": {
         "zh_CN": {"string": "银光闪闪"},
         "zh_TW": {"string": "銀光閃閃"},

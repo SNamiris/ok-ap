@@ -6710,3 +6710,19 @@ msgstr "第 {idx} 輪 | 失敗任務：{failed}"
 
 msgid "第 {idx} 轮 | 日常完成!"
 msgstr "第 {idx} 輪 | 日常完成！"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "活动"
+msgstr "活動"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "祖灵战歌"
+msgstr "祖靈戰歌"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "活动委托会挑战游戏中当前选中的关卡，请先三星通关。"
+msgstr "活動委託會挑戰遊戲中目前選取的關卡，請先以三星通關。"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "未能确认活动入口、关卡或体力，已停止委托。"
+msgstr "無法確認活動入口、關卡或體力，已停止委託。"

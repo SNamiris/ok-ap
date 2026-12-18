@@ -27,7 +27,7 @@ from src.super_queue.shiny import ShinyGuard
 from src.super_queue.store import TimingStore, load_plan, save_plan
 from src.tasks.daily.queue_adapter import daily_plan, expand_daily
 from src.tasks.onetime.claim_daily_task import ClaimDailyTask
-from src.tasks.onetime.commission_daily_task import CommissionDailyTask
+from src.tasks.onetime.commission_daily_task import CommissionDailyTask, EventStage
 from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
@@ -267,6 +267,51 @@ class DailyQueueCase(QueueFixture):
         self.assertEqual(self.commission.ui_ensure.call_args_list.count(call(page_main)), 2)
         self.assertTrue(q.finished)
         self.report.assert_called_once()
+
+    def test_manual_event_preserves_the_open_board_and_stops_when_power_is_low(self):
+        self.executor.current_task = self.commission
+        self.host.loop = Mock(return_value=range(3))
+        self.commission.running = self.commission._enabled = True
+        self.commission._paused = False
+        self.commission.config["选择委托"] = "祖灵战歌"
+        self.commission.should_ensure_main_on_start = Mock(return_value=False)
+        self.commission.run_once.return_value = None
+        self.commission.run()
+        self.commission.ensure_main.assert_not_called()
+        self.commission._get_power.assert_not_called()
+        self.commission.run_once.assert_called_once_with(None)
+        self.commission.ui_ensure.assert_called_once_with(page_main)
+        self.assertIsNone(self.host._queue)
+
+    def test_event_commission_keeps_the_selected_stage_across_queue_turns(self):
+        self.commission.config["选择委托"] = "祖灵战歌"
+        self.commission.should_ensure_main_on_start = Mock(side_effect=[False, True])
+        first = EventStage("告灵之章", 61, 30)
+        second = EventStage("告灵之章", 31, 30)
+        self.commission.run_once.side_effect = [first, second]
+        self.commission.leave_event = Mock(side_effect=[31, 1])
+        q = self.load(家园每日=False, 委托每日=True)
+        self.assertEqual(self.dispatch("commission").phase, "yielded")
+        self.commission.ensure_main.assert_not_called()
+        self.report.assert_not_called()
+        self.dispatch("commission")
+        self.assertTrue(q.finished)
+        self.commission.ensure_main.assert_called_once_with(time_out=90)
+        self.assertEqual(self.commission.run_once.call_args_list, [call(None), call(first)])
+        self.assertEqual(self.commission.leave_event.call_args_list, [call(first), call(second)])
+        self.commission._get_power.assert_not_called()
+        self.assertEqual(self.report.call_args.args[2]["status"], "完成")
+
+    def test_event_timeout_does_not_replay_a_possibly_settled_battle(self):
+        self.commission.config["选择委托"] = "祖灵战歌"
+        self.commission.should_ensure_main_on_start = Mock(return_value=False)
+        self.commission.run_once.return_value = EventStage("告灵之章", 61, 30)
+        self.commission.leave_event = Mock(side_effect=TimeoutError("stale event balance"))
+        q = self.load(家园每日=False, 委托每日=True)
+        self.dispatch("commission")
+        self.assertTrue(q.finished)
+        self.commission.run_once.assert_called_once_with(None)
+        self.assertEqual(self.report.call_args.args[2]["per_round"][0]["failed"], ["委托每日"])
 
     def test_each_accepted_battle_owns_its_retry_budget(self):
         self.commission._get_power.side_effect = [None, 90, 60, None, 60, 0]

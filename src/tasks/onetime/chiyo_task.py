@@ -68,6 +68,8 @@ class ChiyoTask(BaseGameTask):
         changed = self.active_time()
         for frame in self.loop(time_out=7200):
             if frame is None or self.is_loading_screen(frame):
+                if self.stage == "hub":
+                    self.stage = None
                 continue
             now = self.active_time()
             if now < next_input:
@@ -256,7 +258,7 @@ class ChiyoTask(BaseGameTask):
             self.food_panel = None
             self.purchase = None
             return move
-        return self._lobby(frame, view) or self._navigate(frame, view)
+        return self._lobby(frame, view)
 
     def _training(self, view, frame):
         # 冲分时尽早提升星临者的协助等级，增加出征带回的尤尼和属性。
@@ -408,7 +410,7 @@ class ChiyoTask(BaseGameTask):
             if self.want_trial and not self.trial_attempted:
                 return "trial_launch", (741, 356)
             return "leave_trial", (779, 19)
-        if ui.hub(view):
+        if journey := ui.hub(view):
             if not self._stable("hub", 1.25):
                 return None
             self.fighting = False
@@ -445,7 +447,7 @@ class ChiyoTask(BaseGameTask):
             if self.direction == 4 and self.locked:
                 self.direction = 2
             self.focus = self.direction % 4
-            return "journey", (580, 319)
+            return "journey", journey
         if ui.team_panel(view):
             if not self._stable("team", 0.8):
                 return None
@@ -487,7 +489,10 @@ class ChiyoTask(BaseGameTask):
                     return "close_directions", (779, 19)
                 self.direction = self.focus = 2
             return "direction", (331 + 99 * self.direction, 206)
-        return None
+        # 主页被遮挡或离开后，下一次出现时重新计时。
+        if self.stage == "hub":
+            self.stage = None
+        return None if self.pending_reward else self._navigate(frame, view)
 
     def _center(self, box):
         x, y = box.center()
@@ -520,12 +525,15 @@ class ChiyoTask(BaseGameTask):
         ):
             self.opening = True
             return "go_to_quest", (521, 276)
-        if ui.count(view[9:29, 766:789]) > 22 and self._read(frame, (5, 3, 157, 38), "activity_menu"):
-            if found := self._read(frame, (0, 54, 193, 411), "event"):
-                if ui.activity_banner(view):
-                    return "enter", (653, 350)
-                return "event", (83, round(found[0].center()[1] * 450 / self.height))
-            return None
+        if ui.count(view[9:29, 766:789]) > 22 and self._read(frame, (35, 6, 155, 35), "activity_menu"):
+            # 排除图标。标题可能被 OCR 拆成两段，只接受同一行的结果。
+            rows = [self._center(box)[1] for box in self._read(frame, (35, 54, 193, 411), "event")]
+            if not rows or max(rows) - min(rows) > 12:
+                return None
+            y = round(sum(rows) / len(rows))
+            if ui.fraction(view[y - 11 : y + 11, 68:149], ui.RED) < 0.45:
+                return "event", (83, y)
+            return ("enter", (653, 350)) if ui.activity_banner(view) else None
         if (marker := ui.opening_marker(view)) and self._read(frame, (22, 102, 212, 144), "opening"):
             self.opening = True
             return "waypoint", marker

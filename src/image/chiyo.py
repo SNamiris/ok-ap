@@ -63,7 +63,9 @@ def tutorial(frame: np.ndarray) -> Point | None:
     boxes = cv2.connectedComponentsWithStats(mask)[2][1:]
     sides = [int(x) for x, _, w, h, _ in boxes if w < 10 and h >= 1070]
     if len(sides) == 2 and 105 < sides[1] - sides[0] < 135:
-        return round(sum(sides) / 4.8), 319
+        # 首次引导只照亮启行一栏，另外两栏和底部入口均被遮罩覆盖。
+        point = _journey_arrow(cv2.resize(frame, (800, 450), interpolation=cv2.INTER_AREA))
+        return point if point and sides[0] < point[0] * 2.4 < sides[1] else None
     for x, y, w, h, _ in boxes:
         if w < 65 or h < 40:
             continue
@@ -368,13 +370,12 @@ def opening_marker(view):
 
 
 def activity_banner(view):
-    # 源千代页的红色入口、奖励预览、左侧三个快捷入口和选中行。
+    # 源千代页的红色入口、奖励预览和左侧三个快捷入口。列表选中行另按标题位置核对。
     return (
         fraction(view[345:356, 588:726], RED) > 0.62
         and count(view[262:314, 543:768], WHITE) > 2300
         and count(view[246:401, 185:236], WHITE) > 1000
         and count(view[9:29, 766:789]) > 22
-        and count(view[72:405, 8:158], RED) > 1650
     )
 
 
@@ -425,13 +426,32 @@ def bonus_panel(view):
     return None
 
 
-def hub(view):
-    return (
-        count(view[40:194, 553:656], GOLD) > 840
-        and count(view[302:335, 566:596], RED) > 284
-        and all(count(view[409:433, x - 12 : x + 12], ((0, 0, 0), (125, 121, 125))) > 175 for x in (34, 79, 124))
-        and count(view[403:430, 737:782], ((0, 0, 0), (141, 129, 138))) > 138
-    )
+def _journey_arrow(view) -> Point | None:
+    """定位启行的红色圆钮，避开同列下方的重置键。"""
+    # 国服 pageActivityScenarioMain 中 btnStartCultivation 的 ImgDec 直径为 96，按 1/3 缩小后约 32 像素。
+    # 国服圆心约在 y=289，日服约在 y=319。用红绿差分离圆钮和国服同色的卷轴底纹。
+    region = view[260:342, 558:604]
+    _, g, r = cv2.split(region)
+    mask = _in_range(region, *RED) & _in_range(cv2.subtract(r, g), 54, 255)
+    for x, y, w, h, area in cv2.connectedComponentsWithStats(mask)[2][1:]:
+        if 26 <= w <= 35 and 26 <= h <= 35 and 0.55 * w * h < area < 0.88 * w * h:
+            cx, cy = int(x + w // 2), int(y + h // 2)
+            # 中心只有箭头的细线比红底亮。缩放后细线会混入底色，不能按题字的金色取色。
+            center = g[cy - 7 : cy + 8, cx - 6 : cx + 7]
+            if 8 <= np.count_nonzero(center > 145) <= 60:
+                return 558 + cx, 260 + cy
+    return None
+
+
+def hub(view) -> Point | None:
+    """同时核对两栏题字、三个快捷入口和追忆进度，返回当前帧的启行坐标。"""
+    if (
+        all(count(view[40:194, x : x + 50], GOLD) > 45 for x in (554, 607))
+        and all(175 < count(view[409:433, x - 12 : x + 12], ((0, 0, 0), (125, 121, 125))) < 450 for x in (34, 79, 124))
+        and 138 < count(view[403:430, 737:782], ((0, 0, 0), (141, 129, 138))) < 750
+    ):
+        return _journey_arrow(view)
+    return None
 
 
 ENDINGS = ((210, 148), (400, 148), (592, 148), (306, 318), (496, 318))
