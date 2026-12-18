@@ -1,0 +1,362 @@
+"""Daily presets borrow the same executor slot and schedule one action at a time."""
+
+import time
+from dataclasses import replace
+from unittest.mock import Mock, call, patch
+
+from ok import TaskDisabledException
+
+from src.core import queue_plans
+from src.data.home_products import AUTO_KEY, PLAN_KEY
+from src.data.page import page_main
+from src.super_queue.model import Member, Plan, Schedule
+from src.super_queue.shiny import ShinyGuard
+from src.super_queue.store import load_plan, save_plan
+from src.tasks.daily.queue_adapter import daily_plan, expand_daily
+from src.tasks.onetime.claim_daily_task import ClaimDailyTask
+from src.tasks.onetime.commission_daily_task import CommissionDailyTask
+from src.tasks.onetime.daily_task import DailyTask
+from src.tasks.onetime.home_daily_task import HomeDailyTask
+from src.tasks.onetime.home_hatch_task import HomeHatchTask
+from src.tasks.onetime.home_incubate_task import HomeIncubateTask
+from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask
+from src.tasks.onetime.seed_shop_task import SeedShopTask
+from src.tasks.queue_members import InvalidMember
+from tests.test_super_queue_host import ITEM, QueueFixture
+
+
+class DailyQueueCase(QueueFixture):
+    def setUp(self):
+        super().setUp()
+        guard = self.enterContext(patch("src.tasks.onetime.super_queue_task.shiny_guard"))
+        guard.stopped.return_value = guard.blocks.return_value = False
+        guard.frozen.return_value = frozenset()
+        self.report = self.enterContext(patch("src.tasks.onetime.daily_task.create_task_summary_report"))
+        self.production_file = self.root / "production_plans.json"
+        self.enterContext(patch("src.super_queue.store.PRODUCTION_PLANS_FILE", self.production_file))
+        self.rows = [{"building": "mill", "product": "salt", "quantity": 4}]
+        for name in ("day", "daily"):
+            queue_plans.save_plan(self.production_file, name, {"queue": self.rows})
+        self.daily = self.make(DailyTask)
+        self.garden = self.make(HomeDailyTask)
+        self.garden.claim = Mock()
+        self.garden.add_seeds = Mock()
+        self.collect = self.make(HomeHatchTask)
+        self.collect.run_with_egg_hatching = Mock()
+        self.collect.run = Mock()
+        self.incubator = self.make(HomeIncubateTask)
+        self.incubator.run = Mock()
+        self.seed = self.make(SeedShopTask)
+        self.seed.run = Mock()
+        self.replenish = self.make(HomeProductionQueueTask)
+        self.replenish.run_plan = Mock()
+        self.claims = self.make(ClaimDailyTask)
+        self.claims.claim_mail = Mock()
+        self.claims.claim_shop = Mock()
+        self.claims.claim_active = Mock()
+        self.claims.claim_big_month_card = Mock()
+        self.commission = self.make(CommissionDailyTask)
+        self.commission.run_once = Mock()
+        self.commission._get_power = Mock()
+        self.row = Member("task", f"{DailyTask.__module__}.DailyTask", retry_interval=0, retries=1)
+
+    def make(self, cls):
+        task = cls(self.executor, self.app)
+        task.config = dict(task.default_config)
+        task.tr = str
+        task.ensure_main = Mock()
+        task.ui_ensure = Mock(return_value=True)
+        task.log_info = Mock()
+        task.screenshot = Mock()
+        self.executor.onetime_tasks.append(task)
+        return task
+
+    def load(self, *extra, **options):
+        row = replace(self.row, options=options)
+        self.host._load(Plan((row, *extra), production=False, repeat=False, offset=0))
+        return self.host.queue
+
+    def dispatch(self, expected, *, at=None):
+        queue = self.host.queue
+        now = time.time() if at is None else at
+        key = queue.select(now)
+        self.assertIsNotNone(key)
+        run = queue.acquire(key, now)
+        self.assertEqual(queue.action(run).target, expected)
+        self.host._run_member(run)
+        return run
+
+    def test_blueprint_keeps_local_order_and_hatch_mode(self):
+        daily = {
+            "家园每日": True,
+            AUTO_KEY: True,
+            PLAN_KEY: "day",
+            "委托每日": True,
+            "每日收菜": True,
+            "自动买种子": True,
+        }
+        home = {"自动添加种子": True, "孵蛋": True}
+        plan = daily_plan(daily, home_config=home)
+        self.assertFalse(plan.production or plan.repeat)
+        (group,) = plan.members
+        self.assertEqual(
+            [s.target for s in group.children],
+            [
+                "harvest",
+                "add_seeds",
+                "incubate",
+                "replenish",
+                "commission",
+                "mail",
+                "shop",
+                "activity",
+                "monthly",
+                "seed",
+            ],
+        )
+        self.assertTrue(group.children[2].options["selective"])
+        self.assertEqual(group.children[3].options["name"], "day")
+        self.assertEqual(group.children[7].depends_on, (group.children[4].id,))
+        self.assertEqual(group.children[8].depends_on, (group.children[4].id,))
+
+    def test_standalone_uses_one_host_and_one_account_report(self):
+        self.executor.current_task = self.daily
+        self.host.loop = Mock(return_value=range(12))
+        self.daily.running = True
+        self.daily._enabled = True
+        self.daily._paused = False
+        self.garden.config.update({"自动添加种子": True, "孵蛋": True})
+        self.daily.config.update({AUTO_KEY: True, PLAN_KEY: "day", "自动买种子": True})
+        with patch.object(self.host, "run_preset", wraps=self.host.run_preset) as start:
+            self.daily.run()
+        start.assert_called_once()
+        self.garden.claim.assert_called_once()
+        self.garden.add_seeds.assert_called_once()
+        self.collect.run_with_egg_hatching.assert_called_once_with(shared_visit=True)
+        self.incubator.run.assert_not_called()
+        self.replenish.run_plan.assert_called_once_with("day", shared_visit=False, rows=self.rows)
+        self.garden.ensure_main.assert_called_once()
+        self.collect.ensure_main.assert_not_called()
+        self.replenish.ensure_main.assert_not_called()
+        self.seed.run.assert_called_once()
+        self.report.assert_called_once()
+        self.assertEqual(self.report.call_args.args[2]["per_round"][0]["success"], ["家园每日", AUTO_KEY, "自动买种子"])
+        self.assertIsNone(self.host.preset_owner)
+        self.assertIsNone(self.host._queue)
+
+    def test_production_alone_does_not_enter_station_or_replay_harvest_after_interruption(self):
+        self.garden.config.update({"自动添加种子": True, "孵蛋": True})
+        urgent = Member("daily_step", "mail", schedule=Schedule("once", clock="00:01", day="1970-01-01"))
+        q = self.load(urgent, 家园每日=False, 自动生产=True, 生产方案="daily")
+        queue_plans.save_plan(self.production_file, "daily", {"queue": []}, overwrite=True)
+        self.dispatch("harvest", at=30)
+        self.dispatch("mail", at=60)
+        self.dispatch("replenish", at=61)
+        self.assertTrue(q.finished)
+        self.garden.claim.assert_called_once()
+        self.garden.add_seeds.assert_not_called()
+        self.collect.run_with_egg_hatching.assert_not_called()
+        self.claims.claim_mail.assert_called_once()
+        self.replenish.ensure_main.assert_called_once_with(time_out=90)
+        self.replenish.run_plan.assert_called_once_with("daily", shared_visit=False, rows=self.rows)
+        self.assertEqual(self.report.call_args.args[2]["per_round"][0]["success"], [AUTO_KEY])
+
+    def test_only_failed_step_retries_and_settings_are_snapshotted(self):
+        self.garden.config["自动孵化桩"] = False
+        self.seed.config["金麦种子"] = True
+        seen = []
+
+        def buy():
+            seen.append(self.seed._requested())
+            return len(seen) > 1
+
+        self.seed.run = buy
+        q = self.load(自动买种子=True)
+        self.seed.config["派派种子"] = True
+        self.dispatch("harvest")
+        retry = self.dispatch("seed")
+        self.assertEqual(retry.phase, "retry")
+        self.report.assert_not_called()
+        self.assertIs(self.dispatch("seed"), retry)
+        self.assertTrue(q.finished)
+        self.garden.claim.assert_called_once()
+        self.assertEqual(seen, [["金麦种子"], ["金麦种子"]])
+        self.assertEqual(self.seed._requested(), ["金麦种子", "派派种子"])
+        self.report.assert_called_once()
+        self.assertEqual(self.report.call_args.args[2]["status"], "完成")
+
+    def test_commission_yields_after_each_battle_and_reads_power_again(self):
+        self.commission._get_power.side_effect = [90, 60, 60, 0]
+        q = self.load(家园每日=False, 委托每日=True)
+        first = self.dispatch("commission")
+        self.assertEqual(first.phase, "yielded")
+        self.assertEqual(first.checkpoint["battles"], 1)
+        self.report.assert_not_called()
+        self.dispatch("commission")
+        self.assertEqual(self.commission.run_once.call_count, 2)
+        self.assertEqual(self.commission.ui_ensure.call_args_list.count(call(page_main)), 2)
+        self.assertTrue(q.finished)
+        self.report.assert_called_once()
+
+    def test_each_accepted_battle_owns_its_retry_budget(self):
+        self.commission._get_power.side_effect = [None, 90, 60, None, 60, 0]
+        q = self.load(家园每日=False, 委托每日=True)
+        self.assertEqual(self.dispatch("commission").phase, "retry")
+        self.assertEqual(self.dispatch("commission").phase, "yielded")
+        self.assertEqual(self.dispatch("commission").phase, "retry")
+        self.dispatch("commission")
+        self.assertTrue(q.finished)
+        self.assertEqual(self.commission.run_once.call_count, 2)
+        self.assertEqual(self.report.call_args.args[2]["status"], "完成")
+
+    def test_retry_opt_out_terminates_only_that_step(self):
+        self.seed.queue_replay_safe = False
+        self.seed.run.return_value = False
+        q = self.load(家园每日=False, 自动买种子=True)
+        self.dispatch("seed")
+        self.assertTrue(q.finished)
+        self.seed.run.assert_called_once()
+        self.seed.screenshot.assert_called_once()
+        self.assertEqual(self.report.call_args.args[2]["per_round"][0]["failed"], ["自动买种子"])
+
+    def test_failed_commission_blocks_dependent_rewards_only(self):
+        self.row = replace(self.row, retries=0)
+        self.commission._get_power.side_effect = [90, 90]
+        q = self.load(家园每日=False, 委托每日=True, 每日收菜=True)
+        self.dispatch("commission")
+        self.dispatch("mail")
+        self.dispatch("shop")
+        self.assertTrue(q.finished)
+        self.claims.claim_mail.assert_called_once()
+        self.claims.claim_shop.assert_called_once()
+        self.claims.claim_active.assert_not_called()
+        self.claims.claim_big_month_card.assert_not_called()
+        self.assertEqual(self.report.call_args.args[2]["status"], "部分失败")
+        self.assertEqual(self.report.call_args.args[2]["per_round"][0]["failed"], ["委托每日"])
+
+    def test_invalid_plan_is_rejected_before_any_purchase(self):
+        self.garden.config["自动买种子"] = True
+        with self.assertRaisesRegex(InvalidMember, "不能同时"):
+            self.load(自动买种子=True)
+        with self.assertRaises(InvalidMember):
+            expand_daily(Plan((Member("group", "nested", children=(self.row,)),)), self.executor)
+        with self.assertRaises(InvalidMember):
+            expand_daily(Plan((Member("daily_step", "unknown"),)), self.executor)
+        with self.assertRaises(InvalidMember):
+            expand_daily(Plan((Member("daily_step", "incubate", options={"selective": "false"}),)), self.executor)
+        with self.assertRaises(InvalidMember):
+            expand_daily(Plan((Member("daily_step", "seed", options={"settings": {"金麦种子": 1}}),)), self.executor)
+        self.seed.run.assert_not_called()
+        self.garden.claim.assert_not_called()
+
+    def test_direct_step_validates_options_and_captures_current_task_settings(self):
+        self.seed.config["派派种子"] = True
+        row = Member("daily_step", "seed", options={"settings": {"红茄种子": True}})
+        self.host._load(Plan((row,), production=False, repeat=False))
+        self.seed.config["派派种子"] = False
+        seen = []
+        self.seed.run = lambda: seen.append(self.seed._requested())
+        self.dispatch("seed")
+        self.assertEqual(seen, [["红茄种子", "派派种子"]])
+        self.assertEqual(self.seed._requested(), [])
+        self.report.assert_not_called()
+
+    def test_v1_keeps_original_order_and_schedule(self):
+        row = replace(
+            self.row,
+            target=f"{HomeDailyTask.__module__}.HomeDailyTask",
+            options={"自动添加种子": True},
+            schedule=Schedule("daily", "11:35"),
+        )
+        plan = Plan((row,), production=False, version=1)
+        (group,) = expand_daily(plan, self.executor).members
+        self.assertEqual((group.id, group.schedule), (row.id, row.schedule))
+        self.assertEqual([s.target for s in group.children], ["harvest", "hatch", "add_seeds"])
+        self.assertFalse(any(s.schedule for s in group.children))
+        self.assertEqual(row.options, {"自动添加种子": True})
+
+    def test_v1_original_order_survives_v2_save_and_reload_for_both_daily_entries(self):
+        self.garden.config["自动添加种子"] = True
+        path = self.root / "saved.json"
+        for cls in (HomeDailyTask, DailyTask):
+            with self.subTest(task=cls):
+                row = replace(self.row, target=f"{cls.__module__}.{cls.__name__}")
+                fresh = Plan((row,), production=False)
+                self.assertEqual(
+                    [s.target for s in expand_daily(fresh, self.executor).members[0].children],
+                    ["harvest", "add_seeds", "hatch"],
+                )
+                raw = {
+                    "id": fresh.id,
+                    "version": 1,
+                    "members": [{"id": row.id, "target": row.target, "kind": "task"}],
+                }
+                imported = Plan.parse(raw)
+                save_plan(cls.__name__, imported, path)
+                for plan in (imported, load_plan(cls.__name__, path)):
+                    self.assertEqual(plan.version, 2)
+                    self.assertTrue(plan.members[0].legacy_home_order)
+                    self.assertEqual(
+                        [s.target for s in expand_daily(plan, self.executor).members[0].children],
+                        ["harvest", "hatch", "add_seeds"],
+                    )
+
+    def test_stop_keeps_one_partial_report_without_opening_a_window_or_logging_in(self):
+        self.garden.config["自动孵化桩"] = False
+        self.daily.config.update({"每日收菜": True, "自动买种子": True, "自动打开汇总文件": True})
+        self.claims.claim_mail.side_effect = TaskDisabledException()
+        self.daily.login_flow = Mock()
+        self.host.loop = Mock(return_value=range(8))
+        self.executor.current_task = self.daily
+        self.daily.running = self.daily._enabled = True
+        self.daily._paused = False
+        with patch("src.tasks.onetime.daily_task.open_local_path_with_default_app") as opened:
+            with self.assertRaises(TaskDisabledException):
+                self.daily.run()
+            opened.assert_not_called()
+        self.report.assert_called_once()
+        summary = self.report.call_args.args[2]
+        self.assertEqual(summary["status"], "已中止")
+        (account,) = summary["per_round"]
+        self.assertEqual(account["success"], ["家园每日"])
+        self.assertEqual(account["aborted"], ["每日收菜"])
+        self.assertEqual(account["all"], ["自动买种子"])
+        self.daily.login_flow.assert_not_called()
+        self.seed.run.assert_not_called()
+        self.claims.claim_shop.assert_not_called()
+
+    def test_global_shiny_stop_for_next_account_is_observed_before_login(self):
+        guard = ShinyGuard(self.root / "holds.json")
+        self.daily.config.update({"多账户模式": True, "生成汇总文件": False})
+        self.daily.get_account_list = Mock(
+            return_value=[{"account_id": "one", "username": "first"}, {"account_id": "two", "username": "second"}]
+        )
+        self.daily.login_flow = Mock(return_value=True)
+        self.daily.home_daily.run = Mock()
+        guard.protect("one", "risky", 100000)
+        guard.protect("two", "stop", 100000)
+        with (
+            patch("src.tasks.account_session.terminal_store", self.home),
+            patch("src.tasks.daily.account_mixin.shiny_guard", guard),
+            self.assertRaisesRegex(RuntimeError, "闪光保护"),
+        ):
+            self.daily.run()
+        self.daily.login_flow.assert_called_once_with("first")
+        self.daily.home_daily.run.assert_called_once_with()
+        self.assertEqual(self.daily.current_account_id, "")
+        self.assertEqual(len(self.daily.daily_runner.final_summary["per_round"]), 1)
+
+    def test_new_home_request_between_accounts_blocks_second_login(self):
+        self.daily.config.update({"多账户模式": True, "账号列表": "first\nsecond", "生成汇总文件": False})
+        self.daily.login_flow = Mock(return_value=True)
+
+        def new_order():
+            with self.home.edit() as state:
+                state.request(ITEM, 1)
+
+        self.daily.home_daily.run = new_order
+        with patch("src.tasks.account_session.terminal_store", self.home), self.assertRaisesRegex(RuntimeError, "家园"):
+            self.daily.run()
+        self.daily.login_flow.assert_called_once_with("first")
+        self.assertEqual(self.daily.current_account_id, "")
+        self.assertEqual(len(self.daily.daily_runner.final_summary["per_round"]), 1)

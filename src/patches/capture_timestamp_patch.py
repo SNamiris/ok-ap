@@ -1,9 +1,10 @@
 """保留 WGC 帧的 QPC 时间戳，供音游预测补偿截图和识别耗时。
 
-ok-script 3.0.23 在 convert_dx_frame 后只保留像素。SystemRelativeTime 是
-100ns 单位的 QPC 时间，与 time.perf_counter 使用同一时间轴。升级框架时复核。
+ok-script 3.0.27 的 PythonWGCSession 可读取 100 ns 单位的 SystemRelativeTime，
+与 time.perf_counter 使用同一时间轴。原生会话只返回像素。
 """
 
+import os
 from collections.abc import Callable
 from functools import wraps
 from threading import local
@@ -12,8 +13,11 @@ from typing import Protocol, cast
 _INSTALLED = False
 
 
-class _PatchableWgcMethod(Protocol):
+class _PatchableWgcSession(Protocol):
     convert_dx_frame: Callable[..., object]
+
+
+class _PatchableWgcMethod(Protocol):
     _do_get_frame: Callable[..., object]
     get_frame: Callable[..., object]
     frame_timestamp: property
@@ -23,28 +27,35 @@ def install_capture_timestamp_patch():
     global _INSTALLED
     if _INSTALLED:
         return
+    from ok.capture.windows.python_wgc import PythonWGCSession
     from ok.device.capture_methods.windows_graphics import WindowsGraphicsCaptureMethod
 
-    original = WindowsGraphicsCaptureMethod.convert_dx_frame
+    # 在设备管理器和子会话创建首个会话前选择后端。显式选择 native/auto 时保留框架行为。
+    os.environ.setdefault("OK_WGC_BACKEND", "python")
+    original = PythonWGCSession.convert_dx_frame
     original_get_frame = WindowsGraphicsCaptureMethod.get_frame
     original_capture = WindowsGraphicsCaptureMethod._do_get_frame
 
     @wraps(original)
     def convert_with_timestamp(self, frame):
-        timestamp = frame.SystemRelativeTime / 10_000_000 if frame is not None else None
         image = original(self, frame)
         if image is not None:
-            self._converted_frame_timestamp = timestamp
+            # 回调仍持有会话锁，帧将在回调退出时关闭。
+            self._converted_frame_timestamp = frame.SystemRelativeTime / 10_000_000
         return image
 
     @wraps(original_capture)
-    def capture_with_timestamp(self, frame_deadline=None):
-        # Both normal captures and probes enter here with get_frame_lock held.
+    def capture_with_timestamp(self, frame_deadline=None, recognition=None, region=None):
+        # 局部读取和 GPU 识别不会替换任务缓存的整帧。
+        if recognition is not None or region is not None:
+            return original_capture(self, frame_deadline, recognition=recognition, region=region)
+        # 取帧锁覆盖会话重建、取帧与时间戳配对，预览线程不会覆盖任务线程的结果。
+        if not hasattr(self, "_capture_timestamps"):
+            self._capture_timestamps = local()
+        self._capture_timestamps.value = None
         image = original_capture(self, frame_deadline=frame_deadline)
         if image is not None:
-            if not hasattr(self, "_capture_timestamps"):
-                self._capture_timestamps = local()
-            self._capture_timestamps.value = self._converted_frame_timestamp
+            self._capture_timestamps.value = getattr(self.session, "_converted_frame_timestamp", None)
         return image
 
     @wraps(original_get_frame)
@@ -60,8 +71,8 @@ def install_capture_timestamp_patch():
     def frame_timestamp(self):
         return getattr(getattr(self, "_capture_timestamps", None), "value", None)
 
+    cast(_PatchableWgcSession, PythonWGCSession).convert_dx_frame = convert_with_timestamp
     target = cast(_PatchableWgcMethod, WindowsGraphicsCaptureMethod)
-    target.convert_dx_frame = convert_with_timestamp
     target._do_get_frame = capture_with_timestamp
     target.get_frame = get_frame_with_timestamp
     target.frame_timestamp = property(frame_timestamp)

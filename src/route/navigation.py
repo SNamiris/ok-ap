@@ -454,27 +454,27 @@ class RouteNavigationMixin(_RouteNavigationBase):
         labels = self.lang.cloud_route
         takeoff = labels.matchers_for_all_locales("takeoff")
         altitude = labels.matchers_for_all_locales("altitude")
-        for _ in range(2):
-            for frame in self.loop(time_out=1.2, raise_if_time_out=False):
-                if self.ocr(*region, frame=frame, match=altitude):
-                    return
-                if self.ocr(*region, frame=frame, match=takeoff):
-                    break
-            else:
+        for frame in self.loop(time_out=4.8, raise_if_time_out=False):
+            if frame is None:
                 continue
-            if not self._can_drive():
-                break
-            self.send_key("space", down_time=0.055, after_sleep=0.055)
-            self.send_key("space", down_time=0.07, after_sleep=0.45)
-            for frame in self.loop(time_out=1.2, raise_if_time_out=False):
-                if self.ocr(*region, frame=frame, match=altitude):
-                    self.logger.info("Confirmed airborne mount")
-                    return
+            if self.ocr(*region, frame=frame, match=altitude):
+                return
+            if self.ocr(*region, frame=frame, match=takeoff):
+                if not self._can_drive():
+                    break
+                # The game requires a double tap as one gesture. Recheck the prompt
+                # before repeating the pair, including when only one tap arrived.
+                self.send_key("space", down_time=0.055, after_sleep=0.055)
+                if not self._can_drive():
+                    break
+                self.send_key("space", down_time=0.07, after_sleep=0.65)
         raise RouteNavigationError(self.tr("未能确认骑乘状态。"))
 
     def _set_mounted(self, mounted):
         next_press = 0
         for frame in self.loop(time_out=8, raise_if_time_out=False):
+            if frame is None:
+                continue
             riding = self._riding(frame)
             if riding is None:
                 # A boss can hide the mount prompt as the player dismounts.
@@ -656,10 +656,10 @@ class RouteNavigationMixin(_RouteNavigationBase):
     def _face_departure(self, locator, *, line=None, direction=None) -> bool:
         # A stationary rider's chevron keeps its old heading while the view cone turns.
         rotation = locator.area.projection.rotation_deg
-        turn_direction = 0
-        turn_origin = 0.0
+        turn_origin = None
         settled_heading = None
         stable_since = 0.0
+        stable_samples = 0
         for frame in self.loop(time_out=2.4, raise_if_time_out=False):
             here = locator.locate(frame)
             if here is None:
@@ -680,22 +680,23 @@ class RouteNavigationMixin(_RouteNavigationBase):
             error = _angle(bearing - camera)
             if abs(error) < 5:
                 return True
-            if turn_direction:
-                # Cone headings are sampled in whole degrees. Wait for movement in the
-                # commanded direction, then for a stable reading before correcting.
-                if turn_direction * _angle(camera - turn_origin) < 2:
-                    settled_heading = None
-                    continue
+            now = self.active_time()
+            if turn_origin is not None:
+                # A missing reading or a jittering cone is not evidence of a lost turn.
                 if settled_heading is None or abs(_angle(camera - settled_heading)) > 1:
-                    settled_heading, stable_since = camera, time.monotonic()
+                    settled_heading, stable_since, stable_samples = camera, now, 1
                     continue
-                if time.monotonic() - stable_since < 0.18:
+                stable_samples += 1
+                if abs(_angle(camera - turn_origin)) < 2:
+                    if stable_samples < 3 or now - stable_since < 0.55:
+                        continue
+                elif now - stable_since < 0.18:
                     continue
             dx = round(np.clip(error * 8.5, -460, 460))
             if not self._route_turn(dx, 0):
                 return False
-            turn_origin, turn_direction = camera, 1 if dx > 0 else -1
-            settled_heading = None
+            turn_origin = settled_heading = camera
+            stable_since, stable_samples = now, 1
             self.sleep(0.09)
         return False
 
@@ -754,6 +755,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
         allow_sprint=False,
         jump_on_stall=False,
         cruise_pause=None,
+        arrival_radius=1.15,
     ):
         land_at_release = False
         if flight and dismount_at is not None and not poses[-1].lift:
@@ -775,8 +777,8 @@ class RouteNavigationMixin(_RouteNavigationBase):
         speed = 5.0
         course = None
         best = -math.inf
-        released_lock = False
         next_sprint_at = now
+        last_key_refresh = now
         last_turn = now - 0.12
         steering = RouteSteering(flight is not None)
         braking = False
@@ -789,7 +791,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
         precise = line.lengths[-1] <= 12
         missed_edge = None
         camera_yaw, sector, changed_at = None, 0, now
-        jumped = set()
+        jump_attempts = {}
         jump_until = 0.0
         travel_time = 14 + line.lengths[-1] / 1.5
         finish_by = now + travel_time
@@ -856,12 +858,14 @@ class RouteNavigationMixin(_RouteNavigationBase):
                     return True
             if not flight:
                 for i in (line.edge, line.edge + 1):
-                    if poses[i].jump and i not in jumped and math.dist(poses[i].xz, here) <= 1.9:
+                    if not poses[i].jump or math.dist(poses[i].xz, here) > 1.9:
+                        continue
+                    if i not in jump_attempts or (now - max(jump_attempts[i], last_motion) >= 1.2 and speed < 0.5):
                         jump_until = now + GROUND_JUMP_PRESS_SECONDS
-                        jumped.add(i)
+                        jump_attempts[i] = now
             a, b = line.xy[line.edge : line.edge + 2]
             passed = flight and (here - b) @ (b - a) >= 0 and remaining <= 2.2
-            at_end = line.edge == len(poses) - 2 and (remaining <= 1.15 or passed)
+            at_end = line.edge == len(poses) - 2 and (remaining <= arrival_radius or passed)
             if flight and stop_at_end and line.lengths[-1] - line.progress <= 2 and remaining <= 1.9:
                 # Dense stationary fixes can be closer together than the mount's
                 # smallest nudge. Let it settle inside the arrival radius.
@@ -886,7 +890,11 @@ class RouteNavigationMixin(_RouteNavigationBase):
             progress = line.progress - cross_track
             if progress > best + 0.55:
                 best, last_motion = progress, now
-                released_lock = False
+            elif now - max(last_motion, last_key_refresh) > 1.0 and speed < 0.5 and not braking:
+                # A held key may only be down locally. Reissue the current steering
+                # demand below after a stationary fix, without extending the stall limit.
+                keys.set()
+                last_key_refresh = now
             if now - last_motion > 6:
                 keys.set()
                 raise RoutePathBlocked(
@@ -917,19 +925,23 @@ class RouteNavigationMixin(_RouteNavigationBase):
             # While locked, forward movement follows it and mouse turns have no effect.
             if (
                 not flight
-                and not released_lock
                 and now - last_motion > 0.7
                 and heading is not None
                 and abs(_angle(bearing - heading)) > 25
                 and self.has_target_lock(frame)
             ):
                 keys.set()
-                if self._can_drive() and self.has_target_lock(self.next_frame()) and self._can_drive():
-                    self.middle_click(name="release target lock", down_time=0.05, after_sleep=0.20)
-                    released_lock = True
-                    self._face_departure(locator, direction=bearing)
-                    camera_yaw, sector = None, 0
-                    last_motion = self.active_time()
+                unlocking = False
+                for check in self.loop(time_out=2, raise_if_time_out=False):
+                    if check is None or not self._can_drive():
+                        continue
+                    if not self.has_target_lock(check):
+                        if unlocking:
+                            self._face_departure(locator, direction=bearing)
+                            camera_yaw, sector = None, 0
+                        break
+                    self.middle_click(name="release target lock", down_time=0.05, after_sleep=0.35)
+                    unlocking = True
                 continue
             dt = min(0.19, max(0.0, now - last_turn))
             pitch, lift = 0, 0
@@ -1119,6 +1131,7 @@ class RouteNavigationMixin(_RouteNavigationBase):
             previous = None
             moved = False
             next_check = 0.0
+            stationary_since = None
             try:
                 for frame in self.loop(time_out=seconds, raise_if_time_out=False):
                     here = locator.locate(frame)
@@ -1132,6 +1145,15 @@ class RouteNavigationMixin(_RouteNavigationBase):
                         current = Scenery(scene_image(frame))
                         match = previous.match(current) if previous else None
                         moved = bool(match and match.rotation_and_parallax()[1] > 1.5)
+                        if not match or moved:
+                            stationary_since = None
+                        elif stationary_since is None:
+                            stationary_since = now
+                        elif now - stationary_since >= 0.45:
+                            # Re-press only after matching stationary scenery. The
+                            # original duration remains the upper bound on lift.
+                            keys.set()
+                            stationary_since = None
                         previous = current
             finally:
                 keys.set()
@@ -1380,19 +1402,24 @@ class RouteNavigationMixin(_RouteNavigationBase):
 
     def _take_off_near_point(self):
         # A large mount needs more clearance than the on-foot character beside a cliff.
-        for step in (None, "d", "w", "a"):
-            frame = self.next_frame()
+        steps = iter(("d", "w", "a"))
+        presses = 0
+        for frame in self.loop(time_out=10, raise_if_time_out=False):
+            if frame is None:
+                continue
             riding = self._riding(frame)
             if riding is True:
                 return True
-            if not self._map_hud(frame) and not (riding is False and party_and_minimap_visible(frame)):
-                return False
-            if step:
+            if riding is not False or not (self._map_hud(frame) or party_and_minimap_visible(frame)):
+                continue
+            if not self._can_drive():
+                break
+            if presses >= 2 and (step := next(steps, None)):
                 self._pulse((step,), 0.70)
-            self.send_key("t", down_time=0.09, after_sleep=0.55)
-            for frame in self.loop(time_out=0.8, raise_if_time_out=False):
-                if self._riding(frame) is True:
-                    return True
+                presses = 0
+                continue
+            self.send_key("t", down_time=0.09, after_sleep=0.85)
+            presses += 1
         return False
 
     def _take_off_beyond_point(self):

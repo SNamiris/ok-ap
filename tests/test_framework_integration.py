@@ -1,3 +1,5 @@
+import hashlib
+import json
 import os
 import unittest
 from pathlib import Path
@@ -6,7 +8,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from ok import og
+from ok import WaitFailedException, og
 from ok.core import start_controller
 from ok.device.DeviceManager import DeviceManager
 from ok.ui.qt.tasks import config_form
@@ -20,6 +22,7 @@ from PySide6.QtWidgets import QApplication
 
 from src.config import config
 from src.core import game_window
+from src.core.base_game_task import BaseGameTask
 from src.core.base_mixin.map_mixin import WaypointLockedError
 from src.data.game_map import map_catalog
 from src.data.home_products import AUTO_KEY, PLAN_KEY
@@ -102,6 +105,15 @@ class TestFrameworkIntegration(unittest.TestCase):
         self.assertFalse(row.choice.isVisible())
         self.assertEqual(task.config[PLAN_KEY], "")
         self.assertEqual(account[PLAN_KEY], "账号方案")
+
+    def test_loop_reacquires_frames_and_obeys_active_timeout(self):
+        executor = Mock(exit_event=Event(), pause_start=None)
+        task = BaseGameTask(executor, SimpleNamespace(tr=str))
+        executor.next_frame.side_effect = ["source", None, "target"]
+        with patch.object(task, "active_time", side_effect=lambda: executor.next_frame.call_count * 0.4):
+            self.assertEqual(list(task.loop(1, raise_if_time_out=False)), ["source", None, "target"])
+        with self.assertRaises(WaitFailedException):
+            next(task.loop(0, raise_if_time_out=WaitFailedException("timeout")))
 
     def test_minigame_form_shows_options_for_each_enabled_game(self):
         app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
@@ -494,11 +506,91 @@ class TestFrameworkIntegration(unittest.TestCase):
 
         fake_ok = Mock()
         with (
-            patch.dict(os.environ, {}, clear=False),
+            # Windows 下 patch.dict 在还原进程环境时会丢失值为空的 Git 配置。
+            patch.object(os, "environ", os.environ.copy()),
             patch("pyappify.pyappify_version", "", create=True),
+            patch("pyappify.is_package_install", return_value=False),
+            patch("pyappify.get_app_json_path", return_value=None),
+            patch.object(app_main, "create_basic_options", wraps=app_main.create_basic_options) as options,
             patch.object(app_main, "WindowChoiceApp", return_value=fake_ok),
         ):
             os.environ.pop("OK_DISABLE_PYAPPIFY", None)
             app_main.main(debug=False)
             self.assertEqual(os.environ.get("OK_DISABLE_PYAPPIFY"), "1")
+            options.assert_called_once()
             fake_ok.start.assert_called_once_with()
+
+    def test_portable_marker_skips_dev_options_without_enabling_updates(self):
+        import main as app_main
+
+        with (
+            TemporaryDirectory() as folder,
+            patch.object(os, "environ", os.environ.copy()),
+            patch("pyappify.pyappify_version", None),
+            patch("pyappify.is_package_install", return_value=False),
+            patch("pyappify.get_app_json_path", return_value=str(Path(folder) / "app.json")),
+            patch.object(app_main, "create_basic_options") as options,
+            patch.object(app_main, "WindowChoiceApp") as app,
+        ):
+            (Path(folder) / "pyappify-portable.json").write_text("{}", encoding="utf-8")
+            os.environ.pop("OK_DISABLE_PYAPPIFY", None)
+            app_main.main()
+            self.assertEqual(os.environ.get("OK_DISABLE_PYAPPIFY"), "1")
+            options.assert_not_called()
+            app.return_value.start.assert_called_once_with()
+
+    def test_git_installer_keeps_launcher_updates_enabled(self):
+        import main as app_main
+
+        with (
+            patch.object(os, "environ", os.environ.copy()),
+            patch("pyappify.pyappify_version", "2.0.1"),
+            patch("pyappify.is_package_install", return_value=False),
+            patch("pyappify.install_portable_launcher") as restore,
+            patch.object(app_main, "create_basic_options") as options,
+            patch.object(app_main, "WindowChoiceApp") as app,
+        ):
+            os.environ.pop("OK_DISABLE_PYAPPIFY", None)
+            app_main.main()
+            self.assertNotIn("OK_DISABLE_PYAPPIFY", os.environ)
+            restore.assert_not_called()
+            options.assert_not_called()
+            app.return_value.start.assert_called_once_with()
+
+    def test_http_package_enables_updates_and_restores_only_verified_launcher(self):
+        import main as app_main
+
+        with (
+            TemporaryDirectory() as folder,
+            patch.object(os, "environ", os.environ.copy()),
+            patch("pyappify.pyappify_version", None),
+            patch.object(app_main, "create_basic_options") as options,
+            patch.object(app_main, "WindowChoiceApp") as app,
+        ):
+            root = Path(folder)
+            app_dir = root / "data/apps/ok-ap"
+            app_dir.mkdir(parents=True)
+            (root / "ok-ap.cmd").touch()
+            launcher = b"test launcher"
+            manifest = {
+                "app": "ok-ap",
+                "platform": "win32",
+                "files": {"pyappify-launcher.exe": {"sha256": hashlib.sha256(launcher).hexdigest()}},
+            }
+            (app_dir / "pyappify-package.json").write_text(json.dumps(manifest), encoding="utf-8")
+            os.environ["PYAPPIFY_PACKAGE_DIR"] = str(app_dir)
+            os.environ.pop("OK_DISABLE_PYAPPIFY", None)
+
+            bundled = app_dir / "pyappify-launcher.exe"
+            bundled.write_bytes(b"damaged")
+            with self.assertLogs(level="WARNING"):
+                app_main.main()
+            self.assertFalse((root / "ok-ap.exe").exists())
+            app.return_value.start.assert_called_once_with()
+
+            bundled.write_bytes(launcher)
+            app_main.main()
+            self.assertEqual((root / "ok-ap.exe").read_bytes(), launcher)
+            self.assertNotIn("OK_DISABLE_PYAPPIFY", os.environ)
+            options.assert_not_called()
+            self.assertEqual(app.return_value.start.call_count, 2)

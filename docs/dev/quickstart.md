@@ -3,7 +3,7 @@
 本项目仅支持 **Python 3.12**，请以管理员权限启动终端。依赖管理使用 [uv](https://docs.astral.sh/uv/)。
 
 > 💡 **提示**：如果只需使用程序挂机或辅助，建议直接前往
-> [GitHub Releases](https://github.com/longer-sausage/ok-ap/releases)
+> [SNamiris/ok-ap Releases](https://github.com/SNamiris/ok-ap/releases)
 > 下载打包好的安装包运行，无需配置 Python 开发环境。
 
 ## 1. 安装依赖
@@ -28,11 +28,8 @@ uv run python main_debug.py
    继承 `BaseGameTask`（最简范例见 `src/tasks/test/test_screenshot_task.py`，
    完整业务任务见 `src/tasks/onetime/claim_daily_task.py` 等）。
 2. 在 `__init__` 中设置 `name`、`description`、`icon` 与 `default_config`。
-3. 实现 `run(self)`，使用
-   `self.wait_ocr` / `self.wait_click_feature` / `self.click_relative` 等 API。
-   若是「看到某东西 → 点它 → 验证结果」这类流程，用 `self.wait_action_result`（识别源适配器见
-   `src/core/detector/`）；只等一个结果用 `self.wait_expectation`。
-   详见 `development.md` 的「Action 生命周期」一节。
+3. 实现 `run(self)`，用 `self.loop` 获取新帧，先判定结果，再依据当前页面重试输入。
+   识别器位于 `src/core/detector/`。详见[截图状态循环](screen_loops.md)。
 4. 在 `src/config.py` 的 `onetime_tasks` 中注册：
    `["src.tasks.onetime.my_task", "MyTask"]`。
 

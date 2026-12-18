@@ -13,6 +13,7 @@ from src.data.page import (
     page_main,
     page_small_month_card,
 )
+from src.image.bond_level_up import bond_level_up_visible
 from src.image.frame_processes import make_hsv_isolator, white_icon_intensity
 from src.image.hsv_config import HSVRange
 from src.image.loading_screen import loading_screen_visible
@@ -28,6 +29,7 @@ class UIMixin(TaskMixinBase):
 
     once_sleep_time = 1.5
     _logged_in = False
+    _last_bond_click = -1.0
     # 登录加载结束和小月卡退场时，主界面都可能短暂出现。
     LOGIN_MAIN_STABLE_SECONDS = 1.5
 
@@ -82,11 +84,32 @@ class UIMixin(TaskMixinBase):
         """检查当前帧是否匹配指定页面的特征。"""
         return self._ui_page_appear_in_frame(page)
 
+    def _handle_bond_level_up(self, frame) -> bool:
+        """本帧有牵绊提升遮挡时只点底部空白处，由调用方在新帧核验。"""
+        if not bond_level_up_visible(frame):
+            return False
+        if 0 <= self.active_time() - self._last_bond_click < 0.5:
+            self.sleep(0.05)
+        else:
+            logger.info("Dismissing bond level-up popup")
+            self.click(self.safe_box)
+            self._last_bond_click = self.active_time()
+        return True
+
     def _ui_route_page(self, destination: Page, frame) -> Page | None:
-        if self.ui_page_appear(destination):
+        if destination is page_main:
+            # An overlay can coexist with the world HUD during login.
+            for overlay in (page_claim_popup, page_small_month_card):
+                if overlay.parent is not None and self._ui_page_appear_in_frame(overlay, frame):
+                    return overlay
+        if self._ui_page_appear_in_frame(destination, frame):
             return destination
         for page in Page.iter_pages():
-            if page.parent is not None and page.check_feature is not None and self.ui_page_appear(page):
+            if (
+                page.parent is not None
+                and page.check_feature is not None
+                and self._ui_page_appear_in_frame(page, frame)
+            ):
                 return page
         # 其他页面均未命中时，才用同帧的小地图箭头与原有白色掩码匹配交叉确认。
         if destination is not page_main and page_main.parent is None:
@@ -131,8 +154,6 @@ class UIMixin(TaskMixinBase):
         settling_login = dest_page is page_main and not self._logged_in
         main_since = None
         last_main = 0.0
-        awaiting_reward = False
-
         try:
             for frame in self.loop(time_out, raise_if_time_out=False):
                 # 检查任务退出信号与禁用状态
@@ -148,23 +169,20 @@ class UIMixin(TaskMixinBase):
                     logger.info("UI goto aborted: task is disabled")
                     return False
 
-                if frame is not None and self.is_loading_screen(frame):
+                if frame is None or self.is_loading_screen(frame):
                     page_not_found_time = None
                     main_since = None
-                    settling_login = True
+                    if frame is not None:
+                        settling_login = True
                     self.sleep(0.1)
                     continue
 
-                if awaiting_reward:
-                    # 小月卡退场后会短暂露出主界面。等待获得弹窗，避免重复点击或按返回。
-                    if frame is None or not self.ui_page_appear(page_claim_popup):
-                        self.sleep(0.1)
-                        continue
-                    current_page = page_claim_popup
-                    awaiting_reward = False
-                else:
-                    current_page = self._ui_route_page(dest_page, frame) if frame is not None else None
-
+                # 牵绊提升可覆盖任意页面，关闭后重新辨认下层页面。
+                if self._handle_bond_level_up(frame):
+                    page_not_found_time = None
+                    main_since = None
+                    continue
+                current_page = self._ui_route_page(dest_page, frame)
                 if current_page is not page_main:
                     main_since = None
                 if current_page is None:
@@ -195,7 +213,6 @@ class UIMixin(TaskMixinBase):
                 if current_page in (page_login, page_small_month_card):
                     self._logged_in = False
                     settling_login = True
-                    awaiting_reward = current_page is page_small_month_card
                 next_page = current_page.parent
                 if next_page is not None:
                     button = current_page.links.get(next_page)
@@ -230,6 +247,11 @@ class UIMixin(TaskMixinBase):
         if Page.get(page) is page_main:
             return self.ui_goto(page, time_out=time_out)
         frame = self.next_frame()
-        if frame is not None and not self.is_loading_screen(frame) and self.ui_page_appear(page):
+        if (
+            frame is not None
+            and not self.is_loading_screen(frame)
+            and self._ui_page_appear_in_frame(page, frame)
+            and not bond_level_up_visible(frame)
+        ):
             return True
         return self.ui_goto(page, time_out=time_out)

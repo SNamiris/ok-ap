@@ -31,7 +31,6 @@ from typing import TYPE_CHECKING
 
 from ok import Box
 
-from src.core.detector import PredicateDetector
 from src.data.feature_list import FeatureList
 from src.image.treasure_band_detector import (
     DEFAULT_BAND_THRESHOLDS,
@@ -232,27 +231,35 @@ class TreasureUnlockGameplayMixin(_MinigameBase):
         self._click_band(band, hwnd)
 
     def _click_band(self, band: Box, hwnd):
-        """点击条带，并用「稳定消失」确认生效。"""
-        frame = self.executor.nullable_frame()
-        if frame is None or not self._find_treasure_icon(frame) or not self._can_input(hwnd):
-            return
-        self.click(band)
-        # 预期结果：条带消失。判据本身只关心「还在不在」，
-        # 点击目标由 band 提供（已点过，这里只用于取帧判定）。
-        gone = self.wait_expectation(
-            PredicateDetector(
-                lambda frame: not self._band_present(frame, band),
-                box=band,
-                name=f"band_gone_y{band.y}",
-            ),
-            time_out=self.config_float("_消失确认超时(秒)", 3.0),
-            settle_time=self.config_float("_消失确认时长(秒)", 0.35),
-        )
-        if not gone:
-            self._on_click_failed(band)
-            return
-        self._active_bands.remove(band)
-        self.log_info(f"条带 y={band.y} 已消失，剩余 {len(self._active_bands)} 条")
+        """连续确认消失。重试前重新核对钥匙中心，不能点已滑过的条带。"""
+        since = None
+        retry_at = 0.0
+        settle = self.config_float("_消失确认时长(秒)", 0.35)
+        for frame in self.loop(self.config_float("_消失确认超时(秒)", 3.0), raise_if_time_out=False):
+            if not self._can_input(hwnd):
+                return
+            now = self.active_time()
+            if frame is None:
+                since = None
+            elif not self._band_present(frame, band):
+                if since is None:
+                    since = now
+                elif now - since >= settle:
+                    self._active_bands.remove(band)
+                    self.log_info(f"条带 y={band.y} 已消失，剩余 {len(self._active_bands)} 条")
+                    return
+            else:
+                since = None
+                if not self._find_treasure_icon(frame):
+                    return
+                key = self._find_treasure_key(frame)
+                if key is None or not TreasureBandDetector.hit_by_center_y([band], key.center()[1]):
+                    return
+                if now >= retry_at:
+                    self.click(band)
+                    retry_at = now + max(0.15, settle)
+            self.sleep(0.04)
+        self._on_click_failed(band)
 
     def _on_click_failed(self, band: Box):
         """点击未生效：计入失败次数，轮到队尾稍后再试。"""

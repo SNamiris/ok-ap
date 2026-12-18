@@ -1,12 +1,10 @@
-"""Dispatch all buildings before waiting. A scheduler belongs to one execution only."""
-
-import math
+"""Fill the available stations in one pass. The super queue owns future visits."""
 
 from ok import WaitFailedException
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
-from src.data.home_products import CONTINUOUS, HOME_PRODUCTS, MILL, ONCE, TARGET
-from src.tasks.home_orders.interface import OrderReadError
+from src.data.home_products import HOME_PRODUCTS, MILL
+from src.home.reading import HomeReadError
 from src.tasks.home_production.handlers import handler_for
 from src.tasks.home_production.models import BatchResult
 from src.tasks.home_production.navigator import QUEUE_SLOT_CENTERS, QUEUE_SLOT_COUNT, ProductionStation
@@ -14,7 +12,7 @@ from src.tasks.home_production.navigator import QUEUE_SLOT_CENTERS, QUEUE_SLOT_C
 MAX_COLLECTION_CLICKS = 5
 
 
-class _CollectionUnconfirmed(OrderReadError):
+class _CollectionUnconfirmed(HomeReadError):
     """The game did not acknowledge a collection on an occupied queue."""
 
 
@@ -36,7 +34,7 @@ class ProductionScheduler:
 
     def _require_station(self, frame, station):
         if self.ui._active_station != station or not self.ui._on_building(frame, station.building):
-            raise OrderReadError("The production building changed")
+            raise HomeReadError("The production building changed")
 
     def _block_station(self, station, error):
         reason = (
@@ -52,7 +50,7 @@ class ProductionScheduler:
     def _read_station(self, frame, station):
         try:
             return frame, self.ui._observed_queue(frame)
-        except OrderReadError:
+        except HomeReadError:
             # The title may appear before the queue. Retry once on a fresh frame.
             self.ui.sleep(0.15)
             frame = self.ui._next_production_frame()
@@ -184,7 +182,7 @@ class ProductionScheduler:
                 break
             try:
                 frame = self._make_room(station)
-            except (OrderReadError, TimeoutError, WaitFailedException) as exc:
+            except (HomeReadError, TimeoutError, WaitFailedException) as exc:
                 entry.reason = self._block_station(station, exc)
                 break
             if frame is None:
@@ -204,7 +202,7 @@ class ProductionScheduler:
                 if not self._enqueue_on_station(entry, station):
                     break
                 started = True
-            except (OrderReadError, TimeoutError, WaitFailedException) as exc:
+            except (HomeReadError, TimeoutError, WaitFailedException) as exc:
                 self._unavailable_recipes.add((station, entry.product))
                 entry.reason = reason
                 self.ui.log_warning(f"{entry.product} / {station.number}: {reason} ({exc})")
@@ -268,39 +266,9 @@ class ProductionScheduler:
                 ):
                     break
 
-    def run(self, entries, mode=ONCE, interval=15):
+    def run(self, entries):
         self.ui._publish_progress(entries)
         buildings = tuple(dict.fromkeys(entry.building for entry in entries))
         stations = self.ui._discover_stations(buildings)
-        retrying = False
-        for _ in self.ui.loop(math.inf, yield_frame=False):
-            self._pass(entries, stations)
-            if mode == ONCE or any(e.uncertain for e in entries):
-                return
-            pending = [
-                entry for entry in entries if entry.needs_batch or (mode == CONTINUOUS and not entry.out_of_materials)
-            ]
-            if not pending:
-                return
-            # A transient failure must not blacklist a station for the whole run.
-            # If nothing at all can run, allow one more pass at the normal interval.
-            available = any(
-                self._can_visit(station, row.product) for row in pending for station in stations[row.building]
-            )
-            if not available and retrying:
-                return
-            retrying = not available
-            if mode == TARGET:
-                self.ui.sleep(8)
-            elif mode == CONTINUOUS:
-                self.ui.leave_building()
-                self._checked_station = None
-                self.ui.sleep(interval * 60)
-                for entry in entries:
-                    entry.scheduled = 0
-                    entry.count_incomplete = False
-                    entry.out_of_materials = False
-                    entry.reason = ""
-            if any(not stations[row.building] for row in pending):
-                stations = self.ui._discover_stations(buildings)
-                self._checked_station = None
+        self._checked_station = None
+        self._pass(entries, stations)

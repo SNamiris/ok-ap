@@ -9,9 +9,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
-from unittest.mock import patch
+from unittest.mock import DEFAULT, patch
 from urllib.parse import urlsplit
 
+import requests
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from src.workshop.client import DEFAULT_ORIGIN, OFFICIAL_PUBLIC_KEY, WorkshopClient, WorkshopError
@@ -47,11 +48,10 @@ class WorkshopClientTest(unittest.TestCase):
         return f"http://127.0.0.1:{server.server_port}"
 
     def setUp(self):
-        self.enterContext(
-            patch.dict(
-                os.environ, OK_AP_WORKSHOP_PUBLIC_KEY="", OK_AP_WORKSHOP_MIRROR="", NO_PROXY="127.0.0.1,localhost"
-            )
-        )
+        # Restoring the real Windows environment with patch.dict drops empty GIT_CONFIG_VALUE_* entries.
+        self.env = os.environ.copy()
+        self.env.update(OK_AP_WORKSHOP_PUBLIC_KEY="", OK_AP_WORKSHOP_MIRROR="", NO_PROXY="127.0.0.1,localhost")
+        self.enterContext(patch.object(os, "environ", self.env))
         self.folder = Path(self.enterContext(TemporaryDirectory()))
         self.requests = []
         self.file_requests = []
@@ -163,6 +163,24 @@ class WorkshopClientTest(unittest.TestCase):
             with self.assertRaises(WorkshopError):
                 WorkshopClient(address, self.folder)
 
+    def test_submission_reaches_server_once_after_two_connect_timeouts(self):
+        self.client.save_login("demo")
+        with patch(
+            "src.workshop.client.requests.request",
+            wraps=requests.request,
+            side_effect=[requests.ConnectTimeout(), requests.ConnectTimeout(), DEFAULT],
+        ) as send:
+            self.assertEqual(self.client.post("/works", self.data), {"ok": True})
+        self.assertEqual([call.kwargs["timeout"] for call in send.call_args_list], [(15, 45)] * 3)
+        self.assertEqual(self.requests, [("/api/v1/works", "Bearer demo", self.data)])
+
+    def test_submission_bounds_connect_retries_and_never_replays_uncertain_writes(self):
+        for error, attempts in ((requests.ConnectTimeout, 3), (requests.ReadTimeout, 1), (requests.ConnectionError, 1)):
+            with self.subTest(error=error), patch("src.workshop.client.requests.request", side_effect=error) as send:
+                with self.assertRaises(error):
+                    self.client.post("/works/7/versions", self.data)
+                self.assertEqual(send.call_count, attempts)
+
     def test_updates_require_complete_identity_set(self):
         pair = {"work_id": 7, "version_id": 3}
         with self.assertRaises(WorkshopError):
@@ -179,7 +197,7 @@ class WorkshopClientTest(unittest.TestCase):
             return 200, self.data, {"X-Workshop-Release": json.dumps(self.release)}
 
         client = WorkshopClient(self.server(serve), self.folder)
-        with patch.dict(os.environ, OK_AP_WORKSHOP_PUBLIC_KEY=encode(self.key.public_key().public_bytes_raw())):
+        with patch.dict(self.env, OK_AP_WORKSHOP_PUBLIC_KEY=encode(self.key.public_key().public_bytes_raw())):
             self.assertEqual(client.download(7, 3)[0], self.data)
             self.assertEqual(calls, ["/api/v1/works/7/download?version_id=3&format=zip"])
             self.data = b"wrong! release"
@@ -245,7 +263,7 @@ class WorkshopClientTest(unittest.TestCase):
 
         fallback = self.server(mirror)
         unavailable = self.server(lambda *_: (503, {"error": "offline"}))
-        with patch.dict(os.environ, OK_AP_WORKSHOP_MIRROR=fallback):
+        with patch.dict(self.env, OK_AP_WORKSHOP_MIRROR=fallback):
             client = WorkshopClient(unavailable, self.folder)
         client.save_login("demo")
         self.assertEqual(client.get("/works"), {"items": []})

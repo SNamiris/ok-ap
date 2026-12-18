@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import psutil
 
-from .events import StopEvents, progress, timestamp
+from .events import StopEvents, active_queue, progress, timestamp
 
 TASKS = {
     "DailyTask": ("daily", "一键日常"),
@@ -123,20 +123,35 @@ class LocalBridge:
         if task.paused:
             return "paused"
         if task.running or self.runtime.executor.current_task is task:
-            return "running"
+            return "paused" if getattr(self.runtime.executor, "paused", False) is True else "running"
         if self.controller.is_task_pending(task):
             return "pending"
         return "queued" if task.enabled else "idle"
 
     def _business(self):
-        return [t for t in self.runtime.executor.onetime_tasks if not type(t).__module__.startswith("src.tasks.test.")]
+        return [
+            t
+            for t in self.runtime.executor.onetime_tasks
+            if not type(t).__module__.startswith("src.tasks.test.")
+            and type(t).__name__ not in ("SuperQueueTask", "HomeProductionTask")
+            and (type(t).__name__ in TASKS or getattr(t, "visible", True))
+        ]
+
+    def _controlled_tasks(self):
+        owner, host = active_queue(self.runtime.executor)
+        if owner is not None:
+            yield owner, host
+            return
+        for task in self.runtime.executor.onetime_tasks:
+            if getattr(task, "queue_context", None) is None:
+                yield task, None
 
     def _status(self):
         active = []
-        for task in self.runtime.executor.onetime_tasks:
+        for task, host in self._controlled_tasks():
             state = self._state(task)
             if state != "idle":
-                active.append({**task_identity(task), "state": state, "info": progress(task)})
+                active.append({**task_identity(task), "state": state, "info": progress(task, host)})
         current = next((item for item in active if item["state"] == "running"), None)
         if current is None:
             current = next((item for item in active if item["state"] == "paused"), None)
@@ -164,14 +179,19 @@ class LocalBridge:
         for task in self.runtime.executor.onetime_tasks:
             if self._state(task) != "idle":
                 raise BridgeError(409, f"{task.name} 正在运行、暂停或等待启动，请先 /stop")
-        if type(target).__name__ == "RunRouteTask":
+        if getattr(self.runtime.executor, "exclusive_owner", None) or getattr(
+            self.runtime.executor, "current_job", None
+        ):
+            raise BridgeError(409, "游戏正在被其他操作占用")
+        if type(target).__name__ in ("RunRouteTask", "RunPatrolTask"):
             target.single_route_key = None
-        self.controller.start(target)
+        if self.controller.start(target) is False:
+            raise BridgeError(409, "启动请求被拒绝，请检查其他任务和闪光保护")
         return {"started": task_identity(target)}
 
     def _stop_tasks(self):
         stopped = []
-        for task in self.runtime.executor.onetime_tasks:
+        for task, _ in self._controlled_tasks():
             pending = self.controller.is_task_pending(task)
             if pending:
                 self.controller.cancel_task(task)
@@ -232,7 +252,13 @@ class LocalBridge:
         if not getattr(self.runtime.executor, "onetime_tasks", None):
             raise BridgeError(503, "OK-AP 任务尚未就绪")
         if method == "GET" and path == "/tasks":
-            return {"tasks": [{**task_identity(t), "state": self._state(t)} for t in self._business()]}
+            owner, _ = active_queue(self.runtime.executor)
+            return {
+                "tasks": [
+                    {**task_identity(t), "state": self._state(t) if owner is None or owner is t else "idle"}
+                    for t in self._business()
+                ]
+            }
         if method == "GET" and path == "/status":
             return self._status()
         if method == "POST" and path == "/start":

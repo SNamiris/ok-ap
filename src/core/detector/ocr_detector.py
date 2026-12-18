@@ -4,7 +4,7 @@
 未命中返回 ``[]``。因此本适配器无需做坐标提取。
 
 另注：``ocr()`` 内部会自动画调试框（``emit_draw_box("ocr"+name, ...)``），
-所以 ``wait_action_result(draw=True)`` 对 OCR 判据不应重复绘制。
+所以 ``截图循环`` 对 OCR 判据不应重复绘制。
 """
 
 from __future__ import annotations
@@ -21,6 +21,26 @@ PICK_LEFTMOST = "leftmost"
 PICK_TOPMOST = "topmost"
 
 PICK_STRATEGIES = (PICK_FIRST, PICK_MAX_CONF, PICK_CENTER, PICK_LEFTMOST, PICK_TOPMOST)
+
+
+def restore_ocr_slash(text: str, denominator: int) -> str:
+    """按已知分母修正 OCR 误读的斜杠。
+
+    Args:
+        text: OCR 返回的文本，分子可带单位，例如 `1.5万`。
+        denominator: 预期的分母，例如委托体力的 300。
+
+    Returns:
+        将分母前误读的 `1`、`l` 或 `|` 替换为斜杠后的文本。
+        无需修正时返回原文。
+    """
+    suffix = str(denominator)
+    value = text.rstrip()
+    if "/" not in value and value.endswith(suffix):
+        prefix = value[: -len(suffix)].rstrip()
+        if len(prefix) > 1 and prefix[-1] in "1l|":
+            return f"{prefix[:-1].rstrip()}/{suffix}"
+    return text
 
 
 class OcrDetector:
@@ -84,7 +104,7 @@ class OcrDetector:
         if self._task is None:
             raise RuntimeError(
                 f"{self.__class__.__name__} 未绑定任务宿主，"
-                "请先调用 attach(task) 或通过任务辅助方法（如 wait_action_result / detect_with_scroll）调用"
+                "请先调用 attach(task) 或通过任务辅助方法（如 detect_with_scroll）调用"
             )
         boxes = self._task.ocr(
             box=self._box,

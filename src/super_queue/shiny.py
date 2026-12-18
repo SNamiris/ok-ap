@@ -1,0 +1,288 @@
+"""Player-released shiny protection shared by the queue and background inputs."""
+
+import ast
+import json
+import logging
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from functools import cache, lru_cache
+from pathlib import Path
+from threading import RLock
+from typing import TypeGuard
+from uuid import uuid4
+
+from src.core.user_data import PATROL_DIR, ROUTE_DIR, SHINY_HOLDS_FILE
+from src.super_queue.model import Member
+from src.workshop.store import atomic_write
+
+logger = logging.getLogger(__name__)
+_POLICIES = ("map", "risky", "stop")  # Never narrow an existing hold on a second sighting.
+# b9bc03b generated this implementation before route collection was available.
+_LEGACY_SHINY = ast.dump(
+    ast.parse(
+        "from src.route.shiny_scheduler import ShinyScheduler\n"
+        'META = {"shiny": {"name": "刷闪", "scheduler": ShinyScheduler}}'
+    )
+)
+_SAFE_TASKS = {
+    f"src.tasks.onetime.{target}"
+    for target in (
+        "claim_daily_task.ClaimDailyTask",
+        "commission_daily_task.CommissionDailyTask",
+        "daily_task.DailyTask",
+        "home_daily_task.HomeDailyTask",
+        "home_hatch_task.HomeHatchTask",
+        "home_incubate_task.HomeIncubateTask",
+        "home_inventory_task.HomeInventoryTask",
+        "home_order_task.HomeOrderTask",
+        "home_production_queue_task.HomeProductionQueueTask",
+        "seed_shop_task.SeedShopTask",
+        "chiyo_task.ChiyoTask",
+    )
+}
+
+
+def _identity(value) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def resolve_guard_account(plan_account: str, owner=None) -> str:
+    """Resolve an explicit launch once, without creating accounts or trusting arbitrary labels."""
+    from src.account.store import load_overrides
+
+    requested = _identity(plan_account)
+    current = _identity(getattr(owner, "current_account_id", ""))
+    if not (requested or current):
+        return ""
+    try:
+        registry = load_overrides()["account_registry"]
+    except (OSError, RuntimeError, ValueError):
+        logger.exception("Cannot resolve the shiny protection account")
+        return ""
+
+    def resolve(key, *, bound=False):
+        matches = {
+            uid
+            for uid, record in registry.items()
+            if key in (uid, record["username"]) or key in record.get("aliases", ())
+        }
+        if bound and not matches:
+            return key
+        return next(iter(matches)) if len(matches) == 1 else ""
+
+    # A verified account bound by the launching task is also valid for a temporary,
+    # unregistered session. An unbound plan cannot supply that identity itself.
+    if not current:
+        return resolve(requested)
+    verified = resolve(current, bound=True)
+    return verified if not requested or requested == current or resolve(requested) == verified else ""
+
+
+def active_account(task) -> str:
+    """An explicitly unresolved launch must not fall through to the plan's display label."""
+    resolved = getattr(task, "_guard_account", None)
+    if isinstance(resolved, str):
+        return _identity(resolved)
+    return _identity(getattr(task, "current_account_id", ""))
+
+
+def _valid_area(area: object) -> TypeGuard[int]:
+    return type(area) is int and area > 0
+
+
+@dataclass(frozen=True)
+class ShinyHold:
+    policy: str
+    areas: frozenset[int] = frozenset()
+    # A dialog opened before another sighting cannot dismiss the newer protection.
+    token: str = field(default_factory=lambda: uuid4().hex)
+
+
+@dataclass(frozen=True)
+class ActionRisk:
+    may_kill_special_kibo: bool
+    areas: frozenset[int] = frozenset()
+
+
+@cache
+def _default_meta(kind: str) -> bytes:
+    return (Path(__file__).parents[1] / kind / "default_meta.py").read_bytes()
+
+
+@lru_cache(maxsize=32)
+def _legacy_shiny(source: bytes) -> bool:
+    """Ignore comments, the module docstring and line endings, but no additional executable code."""
+    tree = ast.parse(source.decode("utf-8-sig"))
+    if ast.get_docstring(tree) is not None:
+        del tree.body[0]
+    return ast.dump(tree) == _LEGACY_SHINY
+
+
+def action_risk(member: Member) -> ActionRisk:
+    """Classify by trusted implementation. A copied script can reuse any type ID."""
+    if member.kind == "task":
+        return ActionRisk(member.target not in _SAFE_TASKS)
+    if member.kind not in ("route", "patrol"):
+        return ActionRisk(member.kind not in ("daily_step", "difficulty", "order", "production", "replenish"))
+
+    # Do not run a user's meta.py or use store.load(), which creates missing metadata.
+    folder = (ROUTE_DIR if member.kind == "route" else PATROL_DIR) / member.target
+    try:
+        if folder.is_symlink() or folder.is_junction():
+            return ActionRisk(True)
+        source = (folder / "meta.py").read_bytes()
+        stock = source.replace(b"\r\n", b"\n") == _default_meta(member.kind).replace(b"\r\n", b"\n")
+        if member.kind == "patrol":
+            return ActionRisk(not stock)
+        data = json.loads((folder / "route.json").read_bytes())
+        if not isinstance(data, dict) or data.get("version") != 3:
+            return ActionRisk(True)
+        if data.get("type") == "collect" and stock:
+            return ActionRisk(False)
+        if data.get("type") == "shiny" and (stock or (len(source) < 8192 and _legacy_shiny(source))):
+            areas = [item["area"] for item in data.get("subroutes", (data,))]
+            if areas and all(_valid_area(area) for area in areas):
+                return ActionRisk(True, frozenset(areas))
+    except (OSError, KeyError, TypeError, ValueError, SyntaxError, RecursionError):
+        pass
+    return ActionRisk(True)
+
+
+def _parse(data: dict) -> dict[str, ShinyHold]:
+    if (
+        not isinstance(data, dict)
+        or type(data.get("version")) is not int
+        or data["version"] != 1
+        or not isinstance(data.get("accounts"), dict)
+    ):
+        raise ValueError("Invalid shiny hold file")
+    result = {}
+    for account, item in data["accounts"].items():
+        if account != account.strip() or not isinstance(item, dict):
+            raise ValueError("Invalid shiny hold owner")
+        policy, areas, token = item["policy"], item["areas"], item["token"]
+        if (
+            policy not in _POLICIES
+            or not isinstance(areas, list)
+            or not all(_valid_area(area) for area in areas)
+            or (policy != "stop" and (not account or not areas))
+            or not isinstance(token, str)
+            or not token
+        ):
+            raise ValueError("Invalid shiny hold")
+        result[account] = ShinyHold(policy, frozenset(areas), token)
+    return result
+
+
+class ShinyGuard:
+    """One shared instance. Readers on keyboard and frame callbacks must never poll the disk."""
+
+    def __init__(self, path: Path = SHINY_HOLDS_FILE):
+        self.path = path
+        self._lock = RLock()
+        self._data: dict[str, ShinyHold] | None = None
+
+    def _read(self) -> dict[str, ShinyHold]:
+        if self._data is None:
+            try:
+                self._data = _parse(json.loads(self.path.read_bytes()))
+            except FileNotFoundError:
+                self._data = {}
+            except (OSError, KeyError, TypeError, ValueError, RecursionError):
+                logger.exception("Cannot read shiny protection. Stopping automation until manual release")
+                self._data = {"": ShinyHold("stop")}
+        return self._data
+
+    def _save(self, data: dict[str, ShinyHold]) -> None:
+        accounts = {
+            owner: {"policy": hold.policy, "areas": sorted(hold.areas), "token": hold.token}
+            for owner, hold in data.items()
+        }
+        atomic_write(self.path, json.dumps({"version": 1, "accounts": accounts}, ensure_ascii=False).encode())
+        self._data = data
+
+    def holds(self) -> dict[str, ShinyHold]:
+        with self._lock:
+            return self._read().copy()
+
+    def protect(self, account: str, policy: str, area_id: int | None, *, released: bool = True) -> ShinyHold:
+        account = _identity(account)
+        areas = frozenset((area_id,)) if _valid_area(area_id) else frozenset()
+        if not account or not areas or released is not True or policy not in _POLICIES:
+            policy = "stop"
+        with self._lock:
+            data = self._read().copy()
+            if previous := data.get(account):
+                policy = max(previous.policy, policy, key=_POLICIES.index)
+                areas |= previous.areas
+            hold = ShinyHold(policy, areas)
+            data[account] = hold
+            try:
+                self._save(data)
+            except OSError:
+                # The player must still get control even on a read-only installation.
+                logger.exception("Unable to persist shiny protection. Stopping automation")
+                hold = data[account] = ShinyHold("stop", areas)
+                self._data = data
+            return data.get("", hold)
+
+    def clear(self, account: str, *, expected: ShinyHold | None = None) -> bool:
+        """Clear exactly the account the player selected. The empty key is an explicit global hold."""
+        if not isinstance(account, str) or account != account.strip():
+            return False
+        with self._lock:
+            data = self._read().copy()
+            if account not in data or (expected is not None and data[account] != expected):
+                return False
+            del data[account]
+            self._save(data)
+            return True
+
+    def _hold(self, account: str) -> ShinyHold | None:
+        with self._lock:
+            data = self._read()
+            if data and not _identity(account):
+                # Do not assume an unbound task belongs to a safe account.
+                return _UNKNOWN_ACCOUNT
+            return data.get("") or data.get(_identity(account))
+
+    def protected(self, account: str) -> bool:
+        return self._hold(account) is not None
+
+    def stopped(self, account: str) -> bool:
+        hold = self._hold(account)
+        return bool(hold and hold.policy == "stop")
+
+    def blocks(self, account: str, member: Member) -> bool:
+        hold = self._hold(account)
+        if not hold:
+            return False
+        if hold.policy == "stop":
+            return True
+        if member.kind == "group":
+            return all(self.blocks(account, action) for action in member.children)
+        risk = action_risk(member)
+        return risk.may_kill_special_kibo and (
+            hold.policy == "risky" or not risk.areas or not risk.areas.isdisjoint(hold.areas)
+        )
+
+    def frozen(self, account: str, members: Iterable[Member]) -> frozenset[str]:
+        if not self.protected(account):
+            return frozenset()
+        return frozenset(
+            action.id
+            for member in members
+            for action in (member.children if member.kind == "group" else (member,))
+            if self.blocks(account, action)
+        )
+
+
+_UNKNOWN_ACCOUNT = ShinyHold("stop")
+shiny_guard = ShinyGuard()
+
+
+def background_blocked(task, *, dangerous: bool = False) -> bool:
+    """Background combat has no confirmed destination, so every local hold applies to it."""
+    current = getattr(getattr(task, "executor", None), "current_task", None)
+    account = active_account(current) or active_account(task)
+    return shiny_guard.protected(account) if dangerous else shiny_guard.stopped(account)

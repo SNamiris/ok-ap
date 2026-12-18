@@ -1,1 +1,1 @@
-"""Portable workshop packages, installation and local trust."""
+"""Portable workshop packages, installation and version management."""

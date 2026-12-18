@@ -59,6 +59,7 @@ from src.image.glow_target_detector import (
     GlowTargetDetector,
 )
 from src.patches.native_background import native_background_paused
+from src.super_queue.shiny import background_blocked
 from src.tasks.trigger.star_link_state import set_star_link_visible
 
 logger = Logger.get_logger(__name__)
@@ -194,6 +195,8 @@ class _StarLinkEInput:
         return bool(
             self.task.enabled  # 任务禁用时 E 不改变状态
             and not native_background_paused(executor)
+            and getattr(getattr(executor, "current_task", None), "owns_game", False) is not True
+            and not background_blocked(self.task)
             and hwnd
             and win32gui.GetForegroundWindow() == hwnd
             and not executor.paused
@@ -365,7 +368,7 @@ class StarLinkAssistTask(BaseGameTask, TriggerTask):
 
     def run(self):
         # 待机闸门：UI 大开关开启但未按 E 武装时，不检测不点击。
-        if native_background_paused(getattr(self, "executor", None)) or not self.is_armed():
+        if native_background_paused(getattr(self, "executor", None)) or not self.is_armed() or background_blocked(self):
             return
         frame = self.next_frame()
         if frame is None:

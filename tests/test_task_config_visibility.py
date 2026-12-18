@@ -12,8 +12,8 @@
 import unittest
 from unittest import mock
 
-from src.tasks.onetime.run_patrol_task import RunPatrolTask
-from src.tasks.onetime.run_route_task import RunRouteTask
+from src.tasks.onetime.home_inventory_task import HomeProductionTask
+from src.tasks.onetime.super_queue_task import SuperQueueTask
 from src.tasks.test.test_interaction_task import TestInteractionTask
 from src.tasks.test.test_screenshot_task import TestScreenshotTask
 from src.tasks.test.test_teleport_task import TestTeleportTask
@@ -137,10 +137,12 @@ class TestHiddenConfigKeys(unittest.TestCase):
 
 
 class TestScheduleTaskVisibility(unittest.TestCase):
-    def test_route_and_patrol_are_available_for_scheduling(self):
-        for task_class in (RunRouteTask, RunPatrolTask):
+    def test_internal_hosts_are_hidden_and_not_schedulable(self):
+        for task_class in (SuperQueueTask, HomeProductionTask):
             with self.subTest(task=task_class.__name__):
-                self.assertTrue(build_task(task_class).support_schedule_task)
+                task = build_task(task_class)
+                self.assertFalse(task.support_schedule_task)
+                self.assertFalse(task.visible)
 
 
 if __name__ == "__main__":

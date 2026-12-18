@@ -5,6 +5,7 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 from cryptography.hazmat.primitives import padding as crypto_padding
@@ -12,6 +13,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from PIL import Image
 
 from tools import extract_maps as em
+from tools import game_assets as formats
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP_DIR = ROOT / "assets" / "map"
@@ -20,7 +22,7 @@ MAP_DIR = ROOT / "assets" / "map"
 def _encode_base38_u64(text: str) -> int:
     val = 0
     for ch in text:
-        val = val * 38 + em.BASE38_ALPHABET.index(ch)
+        val = val * 38 + formats.BASE38_ALPHABET.index(ch)
     return val
 
 
@@ -28,11 +30,11 @@ def _encrypt_mmap_xor(payload: bytes, xk: bytes) -> bytes:
     assert len(xk) == 4096
     padder = crypto_padding.PKCS7(128).padder()
     padded = padder.update(xk) + padder.finalize()
-    encryptor = Cipher(algorithms.AES(em.MMAP_XOR_AES_KEY), modes.CBC(em.MMAP_XOR_AES_IV)).encryptor()
+    encryptor = Cipher(algorithms.AES(formats.MMAP_XOR_AES_KEY), modes.CBC(formats.MMAP_XOR_AES_IV)).encryptor()
     key_enc = encryptor.update(padded) + encryptor.finalize()
     data_start = 8 + len(key_enc)
     xk_arr = np.frombuffer(xk, dtype=np.uint8)
-    enc_payload = em.xor_transform_mmap(payload, data_start, xk_arr)
+    enc_payload = formats.xor_transform_mmap(payload, data_start, xk_arr)
     return struct.pack("<II", 1, len(key_enc)) + key_enc + enc_payload
 
 
@@ -68,13 +70,26 @@ class _StubVStringPool:
 
 
 class TestExtractMapsAlgorithms(unittest.TestCase):
+    @patch("tools.extract_maps.extract_maps")
+    def test_tw_map_export_keeps_the_chinese_source_names(self, extract):
+        with tempfile.TemporaryDirectory() as tmp:
+            em.main(["--server", "tw", "--cache", tmp])
+            resources, output = extract.call_args.args
+            self.assertEqual(output, Path(tmp) / "tw" / resources.version / "map")
+            em.main(["--server", "tw", "--output", tmp])
+            self.assertEqual(extract.call_args.args[1], Path(tmp))
+            em.main([])
+            self.assertEqual(extract.call_args.args[1], MAP_DIR)
+            em.main(["--server", "jp"])
+            self.assertEqual(extract.call_args.args[1], MAP_DIR)
+
     def test_base38_and_hash128_decoding(self) -> None:
-        self.assertEqual(em.decode_base38_u64(0), "")
+        self.assertEqual(formats.decode_base38_u64(0), "")
         part1 = "l6id5lhgpsn"
         part2 = "ucovamff5a.r"
         lo = _encode_base38_u64(part1)
         hi = _encode_base38_u64(part2)
-        self.assertEqual(em.decode_hash128_str(lo, hi), part1 + part2)
+        self.assertEqual(formats.decode_hash128_str(lo, hi), part1 + part2)
 
     def test_mmap_xor_reader_roundtrip_across_pages(self) -> None:
         rng = np.random.default_rng(42)
@@ -86,7 +101,7 @@ class TestExtractMapsAlgorithms(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sample.bytes"
             path.write_bytes(encrypted)
-            with em.MMapXorReader(path) as reader:
+            with formats.MMapXorReader(path) as reader:
                 self.assertEqual(reader.read_all_payload(), payload)
                 # Cross-page random-access slice
                 offset = 3900
@@ -115,14 +130,14 @@ class TestExtractMapsAlgorithms(unittest.TestCase):
         row_width = struct.calcsize(row_fmt)
         rows_raw = struct.pack(row_fmt, 100, 1, 1.5, 1 << 40, 1) + struct.pack(row_fmt, 200, 0, -2.25, -5, 0)
         header = (
-            em.LRGB_MAGIC
+            formats.LRGB_MAGIC
             + struct.pack(">6I", len(names), 2, 0, len(comments_blob), len(types_blob), len(names_blob))
             + struct.pack("<I", len(rows_raw))
         )
         raw_table = header + comments_blob + types_blob + names_blob + struct.pack("<II", row_width, 0) + rows_raw
 
         vsp = _StubVStringPool({1: "新芽山谷"})
-        parsed = em.parse_lrgb_table(raw_table, vsp)
+        parsed = formats.parse_lrgb_table(raw_table, vsp)
         self.assertEqual(parsed.names, names)
         self.assertEqual(parsed.types, types)
         self.assertEqual(parsed.comments, ["", "名称", long_cmt_2, long_cmt_4, "标志"])
@@ -187,32 +202,6 @@ class TestExtractMapsAlgorithms(unittest.TestCase):
         wx, wz = proj_rot.pixel_to_world(px, py)
         self.assertAlmostEqual(wx, 512.34, places=9)
         self.assertAlmostEqual(wz, -876.54, places=9)
-
-    def test_resolve_game_data_dir_and_skip_hidden(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            # Hidden backup directory should be ignored during discovery
-            (root / "YostarGames" / "AZUPRO_JP" / ".backup" / ".res" / "raw_base_package").mkdir(parents=True)
-            jp_data = root / "YostarGames" / "AZUPRO_JP" / "AzurPromiliaJP_Data"
-            (jp_data / "StreamingAssets" / ".res" / "raw_base_package").mkdir(parents=True)
-
-            self.assertEqual(em.resolve_game_data_dir(root / "YostarGames"), jp_data.resolve())
-            self.assertEqual(em.resolve_game_data_dir(root / "YostarGames" / "AZUPRO_JP"), jp_data.resolve())
-            self.assertEqual(em.resolve_game_data_dir(jp_data), jp_data.resolve())
-
-            with self.assertRaises(FileNotFoundError):
-                em.resolve_game_data_dir(root / "nonexistent")
-            with self.assertRaises(ValueError):
-                em.resolve_game_data_dir(None, server="invalid")
-
-    def test_manifest_sort_key_numeric_order(self) -> None:
-        paths = [
-            Path("0release_default_package_9999999.bytes"),
-            Path("0release_default_package_10000000.bytes"),
-            Path("0release_default_package_3292500.bytes"),
-        ]
-        ordered = sorted(paths, key=em._manifest_sort_key)
-        self.assertEqual(ordered[-1].name, "0release_default_package_10000000.bytes")
 
     def test_reference_composites_before_resizing(self) -> None:
         image = Image.new("RGBA", (64, 32), (255, 255, 255, 0))

@@ -19,6 +19,37 @@ else:
     _LangModuleBaseT = object
 
 
+class ChiyoModule(_LangModuleBaseT):
+    """chiyo — OCR 语言节点（值取自 zh_CN）"""
+
+    event: re.Pattern[str]
+    """刃鸣|狩猎盛典"""
+
+    quest_prompt: re.Pattern[str]
+    """解锁活动|完成任务|立即前往"""
+
+    opening: re.Pattern[str]
+    """开幕.{0,3}狩猎|狩猎盛典"""
+
+    activity_menu: re.Pattern[str]
+    """活动"""
+
+    skip_scene: re.Pattern[str]
+    """跳过|略过"""
+
+    leave_map: re.Pattern[str]
+    """行动力|游历"""
+
+    claim: re.Pattern[str]
+    """^\\s*领[取収]\\s*$"""
+
+    milestone_complete: re.Pattern[str]
+    """已完成|已领取"""
+
+    claimed: re.Pattern[str]
+    """已领取"""
+
+
 class CloudRouteModule(_LangModuleBaseT):
     """cloud_route — OCR 语言节点（值取自 zh_CN）"""
 
@@ -206,6 +237,12 @@ class HomeOrderModule(_LangModuleBaseT):
 
     queue_idle: re.Pattern[str]
     """(?i)^(?:空闲中?)$"""
+
+    praise_compass: str
+    """恩赞星律罗盘"""
+
+    fertility_compass: str
+    """丰壤星律罗盘"""
 
 
 class HomeProductionModule(_LangModuleBaseT):
@@ -428,10 +465,10 @@ class HomeProductionModule(_LangModuleBaseT):
     """未开封的珍贵记忆"""
 
     exploration_tools: re.Pattern[str]
-    """(?:探索道具|探索工具|探索|冒险道具|工具)"""
+    """(?:探索道具|探索工具|探索|冒险道具|工具|冒险)"""
 
     other_recipes: re.Pattern[str]
-    """(?:道具|物品|其他|其它|材料|加工)"""
+    """(?:道具|物品|其他|其它|材料|加工|生产)"""
 
     elemental_fusion: re.Pattern[str]
     """(?:融合|合成|元素融合|材料融合|素材融合)"""
@@ -634,6 +671,15 @@ class HomeProductionModule(_LangModuleBaseT):
     prefer_high_quality: re.Pattern[str]
     """(?:优先高品质食材|优先高星(?:级)?食材)"""
 
+    start_hatching: re.Pattern[str]
+    """^开始孵化$"""
+
+    hatch_card_prompt: re.Pattern[str]
+    """(?=.*星结卡)(?=.*孵化)(?=.*消耗)"""
+
+    no_upgrade_chance: re.Pattern[str]
+    """升星概率[:：]?无"""
+
 
 class LoginModule(_LangModuleBaseT):
     """login — OCR 语言节点（值取自 zh_CN）"""
@@ -642,7 +688,7 @@ class LoginModule(_LangModuleBaseT):
     """需要更新.*游戏资源|游戏资源.*需要更新"""
 
     update_restart: re.Pattern[str]
-    """^(?:检测到更新内容|当前存在未下载的更新内容)[，,。.]?游戏即将重启[。.!！]?$"""
+    """^(?:(?:检测到更新内容|当前存在未下载的更新内容)[，,。.]?游戏即将重启|检测到游戏更新[，,]?(?:需要|请)重启游戏完成更新)[。.!！]?$"""
 
 
 class MapNamesModule(_LangModuleBaseT):
@@ -851,8 +897,14 @@ class MapUiModule(_LangModuleBaseT):
 class ResourceGatheringModule(_LangModuleBaseT):
     """resource_gathering — OCR 语言节点（值取自 zh_CN）"""
 
+    egg_name: re.Pattern[str]
+    """蛋|卵"""
+
+    gather_result: re.Pattern[str]
+    """(?i)^\\s*(?:GET|获得)\\s*[!！]?\\s*$"""
+
     blocked_label: re.Pattern[str]
-    """伐木[场場]|元素祭[坛壇]|[寻尋][觅覓][潜潛][影景]|修[复復]|坐[骑騎]挑[战戰]|奇波[变變]身|建造|星[辉輝][矿礦][场場]|[采採]石[场場]|[采採]集小屋|[调調][查査]|商店|[阅閱][读讀]|互[动動]|前往|[层層]|[触觸]摸花瓣|推[动動]|按[压壓]|[开開][启啟]玩法|[采採][矿礦][场場]|[对對][话話]|投食[点點]|[开開]始|看[书書]|深藏器中[·・•‧]?[乌烏]咪|藏在[这這][里裡裏]|堆[叠疊]抱枕|[继繼][续續]前[进進]|下一[阶階]段|[结結]束教程|退出副本"""
+    """伐木[场場]|元素祭[坛壇]|[寻尋][觅覓][潜潛][影景]|修[复復]|坐[骑騎]挑[战戰]|奇波[变變]身|建造|星[辉輝][矿礦][场場]|[采採]石[场場]|[采採]集小屋|[调調][查査]|商店|小[铺鋪舖]|[阅閱][读讀]|互[动動]|前往|(?<!千)[层層]|[触觸]摸花瓣|推[动動]|按[压壓]|[开開][启啟](?:玩法|挑[战戰]|祖[灵靈][试試][炼煉])|[进進]入[试試][炼煉]|[双雙]人交互|[采採][矿礦][场場]|[对對][话話]|投食[点點]|[开開]始|看[书書]|深藏器中[·・•‧]?[乌烏]咪|藏在[这這][里裡裏]|堆[叠疊]抱枕|[继繼][续續]前[进進]|下一[阶階]段|[结結]束教程|退出副本"""
 
 
 class SkipDialogModule(_LangModuleBaseT):
@@ -865,6 +917,7 @@ class SkipDialogModule(_LangModuleBaseT):
 class _LangAccessorTyped:
     """self.lang 的类型化声明（仅类型提示，运行时由 __getattr__ 动态加载）"""
 
+    chiyo: ChiyoModule
     cloud_route: CloudRouteModule
     commission: CommissionModule
     example: ExampleModule

@@ -36,13 +36,49 @@ def jpeg(frame) -> bytes:
         image.thumbnail((image.width // 2, image.height // 2), Image.Resampling.LANCZOS)
 
 
-def progress(task):
+def active_queue(executor):
+    """The preset owner remains the only task controlled by the executor."""
+    for host in getattr(executor, "onetime_tasks", ()):
+        if type(host).__name__ != "SuperQueueTask":
+            continue
+        owner = getattr(host, "preset_owner", None)
+        if owner is not None:
+            return owner, host
+        if host is executor.current_task or host.running or host.enabled:
+            return host, host
+    return None, None
+
+
+def progress(task, host=None):
     fields = getattr(task, "info", {}).copy()
+    if host is not None:
+        fields.update(getattr(host, "info", {}))
+        session = getattr(host, "queue_context", None)
+        member = getattr(session, "member", None)
+        if member is not None:
+            fields["当前成员"] = member.label or member.target
     return {
         str(key)[:48]: str(value)[:180]
         for key, value in fields.items()
         if key not in ("Log", "Warning", "Error") and isinstance(value, (str, int, float, bool))
     }
+
+
+class _ShinyNotice(str):
+    """The Qt dispatcher may deliver the notification after the host has unwound."""
+
+    task_id: str
+    task_name: str
+    info: dict[str, str]
+
+
+def shiny_notice(host, message: str) -> str:
+    owner = getattr(host, "preset_owner", None) or host
+    notice = _ShinyNotice(message)
+    notice.task_id = type(owner).__name__
+    notice.task_name = owner.name
+    notice.info = progress(owner, host)
+    return notice
 
 
 @dataclass
@@ -68,7 +104,8 @@ class StopEvents:
     def track_task(self, task):
         executor = self.runtime.executor
         if task is not None and task in getattr(executor, "onetime_tasks", ()) and (task.running or task.enabled):
-            self.last_task = task
+            owner, _ = active_queue(executor)
+            self.last_task = owner or task
 
     def notification(self, message, title=None, error=False, tray=False, show_tab=None, params=None, frames=None):
         if str(message).strip().casefold() == "stopped":
@@ -77,19 +114,25 @@ class StopEvents:
             next((item for item in frames if item is not None), None) if isinstance(frames, (list, tuple)) else frames
         )
         task_list = getattr(self.runtime.executor, "onetime_tasks", ())
+        owner, host = active_queue(self.runtime.executor)
         if not error:
             if frame is None:
                 return
             translate = getattr(self.runtime.app, "tr", str)
             if (
-                "发现闪光奇波" not in str(message)
+                not isinstance(message, _ShinyNotice)
+                and "发现闪光奇波" not in str(message)
                 and str(message) != translate(SHINY_MESSAGE)
                 and "RoutePause" not in str(message)
                 and type(message).__name__ != "RoutePause"
             ):
                 return
-            task = next((t for t in task_list if type(t).__name__ == "RunRouteTask"), None)
+            task = owner or next((t for t in task_list if type(t).__name__ == "RunRouteTask"), None)
         else:
+            # A member may report an error and then be retried. Only the
+            # executor's terminal notification is a stop for remote clients.
+            if host is not None and getattr(host, "queue_context", None) is not None:
+                return
             task = (
                 next((t for t in task_list if t.name == title), None)
                 if title
@@ -97,20 +140,28 @@ class StopEvents:
             )
         if task is None and not title:
             task = self.last_task
+        if owner is not None and task is host:
+            task = owner
         summary = str(message)
         if params:
             with suppress(KeyError, IndexError, ValueError, TypeError, AttributeError):
                 summary = summary.format(**params)
         data = {
             "kind": "error" if error else "shiny",
-            "task": title or getattr(task, "name", None) or ("未知任务" if error else "运行路线"),
+            "task": (owner.name if owner is not None and task is owner else title)
+            or getattr(task, "name", None)
+            or ("未知任务" if error else "运行路线"),
             "summary": summary[:500],
             "timestamp": timestamp(),
-            "info": progress(task),
+            "info": progress(task, host if owner is task else None),
         }
+        task_id = type(task).__name__ if task else ""
+        if isinstance(message, _ShinyNotice):
+            data.update(task=message.task_name, info=message.info)
+            task_id = message.task_id
         with self.lock:
             self.seq += 1
-            stop = Stop({"seq": self.seq, **data}, type(task).__name__ if task else "")
+            stop = Stop({"seq": self.seq, **data}, task_id)
             self.history.append(stop)
         if frame is not None:
             self._attach(stop, frame)

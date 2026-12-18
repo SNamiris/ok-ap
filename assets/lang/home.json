@@ -1,41 +1,145 @@
 {
-    "little_bobo": {
-        "zh_CN": {"pattern": "小份波波饼$"}
+  "little_bobo": {
+    "zh_CN": {
+      "pattern": "小份波波饼$"
     },
-    "egg_hatch_name": {
-        "zh_CN": {"pattern": "^[\\s]*(?:(?:普通|稀有)的(?:恩赞|丰壤)|健康的恩赞)奇波蛋[\\s]*$"}
+    "zh_TW": {
+      "pattern": "小份波波餅$"
     },
-    "egg_hatch_list": {
-        "zh_CN": {"pattern": "^\\s*(?:(?:普通|稀有)的(?:恩赞|丰壤)|健康的恩赞)(?:奇(?:波(?:蛋)?)?)?(?:\\.{2,}|…+|。{2,})?\\s*$"}
-    },
-    "egg_hatch_plain_desc": {
-        "zh_CN": {"pattern": "^\\s*(?:可以孵化出未知奇波的蛋[。.]?\\s*$|栗栗花找到的蛋\\s*[,，]\\s*能够孵化出(?:未知奇|拥有更))"}
-    },
-    "egg_hatch_aptitude": {
-        "zh_CN": {"pattern": "^\\s*资质\\s*$"}
-    },
-    "egg_hatch_aptitude_desc": {
-        "zh_CN": {"pattern": "^\\s*孵化出资质更强的个体[。.]?\\s*$"}
-    },
-    "egg_hatch_healthy_name": {
-        "zh_CN": {"pattern": "^\\s*健康的恩赞奇波蛋\\s*$"}
-    },
-    "egg_hatch_special": {
-        "zh_CN": {"pattern": "闪光|星彩"}
-    },
-    "egg_hatch_start": {
-        "zh_CN": {"pattern": "^\\s*开始孵化\\s*$"}
-    },
-    "egg_hatch_cancel": {
-        "zh_CN": {"pattern": "^\\s*取消孵化\\s*$"}
-    },
-    "egg_hatch_confirm": {
-        "zh_CN": {"pattern": "是否确认孵化\\s*[？?]?\\s*$"}
-    },
-    "egg_hatch_stop": {
-        "zh_CN": {"pattern": "^\\s*曦光之蛋\\s*$"}
-    },
-    "egg_hatch_pillar": {
-        "zh_CN": {"pattern": "孵化[桩柱]"}
+    "ja_JP": {
+      "pattern": "ポポクッキー[（(]小[）)]$"
     }
+  },
+  "egg_hatch_name": {
+    "zh_CN": {
+      "pattern": "^[\\s]*(?:(?:普通|稀有)的(?:恩赞|丰壤)|健康的恩赞)奇波蛋[\\s]*$"
+    },
+    "zh_TW": {
+      "pattern": "^\\s*(?:(?:普通|稀有)的(?:恩贊|豐壤)|健康的恩贊)奇波蛋\\s*$"
+    },
+    "ja_JP": {
+      "pattern": "^\\s*(?:(?:普通の|希少な|健康な)恩恵の|普通の豊穣の|希少な豊穣)キボのタマゴ\\s*$"
+    }
+  },
+  "egg_hatch_list": {
+    "zh_CN": {
+      "pattern": "^\\s*(?:(?:普通|稀有)的(?:恩赞|丰壤)|健康的恩赞)(?:奇(?:波(?:蛋)?)?)?(?:\\.{2,}|…+|。{2,})?\\s*$"
+    },
+    "zh_TW": {
+      "pattern": "^\\s*(?:(?:普通|稀有)的(?:恩贊|豐壤)|健康的恩贊)(?:奇(?:波(?:蛋)?)?)?(?:\\.{2,}|…+|。{2,})?\\s*$"
+    },
+    "ja_JP": {
+      "pattern": "^\\s*(?:(?:普通の|希少な|健康な)恩恵|(?:普通の|希少な)豊穣)の?(?:キ(?:ボ(?:の(?:タ(?:マ(?:ゴ)?)?)?)?)?)?(?:\\.{2,}|…+|。{2,})?\\s*$"
+    }
+  },
+  "egg_hatch_plain_desc": {
+    "zh_CN": {
+      "pattern": "^\\s*(?:可以孵化出未知奇波的蛋[。.]?\\s*$|栗栗花找到的蛋\\s*[,，]\\s*能够孵化出(?:未知奇|拥有更))"
+    },
+    "zh_TW": {
+      "pattern": "^\\s*(?:可以孵化出未知奇波的蛋[。.]?\\s*$|栗栗花找到的蛋\\s*[,，]\\s*能夠孵化出(?:未知奇|擁有更))"
+    },
+    "ja_JP": {
+      "pattern": "^\\s*(?:未知のキボが孵化するタマゴ[。.]?\\s*$|リリカが見つけたタマゴ[。.]\\s*(?:未知のキボが|より優れた才能))"
+    }
+  },
+  "egg_hatch_aptitude": {
+    "zh_CN": {
+      "pattern": "^\\s*资质\\s*$"
+    },
+    "zh_TW": {
+      "pattern": "^\\s*資質\\s*$"
+    },
+    "ja_JP": {
+      "pattern": "^\\s*資質\\s*$"
+    }
+  },
+  "egg_hatch_aptitude_desc": {
+    "zh_CN": {
+      "pattern": "^\\s*孵化出资质更强的个体[。.]?\\s*$"
+    },
+    "zh_TW": {
+      "pattern": "^\\s*孵化出資質更強的個體[。.]?\\s*$"
+    },
+    "ja_JP": {
+      "pattern": "^\\s*より資質の高い個体が孵化する[。.]?\\s*$"
+    }
+  },
+  "egg_hatch_healthy_name": {
+    "zh_CN": {
+      "pattern": "^\\s*健康的恩赞奇波蛋\\s*$"
+    },
+    "zh_TW": {
+      "pattern": "^\\s*健康的恩贊奇波蛋\\s*$"
+    },
+    "ja_JP": {
+      "pattern": "^\\s*健康な恩恵のキボのタマゴ\\s*$"
+    }
+  },
+  "egg_hatch_special": {
+    "zh_CN": {
+      "pattern": "闪光|星彩"
+    },
+    "zh_TW": {
+      "pattern": "閃光|星彩"
+    },
+    "ja_JP": {
+      "pattern": "輝く|星彩"
+    }
+  },
+  "egg_hatch_start": {
+    "zh_CN": {
+      "pattern": "^\\s*开始孵化\\s*$"
+    },
+    "zh_TW": {
+      "pattern": "^\\s*開始孵化\\s*$"
+    },
+    "ja_JP": {
+      "pattern": "^\\s*孵化開始\\s*$"
+    }
+  },
+  "egg_hatch_cancel": {
+    "zh_CN": {
+      "pattern": "^\\s*取消孵化\\s*$"
+    },
+    "zh_TW": {
+      "pattern": "^\\s*取消孵化\\s*$"
+    },
+    "ja_JP": {
+      "pattern": "^\\s*孵化キャンセル\\s*$"
+    }
+  },
+  "egg_hatch_confirm": {
+    "zh_CN": {
+      "pattern": "是否确认孵化\\s*[？?]?\\s*$"
+    },
+    "zh_TW": {
+      "pattern": "是否確認孵化\\s*[？?]?\\s*$"
+    },
+    "ja_JP": {
+      "pattern": "孵化を確定しますか\\s*[？?]?\\s*$"
+    }
+  },
+  "egg_hatch_stop": {
+    "zh_CN": {
+      "pattern": "^\\s*曦光之蛋\\s*$"
+    },
+    "zh_TW": {
+      "pattern": "^\\s*曦光之蛋\\s*$"
+    },
+    "ja_JP": {
+      "pattern": "^\\s*曙光のタマゴ\\s*$"
+    }
+  },
+  "egg_hatch_pillar": {
+    "zh_CN": {
+      "pattern": "孵化[桩柱]"
+    },
+    "zh_TW": {
+      "pattern": "孵化[樁柱]"
+    },
+    "ja_JP": {
+      "pattern": "孵化ポスト"
+    }
+  }
 }

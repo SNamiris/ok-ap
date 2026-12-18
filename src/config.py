@@ -7,6 +7,7 @@ from ok import ConfigOption, og
 from ok.device.interaction import BaseInteraction
 from ok.feature.Box import Box
 
+from src.image.frame_processes import uid_rect
 from src.interaction.child_session import (
     BASE_WINDOWS_LAUNCH_ARGUMENTS,
     child_session_launch_arguments,
@@ -85,9 +86,6 @@ class AppConfig(TypedDict):
     blur_area: Callable[[int, int], list[Box]]
     screenshot_processor: Callable[[np.ndarray], np.ndarray]
     gui_icon: str
-    wait_until_before_delay: int | float
-    wait_until_check_delay: int | float
-    wait_until_settle_time: int | float
     ocr: dict[str, OcrBackendConfig]
     item_map: ItemMapConfig
     windows: WindowsConfig
@@ -108,11 +106,8 @@ class AppConfig(TypedDict):
 
 def blur_area(width: int, height: int) -> list[Box]:
     """Return the bottom-anchored UID region used for both overlay and screenshots."""
-    x1, y1, x2, y2 = 0.0849, 0.9750, 0.1553, 0.9972
-    w, h = int((x2 - x1) * width), int((y2 - y1) * height)
-    if w <= 0 or h <= 0:
-        return []
-    return [Box(int(x1 * width), height - h, w, h)]
+    x, y, w, h = uid_rect(width, height)
+    return [Box(x, y, w, h)] if w > 0 and h > 0 else []
 
 
 def _windows_launch_arguments() -> str:
@@ -155,9 +150,6 @@ config: AppConfig = {
     "blur_area": blur_area,  # 实时 OLED 遮挡；在基础选项中独立开关。
     "screenshot_processor": make_bottom_left_black,  # 在截图的时候对frame进行修改, 可选
     "gui_icon": "icons/icon.png",  # 窗口图标, 最好不需要修改文件名
-    "wait_until_before_delay": 0,
-    "wait_until_check_delay": 0,
-    "wait_until_settle_time": 0,  # 调用 wait_until时候, 在第一次满足条件的时候, 会等待再次检测, 以避免某些滑动动画没到预定位置就在动画路径中被检测到
     "ocr": {
         "default": {
             "lib": "onnxocr",
@@ -199,7 +191,7 @@ config: AppConfig = {
     },
     "version": version,  # 版本
     "my_app": ["src.globals", "Globals"],  # 可选. 全局单例对象, 可以存放加载的模型, 使用og.my_app调用
-    "onetime_tasks": [  # 用户点击触发的任务（一次性业务任务在前，调试/测试任务在后）
+    "onetime_tasks": [  # 旧快捷方式和数字 CLI 依赖完整注册顺序（包括隐藏的调试项）。
         ["src.tasks.onetime.daily_task", "DailyTask"],
         ["src.tasks.onetime.home_daily_task", "HomeDailyTask"],
         ["src.tasks.onetime.home_hatch_task", "HomeHatchTask"],
@@ -215,8 +207,15 @@ config: AppConfig = {
         ["src.tasks.test.test_treasure_band_task", "TestTreasureBandTask"],
         ["src.tasks.test.test_ui_navigate_task", "TestUINavigateTask"],
         ["src.tasks.test.test_teleport_task", "TestTeleportTask"],
+        ["src.tasks.onetime.home_incubate_task", "HomeIncubateTask"],
+        ["src.tasks.onetime.super_queue_task", "SuperQueueTask"],
+        ["src.tasks.onetime.home_inventory_task", "HomeProductionTask"],
+        ["src.tasks.onetime.home_inventory_task", "HomeInventoryTask"],
+        ["src.tasks.onetime.chiyo_task", "ChiyoTask"],
     ],
     "custom_tabs": [
+        ["src.gui.super_queue_tab", "SuperQueueTab"],
+        ["src.gui.home_terminal_tab", "HomeTerminalTab"],
         ["src.gui.character_tab", "CharacterTab"],
         ["src.gui.combat_tab", "CombatTab"],
         ["src.gui.route_tab", "RouteTab"],

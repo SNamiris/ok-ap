@@ -9,18 +9,12 @@ from src.data.home_products import (
     BUILDINGS,
     HOME_PRODUCTS,
 )
-from src.data.page import page_home_building
+from src.home.buildings import BuildingNavigator
+from src.home.production import QUEUE_SLOT_CENTERS
+from src.home.reading import HomeReadError, clean, item_name
+from src.image.home_items import crop
 from src.image.stability import hamming_distance, perceptual_hash
-from src.tasks.home_orders.interface import (
-    QUEUE_SLOT_CENTERS,
-    OrderInterface,
-    OrderReadError,
-    QueueSlot,
-    clean,
-    crop,
-    is_workshop,
-    item_name,
-)
+from src.tasks.home_production.reading import ProductionReader, QueueSlot, is_workshop
 
 BUILDING_GRID = (0.088, 0.121, 0.800, 0.870)
 BUILDING_NUMBERS = (0.090, 0.121, 0.165, 0.870)
@@ -51,7 +45,7 @@ class ObservedQueue:
         return next((row for row in self.slots if row.done > 0), None)
 
 
-class HomeBuildingNavigator(OrderInterface):
+class HomeBuildingNavigator(ProductionReader):
     _active_station: ProductionStation | None = None
     _grid_anchors = None
 
@@ -77,7 +71,7 @@ class HomeBuildingNavigator(OrderInterface):
         if frame is None:
             return False
         if self._production_match(building, self._text(frame, BUILDING_TITLE)):
-            return is_workshop(frame) or not self._ui_page_appear_in_frame(page_home_building, frame)
+            return is_workshop(frame) or not BuildingNavigator(self).list_visible(frame)
         # The book may obscure the building name, especially in the Japanese UI.
         feature = BUILDINGS[building][1]
         if feature is None or not is_workshop(frame):
@@ -106,12 +100,10 @@ class HomeBuildingNavigator(OrderInterface):
         return False
 
     def leave_building(self):
-        frame = self._next_production_frame()
-        if is_workshop(frame) or (self._active_station and self._on_building(frame, self._active_station.building)):
-            self.send_key("esc", after_sleep=0.6)
         self._active_station = None
-        if not self.ui_ensure(page_home_building):
-            raise OrderReadError("Could not return to Building Management")
+        nav = BuildingNavigator(self)
+        nav.ensure_list()
+        nav.list_frame()
 
     def _building_scroll(self, *, down):
         self.scroll_relative(0.5, 0.5, -9 if down else 9, after_sleep=0.45)
@@ -124,7 +116,7 @@ class HomeBuildingNavigator(OrderInterface):
     def _next_production_frame(self):
         frame = self.next_frame()
         if frame is None:
-            raise OrderReadError("Screenshot timed out while reading home production")
+            raise HomeReadError("Screenshot timed out while reading home production")
         return frame
 
     def _scroll_views(self, region, scroll, limit, *, after=None):
@@ -189,7 +181,7 @@ class HomeBuildingNavigator(OrderInterface):
         try:
             self.leave_building()
         except WaitFailedException as exc:
-            raise OrderReadError("Could not reach Building Management") from exc
+            raise HomeReadError("Could not reach Building Management") from exc
 
         if station is None:
             # Discovery must enumerate all instances, even those with identical icons.
@@ -260,4 +252,4 @@ class HomeBuildingNavigator(OrderInterface):
                 )
                 self._active_station = station
                 return selected
-        raise OrderReadError(f"Building not found: {station.building} / {station.number}")
+        raise HomeReadError(f"Building not found: {station.building} / {station.number}")

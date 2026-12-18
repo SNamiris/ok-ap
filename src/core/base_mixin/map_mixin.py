@@ -4,18 +4,20 @@ import math
 import unicodedata
 from contextlib import suppress
 from difflib import SequenceMatcher
+from itertools import chain
 
 from ok import Box
 from opencc import OpenCC
 
 from src.core.base_mixin._typing import TaskMixinBase
 from src.data.game_map import Waypoint, map_catalog
-from src.data.page import page_main
+from src.data.page import page_main, page_menu
 from src.image.button_detector import ButtonThresholds
 from src.image.map_location import MapView, PlayerPosition, locate_map_view, locate_player, player_arrow
 from src.image.route_navigation import party_and_minimap_visible
 from src.image.stability import hamming_distance, perceptual_hash
 from src.interaction.child_session import is_child_session_interaction, is_child_session_window
+from src.interaction.key import release_held_input
 from src.interaction.mouse import active_and_send_mouse_delta, click_down, click_up, smooth_drag
 
 
@@ -33,6 +35,10 @@ class WaypointLockedError(MapUnavailableError):
 
 class MapLocalizationError(MapUnavailableError):
     """Too little terrain or player-marker evidence for a reliable position."""
+
+
+class MapArrivalTimeout(MapUnavailableError):
+    """Travel was requested, but the HUD did not stabilize within the wait."""
 
 
 _SIMPLIFY = OpenCC("t2s")
@@ -101,6 +107,9 @@ class MapMixin(TaskMixinBase):
         for frame in self.loop(time_out=9, raise_if_time_out=False):
             if frame is None:
                 continue
+            if self.is_loading_screen(frame):
+                # A previous travel request can still be loading when the route retries.
+                return self._arrival_hud()
             if self._map_hud(frame):
                 return
             if (
@@ -109,6 +118,7 @@ class MapMixin(TaskMixinBase):
                 or self._map_text(frame, "leave_home", (0.31, 0.44, 0.69, 0.55))
                 or self._map_text(frame, "enter_home", (0.31, 0.44, 0.69, 0.55))
                 or locate_map_view(frame) is not None
+                or self._ui_page_appear_in_frame(page_menu, frame)
             ):
                 self.send_key("esc", down_time=0.08, after_sleep=0.45)
             elif party_and_minimap_visible(frame):
@@ -117,26 +127,49 @@ class MapMixin(TaskMixinBase):
                 self.sleep(0.12)
         raise MapUnavailableError("Could not return from the map to the game HUD")
 
-    def _await_view(self, area, *, switching=False, prior_locks=()):
-        for frame in self.loop(time_out=7, raise_if_time_out=False):
-            if frame is None:
+    def _region_view(self, area, *, switching=False, prior_locks=None):
+        """地图入口、世界地图和区域地形逐帧核实。切换后不再点击旧地图的坐标。"""
+        for frame in self.loop(time_out=16 if switching else 7, raise_if_time_out=False):
+            if frame is None or self.is_loading_screen(frame):
                 continue
             if view := locate_map_view(frame, area):
                 return view
-            if switching:
+            if not switching:
+                continue
+            if prior_locks is not None:
                 for notice in self._map_text(frame, "locked", SWITCH_NOTICES):
                     if not any(
                         old.name == notice.name and math.dist(old.center(), notice.center()) < notice.height
                         for old in prior_locks
                     ):
                         raise MapLockedError(f"Map {area.id} is locked")
+            if self._map_text(frame, "world_title", TITLE):
+                labels = self.ocr(0.10, 0.16, 0.90, 0.84, frame=frame)
+                h, w = frame.shape[:2]
+                if label := _named_box(labels, self._map_names("area", area)):
+                    x, y = label.center()
+                elif area.id in WORLD_BADGES:
+                    bx, by = WORLD_BADGES[area.id]
+                    x, y = round(w * bx), round(h * by)
+                else:
+                    raise MapUnavailableError(f"No world-map entry for {area.name}")
+                locks = self._map_text(frame, "locked", SWITCH_NOTICES)
+                for lock in locks:
+                    lx, ly = lock.center()
+                    if abs(lx - x) < 0.065 * w and -0.09 * h < ly - y < 0.055 * h:
+                        raise MapLockedError(f"Map {area.id} is locked")
+                if prior_locks is None:
+                    prior_locks = locks
+                self.click(x, y, after_sleep=0.6)
+            elif prior_locks is None and (button := self._map_text(frame, "world_title", WORLD_BUTTON)):
+                self.click(button[0], after_sleep=0.45)
         raise MapLocalizationError(f"Could not register terrain for map {area.id}")
 
     def _open_player_map(self):
         self._return_map_hud()
         next_press = 0
         for frame in self.loop(time_out=9, raise_if_time_out=False):
-            if frame is None:
+            if frame is None or self.is_loading_screen(frame):
                 continue
             if self._map_text(frame, "region_title", TITLE) or self._map_text(frame, "world_title", WORLD_BUTTON):
                 # 按 M 可能直接打开上次的详情，遮住世界地图入口。
@@ -155,8 +188,7 @@ class MapMixin(TaskMixinBase):
         started = self.active_time()
         pan_count = 0
         before_pan = None
-        zoomed = False
-        clicked_recenter = False
+        zoomed = None
         for frame in self.loop(time_out=12, raise_if_time_out=False):
             if frame is None:
                 previous = None
@@ -172,14 +204,13 @@ class MapMixin(TaskMixinBase):
             ):
                 return pose
             previous = pose
-            if view and not pose and not clicked_recenter and (button := player_arrow(frame, offscreen=True)):
+            if view and not pose and (button := player_arrow(frame, offscreen=True)):
                 h, w = frame.shape[:2]
                 self.click_relative(button[0] / w, button[1] / h, after_sleep=0.45)
-                clicked_recenter = True
                 continue
             if (
                 not pose
-                and not zoomed
+                and (zoomed is None or hamming_distance(zoomed, perceptual_hash(frame)) <= 5)
                 and self.active_time() - started > (7 if pan_count else 3.5)
                 and self._map_text(frame, "region_title", TITLE)
             ):
@@ -194,11 +225,11 @@ class MapMixin(TaskMixinBase):
                 else:
                     # Separate nearby markers that continued to obscure the arrow after panning.
                     self.click_relative(0.607, 0.933, after_sleep=0.45)
-                    zoomed = True
+                    zoomed = current
         raise MapLocalizationError("Player arrow and terrain did not yield two consistent observations")
 
     def _on_arrival_map(self, position: PlayerPosition) -> None:
-        """Optional task actions on the destination map before returning to the HUD."""
+        """Optional task actions on the verified destination map before returning to the HUD."""
 
     def get_player_position(self, *, arriving_at: Waypoint | None = None) -> PlayerPosition:
         """Read the player's actual area, X/Z and world yaw. Finish on the game HUD."""
@@ -207,6 +238,8 @@ class MapMixin(TaskMixinBase):
             position = self._read_map_position()
             if arriving_at is not None and map_catalog()[position.area_id].scene_id == arriving_at.target_scene_id:
                 self._on_arrival_map(position)
+        except MapArrivalTimeout:
+            raise
         except MapUnavailableError:
             with suppress(MapUnavailableError):
                 self._return_map_hud()
@@ -215,37 +248,54 @@ class MapMixin(TaskMixinBase):
             self._return_map_hud()
             return position
 
-    def _wait_arrival_hud(self):
+    def _arrival_hud(self, *, first_frame=None, area=None, point=None):
+        """加载前只重试同一目标。进入加载或到达新场景后只核实 HUD。"""
+        check_after = 0.0
         since = None
-        for frame in self.loop(time_out=65, raise_if_time_out=False):
-            if (
-                frame is not None
-                and not self.is_loading_screen(frame)
-                and (self._map_hud(frame) or party_and_minimap_visible(frame))
-            ):
-                now = self.active_time()
-                if since is None:
-                    since = now
-                if now - since >= 1.0:
-                    return
-            else:
+        loading = False
+        sign = HOME_SIGNS.get(point.id) if point else None
+        initial = () if first_frame is None else (first_frame,)
+        for frame in chain(initial, self.loop(time_out=65, raise_if_time_out=False)):
+            now = self.active_time()
+            if frame is None:
                 since = None
+            elif self.is_loading_screen(frame):
+                loading = True
+                since = None
+            elif now >= check_after:
+                hud = self._map_hud(frame) or party_and_minimap_visible(frame)
+                if point and not loading and sign and hud and (choice := self._map_text(frame, sign, MARKER_LIST)):
+                    self.click_with_alt(choice[0])
+                    check_after = self.active_time() + 1
+                    since = None
+                elif hud:
+                    if since is None:
+                        since = now
+                    if now - since >= 1.0:
+                        return
+                else:
+                    since = None
+                    if point and not sign and not loading and (button := self._travel_button(frame, area, point)):
+                        self.click(button)
+                        check_after = self.active_time() + 1
             self.sleep(0.12)
-        raise MapUnavailableError("The game HUD did not appear after travel")
+        raise MapArrivalTimeout("The game HUD did not appear after travel")
 
-    def _enter_home_scene(self):
-        """Enter home or dismiss the leave prompt if already there."""
+    def _enter_map_home(self, home):
         self._return_map_hud()
-        self.send_key("h", down_time=0.09)
-        for frame in self.loop(time_out=6, raise_if_time_out=False):
+        submitted = False
+        for frame in self.loop(time_out=30, raise_if_time_out=False):
             if frame is None:
                 continue
+            if self.is_loading_screen(frame):
+                if submitted:
+                    self._arrival_hud()
+                    break
+                continue
             if self._map_text(frame, "leave_home", (0.31, 0.44, 0.69, 0.55)):
-                self.send_key("esc", down_time=0.08, after_sleep=0.45)
-                self._wait_arrival_hud()
-                return
+                break
             if self._map_text(frame, "locked", (0.20, 0.2, 0.80, 0.66)):
-                raise MapLockedError("Home is locked")
+                raise MapLockedError(f"Home {home.id} is locked")
             if self._map_text(frame, "enter_home", (0.31, 0.44, 0.69, 0.55)):
                 confirm = self.ocr(
                     0.56,
@@ -256,16 +306,14 @@ class MapMixin(TaskMixinBase):
                     match=self.lang.example.matchers_for_all_locales("confirm_button"),
                 )
                 if confirm:
-                    self.click(confirm[0], after_sleep=0.5)
-                    break
+                    self.click(confirm[0], after_sleep=0.35)
+                    submitted = True
+            elif not submitted and self._map_hud(frame):
+                self.send_key("h", down_time=0.09, after_sleep=0.5)
         else:
-            raise MapUnavailableError("The home travel confirmation was unavailable")
-        self._wait_arrival_hud()
-
-    def _enter_map_home(self, home):
-        self._enter_home_scene()
+            raise MapUnavailableError("Could not confirm home entry")
         self._open_player_map()
-        return self._await_view(home)
+        return self._region_view(home)
 
     def open_region_map(self, area_id: int) -> MapView:
         """Open the requested area. Entering home changes the actual scene."""
@@ -282,31 +330,7 @@ class MapMixin(TaskMixinBase):
         if area.is_home:
             return self._enter_map_home(area)
 
-        for frame in self.loop(time_out=4, raise_if_time_out=False):
-            if frame is not None and (button := self._map_text(frame, "world_title", WORLD_BUTTON)):
-                break
-        else:
-            raise MapUnavailableError("The world-map button is covered or unavailable")
-        self.click(button[0], after_sleep=0.35)
-        for frame in self.loop(time_out=5, raise_if_time_out=False):
-            if frame is not None and self._map_text(frame, "world_title", TITLE):
-                labels = self.ocr(0.10, 0.16, 0.90, 0.84, frame=frame)
-                h, w = frame.shape[:2]
-                if label := _named_box(labels, self._map_names("area", area)):
-                    x, y = label.center()
-                elif area.id in WORLD_BADGES:
-                    bx, by = WORLD_BADGES[area.id]
-                    x, y = round(w * bx), round(h * by)
-                else:
-                    raise MapUnavailableError(f"No world-map entry for {area.name}")
-                locks = self._map_text(frame, "locked", SWITCH_NOTICES)
-                for lock in locks:
-                    lx, ly = lock.center()
-                    if abs(lx - x) < 0.065 * w and -0.09 * h < ly - y < 0.055 * h:
-                        raise MapLockedError(f"Map {area.id} is locked")
-                self.click(x, y)
-                return self._await_view(area, switching=True, prior_locks=locks)
-        raise MapUnavailableError("The world map did not open")
+        return self._region_view(area, switching=True)
 
     def _pan_map(self, w, h, dx, dy, *, origin=PAN_STARTS[0]):
         start = round(origin[0] * w), round(origin[1] * h)
@@ -319,8 +343,9 @@ class MapMixin(TaskMixinBase):
                 raise MapUnavailableError("Could not focus the game to pan its map")
             self.move(*start)
             self.sleep(0.15)
-            interaction.mouse_down(*start, key="left")
             try:
+                if interaction.mouse_down(*start, key="left") is False:
+                    return
                 self.sleep(0.15)
                 if hasattr(interaction, "smooth_drag"):
                     interaction.smooth_drag(start, end, duration=0.45)
@@ -328,7 +353,7 @@ class MapMixin(TaskMixinBase):
                     interaction.move(*end)
                 self.sleep(0.15)
             finally:
-                interaction.mouse_up(key="left")
+                release_held_input(interaction, "left", mouse=True)
             self.sleep(0.5)
             return
         hwnd = self.hwnd.hwnd
@@ -348,6 +373,7 @@ class MapMixin(TaskMixinBase):
     def _reveal_waypoint(self, area, point):
         previous = None
         pan_index = 0
+        zoom_attempts = 0
         best_gap = math.inf
         last_progress = self.active_time()
         reason = f"no progress for {PAN_IDLE_SECONDS}s"
@@ -377,14 +403,15 @@ class MapMixin(TaskMixinBase):
                 and math.dist(previous.map_to_screen(*point.pixel), (x, y)) < PAN_MIN_MOTION * h
                 and math.isclose(previous.scale, view.scale, rel_tol=0.002)
             ):
-                if pan_index == len(PAN_STARTS):
+                if zoom_attempts >= 3:
                     reason = "neither panning nor zooming changed the view"
                     break
-                pan_index += 1
+                pan_index = min(len(PAN_STARTS), pan_index + 1)
             else:
-                pan_index = 0
+                pan_index = zoom_attempts = 0
             previous = view
             if pan_index == len(PAN_STARTS):
+                zoom_attempts += 1
                 self.click_relative(0.393, 0.933, after_sleep=0.45)
             else:
                 dx = max(-0.33 * w, min(0.33 * w, w / 2 - x))
@@ -394,48 +421,70 @@ class MapMixin(TaskMixinBase):
             reason = f"reached the {PAN_TOTAL_SECONDS}s pan limit"
         raise MapUnavailableError(f"Waypoint {point.id} could not be brought into the visible map ({reason})")
 
+    def _travel_button(self, frame, area, point):
+        names = self._map_names("waypoint", point)
+        others = [
+            name for other in area.waypoints if other.id != point.id for name in self._map_names("waypoint", other)
+        ]
+        if not _named_box(self.ocr(*PANEL_TITLE, frame=frame), names, others):
+            return None
+        if self._map_text(frame, "locked", PANEL_ACTIONS):
+            raise WaypointLockedError(f"Waypoint {point.id} ({point.name}) is locked")
+        if travel := self._map_text(frame, "travel", PANEL_ACTIONS):
+            label = travel[0]
+            cx, cy = label.center()
+            h, w = frame.shape[:2]
+            bw, bh = max(round(0.09 * w), round(1.6 * label.width)), round(0.043 * h)
+            box = Box(cx - bw // 2, cy - bh // 2, bw, bh)
+            if self.find_button(box, frame=frame, thresholds=TRAVEL_STYLE):
+                return label
+        return None
+
     def _select_waypoint(self, area, point):
         names = self._map_names("waypoint", point)
         other_names = [
             name for other in area.waypoints if other.id != point.id for name in self._map_names("waypoint", other)
         ]
         for attempt in range(2):
-            x, y = self._reveal_waypoint(area, point)
-            self.click(x, y, after_sleep=0.4)
+            self._reveal_waypoint(area, point)
             track_only = False
-            for frame in self.loop(time_out=4, raise_if_time_out=False):
-                if frame is None:
+            for frame in self.loop(time_out=7, raise_if_time_out=False):
+                if frame is None or self.is_loading_screen(frame):
                     track_only = False
                     continue
                 titles = self.ocr(*PANEL_TITLE, frame=frame)
                 if _named_box(titles, names, other_names):
-                    if self._map_text(frame, "locked", PANEL_ACTIONS):
-                        raise WaypointLockedError(f"Waypoint {point.id} ({point.name}) is locked")
-                    travel = self._map_text(frame, "travel", PANEL_ACTIONS)
-                    if travel:
-                        label = travel[0]
-                        cx, cy = label.center()
-                        h, w = frame.shape[:2]
-                        bw, bh = max(round(0.09 * w), round(1.6 * label.width)), round(0.043 * h)
-                        box = Box(cx - bw // 2, cy - bh // 2, bw, bh)
-                        if self.find_button(box, frame=frame, thresholds=TRAVEL_STYLE):
-                            return label
-                    tracking = not travel and bool(self._map_text(frame, "track", PANEL_ACTIONS))
+                    if self._travel_button(frame, area, point):
+                        return frame
+                    tracking = not self._map_text(frame, "travel", PANEL_ACTIONS) and bool(
+                        self._map_text(frame, "track", PANEL_ACTIONS)
+                    )
                     if tracking and track_only:
                         raise WaypointLockedError(f"Waypoint {point.id} ({point.name}) does not offer travel")
                     track_only = tracking
-                else:
-                    track_only = False
-                    # The game recenters a group of overlapping icons and opens a list to its right.
-                    if item := _named_box(self.ocr(*MARKER_LIST, frame=frame), names, other_names):
-                        self.click(item, after_sleep=0.4)
-                        continue
-                self.sleep(0.10)
+                    self.sleep(0.1)
+                    continue
+                track_only = False
+                if item := _named_box(self.ocr(*MARKER_LIST, frame=frame), names, other_names):
+                    self.click(item, after_sleep=0.4)
+                    continue
+                # 吞掉点位输入时地图仍可拖动。每次都从当前地形重新投影，避免点旧坐标。
+                if self._map_text(frame, "travel", PANEL_ACTIONS) or self._map_text(frame, "track", PANEL_ACTIONS):
+                    continue
+                if view := locate_map_view(frame, area):
+                    h, w = frame.shape[:2]
+                    x, y = view.map_to_screen(*point.pixel)
+                    if 0.12 * w < x < 0.84 * w and 0.14 * h < y < 0.85 * h:
+                        self.click(round(x), round(y), after_sleep=0.45)
             if attempt == 0:
-                # Close a wrong detail card or marker menu. Zoom in to separate overlapping icons.
                 self._return_map_hud()
-                self.open_region_map(area.id)
-                self.click_relative(0.607, 0.933, after_sleep=0.45)
+                view = self.open_region_map(area.id)
+                for current in self.loop(time_out=3, raise_if_time_out=False):
+                    if current is None or (fresh := locate_map_view(current, area)) is None:
+                        continue
+                    if not math.isclose(fresh.scale, view.scale, rel_tol=0.002):
+                        break
+                    self.click_relative(0.607, 0.933, after_sleep=0.45)
         raise MapUnavailableError(f"Could not verify the selected waypoint {point.id} ({point.name})")
 
     def _use_home_roadsign(self, area, point):
@@ -455,8 +504,8 @@ class MapMixin(TaskMixinBase):
                 continue
             if not self._map_hud(frame):
                 raise MapUnavailableError("Home interaction HUD is not visible")
-            if choice := self._map_text(frame, key, MARKER_LIST):
-                self.click_with_alt(choice[0], after_sleep=0.55)
+            if self._map_text(frame, key, MARKER_LIST):
+                self._arrival_hud(first_frame=frame, area=area, point=point)
                 return None
             sign = min(
                 (p for p in area.waypoints if p.category == "home_roadsign"),
@@ -501,14 +550,16 @@ class MapMixin(TaskMixinBase):
                 if already_there := self._use_home_roadsign(area, point):
                     return already_there
             else:
-                button = self._select_waypoint(area, point)
-                self.click(button, after_sleep=0.6)
-            self._wait_arrival_hud()
+                selected = self._select_waypoint(area, point)
+                self._arrival_hud(first_frame=selected, area=area, point=point)
             position = self.get_player_position(arriving_at=point)
             arrived = map_catalog()[position.area_id]
             if arrived.scene_id != point.target_scene_id or math.dist((position.x, position.z), point.spawn_xz) > 3:
                 raise MapUnavailableError(f"Arrival at waypoint {point.id} did not match its spawn")
             return position
+        except MapArrivalTimeout:
+            # Cleanup must not start another loading wait or mask the timeout with a capture failure.
+            raise
         except MapUnavailableError:
             # Keep the original diagnosis even if a transient overlay also prevents cleanup.
             with suppress(MapUnavailableError):

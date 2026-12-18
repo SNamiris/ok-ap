@@ -102,7 +102,7 @@ class TestCombatInterruptActionAndAutoCombatFlash(unittest.TestCase):
         with self.assertRaises(TaskDisabledException):
             task.run()
 
-    def test_auto_combat_locks_once_before_scheduler_when_entry_is_unlocked(self):
+    def test_auto_combat_checks_the_first_lock_result_before_scheduler(self):
         for entered, already_locked in ((False, False), (True, True), (True, False)):
             with self.subTest(entered=entered, already_locked=already_locked):
                 task = self._make_task()
@@ -132,7 +132,7 @@ class TestCombatInterruptActionAndAutoCombatFlash(unittest.TestCase):
                     else []
                 )
                 self.assertEqual(actions.mock_calls, locking + ([call.run()] if entered else []))
-                self.assertEqual(check_lock.call_count, int(entered))
+                self.assertEqual(check_lock.call_count, int(entered) + int(entered and not already_locked))
 
     def test_interrupt_action_respects_uninterruptible_frame_action_guard(self):
         triggered = []
@@ -616,7 +616,7 @@ class TestStandaloneAutoFlashDefenseTask(unittest.TestCase):
             monitor = task._defense.make_monitor()
             self.assertFalse(monitor.step_once())
         executor.interaction.send_key_down.assert_called_once_with("lshift")
-        executor.interaction.send_key_up.assert_called_once_with("lshift")
+        self.assertEqual(executor.interaction.send_key_up.call_args_list, [call("lshift")] * 2)
 
     def test_migrate_flash_defense_config_copies_legacy_autocombat_settings(self):
         import json

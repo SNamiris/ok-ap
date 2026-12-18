@@ -1,6 +1,7 @@
 * text=auto
 *.jpg -text
 *.png -text
+*.webp -text
 *.bin -text
 *.bat text eol=crlf
 start_cloud.cmd text eol=crlf

@@ -16,6 +16,7 @@ from src.combat.flash_response import FlashSignal
 from src.core.base_game_task import BaseGameTask
 from src.icons import Icons
 from src.patches.native_background import native_background_paused
+from src.super_queue.shiny import background_blocked
 from src.tasks.trigger.combat_disable_link import register_combat_task
 from src.tasks.trigger.star_link_state import is_star_link_visible
 
@@ -183,7 +184,12 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
             if not self._skill_key_pressed:
                 return
             self._skill_key_pressed = False
-        if self._suppressed_by_sprint or native_background_paused(self.executor):
+        if (
+            self._suppressed_by_sprint
+            or native_background_paused(self.executor)
+            or getattr(getattr(self.executor, "current_task", None), "owns_game", False) is True
+            or background_blocked(self, dangerous=True)
+        ):
             return  # Shift 闪避期间完全忽略 E/R，避免刚关闭就被战斗自己的技能键复活
         if not self.enabled and not self._destroyed and not self.executor.exit_event.is_set():
             self.enable()
@@ -244,6 +250,8 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
         return bool(
             self.force_on_key_enabled()
             and not native_background_paused(executor)
+            and getattr(getattr(executor, "current_task", None), "owns_game", False) is not True
+            and not background_blocked(self, dangerous=True)
             and not self._suppressed_by_sprint  # Shift 闪避期间不记录按键
             and not is_star_link_visible()  # 星结界面时 E 交给星结开关，避免同一次按键触发两套逻辑
             and not self._destroyed
@@ -304,6 +312,11 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
         return self.combat.send_flash_signal(signal)
 
     def run(self):
+        if background_blocked(self, dangerous=True):
+            with self._skill_key_lock:
+                self._skill_key_pressed = False
+            self.combat.clear_force_combat()
+            return
         if self.active_time() < self._retry_at:
             return
         try:

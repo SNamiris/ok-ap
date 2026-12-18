@@ -13,14 +13,15 @@ from ok.ui.qt.settings.config_section import ConfigSection
 from ok.ui.qt.widget.CustomTab import CustomTab
 from PySide6.QtWidgets import QHBoxLayout, QTextEdit, QVBoxLayout, QWidget
 
-from src.core.base_game_task import TaskConfigValue
-from src.tasks.account.account_scope_store import (
+from src.account.context import ACCOUNT_CONTROLS, coerce_value
+from src.account.store import (
     AccountOverridesStore,
     load_overrides,
     parse_account_list_text,
     sync_account_list_text,
     update_overrides,
 )
+from src.core.base_game_task import TaskConfigValue
 
 _EDITOR_CARD_CACHE_MAX = 16
 
@@ -29,8 +30,9 @@ class InMemoryConfig(dict[str, TaskConfigValue]):
     """A lightweight config object used by ConfigSection for account overrides."""
 
     def __init__(self, initial: Mapping[str, TaskConfigValue], defaults: Mapping[str, TaskConfigValue]):
-        super().__init__(initial)
-        self.default = dict(defaults)
+        super().__init__(copy.deepcopy(dict(initial)))
+        self.default = copy.deepcopy(dict(defaults))
+        self.initial = copy.deepcopy(dict(initial))
 
     def get_default(self, key: str) -> TaskConfigValue:
         return self.default.get(key)
@@ -40,7 +42,7 @@ class InMemoryConfig(dict[str, TaskConfigValue]):
 
 
 class AccountConfigTab(CustomTab):
-    ALWAYS_HIDDEN_CONFIG_KEYS = {"多账户模式", "多账户独立配置", "账号列表"}
+    ALWAYS_HIDDEN_CONFIG_KEYS = ACCOUNT_CONTROLS
 
     def __init__(self):
         super().__init__()
@@ -311,47 +313,6 @@ class AccountConfigTab(CustomTab):
             return {str(key) for key in value}
         return set()
 
-    @staticmethod
-    def _coerce_like(base_value, override_value):
-        """Coerce override_value to match the type of base_value."""
-        if base_value is None or override_value is None:
-            return override_value
-        if isinstance(base_value, bool):
-            if isinstance(override_value, bool):
-                return override_value
-            if isinstance(override_value, str):
-                v = override_value.strip().lower()
-                if v in {"true", "1", "yes", "on"}:
-                    return True
-                if v in {"false", "0", "no", "off"}:
-                    return False
-            return base_value
-        if isinstance(base_value, int) and not isinstance(base_value, bool):
-            if isinstance(override_value, int):
-                return override_value
-            if isinstance(override_value, str):
-                try:
-                    return int(override_value.strip())
-                except ValueError:
-                    return base_value
-            return base_value
-        if isinstance(base_value, float):
-            if isinstance(override_value, (int, float)):
-                return float(override_value)
-            if isinstance(override_value, str):
-                try:
-                    return float(override_value.strip())
-                except ValueError:
-                    return base_value
-            return base_value
-        if isinstance(base_value, list):
-            if isinstance(override_value, list):
-                return override_value
-            return base_value
-        if isinstance(base_value, str):
-            return str(override_value)
-        return override_value
-
     def _editor_card_key(self, account_key: str, task_class: str) -> str:
         return f"{account_key}::{task_class}"
 
@@ -375,7 +336,8 @@ class AccountConfigTab(CustomTab):
             if key in blacklist or str(key).startswith("_"):
                 continue
             if key in whitelist or isinstance(default_value, (bool, int, float, str, list)):
-                value = task_override.get(key, default_value)
+                base = (task.config or {}).get(key, default_value)
+                value = coerce_value(base, task_override.get(key, base))
                 defaults[key] = default_value
                 initial[key] = value
                 editable_keys.append(key)
@@ -400,6 +362,12 @@ class AccountConfigTab(CustomTab):
         task_class = task.__class__.__name__
         cache_key = self._editor_card_key(account_key, task_class)
 
+        virtual_config, editable_keys = self._build_virtual_config(task, account_key, account_name)
+        if cache_key in self._editor_cards:
+            card = self._editor_cards[cache_key]
+            if card.config == card.config.initial and card.config != virtual_config:
+                self._editor_cards.pop(cache_key)
+                card.deleteLater()
         if cache_key in self._editor_cards:
             card = self._editor_cards[cache_key]
             self._editor_cards.move_to_end(cache_key)
@@ -413,7 +381,6 @@ class AccountConfigTab(CustomTab):
             self.editor_empty_label.hide()
             return
 
-        virtual_config, editable_keys = self._build_virtual_config(task, account_key, account_name)
         if not editable_keys:
             self.editor_empty_label.setText(self.tr("该任务暂无可编辑配置项"))
             self.editor_empty_label.show()
@@ -426,7 +393,7 @@ class AccountConfigTab(CustomTab):
 
         option = ConfigOption(
             task.name,
-            description="保存当前账号的完整任务配置快照。任务默认值变化不会影响已保存账号。",
+            description=self.tr("保存当前账号的完整任务配置快照。任务默认值变化不会影响已保存账号。"),
             config_description=config_description,
             config_type=config_type,
         )
@@ -466,6 +433,9 @@ class AccountConfigTab(CustomTab):
     def _save_pending_changes(self, show_status: bool = False) -> bool:
         if self.current_virtual_config is None or self.current_task is None:
             return False
+        # Browsing an account must not silently pin global values as overrides.
+        if not show_status and self.current_virtual_config == self.current_virtual_config.initial:
+            return False
         changed = False
 
         def merge(latest):
@@ -475,6 +445,7 @@ class AccountConfigTab(CustomTab):
             return self.overrides_data
 
         self.overrides_data = update_overrides(merge)
+        self.current_virtual_config.initial = copy.deepcopy(dict(self.current_virtual_config))
         if show_status:
             account = self.current_account_name or self.current_account_key
             message = self.tr("已保存当前账号配置" if changed else "当前账号配置没有变化")
@@ -482,6 +453,7 @@ class AccountConfigTab(CustomTab):
         return changed
 
     def save_base_settings(self):
+        self._save_pending_changes()
         account_list = self.account_list_edit.toPlainText().strip()
         summary = sync_account_list_text(account_list)
         self.overrides_data = load_overrides()

@@ -9,12 +9,15 @@ from ok import TaskDisabledException
 from ok.feature.FeatureSet import FeatureSet
 
 from src.config import config
-from src.core.base_mixin.map_mixin import MapLocalizationError
+from src.core.base_mixin.map_mixin import MapLocalizationError, MapUnavailableError
 from src.data.feature_list import FeatureList as F
 from src.data.game_map import map_catalog
 from src.route import map_difficulty as difficulty
+from src.route.queue_adapter import execute_difficulty, execute_route, route_plan
 from src.route.store import DIFFICULTIES
+from src.super_queue.model import Member
 from src.tasks.onetime.run_route_task import RunRouteTask
+from src.tasks.queue_members import InvalidMember
 
 SOURCE = Path(__file__).resolve().parents[1] / "ok_templates"
 VALLEY = map_catalog()[100000]
@@ -145,6 +148,21 @@ class TestDifficultySelection(unittest.TestCase):
         self.task._wait_to_retry.assert_not_called()
         self.task.log_error.assert_called_once()
 
+    def test_cleanup_rechecks_the_selector_after_a_missed_escape(self):
+        self.task.is_loading_screen = Mock(return_value=False)
+        self.task._return_map_hud = Mock()
+        self.frames("unknown", (4, F.map_difficulty_locked), "map")
+        difficulty.leave_difficulty(self.task)
+        self.assertEqual(self.task.send_key.call_count, 2)
+        self.task._return_map_hud.assert_called_once_with()
+
+    def test_cleanup_never_escapes_an_unrecognized_page(self):
+        self.task.is_loading_screen = Mock(return_value=False)
+        self.frames("unknown")
+        with self.assertRaises(MapUnavailableError):
+            difficulty.leave_difficulty(self.task)
+        self.task.send_key.assert_not_called()
+
     def test_no_success_from_enable_click_or_unrelated_dialog(self):
         self.frames("map", (2, F.map_difficulty_enable), "unknown")
         self.task.ocr = Mock()
@@ -185,10 +203,23 @@ class TestDifficultyLifetime(unittest.TestCase):
         self.task.config.update({"新芽山谷难度": DIFFICULTIES[1], "弗利斯城邦难度": DIFFICULTIES[2]})
         self.task.open_region_map = Mock()
         self.task._select_waypoint = Mock()
-        self.task._wait_arrival_hud = Mock()
+        self.task._arrival_hud = Mock()
         self.task._open_player_map = Mock()
         self.task._return_map_hud = Mock()
-        self.check = self.enterContext(patch("src.tasks.onetime.run_route_task.ensure_difficulty"))
+        self.task.ensure_main = Mock()
+        self.task.config["路线队列"] = ["a", "a"]
+        self.store = Mock()
+        self.store.load.return_value = SimpleNamespace(name="a", runnable=True)
+        self.check = self.enterContext(patch("src.route.queue_adapter.ensure_difficulty"))
+
+    @staticmethod
+    def context(parent, member):
+        return SimpleNamespace(
+            member=member,
+            queue=SimpleNamespace(members={parent.id: parent}),
+            run=SimpleNamespace(member_id=parent.id),
+            result=None,
+        )
 
     def arrive(self, area, point_id):
         point = area.waypoint(point_id)
@@ -196,11 +227,13 @@ class TestDifficultyLifetime(unittest.TestCase):
         x, z = point.spawn_xz
         self.task._read_map_position = Mock(return_value=SimpleNamespace(area_id=target.id, x=x, z=z))
         self.task.teleport_to(area.id, point_id)
+        self.task._arrival_hud.assert_called_with(
+            first_frame=self.task._select_waypoint.return_value, area=area, point=point
+        )
 
     def test_shared_across_retries_returns_cycles_and_reset_on_next_run(self):
         task = self.task
         task.config["循环运行"] = True
-        task.loop = lambda **kwargs: iter([None, None])
 
         def cycle(*args, **kwargs):
             self.arrive(VALLEY, 1000003)
@@ -209,18 +242,105 @@ class TestDifficultyLifetime(unittest.TestCase):
             self.arrive(CITY, 1010002)
             self.arrive(VALLEY, 1000003)
 
-        task._run_cycle = Mock(side_effect=cycle)
+        def run_group():
+            group = route_plan(task.config).members[0]
+            for member in group.children:
+                ctx = self.context(group, member)
+                if member.kind == "difficulty":
+                    execute_difficulty(task, ctx)
+                else:
+                    execute_route(task, ctx, store=self.store)
+
+        task.run_route = Mock(side_effect=cycle)
         expected = [call(task, VALLEY, 1, reopen=False), call(task, CITY, 2, reopen=False)]
-        task.run()
+        run_group()
         self.assertEqual(self.check.call_args_list, expected)
         self.assertEqual(task._open_player_map.call_count, 10)  # Arrival checks alone.
-        task.run()
+        task.reset_route_state()
+        run_group()
         self.assertEqual(self.check.call_args_list, expected * 2)
-        task.single_route_key = "editor"
-        task.run()
+        editor = Member("route", "editor")
+        execute_route(task, self.context(editor, editor), store=self.store)
         task.config.update({"新芽山谷难度": "保持当前", "弗利斯城邦难度": "保持当前"})
-        task.run()
+        run_group()
         self.assertEqual(self.check.call_args_list, expected * 2)
+
+    def test_interrupting_a_group_does_not_change_its_requested_difficulty(self):
+        task = self.task
+        a, b = Member("route", "a"), Member("route", "b")
+        requested = Member("difficulty", str(VALLEY.id), options={"level": 3})
+        group = Member("group", "valley", children=(requested, a, b))
+        other = Member("difficulty", str(VALLEY.id), options={"level": 7})
+        task.run_route = Mock(side_effect=lambda _: self.arrive(VALLEY, 1000003))
+        task.get_player_position = Mock(wraps=task.get_player_position)
+        execute_difficulty(task, self.context(group, requested))
+        task.get_player_position.assert_not_called()
+        execute_route(task, self.context(group, a), store=self.store)
+        execute_difficulty(task, self.context(other, other))
+        execute_route(task, self.context(group, b), store=self.store)
+        self.assertEqual(
+            self.check.call_args_list,
+            [
+                call(task, VALLEY, 3, reopen=False),
+                call(task, VALLEY, 7, reopen=True),
+                call(task, VALLEY, 3, reopen=False),
+            ],
+        )
+        task.invalidate_difficulties()
+        execute_route(task, self.context(group, b), store=self.store)
+        self.assertEqual(self.check.call_count, 4)
+
+    def test_standalone_setting_rejects_the_wrong_map_before_clicking(self):
+        self.task.get_player_position = Mock(return_value=SimpleNamespace(area_id=CITY.id))
+        setting = Member("difficulty", str(VALLEY.id), options={"level": 3})
+        with self.assertRaises(InvalidMember):
+            execute_difficulty(self.task, self.context(setting, setting))
+        self.check.assert_not_called()
+
+    def test_standalone_setting_is_reused_until_the_source_changes(self):
+        self.task.get_player_position = Mock(return_value=SimpleNamespace(area_id=VALLEY.id))
+        setting = Member("difficulty", str(VALLEY.id), options={"level": 3})
+        for _ in range(2):
+            execute_difficulty(self.task, self.context(setting, setting))
+        self.check.assert_called_once_with(self.task, VALLEY, 3, reopen=True)
+        self.task.executor.method = object()
+        execute_difficulty(self.task, self.context(setting, setting))
+        self.assertEqual(self.check.call_count, 2)
+
+    def test_failed_cleanup_keeps_the_queue_stopped_and_preserves_user_cancel(self):
+        self.task.mark_task_failure = Mock()
+        self.task.get_player_position = Mock(return_value=SimpleNamespace(area_id=VALLEY.id))
+        setting = Member("difficulty", str(VALLEY.id), options={"level": 3})
+        self.check.side_effect = difficulty.DifficultyUnavailable("locked", VALLEY.id, 3)
+        for error, expected in (
+            (MapUnavailableError("unknown page"), "locked"),
+            (TaskDisabledException("stop"), "stop"),
+        ):
+            with (
+                self.subTest(error=error),
+                patch("src.route.queue_adapter.leave_difficulty", side_effect=error),
+                self.assertRaisesRegex(TaskDisabledException, expected),
+            ):
+                execute_difficulty(self.task, self.context(setting, setting))
+        self.assertEqual(self.task._failed_difficulties, {})
+
+    def test_reconnect_rearms_current_route_but_keeps_the_next_group_independent(self):
+        task = self.task
+        requested = Member("difficulty", str(VALLEY.id), options={"level": 4})
+        route = Member("route", "a")
+        group = Member("group", "valley", children=(requested, route))
+
+        def visit(_):
+            self.arrive(VALLEY, 1000003)
+            task.invalidate_difficulties()
+            self.arrive(VALLEY, 1000003)
+
+        task.run_route = Mock(side_effect=visit)
+        execute_route(task, self.context(group, route), store=self.store)
+        self.assertEqual(self.check.call_args_list, [call(task, VALLEY, 4, reopen=False)] * 2)
+        task.invalidate_difficulties()
+        execute_route(task, self.context(route, route), store=self.store)
+        self.assertEqual(self.check.call_count, 2)
 
     def test_fallback_cannot_silently_bypass_pending_difficulty(self):
         self.task._pending_difficulties = {VALLEY.id: 2}

@@ -35,7 +35,7 @@ class WorkshopHandler(BaseProductionHandler):
         if station.building != WORKSHOP or HOME_PRODUCTS[entry.product].preferred_tab != "merchandise":
             return True
         from src.data.feature_list import FeatureList
-        from src.tasks.home_orders.interface import crop
+        from src.image.home_items import crop
 
         icon = crop(frame, 0.466, 0.148, 0.488, 0.188)
         active = (icon[:, :, 2].astype(float) - icon[:, :, 0] > 80).mean() > 0.10

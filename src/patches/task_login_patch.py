@@ -1,4 +1,4 @@
-"""ok-script 3.0.23 任务启动登录补丁：任意任务启动前统一处理登录并返回主界面。
+"""ok-script 3.0.27 任务启动登录补丁：任意任务启动前统一处理登录并返回主界面。
 
 背景：原本只有一键日常（DailyTaskRunner）会在运行前调用 ensure_main() 处理登录页、
 加载画面、小月卡与领奖弹窗，其他一次性任务、自定义任务或仅通过顶部开始按钮启动
@@ -31,6 +31,7 @@ import win32gui
 from ok import FinishedException, Logger, TaskDisabledException, TriggerTask, og
 from ok.child_session import win_api
 from ok.core.events import EventSignal, communicate
+from ok.task.exceptions import ExecutorBusyException
 from ok.task.TaskExecutor import error_screenshot_name
 from ok.util.process import prevent_sleeping
 
@@ -44,12 +45,29 @@ logger = Logger.get_logger(__name__)
 
 _PATCH_INSTALLED = False
 _start_state = threading.local()
+_launch_lock = threading.RLock()
+_PRESET_TASKS = frozenset(
+    {
+        "RunRouteTask",
+        "RunPatrolTask",
+        "HomeProductionQueueTask",
+        "DailyTask",
+        "HomeDailyTask",
+        "CommissionDailyTask",
+        "ClaimDailyTask",
+        "HomeHatchTask",
+        "HomeIncubateTask",
+        "SeedShopTask",
+        "HomeOrderTask",
+    }
+)
 
 
 class _LoginEventBus(Protocol):
     notification: EventSignal
-    screenshot: EventSignal
     starting_emulator: EventSignal
+    task: EventSignal
+    screenshot: EventSignal
 
 
 class _FallbackApp:
@@ -87,29 +105,30 @@ class _StartupLoginHelper(BaseGameTask):
             raise TaskDisabledException()
 
     def next_frame(self, time_out: float = 6.0):
-        deadline = time.monotonic() + time_out
-        while True:
+        deadline = self.active_time() + time_out
+        for _ in self.loop(time_out, yield_frame=False, raise_if_time_out=False):
             self._check_interrupted()
             if self.executor.can_capture():
-                remaining = max(0.05, deadline - time.monotonic())
+                remaining = max(0.05, deadline - self.active_time())
                 frame = self.executor.next_frame(time_out=min(0.1, remaining))
                 self._check_interrupted()
                 if frame is not None:
                     return frame
-            if time.monotonic() >= deadline:
-                return None
-            self.executor._wait_for_activity(min(0.1, max(0.0, deadline - time.monotonic())))
+            remaining = deadline - self.active_time()
+            if remaining > 0:
+                self.executor._wait_for_activity(min(0.1, remaining))
+        return None
 
     def sleep(self, timeout):
         if timeout <= 0:
             return True
         deadline = self.active_time() + timeout
-        while True:
+        for _ in self.loop(timeout, yield_frame=False, raise_if_time_out=False):
             self._check_interrupted()
             remaining = deadline - self.active_time()
-            if remaining <= 0:
-                return True
-            self.executor._wait_for_activity(min(remaining, 0.1))
+            if remaining > 0:
+                self.executor._wait_for_activity(min(remaining, 0.1))
+        return True
 
 
 def _is_mcp_job(executor) -> bool:
@@ -146,6 +165,62 @@ def _has_active_onetime_task(executor) -> bool:
     elif any(task.enabled for task in getattr(executor, "onetime_task_queue", ())):
         return True
     return any(task.enabled for task in getattr(executor, "onetime_tasks", ()))
+
+
+def _owns_game(task) -> bool:
+    return getattr(task, "owns_game", False) is True or type(task).__name__ in _PRESET_TASKS
+
+
+def _has_request(task) -> bool:
+    if type(task).__name__ not in ("SuperQueueTask", "HomeProductionTask") or (task.enabled and task.paused):
+        return True
+    return any(getattr(task, key, None) is not None for key in ("pending_plan", "single_route_key", "requested_store"))
+
+
+def _blocked_by_shiny(task) -> bool:
+    from src.super_queue.shiny import active_account, resolve_guard_account, shiny_guard
+
+    plan = getattr(task, "pending_plan", None)
+    account = resolve_guard_account(plan.account, task) if plan is not None else active_account(task)
+    return shiny_guard.stopped(account)
+
+
+def _running_or_pending(task, controller):
+    return (
+        task.enabled
+        or task.running
+        or task.paused
+        or (controller is not None and controller.is_task_pending(task) is True)
+    )
+
+
+def _refuse_input_job(executor):
+    controller = getattr(getattr(og, "app", None), "start_controller", None)
+    for task in executor.onetime_tasks:
+        if _running_or_pending(task, controller):
+            raise ExecutorBusyException(task.name)
+    if _blocked_by_shiny(None):
+        raise ExecutorBusyException("shiny")
+
+
+def _conflicts(task, controller=None):
+    executor = getattr(og, "executor", None)
+    if executor is None:
+        return False
+    if getattr(executor, "exclusive_owner", None) is not None:
+        return True
+    owns = _owns_game(task)
+    if owns and (getattr(executor, "current_job", None) or getattr(executor, "_job_queue", None)):
+        return True
+    for other in executor.onetime_tasks:
+        if other is task or not (owns or _owns_game(other)) or not _running_or_pending(other, controller):
+            continue
+        # A resumed preset still owns the host and its temporarily enabled member.
+        host = getattr(getattr(other, "queue_context", None), "host", None) or other
+        owner = getattr(host, "preset_owner", None) or host
+        if owner is not task and owner is not getattr(executor, "_native_interrupted_task", None):
+            return True
+    return False
 
 
 def _discard_frames(executor) -> None:
@@ -306,6 +381,8 @@ def _require_upstream_contract(TaskExecutor, StartController) -> None:
         "cancel_job",
         "_wait_for_activity",
         "_wake_executor",
+        "acquire_exclusive",
+        "submit",
     )
     missing_executor = [name for name in executor_required if not hasattr(TaskExecutor, name)]
     if missing_executor:
@@ -318,6 +395,11 @@ def _require_upstream_contract(TaskExecutor, StartController) -> None:
         "is_task_pending",
         "_wait_until_device_ready",
         "resize_to_requested_size",
+        "start",
+        "_resolve_task",
+        "_mark_task_enabled",
+        "_add_pending",
+        "_discard_pending",
     )
     missing_controller = [name for name in controller_required if not hasattr(StartController, name)]
     if missing_controller:
@@ -325,6 +407,8 @@ def _require_upstream_contract(TaskExecutor, StartController) -> None:
 
 
 class _PatchableTaskExecutor(Protocol):
+    acquire_exclusive: Callable[..., object]
+    submit: Callable[..., object]
     _prepare_task_for_run: Callable[..., object]
     check_enabled: Callable[..., object]
     next_frame: Callable[..., object]
@@ -333,6 +417,8 @@ class _PatchableTaskExecutor(Protocol):
 
 
 class _PatchableStartController(Protocol):
+    start: Callable[..., object]
+    _mark_task_enabled: Callable[..., object]
     _do_start: Callable[..., object]
     start_device: Callable[..., object]
 
@@ -352,8 +438,29 @@ def install_task_login_patch():
     original_next_frame = TaskExecutor.next_frame
     original_executor_start = TaskExecutor.start
     original_next_task = TaskExecutor.next_task
+    original_acquire = TaskExecutor.acquire_exclusive
+    original_submit = TaskExecutor.submit
+    original_start = StartController.start
+    original_enable = StartController._mark_task_enabled
     original_do_start = StartController._do_start
     original_start_device = StartController.start_device
+
+    @wraps(original_acquire)
+    def acquire_exclusive(self, owner):
+        # The stock acquisition disables one-time tasks. Never let an incoming
+        # MCP job silently cancel a running queue or steal a pending launch.
+        with _launch_lock:
+            if isinstance(owner, str) and owner.startswith("mcp:"):
+                _refuse_input_job(self)
+            return original_acquire(self, owner)
+
+    @wraps(original_submit)
+    def submit(self, fn, name=None, owner=None, capture=None, interaction=None, ignore_pause=True):
+        if name not in ("Route editor", "Patrol editor"):
+            return original_submit(self, fn, name, owner, capture, interaction, ignore_pause)
+        with _launch_lock:
+            _refuse_input_job(self)
+            return original_submit(self, fn, name, owner, capture, interaction, ignore_pause)
 
     @wraps(original_check_enabled)
     def check_enabled(self, check_pause=True):
@@ -375,12 +482,15 @@ def install_task_login_patch():
         self._native_interrupted_task = None
         if native_background_paused(self):
             raise TaskDisabledException()
+        task = getattr(self, "current_task", None)
+        # Framework preparation may call interaction.on_run() and take focus.
+        if not is_trigger_task and isinstance(task, BaseGameTask) and _blocked_by_shiny(task):
+            raise TaskDisabledException()
         original_prepare_task_for_run(self, is_trigger_task)
         if is_trigger_task:
             return
         self._startup_login_pending = False
         self._startup_login_launched = False
-        task = getattr(self, "current_task", None)
         if not isinstance(task, BaseGameTask):
             return
         task._logged_in = False
@@ -471,11 +581,91 @@ def install_task_login_patch():
             if exit_after and not task.enabled:
                 task.exit_after_task = previous_exit
 
+    def reject(task, message):
+        bus = cast(_LoginEventBus, communicate)
+        bus.task.emit(task)
+        # This is a refused request, not the running task failing.
+        bus.notification.emit(task.tr(message), task.name, False, False, None, None, None)
+        return False
+
+    def refusal(task, controller=None):
+        if _blocked_by_shiny(task):
+            return "请先解除闪光保护。"
+        if not _has_request(task):
+            return "请从超级队列或家园终端启动。"
+        if _conflicts(task, controller):
+            return "请先停止正在运行的任务。"
+        return None
+
+    @wraps(original_start)
+    def start(self, task=None, exit_after=False):
+        resolved = self._resolve_task(task)
+        if resolved is None or isinstance(resolved, int):
+            return original_start(self, task, exit_after)
+
+        # The framework tracks pending tasks by object identity. An old handler
+        # callback must not consume a later request for that same task.
+        ticket = object()
+        request_id = getattr(resolved, "queue_request_id", None)
+
+        def launch():
+            with _launch_lock:
+                if resolved._launch_ticket is not ticket:
+                    return False
+                if not self.is_task_pending(resolved) or getattr(resolved, "queue_request_id", None) != request_id:
+                    self._discard_pending(resolved)
+                    self.starting = any(self.is_task_pending(t) for t in getattr(og.executor, "onetime_tasks", ()))
+                    return False
+            return self.do_start(resolved, exit_after, from_queue=True)
+
+        with _launch_lock:
+            if self.exit_event.is_set():
+                return False
+            if (
+                self.is_task_pending(resolved)
+                or getattr(self, "_active_task", None) is resolved
+                or (resolved.enabled and not resolved.paused)
+            ):
+                return reject(resolved, "请先停止正在运行的任务。")
+            if reason := refusal(resolved, self):
+                return reject(resolved, reason)
+            self.starting = True
+            resolved._launch_ticket = ticket
+            self._add_pending(resolved)
+            try:
+                if not self.handler.post(launch):
+                    self.starting = False
+                    self._discard_pending(resolved)
+                    return False
+            except Exception:
+                self.starting = False
+                self._discard_pending(resolved)
+                raise
+            return True
+
+    @wraps(original_enable)
+    def enable(task):
+        # Check once more after the pending list was drained (including
+        # enable_after_start tasks and races between callers).
+        with _launch_lock:
+            if reason := refusal(task):
+                if getattr(_start_state, "in_do_start", False):
+                    _start_state.rejected = task
+                return reject(task, reason)
+            return original_enable(task)
+
     @wraps(original_do_start)
     def do_start(self, task=None, exit_after=False):
         dm = og.device_manager
         executor = og.executor
         if executor is None or dm is None:
+            return False
+        if task is not None and not isinstance(task, int):
+            if reason := refusal(task, self):
+                cast(_LoginEventBus, communicate).starting_emulator.emit(True, self.tr(reason), 0)
+                return False
+        elif _blocked_by_shiny(None):
+            cast(_LoginEventBus, communicate).starting_emulator.emit(True, self.tr("请先解除闪光保护。"), 0)
             return False
         # 退出后的首个请求可能早于窗口监测线程，应先让设备清理旧窗口，
         # 再登记本轮控制器，避免把本次主动启动当作上轮未完成的启动取消。
@@ -486,6 +676,8 @@ def install_task_login_patch():
         prev_in = getattr(_start_state, "in_do_start", False)
         prev_armed = getattr(_start_state, "armed", False)
         prev_launched = getattr(_start_state, "launched", False)
+        prev_rejected = getattr(_start_state, "rejected", None)
+        _start_state.rejected = None
         _start_state.in_do_start = True
         _start_state.armed = True
         _start_state.launched = False
@@ -496,6 +688,8 @@ def install_task_login_patch():
                 if waking and not _wait_for_previous_task(self, executor):
                     return False
                 success = start_pending_task(self, task, exit_after, waking=waking)
+                if task is not None and _start_state.rejected is task:
+                    success = False
                 if waking:
                     success = success and not self.exit_event.is_set() and not self._cancel_requested.is_set()
             finally:
@@ -511,12 +705,15 @@ def install_task_login_patch():
             _start_state.in_do_start = prev_in
             _start_state.armed = prev_armed
             _start_state.launched = prev_launched
+            _start_state.rejected = prev_rejected
 
     @wraps(original_executor_start)
     def executor_start(self):
         # 框架在设备就绪前就可能通过取消任务的 unpause() 调到这里。
         # 显式唤醒也等 finish_native_start 成功才真正恢复执行器。
         if native_background_paused(self):
+            return
+        if getattr(_start_state, "rejected", None) is not None and not _has_active_onetime_task(self):
             return
         if getattr(_start_state, "armed", False):
             _start_state.armed = False
@@ -556,6 +753,8 @@ def install_task_login_patch():
         return original_next_task(self)
 
     target_executor = cast(_PatchableTaskExecutor, TaskExecutor)
+    target_executor.acquire_exclusive = acquire_exclusive
+    target_executor.submit = submit
     target_executor._prepare_task_for_run = prepare_task_for_run
     target_executor.check_enabled = check_enabled
     target_executor.next_frame = next_frame
@@ -563,6 +762,8 @@ def install_task_login_patch():
     target_executor.next_task = next_task
 
     target_controller = cast(_PatchableStartController, StartController)
+    target_controller.start = start
+    target_controller._mark_task_enabled = staticmethod(enable)
     target_controller._do_start = do_start
     target_controller.start_device = start_device
 

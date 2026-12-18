@@ -7,6 +7,7 @@ from unittest.mock import Mock, call, patch
 
 import cv2
 import numpy as np
+from ok import WaitFailedException
 from ok.ui.qt.tasks import config_form
 from ok.ui.qt.tasks.tasks_page import TaskDetail
 from ok.util.config import Config
@@ -35,9 +36,12 @@ from src.data.home_products import (
 )
 from src.data.lang import get_lang_accessor
 from src.gui import production_queue_editor
+from src.home.buildings import BuildingNavigator
+from src.home.reading import HomeReadError
+from src.home.terminal import TerminalStore
+from src.image.home_items import crop
 from src.image.production_queue import split_queue_count
 from src.patches import cascade_dropdown_patch
-from src.tasks.home_orders.interface import OrderReadError, QueueSlot, crop
 from src.tasks.home_production.interface import (
     QUANTITY_ROW_Y,
     RECIPE_GRID,
@@ -50,9 +54,10 @@ from src.tasks.home_production.navigator import (
     ObservedQueue,
     ProductionStation,
 )
+from src.tasks.home_production.reading import QueueSlot
 from src.tasks.home_production.scheduler import ProductionScheduler
 from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask, ProductionUnconfirmed
-from tests import test_home_order_task as order_fixtures
+from tests import test_home_fixtures as order_fixtures
 
 ORNAMENT = "spirit_horn_ornament"
 WORKSHOP_STATION = ProductionStation(WORKSHOP, 19)
@@ -60,6 +65,13 @@ WORKSHOP_STATION = ProductionStation(WORKSHOP, 19)
 
 class ProductionQueueTests(unittest.TestCase):
     def setUp(self):
+        directory = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(
+            patch(
+                "src.tasks.onetime.home_production_queue_task.terminal_store",
+                TerminalStore(directory / "terminal.json"),
+            )
+        )
         executor = Mock(config=config, locale="zh_CN", pause_start=None, text_fix={}, ocr_po_translation=None)
         self.task = HomeProductionQueueTask(executor, Mock(tr=str))
         self.task.config = {}
@@ -96,17 +108,17 @@ class ProductionQueueTests(unittest.TestCase):
 
     def test_blank_and_incompatible_selections(self):
         rows = self.queue_config[QUEUE_KEY] = [empty_production_row()]
-        with self.assertRaisesRegex(OrderReadError, "选择建筑"):
+        with self.assertRaisesRegex(HomeReadError, "选择建筑"):
             self.task._configured_entries()
         rows[0].update(building=WORKBENCH, product=ORNAMENT)
-        with self.assertRaisesRegex(OrderReadError, "选择产品"):
+        with self.assertRaisesRegex(HomeReadError, "选择产品"):
             self.task._configured_entries()
         rows[0].update(product="softwood_board")
         self.assertIsNone(self.task._configured_entries()[0].quantity)
         rows[0].update(quantity=MAX_REQUESTED_QUANTITY)
         self.assertEqual(self.task._configured_entries()[0].quantity, MAX_REQUESTED_QUANTITY)
         rows[0].update(quantity=MAX_REQUESTED_QUANTITY + 1)
-        with self.assertRaisesRegex(OrderReadError, "无效"):
+        with self.assertRaisesRegex(HomeReadError, "无效"):
             self.task._configured_entries()
 
     def test_single_pass_skips_full_station_and_dispatches_other_building(self):
@@ -232,7 +244,7 @@ class ProductionQueueTests(unittest.TestCase):
         task._enqueue_batch = Mock(side_effect=enqueue)
         rows = [ProductionEntry(WORKSHOP, ORNAMENT, 5), ProductionEntry(MILL, "salt", 1)]
         with self.assertRaises(ProductionUnconfirmed):
-            task._execute(rows, ONCE)
+            task._execute(rows)
         task._open_station.assert_called_once_with(WORKSHOP_STATION)
         self.assertTrue(rows[0].uncertain)
         self.assertEqual(rows[0].scheduled, 0)
@@ -268,6 +280,7 @@ class ProductionQueueTests(unittest.TestCase):
             (MILL, "tomato_sauce", "普通の潤いトマトソース"),
             (COOKING_POT, "golden_wheat_bread", "臻品金麦面包"),
             (COOKING_SHOP, "rolled_omelette", "くるくる卵焼き（上質）"),
+            (COOKING_SHOP, "rolled_omelette", "上質な卵くるくる巻き"),
         ):
             with self.subTest(product=product):
                 station = self.task._active_station = ProductionStation(building, 1)
@@ -743,7 +756,7 @@ class ProductionQueueTests(unittest.TestCase):
 
         task._search_recipe_panel.reset_mock()
         task._words.return_value = [("近期", 0.294, 0.204)]
-        with self.assertRaisesRegex(OrderReadError, "All recipes tab"):
+        with self.assertRaisesRegex(HomeReadError, "All recipes tab"):
             task._open_product(station, product)
         task._search_recipe_panel.assert_not_called()
 
@@ -837,7 +850,7 @@ class ProductionQueueTests(unittest.TestCase):
         task.click = Mock()
         task._quantity = Mock(side_effect=AssertionError("MAX does not need a quantity preview"))
         task._has_red_ingredient_count = Mock(return_value=False)
-        task._free_slot = Mock(side_effect=[OrderReadError("queue still loading"), 1])
+        task._free_slot = Mock(side_effect=[HomeReadError("queue still loading"), 1])
         task._on_building = Mock(return_value=True)
         task._slot_occupied = Mock(side_effect=[False, True])
         task._observed_slot = Mock(return_value=QueueSlot(QUEUE_SLOT_CENTERS[1], 0, 17))
@@ -863,7 +876,7 @@ class ProductionQueueTests(unittest.TestCase):
         task._has_red_ingredient_count = Mock(return_value=False)
         task._free_slot = Mock(return_value=3)
         task._slot_occupied = Mock(return_value=True)
-        task._observed_slot = Mock(side_effect=[OrderReadError("OCR unavailable"), QueueSlot(0.816, 0, 25)])
+        task._observed_slot = Mock(side_effect=[HomeReadError("OCR unavailable"), QueueSlot(0.816, 0, 25)])
         task.log_warning = Mock()
         task.loop = Mock(return_value=[object()])
         task.click = Mock()
@@ -872,8 +885,9 @@ class ProductionQueueTests(unittest.TestCase):
         with (
             patch("src.tasks.home_production.scheduler.handler_for", return_value=Mock()),
             patch.object(ProductionScheduler, "_require_station"),
+            patch.object(BuildingNavigator, "leave_list"),
         ):
-            task._execute(rows, ONCE)
+            task._execute(rows)
         self.assertEqual(task._open_station.call_args_list, [call(WORKSHOP_STATION), call(mill)])
         self.assertEqual(task.click.call_args_list.count(call(0.820, 0.839)), 2)
         task.log_warning.assert_called_once()
@@ -953,7 +967,9 @@ class ProductionQueueTests(unittest.TestCase):
             row.out_of_materials = len(states) == 2
 
         self.scheduler._dispatch = Mock(side_effect=dispatch)
-        self.scheduler.run([entry], CONTINUOUS)
+        self.scheduler.run([entry])
+        self.scheduler.run([ProductionEntry(WORKSHOP, ORNAMENT, None)])
+        task.sleep.assert_not_called()
         self.assertEqual(states, [(0, False), (0, False)])
         self.assertEqual(task.production_progress[0][1:3], ("17 / MAX", "已排产"))
 
@@ -1036,7 +1052,7 @@ class ProductionQueueTests(unittest.TestCase):
         self.assertIsNone(split_queue_count(field))
         frame = self._count_frame(0, field)
         self.task.executor.ocr_lib.return_value.ocr.return_value = [[("017", 1.0)] * 4]
-        with self.assertRaises(OrderReadError):
+        with self.assertRaises(HomeReadError):
             self.task._free_slot(frame)
 
     def test_full_queue_with_no_completed_units_skips_without_clicking(self):
@@ -1056,7 +1072,7 @@ class ProductionQueueTests(unittest.TestCase):
         task._next_production_frame = Mock(return_value=second)
         task._on_building = Mock(return_value=True)
         task.sleep = Mock()
-        error = OrderReadError("no visible labels")
+        error = HomeReadError("no visible labels")
         task._observed_queue = Mock(side_effect=[error, ObservedQueue([], 0), error, error])
         self.assertIs(self.scheduler._make_room(WORKSHOP_STATION), second)
         entry = ProductionEntry(WORKSHOP, ORNAMENT, 1)
@@ -1070,7 +1086,7 @@ class ProductionQueueTests(unittest.TestCase):
         entries = [ProductionEntry(COOKING_SHOP, product, 1) for product in ("warming_stew", "tomato_juice")]
         self.scheduler._make_room = Mock(return_value=object())
         self.task._open_product = Mock()
-        self.task._refresh_quality = Mock(side_effect=[OrderReadError("hidden control"), object(), object()])
+        self.task._refresh_quality = Mock(side_effect=[HomeReadError("hidden control"), object(), object()])
         self.task._has_red_ingredient_count = Mock(return_value=False)
 
         def enqueue(entry, station):
@@ -1088,24 +1104,25 @@ class ProductionQueueTests(unittest.TestCase):
     def test_recipe_search_and_quantity_failures_report_the_failed_step(self):
         entry = ProductionEntry(WORKSHOP, ORNAMENT, 1)
         self.scheduler._make_room = Mock(return_value=object())
-        self.task._open_product = Mock(side_effect=[OrderReadError("no card"), object()])
+        self.task._open_product = Mock(side_effect=[HomeReadError("no card"), object()])
         self.task._has_red_ingredient_count = Mock(return_value=False)
-        self.scheduler._enqueue_on_station = Mock(side_effect=OrderReadError("no preview"))
+        self.scheduler._enqueue_on_station = Mock(side_effect=HomeReadError("no preview"))
         for reason in ("未找到产品", "无法核对制作数量"):
             self.scheduler._pass([entry], {WORKSHOP: [WORKSHOP_STATION]})
             self.assertEqual(entry.reason, reason)
             self.assertFalse(entry.uncertain)
 
-    def test_only_failing_station_gets_another_pass_without_spinning(self):
+    def test_unreadable_station_is_returned_to_the_host_without_waiting_or_spinning(self):
         entry = ProductionEntry(WORKSHOP, ORNAMENT, 1)
         self.task.loop = Mock(return_value=[None] * 4)
         self.task._discover_stations = Mock(return_value={WORKSHOP: [WORKSHOP_STATION]})
-        self.scheduler._make_room = Mock(side_effect=OrderReadError("queue unreadable"))
+        self.scheduler._make_room = Mock(side_effect=HomeReadError("queue unreadable"))
         self.task.sleep = Mock()
         self.task.leave_building = Mock()
-        self.scheduler.run([entry], CONTINUOUS, interval=15)
-        self.assertEqual(self.scheduler._make_room.call_count, 2)
-        self.task.sleep.assert_called_once_with(900)
+        self.scheduler.run([entry])
+        self.assertEqual(entry.reason, "无法读取建筑队列")
+        self.scheduler._make_room.assert_called_once()
+        self.task.sleep.assert_not_called()
 
     def test_workshop_collects_once_before_using_the_fourth_slot(self):
         task = self.task
@@ -1187,7 +1204,7 @@ class ProductionQueueTests(unittest.TestCase):
             return True
 
         self.scheduler._enqueue_on_station = Mock(side_effect=enqueue)
-        self.scheduler.run(task._configured_entries(), TARGET)
+        self.scheduler.run(task._configured_entries())
         self.assertEqual(
             self.scheduler._enqueue_on_station.call_args_list,
             [
@@ -1201,7 +1218,7 @@ class ProductionQueueTests(unittest.TestCase):
         task = self.task
         station = ProductionStation(COOKING_SHOP, 21)
         task._open_station = Mock()
-        self.scheduler._make_room = Mock(side_effect=OrderReadError("Could not read an occupied queue slot"))
+        self.scheduler._make_room = Mock(side_effect=HomeReadError("Could not read an occupied queue slot"))
         for product in ("wheat_and_thigh_layers", "warming_stew"):
             entry = ProductionEntry(COOKING_SHOP, product, 1)
             self.scheduler._dispatch(entry, [station])
@@ -1225,8 +1242,11 @@ class ProductionQueueTests(unittest.TestCase):
                 self.scheduler._dispatch = Mock(side_effect=dispatch)
                 self.info_updates.reset_mock()
                 task.sleep.reset_mock()
-                self.scheduler.run(task._configured_entries(), TARGET)
-                self.assertEqual(task.sleep.call_count, len(partial_updates))
+                entries = task._configured_entries()
+                self.scheduler.run(entries)
+                if entries[0].needs_batch:
+                    self.scheduler.run(entries)
+                task.sleep.assert_not_called()
                 self.assertEqual(
                     [event.args[1] for event in self.info_updates.call_args_list],
                     ["0 / 2 · 待生产", *partial_updates, "2 / 2 · ✓ 已排产"],
@@ -1249,10 +1269,11 @@ class ProductionQueueTests(unittest.TestCase):
                 current.scheduled += 1
 
         self.scheduler._dispatch = Mock(side_effect=dispatch)
-        self.scheduler.run(task._configured_entries(), TARGET)
-
+        self.scheduler.run(task._configured_entries())
+        self.assertEqual(entry.scheduled, 79)
+        self.scheduler.run(task._configured_entries())
         self.assertEqual(entry.scheduled, 80)
-        task.sleep.assert_called_once_with(8)
+        task.sleep.assert_not_called()
 
     def test_large_target_uses_a_numeric_goal_and_stops_scheduling_at_it(self):
         entry = ProductionEntry(WORKSHOP, ORNAMENT, MAX_REQUESTED_QUANTITY, scheduled=12)
@@ -1270,10 +1291,11 @@ class ProductionQueueTests(unittest.TestCase):
         task._active_station = None
         task.ui_ensure = Mock(return_value=True)
         task._scroll_views = Mock()
-        with patch("src.tasks.home_production.navigator.is_workshop", return_value=False):
+        with patch.object(BuildingNavigator, "ensure_list") as enter, patch.object(BuildingNavigator, "list_frame"):
             pages = task._building_pages(WORKSHOP_STATION)
             self.assertEqual(next(pages), (page, []))
             pages.close()
+        enter.assert_called_once()
         task._scroll_views.assert_not_called()
 
     def test_switch_searches_the_scroll_toward_the_requested_number_and_stops_on_the_first_hit(self):
@@ -1325,8 +1347,8 @@ class ProductionQueueTests(unittest.TestCase):
         task._building_scroll = Mock()
         task.click = Mock()
         with (
-            patch("src.tasks.home_production.navigator.is_workshop", return_value=False),
-            self.assertRaises(OrderReadError),
+            patch.object(BuildingNavigator, "ensure_list", side_effect=WaitFailedException("cannot enter")),
+            self.assertRaises(HomeReadError),
         ):
             task._open_station(WORKSHOP_STATION)
         task._building_scroll.assert_not_called()
@@ -1338,10 +1360,10 @@ class ProductionQueueTests(unittest.TestCase):
         task.ui_ensure = Mock()
         scroll = Mock()
 
-        with self.assertRaisesRegex(OrderReadError, "Screenshot timed out"):
+        with self.assertRaisesRegex(HomeReadError, "Could not reach Building Management"):
             next(task._building_pages())
         task.ui_ensure.assert_not_called()
-        with self.assertRaisesRegex(OrderReadError, "Screenshot timed out"):
+        with self.assertRaisesRegex(HomeReadError, "Screenshot timed out"):
             next(task._scroll_views((0, 0, 1, 1), scroll, 1))
         scroll.assert_not_called()
 
@@ -1369,7 +1391,6 @@ class ProductionQueueTests(unittest.TestCase):
         ):
             with self.subTest(remaining=remaining, previews=previews):
                 task._wait_quantity_preview = Mock(side_effect=previews)
-                task._detail = Mock(side_effect=AssertionError("Material details must stay closed"))
                 task.next_frame = Mock(return_value=frame)
                 task.click = Mock()
                 task.send_key = Mock()
@@ -1392,7 +1413,6 @@ class ProductionQueueTests(unittest.TestCase):
                     after.assert_not_called()
                 self.assertEqual(task.click.call_args_list, clicks)
                 self.assertEqual(task.send_key.call_args_list, keys)
-                task._detail.assert_not_called()
 
     def test_batch_rechecks_transient_queue_reads_before_clicking_start(self):
         task = self.task
@@ -1403,7 +1423,7 @@ class ProductionQueueTests(unittest.TestCase):
         task._wait_quantity_preview = Mock(return_value=(preview, 3))
         task._quantity = Mock(return_value=3)
         task._has_red_ingredient_count = Mock(return_value=False)
-        task._free_slot = Mock(side_effect=[OrderReadError("Could not read the building queue"), 1])
+        task._free_slot = Mock(side_effect=[HomeReadError("Could not read the building queue"), 1])
         before, after = Mock(), Mock()
 
         result = task._enqueue_batch(
@@ -1429,10 +1449,10 @@ class ProductionQueueTests(unittest.TestCase):
         task._wait_quantity_preview = Mock(return_value=(preview, 3))
         task._quantity = Mock(return_value=2)
         task._has_red_ingredient_count = Mock(return_value=False)
-        task._free_slot = Mock(side_effect=OrderReadError("Could not read the building queue"))
+        task._free_slot = Mock(side_effect=HomeReadError("Could not read the building queue"))
         before, after = Mock(), Mock()
 
-        with self.assertRaisesRegex(OrderReadError, "same production quantity"):
+        with self.assertRaisesRegex(HomeReadError, "same production quantity"):
             task._enqueue_batch(
                 3,
                 verify=lambda _frame: True,
@@ -1475,14 +1495,8 @@ class ProductionQueueTests(unittest.TestCase):
 
 
 class ProductionScreenTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        order_fixtures.JapaneseOrderScreenTests.setUpClass()
-
     def setUp(self):
-        current = order_fixtures.JapaneseOrderScreenTests()
-        current.setUp()
-        self.task = HomeProductionQueueTask(current.task.executor, Mock())
+        self.task = HomeProductionQueueTask(order_fixtures.screen_executor(), Mock())
         self.task.lang = get_lang_accessor("zh_CN")
 
     def test_building_discovery_reads_workshop_number_on_the_original_management_screen(self):

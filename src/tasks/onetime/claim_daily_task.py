@@ -5,7 +5,6 @@ import logging
 import cv2
 from ok import Box, WaitFailedException
 
-from src.core.account_override_mixin import AccountOverrideMixin
 from src.core.base_game_task import BaseGameTask
 from src.data.feature_list import FeatureList
 from src.data.page import (
@@ -20,6 +19,7 @@ from src.image.button_detector import ButtonThresholds
 from src.image.frame_processes import isolate_by_hsv_ranges, make_hsv_isolator
 from src.image.hsv_config import HSVRange
 from src.image.stability import hamming_distance, perceptual_hash
+from src.tasks.queue_members import run_as_preset
 
 MAIL_WHITE = make_hsv_isolator(HSVRange.WHITE, invert=False)
 
@@ -66,9 +66,6 @@ class ClaimDailyTask(BaseGameTask):
     }
     # 与 sub_task_default_config 同键的说明文案
     sub_task_config_description: dict = {}
-    # 运行时由 DailyFeature 注入：宿主的账号覆盖查询 fn(config_name) -> dict。
-    # 独立运行时为 None，参数直接读自身配置。
-    _account_override_provider = None
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -82,27 +79,6 @@ class ClaimDailyTask(BaseGameTask):
         """把参数声明注册进本任务的 default_config / config_description。"""
         self.default_config.update(self.sub_task_default_config)
         self.config_description.update(self.sub_task_config_description)
-
-    def _sub_task_cfg(self, key, default=None):
-        """子任务参数取值。业务代码读参数一律走本方法，不要直接 self.config。
-
-        解析顺序：
-        1. 多账号覆盖：由 DailyFeature 注入的宿主查询（内部已判断
-           任务运行中、多账户独立配置开启、已设置当前账号），命中时
-           以自身配置值为基准做类型校正；
-        2. 自身配置（框架已加载 configs/<任务名>.json），缺键回落默认值。
-        """
-        declared_default = self.sub_task_default_config.get(key, default)
-        provider = self._account_override_provider
-        if provider is not None:
-            try:
-                overrides = provider(self.sub_task_config_name) or {}
-            except Exception:
-                overrides = {}
-            if key in overrides:
-                base = self.config.get(key, declared_default)
-                return AccountOverrideMixin._coerce_override_value(base, overrides.get(key))
-        return self.config.get(key, declared_default)
 
     def _is_empty_mailbox(self, frame) -> bool:
         # 空列表中间有灰色信封和提示，底部整行是浅色空白。仅按钮缺失也可能是加载中。
@@ -120,7 +96,7 @@ class ClaimDailyTask(BaseGameTask):
 
         end_flag = False
         for frame in self.loop(time_out=5, raise_if_time_out=False):
-            if frame is None:
+            if frame is None or self.is_loading_screen(frame):
                 continue
             if self.find_one(FeatureList.mail_claimed_popup, frame=frame):
                 end_flag = True
@@ -138,7 +114,7 @@ class ClaimDailyTask(BaseGameTask):
                 self.click(box)
                 self.sleep(0.1)
                 continue
-            if self.handle_claim_popup():
+            if self.handle_claim_popup(frame):
                 end_flag = True
                 self.sleep(0.1)
                 continue
@@ -149,7 +125,7 @@ class ClaimDailyTask(BaseGameTask):
         if self._sub_task_cfg("删除已读邮件"):
             end_flag = False
             for frame in self.loop():
-                if frame is None:
+                if frame is None or self.is_loading_screen(frame):
                     continue
                 if self.find_one(FeatureList.mail_button_claim_all, frame=frame, mask_function=MAIL_WHITE):
                     if end_flag:
@@ -187,9 +163,9 @@ class ClaimDailyTask(BaseGameTask):
     def _select_shop_limited_tab(self, bar: Box) -> bool:
         for scroll_count in (-5, 5):
             last_scroll_hash = None
-            last_clicked_x = None
+            unchanged = 0
             for frame in self.loop(time_out=10, raise_if_time_out=False):
-                if not self.find_one(FeatureList.shop_check, frame=frame):
+                if frame is None or not self.find_one(FeatureList.shop_check, frame=frame):
                     continue
                 if not self.find_one(
                     FeatureList.shop_click_1_check,
@@ -202,16 +178,19 @@ class ClaimDailyTask(BaseGameTask):
                 tab, selected = self._find_shop_limited_tab(frame, bar)
                 if selected:
                     return True
-                if tab and (last_clicked_x is None or abs(tab.x - last_clicked_x) > tab.width // 2):
-                    if self.click(tab):
-                        last_clicked_x = tab.x
+                if tab:
+                    self.click(tab)
                     self.sleep(0.4)
                     continue
 
                 # 在栏内滚动，抵达一端后换向；图标或选中标记被边缘裁切时也能继续寻找。
                 strip_hash = perceptual_hash(bar.crop_frame(frame))
                 if last_scroll_hash is not None and hamming_distance(strip_hash, last_scroll_hash) <= 1:
-                    break
+                    unchanged += 1
+                    if unchanged >= 3:
+                        break
+                else:
+                    unchanged = 0
                 last_scroll_hash = strip_hash
                 self.scroll(*bar.center(), scroll_count, after_sleep=0.3)
         return False
@@ -223,236 +202,182 @@ class ClaimDailyTask(BaseGameTask):
         if not self._select_shop_limited_tab(bar):
             return
 
-        self.sleep(0.5)
         card_box = self.box_of_screen(*SHOP_DAILY_CARD_BOX)
-        for frame in self.loop(time_out=2, raise_if_time_out=False):
-            _, selected = self._find_shop_limited_tab(frame, bar)
-            if not selected:
-                continue
-            button = self.find_button(card_box, frame=frame, thresholds=SHOP_FREE_CLAIM_BUTTON)
-            if button and self.click(button):
-                break
-        else:
-            return  # 已领或只有付费商品
-
         confirm_box = self.box_of_screen(*SHOP_DAILY_CONFIRM_BOX)
-        recover_after = 10
-        for frame in self.loop(time_out=5, raise_if_time_out=False):
-            if self.handle_claim_popup():
-                break
-            if self.find_one(FeatureList.shop_check, frame=frame):
-                continue
-            button = self.find_button(confirm_box, frame=frame, thresholds=SHOP_FREE_CLAIM_BUTTON)
-            if button and self.click(button):
-                break
-        else:
-            # 详情没有可领取按钮，可以直接尝试退出。
-            recover_after = 0
-
-        self._wait_for_shop_return(recover_after)
-
-    def _wait_for_shop_return(self, recover_after: float) -> None:
-        # 只关闭领奖弹窗或按一次返回，避免在商品详情中重复确认。
-        recover_at = self.active_time() + recover_after
-        sent_back = False
-        stable_since = None
         timeout = WaitFailedException("Timed out returning to page_shop or page_main after shop claim")
-        for frame in self.loop(time_out=recover_after + 10, raise_if_time_out=timeout):
+        opened = claimed = False
+        retry_at = confirm_at = 0.0
+        stable_since = None
+        started = self.active_time()
+        for frame in self.loop(time_out=30, raise_if_time_out=timeout):
             if frame is None or self.is_loading_screen(frame):
                 stable_since = None
                 continue
-            if self.handle_claim_popup():
-                stable_since = None
-                # 领奖弹窗可能在恢复阶段才出现，给关闭动画留出时间。
-                recover_at = max(recover_at, self.active_time() + self.once_sleep_time)
-                self.sleep(0.1)
-                continue
             now = self.active_time()
-            if self.ui_page_appear(page_shop):
+            if opened and self.handle_claim_popup(frame):
+                claimed = True
+                retry_at = now + 1.5
+                stable_since = None
+                self.sleep(0.3)
+                continue
+            if self._ui_page_appear_in_frame(page_main, frame):
+                return
+            if self._ui_page_appear_in_frame(page_shop, frame):
+                _, selected = self._find_shop_limited_tab(frame, bar)
+                card = self.find_button(card_box, frame=frame, thresholds=SHOP_FREE_CLAIM_BUTTON) if selected else None
+                if card and not claimed:
+                    stable_since = None
+                    if now >= retry_at:
+                        if self.click(card) is not False:
+                            opened = True
+                        retry_at = now + 0.8
+                    continue
                 if stable_since is None:
                     stable_since = now
-                elif now - stable_since >= 1:
+                elif now - stable_since >= (1 if opened else 2):
                     return
                 continue
             stable_since = None
-            if self.ui_page_appear(page_main):
-                return
-            if not sent_back and now >= recover_at:
-                logging.getLogger(__name__).warning("商店领取未确认完成，尝试按 Esc 返回")
+            if not opened:
+                if now - started >= 2:
+                    return
+                continue
+            # 商品详情不能点付费样式，领到后即使按钮短暂重现也不再确认。
+            if not claimed and now - started < 12:
+                if now >= confirm_at and (
+                    button := self.find_button(confirm_box, frame=frame, thresholds=SHOP_FREE_CLAIM_BUTTON)
+                ):
+                    self.click(button)
+                    confirm_at = now + 1
+                continue
+            if now >= retry_at:
                 self.send_key("esc")
-                sent_back = True
+                retry_at = now + 1.5
 
     def claim_active(self):
-        self.ui_ensure(page_active)
-        for _ in self.loop():
-            if not self.find_one(
-                FeatureList.active_daily_check, mask_function=make_hsv_isolator(HSVRange.WHITE, invert=True)
-            ):
-                self.click(self.box_of_screen(0.4104, 0.0296, 0.4500, 0.0537))
-                self.sleep(0.1)
-            else:
-                break
-        stable_time = self.active_time()
-        for _ in self.loop():
-            if box := self.find_one(
+        if not self.ui_ensure(page_active):
+            return
+        for tab, task, mark, bounds in (
+            (
+                FeatureList.active_daily_check,
                 FeatureList.active_daily_claim_task,
-                box=self.box_of_screen(0.89, 0.14, 0.92, 0.83),
-            ):
-                self.click(box)
-                self.sleep(0.1)
-                stable_time = self.active_time()
-                continue
-            if box := self.find_one(
                 FeatureList.active_daily_exclamation_mark,
-                mask_function=active_exclamation_mark_mask,
-                box=self.box_of_screen(0.4224, 0.8843, 0.8802, 0.9148),
-            ):
-                self.click(box)
-                self.sleep(0.1)
-                stable_time = self.active_time()
-                continue
-            if self.handle_claim_popup():
-                self.sleep(0.1)
-                stable_time = self.active_time()
-                continue
-            if self.find_one(FeatureList.active_daily_check) and not self.find_one(
-                FeatureList.active_daily_exclamation_mark,
-                mask_function=active_exclamation_mark_mask,
-            ):
-                if self.active_time() - stable_time >= 1:
-                    break
-            else:
-                stable_time = self.active_time()
-
-        for _ in self.loop():
-            if not self.find_one(
-                FeatureList.active_weekly_check, mask_function=make_hsv_isolator(HSVRange.WHITE, invert=True)
-            ):
-                self.click(self.box_of_screen(0.5500, 0.0315, 0.5891, 0.0537))
-                self.sleep(0.1)
-            else:
-                break
-        stable_time = self.active_time()
-        for _ in self.loop():
-            if box := self.find_one(
+                (0.4104, 0.0296, 0.4500, 0.0537),
+            ),
+            (
+                FeatureList.active_weekly_check,
                 FeatureList.active_weekly_claim_task,
-                box=self.box_of_screen(0.89, 0.14, 0.92, 0.83),
-            ):
-                self.click(box)
-                self.sleep(0.1)
-                stable_time = self.active_time()
-                continue
-            if box := self.find_one(
                 FeatureList.active_weekly_exclamation_mark,
-                mask_function=active_exclamation_mark_mask,
-                box=self.box_of_screen(0.4224, 0.8843, 0.8802, 0.9148),
-            ):
-                self.click(box)
-                self.sleep(0.1)
-                stable_time = self.active_time()
-                continue
-            if self.handle_claim_popup():
-                self.sleep(0.1)
-                stable_time = self.active_time()
-                continue
-            if self.find_one(FeatureList.active_weekly_check) and not self.find_one(
-                FeatureList.active_weekly_exclamation_mark,
-                mask_function=active_exclamation_mark_mask,
-            ):
-                if self.active_time() - stable_time >= 1:
-                    break
-            else:
-                stable_time = self.active_time()
-
-    def _big_month_card_claim_button(self, frame) -> Box | None:
-        # 任务页和奖励页的领取按钮都与解锁入口相似，需同时确认领取红点。
-        button = self.find_one(
-            FeatureList.big_month_card_button_claim_all,
-            box=self.box_of_screen(0.85, 0.75, 0.99, 0.83),
-            frame=frame,
-        )
-        if button and self.find_one(
-            FeatureList.active_daily_exclamation_mark,
-            mask_function=active_exclamation_mark_mask,
-            box=self.box_of_screen(0.94, 0.75, 0.99, 0.80),
-            frame=frame,
+                (0.5500, 0.0315, 0.5891, 0.0537),
+            ),
         ):
-            return button
-        return None
+            idle = None
+            for frame in self.loop(20):
+                if frame is None or self.is_loading_screen(frame):
+                    idle = None
+                    continue
+                if self.handle_claim_popup(frame):
+                    idle = None
+                elif not self.find_one(tab, frame=frame, mask_function=make_hsv_isolator(HSVRange.WHITE, invert=True)):
+                    idle = None
+                    if self._ui_page_appear_in_frame(page_active, frame):
+                        self.click(self.box_of_screen(*bounds))
+                elif box := self.find_one(
+                    task, frame=frame, box=self.box_of_screen(0.89, 0.14, 0.92, 0.83)
+                ) or self.find_one(
+                    mark,
+                    frame=frame,
+                    mask_function=active_exclamation_mark_mask,
+                    box=self.box_of_screen(0.4224, 0.8843, 0.8802, 0.9148),
+                ):
+                    idle = None
+                    self.click(box)
+                elif self.find_one(mark, frame=frame, mask_function=active_exclamation_mark_mask):
+                    idle = None
+                elif idle is None:
+                    idle = self.active_time()
+                elif self.active_time() - idle >= 1:
+                    break
+                self.sleep(0.2)
 
     def claim_big_month_card(self):
-        self.ui_ensure(page_big_month_card)
-
-        for _ in self.loop():
-            if self.find_one(
-                FeatureList.big_month_card_task_check,
-                box=self.box_of_screen(0.5437, 0.9519, 0.5792, 0.9898),
-            ):
-                break
-            self.click(self.box_of_screen(0.6089, 0.9611, 0.6219, 0.9815))
-            self.sleep(0.1)
-        stable_time = self.active_time()
-        claim_sent = False
-        limit_confirmed = False
-        for frame in self.loop():
-            if frame is None:
-                continue
-            # 只确认一键领取触发的游记周经验上限提示，返回后即使红点还在也不再重复领取。
-            if claim_sent and self.find_one(FeatureList.big_month_card_weekly_exp_limit, frame=frame):
-                if not limit_confirmed and (
-                    confirm := self.find_one(
-                        FeatureList.confirm_button_3,
-                        box=self.box_of_screen(0.57, 0.59, 0.60, 0.63),
+        if not self.ui_ensure(page_big_month_card):
+            return
+        reward_tab = (0.4375, 0.9611, 0.4500, 0.9815)
+        next_tab_at = 0.0
+        for tab, check_box, target in (
+            (FeatureList.big_month_card_task_check, (0.5437, 0.9519, 0.5792, 0.9898), (0.6089, 0.9611, 0.6219, 0.9815)),
+            (
+                FeatureList.big_month_card_reward_check,
+                (0.3776, 0.9528, 0.4078, 0.9907),
+                reward_tab,
+            ),
+        ):
+            idle = None
+            claim_sent = limit_reached = False
+            retry_at = next_claim_at = 0.0
+            for frame in self.loop(20):
+                if frame is None or self.is_loading_screen(frame):
+                    idle = None
+                    continue
+                if claim_sent and self.find_one(FeatureList.big_month_card_weekly_exp_limit, frame=frame):
+                    # Only the task-page claim can open this dialog. A stale red dot remains after dismissal.
+                    idle = None
+                    now = self.active_time()
+                    if now >= retry_at and (
+                        button := self.find_one(
+                            FeatureList.confirm_button_3,
+                            frame=frame,
+                            box=self.box_of_screen(0.57, 0.59, 0.60, 0.63),
+                        )
+                    ):
+                        self.click(button, after_sleep=0.3)
+                        limit_reached = True
+                        retry_at = now + 1.5
+                elif self.handle_claim_popup(frame):
+                    idle = None
+                elif self.find_one(FeatureList.big_month_card_levelup_popup, frame=frame):
+                    idle = None
+                    self.click(self.safe_box)
+                elif not self.find_one(tab, frame=frame, box=self.box_of_screen(*check_box)):
+                    idle = None
+                    if self.active_time() >= next_tab_at and self._ui_page_appear_in_frame(page_big_month_card, frame):
+                        self.click(self.box_of_screen(*target))
+                        next_tab_at = self.active_time() + 0.8
+                elif (
+                    not limit_reached
+                    and (
+                        box := self.find_one(
+                            FeatureList.big_month_card_button_claim_all,
+                            frame=frame,
+                            box=self.box_of_screen(0.85, 0.75, 0.99, 0.83),
+                        )
+                    )
+                    and self.find_one(
+                        FeatureList.active_daily_exclamation_mark,
                         frame=frame,
+                        mask_function=active_exclamation_mark_mask,
+                        box=self.box_of_screen(0.94, 0.75, 0.99, 0.80),
                     )
                 ):
-                    limit_confirmed = self.click(confirm, after_sleep=0.3)
-                stable_time = self.active_time()
-                continue
-            if not limit_confirmed and (box := self._big_month_card_claim_button(frame)):
-                claim_sent = self.click(box)
-                self.sleep(0.1)
-                stable_time = self.active_time()
-                continue
-            if self.find_one(FeatureList.big_month_card_levelup_popup):
-                self.click(self.safe_box)
-                self.sleep(0.1)
-                stable_time = self.active_time()
-                continue
-            if self.active_time() - stable_time >= 1 and self.find_one(
-                FeatureList.big_month_card_task_check,
-                box=self.box_of_screen(0.5437, 0.9519, 0.5792, 0.9898),
-            ):
-                break
-
-        for _ in self.loop():
-            if self.find_one(
-                FeatureList.big_month_card_reward_check,
-                box=self.box_of_screen(0.3776, 0.9528, 0.4078, 0.9907),
-            ):
-                break
-            self.click(self.box_of_screen(0.4375, 0.9611, 0.4500, 0.9815))
-            self.sleep(0.1)
-        stable_time = self.active_time()
-        for frame in self.loop():
-            if frame is None:
-                continue
-            if box := self._big_month_card_claim_button(frame):
-                self.click(box)
-                self.sleep(0.1)
-                stable_time = self.active_time()
-                continue
-            if self.handle_claim_popup():
-                self.sleep(0.1)
-                stable_time = self.active_time()
-                continue
-            if self.active_time() - stable_time >= 1 and self.find_one(
-                FeatureList.big_month_card_reward_check,
-                box=self.box_of_screen(0.3776, 0.9528, 0.4078, 0.9907),
-            ):
-                break
+                    idle = None
+                    now = self.active_time()
+                    if now >= next_claim_at:
+                        self.click(box)
+                        claim_sent = tab == FeatureList.big_month_card_task_check
+                        next_claim_at = now + 1.5
+                elif idle is None:
+                    idle = self.active_time()
+                elif self.active_time() - idle >= 1:
+                    if tab == FeatureList.big_month_card_task_check:
+                        self.click(self.box_of_screen(*reward_tab))
+                        next_tab_at = self.active_time() + 0.8
+                    break
+                self.sleep(0.2)
 
     def run(self):
+        if run_as_preset(self):
+            return
         self.claim_mail()
         self.claim_shop()
         self.claim_active()

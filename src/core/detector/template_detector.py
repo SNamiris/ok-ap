@@ -79,7 +79,7 @@ class TemplateDetector:
         if self._task is None:
             raise RuntimeError(
                 f"{self.__class__.__name__} 未绑定任务宿主，"
-                "请先调用 attach(task) 或通过任务辅助方法（如 wait_action_result / detect_with_scroll）调用"
+                "请先调用 attach(task) 或通过任务辅助方法（如 detect_with_scroll）调用"
             )
         # task 由 RuntimeMixin 在调用前注入（见 attach）
         if self._use_find_one:
@@ -109,8 +109,7 @@ class TemplateDetector:
     def attach(self, task) -> TemplateDetector:
         """绑定宿主任务（识别需要调用任务上的 ``find_feature`` / ``find_one``）。
 
-        由 ``RuntimeMixin`` 在解析判据时自动调用；手动构造后直接传给
-        ``wait_action_result`` 也可以，编排层会代劳。
+        由 ``RuntimeMixin`` 在解析判据时自动调用；直接使用时先调用 attach(task)。
 
         Args:
             task: 宿主任务对象。

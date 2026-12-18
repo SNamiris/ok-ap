@@ -108,6 +108,13 @@ class TestRuby(unittest.TestCase):
         self.assertEqual(fire.call_count, 2)
         cast.assert_called_once_with("e")
 
+    def test_firing_rechecks_the_actor_after_a_refused_click(self) -> None:
+        combat, ruby = _make_ruby_team("Ruby", "Mitty", "Luruka")
+        combat.switch_to(ruby)
+        combat.task.click = Mock(side_effect=[False, True])
+        self.assertTrue(ruby._fire_rounds(0.2))
+        self.assertEqual(combat.task.click.call_count, 2)
+
     def test_ammo_decreases_reset_stall_timer_and_stops_at_zero(self) -> None:
         combat, ruby = _make_ruby_team("Ruby", "Mitty", "Luruka")
         combat.switch_to(ruby)

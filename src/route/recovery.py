@@ -20,16 +20,8 @@ class RouteRetriesExhausted(RouteNavigationError):
     """The scheduler already tried to recover this route locally."""
 
 
-class RouteRecoveryMixin(_RecoveryBase):
-    _defer_after = 3
-
-    def ensure_main(self, esc=True, time_out=90, after_sleep=0):
-        # Startup runs before the task's run(). During a route, unwind the
-        # scheduler and release all held keys before attempting recovery.
-        ensure = partial(super().ensure_main, esc, time_out, after_sleep)
-        if self.running_route_key is not None:
-            return ensure()
-        return self._run_with_recovery(ensure)
+class RouteRecoverySupport(_RecoveryBase):
+    """Window lifetime and input release checks for routes and patrols."""
 
     def _window_open(self):
         window = self.hwnd
@@ -52,8 +44,11 @@ class RouteRecoveryMixin(_RecoveryBase):
                     interrupted = error.__context__
                     if isinstance(interrupted, RoutePause):
                         # The release error masked the marker before _watch_frames could report it.
-                        self.executor.pause()
-                        self.log_info(str(interrupted), notify=True, images=interrupted.frame)
+                        if handler := getattr(self, "on_shiny_found", None):
+                            handler(interrupted, released=False)
+                        else:
+                            self.executor.pause()
+                            self.log_info(str(interrupted), notify=True, images=interrupted.notification_frame)
                     if isinstance(interrupted, (TaskDisabledException, FinishedException)):
                         raise interrupted
                 if self._can_drive():
@@ -65,6 +60,18 @@ class RouteRecoveryMixin(_RecoveryBase):
                 # The executor's sleep itself can fail when capture is lost.
                 self.logger.exception("Route recovery is waiting for the input device")
                 self.executor.exit_event.wait(1)
+
+
+class RouteRecoveryMixin(RouteRecoverySupport):
+    _defer_after = 3
+
+    def ensure_main(self, esc=True, time_out=90, after_sleep=0):
+        # Startup runs before the task's run(). During a route, unwind the
+        # scheduler and release all held keys before attempting recovery.
+        ensure = partial(super().ensure_main, esc, time_out, after_sleep)
+        if self.running_route_key is not None:
+            return ensure()
+        return self._run_with_recovery(ensure)
 
     def _run_with_recovery(self, operation, *, can_defer=False, restore_hud=False):
         for attempt, _ in enumerate(self.loop(time_out=math.inf, yield_frame=False), 1):

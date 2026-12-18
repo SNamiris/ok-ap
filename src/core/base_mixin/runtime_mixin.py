@@ -5,19 +5,15 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import gc
-import inspect
-import threading
 import time
 from enum import Enum
 
-import cv2
 import numpy as np
 import win32gui
-from ok import Box, FinishedException, TaskDisabledException, WaitFailedException
+from ok import Box, FinishedException, TaskDisabledException
 
 from src.config import config as app_config
 from src.core.base_mixin._typing import TaskMixinBase
-from src.core.detector.hit import Hit
 from src.data.feature_list import FeatureList as fL
 from src.image.button_detector import (
     DEFAULT_BUTTON_THRESHOLDS,
@@ -30,6 +26,7 @@ from src.interaction.child_session import (
     is_child_session_interaction,
     is_child_session_window,
 )
+from src.interaction.key import hold_key
 from src.interaction.key import move_keys as send_move_keys
 from src.interaction.mouse import (
     active_and_send_mouse_delta as send_mouse_delta,
@@ -225,7 +222,7 @@ class RuntimeMixin(TaskMixinBase):
 
     _resolution_warned = False
 
-    def _wait_for_stable_resolution(self):
+    def _stable_resolution(self):
         """等待捕获帧尺寸稳定，避免启动阶段的中间帧触发误报。"""
         next_frame = getattr(self, "next_frame", None)
         if not callable(next_frame):
@@ -233,12 +230,11 @@ class RuntimeMixin(TaskMixinBase):
             height = getattr(self, "height", self.BASE_HEIGHT) or self.BASE_HEIGHT
             return int(width), int(height)
 
-        deadline = time.monotonic() + self.RESOLUTION_STABLE_TIMEOUT
         last_resolution = None
         stable_since = None
         resolution = None
 
-        while time.monotonic() < deadline:
+        for _ in self.loop(self.RESOLUTION_STABLE_TIMEOUT, yield_frame=False, raise_if_time_out=False):
             try:
                 frame = next_frame()
                 if frame is not None and getattr(frame, "ndim", 0) >= 2:
@@ -253,21 +249,21 @@ class RuntimeMixin(TaskMixinBase):
                 height = getattr(self, "height", self.BASE_HEIGHT) or self.BASE_HEIGHT
                 resolution = (int(width), int(height))
 
-            now = time.monotonic()
+            now = self.active_time()
             if resolution != last_resolution:
                 last_resolution = resolution
                 stable_since = now
             elif stable_since is not None and now - stable_since >= self.RESOLUTION_STABLE_SECONDS:
                 return resolution
 
-            time.sleep(self.RESOLUTION_STABLE_INTERVAL)
+            self.sleep(self.RESOLUTION_STABLE_INTERVAL)
 
         return resolution or (self.BASE_WIDTH, self.BASE_HEIGHT)
 
     def check_resolution(self):
         if RuntimeMixin._resolution_warned:
             return
-        width, height = self._wait_for_stable_resolution()
+        width, height = self._stable_resolution()
         min_size = app_config.get("supported_resolution", {}).get("min_size", (1920, 1080))
         min_w, min_h = min_size
         if width < min_w or height < min_h:
@@ -356,32 +352,21 @@ class RuntimeMixin(TaskMixinBase):
             self.log_warning("safe_back 被调用时 match 和 feature 都为空")
             return False
 
-        start_time = self.active_time()
-
-        while True:
-            if self.active_time() - start_time > time_out:
-                self.log_info(self.tr("safe_back 超时（{time_out}s），目标未出现").format(time_out=time_out))
-                return False
-
-            remaining = time_out - (self.active_time() - start_time)
-
-            def target_visible():
-                if match is not None and self.ocr(match=match, box=box):
-                    return True
-                return bool(
-                    feature is not None
-                    and self.find_one(feature, vertical_variance=0.05, horizontal_variance=0.05, box=box)
-                )
-
-            if self.wait_until(
-                target_visible,
-                time_out=max(0.01, min(once_time_out, remaining)),
-                raise_if_not_found=False,
+        retry_at = self.active_time() + once_time_out
+        for frame in self.loop(time_out, raise_if_time_out=False):
+            if frame is None or self.is_loading_screen(frame):
+                continue
+            if match is not None and self.ocr(match=match, box=box, frame=frame):
+                return True
+            if feature is not None and self.find_one(
+                feature, vertical_variance=0.05, horizontal_variance=0.05, box=box, frame=frame
             ):
                 return True
-
-            self.log_info("safe_back 观察超时，发送返回键")
-            self.back()
+            if self.active_time() >= retry_at:
+                self.back()
+                retry_at = self.active_time() + once_time_out
+        self.log_info(self.tr("safe_back 超时（{time_out}s），目标未出现").format(time_out=time_out))
+        return False
 
     # ── 全局点击 ───────────────────────────────────────
 
@@ -426,12 +411,13 @@ class RuntimeMixin(TaskMixinBase):
             y = round(self.height * 0.5)
 
         if alt:
-            self.send_key_down("alt")
-            try:
+            with hold_key(self, "alt") as device:
+                if device is None:
+                    return
                 self.sleep(0.5)
+                if self.executor.interaction is not device:
+                    return
                 run_at_window_pos(hwnd, pyautogui.click, x, y)
-            finally:
-                self.send_key_up("alt")
         else:
             run_at_window_pos(hwnd, pyautogui.click, x, y)
 
@@ -635,46 +621,6 @@ class RuntimeMixin(TaskMixinBase):
         thresholds = self._resolve_button_thresholds(thresholds, text_hsv, backdrop_hsv, require_backdrop)
         return self.button_detector(thresholds).analyze(frame, box, name=name)
 
-    def wait_button(
-        self,
-        box,
-        time_out: float = 5,
-        settle_time: float = -1,
-        name: str | None = None,
-        thresholds: ButtonThresholds | None = None,
-        text_hsv=None,
-        backdrop_hsv=None,
-        require_backdrop: bool | None = None,
-    ):
-        """等待固定 Box 内出现按钮，以视觉状态为准而非固定延时。
-
-        Args:
-            box: 按钮所在区域。
-            time_out: 最长等待时间。
-            settle_time: 命中后需要保持稳定的时长。
-            name: 结果 Box 的名称。
-            thresholds: 完整阈值。
-            text_hsv: 文字颜色区间。
-            backdrop_hsv: 底色区间；传入即默认开启底色校验。
-            require_backdrop: 显式指定是否校验底色。
-
-        Returns:
-            Box | None: 命中返回 Box，超时返回 None。
-        """
-        return self.wait_until(
-            lambda: self.find_button(
-                box,
-                name=name,
-                thresholds=thresholds,
-                text_hsv=text_hsv,
-                backdrop_hsv=backdrop_hsv,
-                require_backdrop=require_backdrop,
-            ),
-            time_out=time_out,
-            settle_time=settle_time,
-            raise_if_not_found=False,
-        )
-
     def _resolve_button_thresholds(self, thresholds, text_hsv, backdrop_hsv, require_backdrop):
         """把便捷颜色参数合并进阈值；没有任何颜色参数时原样返回。"""
         if text_hsv is None and backdrop_hsv is None and require_backdrop is None:
@@ -812,101 +758,6 @@ class RuntimeMixin(TaskMixinBase):
 
         return sorted(filtered_results, key=lambda item: item.confidence, reverse=True)
 
-    def wait_ui_stable(
-        self,
-        method="phash",
-        threshold: int | float = 5,
-        stable_time: float = 0.5,
-        max_wait: float = 5,
-        refresh_interval: float = 1,
-        box: Box | tuple | list | None = None,
-        ssim_threshold: float = 0.95,
-    ):
-        """
-        等待指定区域在视觉上稳定下来。
-
-        Args:
-            method: 稳定性判断方法（phash/dhash/pixel/ssim）。
-            threshold: 稳定阈值（phash/dhash 为汉明距离，pixel 为像素差异均值）。
-            stable_time: 持续稳定时长。
-            max_wait: 最长等待时间。
-            refresh_interval: 帧刷新间隔。
-            box: 需要监测的区域。
-            ssim_threshold: SSIM 方法专用阈值（0-1 范围，默认 0.95）。
-
-        Returns:
-            bool: 稳定后返回 True，超时返回 False。
-
-        Raises:
-            ValueError: 当 method 不支持或 box 非法时抛出。
-        """
-
-        def parse_box(frame, box: Box | tuple | list | None):
-            if box is None:
-                return frame
-
-            if isinstance(box, (tuple, list)):
-                if len(box) == 4:
-                    x, y, w, h = map(int, box)
-                    return frame[y : y + h, x : x + w]
-                raise ValueError("box must be None / (x,y,w,h) / object(x,y,width,height)")
-
-            if hasattr(box, "x"):
-                x = int(box.x)
-                y = int(box.y)
-                w = int(box.width)
-                h = int(box.height)
-                return frame[y : y + h, x : x + w]
-
-            raise ValueError("box must be None / (x,y,w,h) / object(x,y,width,height)")
-
-        last_frame = parse_box(self.next_frame(), box)
-        stable_start = None
-        last_hash: int | None = None
-        if method in ("phash", "dhash"):
-            from src.image.stability import hamming_distance, perceptual_hash
-
-            last_hash = perceptual_hash(last_frame, method=method)
-
-        for raw_frame in self.loop(max_wait, yield_frame=True, raise_if_time_out=False):
-            current_frame = parse_box(raw_frame, box)
-
-            if method in ("phash", "dhash"):
-                h2 = perceptual_hash(current_frame, method=method)
-                is_stable = last_hash is not None and hamming_distance(last_hash, h2) <= threshold
-                last_hash = h2
-
-            elif method == "pixel":
-                if last_frame.shape != current_frame.shape:
-                    is_stable = False
-                else:
-                    diff = cv2.absdiff(last_frame, current_frame)
-                    is_stable = np.mean(diff) <= threshold
-
-            elif method == "ssim":
-                from src.image.stability import ssim_score
-
-                if last_frame.shape != current_frame.shape:
-                    is_stable = False
-                else:
-                    is_stable = ssim_score(last_frame, current_frame) >= ssim_threshold
-
-            else:
-                raise ValueError(f"Unknown method {method}")
-
-            if is_stable:
-                if stable_start is None:
-                    stable_start = self.active_time()
-                elif self.active_time() - stable_start >= stable_time:
-                    return True
-            else:
-                stable_start = None
-
-            last_frame = current_frame
-            self.sleep(refresh_interval)
-
-        return False
-
     # ── 按键 / 移动 ────────────────────────────────────
 
     def press_key(self, key: str, down_time: float = 0.02, after_sleep: float = 0, interval: int = -1):
@@ -968,11 +819,13 @@ class RuntimeMixin(TaskMixinBase):
         Returns:
             None
         """
-        move_thread = threading.Thread(target=self.move_keys, args=(direction_key, pre_hold), daemon=True)
-        move_thread.start()
-        self.sleep(0.005)
-        self.press_key("lshift", down_time=dodge_down_time)
-        move_thread.join(timeout=max(pre_hold + 0.002, 0.05))
+        with hold_key(self, direction_key) as device:
+            if device is None:
+                return
+            time.sleep(pre_hold)
+            if self.executor.interaction is not device:
+                return
+            self.press_key("lshift", down_time=dodge_down_time)
         if after_sleep > 0:
             self.sleep(after_sleep)
 
@@ -1093,9 +946,12 @@ class RuntimeMixin(TaskMixinBase):
         after_sleep: float = 0,
         key: str = "left",
     ):
-        self.send_key_down("alt")
-        try:
+        with hold_key(self, "alt") as device:
+            if device is None:
+                return
             self.sleep(0.5)
+            if self.executor.interaction is not device:
+                return
             self.click(
                 x=x,
                 y=y,
@@ -1107,10 +963,8 @@ class RuntimeMixin(TaskMixinBase):
                 after_sleep=after_sleep,
                 key=key,
             )
-        finally:
-            self.send_key_up("alt")
 
-    # ── Action 生命周期 ─────────────────────────────────
+    # ── 单帧识别 ─────────────────────────────────
 
     def _resolve_detector(self, detector):
         """把判据绑定到宿主任务（识别需要调用任务上的 find_feature / ocr 等方法）。
@@ -1146,398 +1000,3 @@ class RuntimeMixin(TaskMixinBase):
                 "请使用 src.core.detector 下的适配器，或自定义带 detect 的对象"
             )
         return detector
-
-    def wait_expectation(
-        self,
-        expectation,
-        time_out: float = 1.0,
-        settle_time: float = 0.0,
-        raise_if_not_found: bool = False,
-    ):
-        """等待一个预期结果成立。
-
-        这是 Action 生命周期的 C（结果验证）收口点：所有「动作之后等某个结果」
-        都应走它，以保持 settle 语义一致。
-
-        Args:
-            expectation: 判据（``src.core.detector`` 下的适配器）。
-            time_out: 最长等待时间。
-            settle_time: 预期需「**持续成立**」的秒数；0（默认）= 命中一次即可。
-                ⚠️ 非 0 时**每次判定**都要求连续成立够时长（不是总共等这么久），
-                会显著增加耗时，只在「等 UI 稳定下来再确认」时开启。
-            raise_if_not_found: 超时未命中时是否抛 ``WaitFailedException``。
-
-        Returns:
-            Hit | None: 命中返回 Hit；超时返回 None。
-
-        Example:
-            >>> self.wait_expectation(
-            ...     TemplateDetector(FeatureList.main_ui),
-            ...     time_out=2.0,
-            ... )
-        """
-        expectation = self._resolve_detector(expectation)
-        result = self.wait_until(
-            lambda: expectation.detect(self.next_frame()),
-            time_out=time_out,
-            settle_time=settle_time,
-            raise_if_not_found=raise_if_not_found,
-        )
-        return result
-
-    @staticmethod
-    def _invoke_action(action, target):
-        """调用动作回调，兼容 0 参数或 1 参数签名。"""
-        if action is None:
-            return None
-        has_sig = False
-        takes_zero = False
-        try:
-            sig = inspect.signature(action)
-            pos_params = [
-                p
-                for p in sig.parameters.values()
-                if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
-            ]
-            has_varargs = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in sig.parameters.values())
-            has_sig = True
-            takes_zero = not pos_params and not has_varargs
-        except (ValueError, TypeError):
-            pass
-
-        if has_sig:
-            return action() if takes_zero else action(target)
-
-        try:
-            return action(target)
-        except TypeError:
-            return action()
-
-    def wait_action_result(
-        self,
-        action,
-        condition=None,
-        expect=None,
-        time_out: float = 5.0,
-        settle_time: float = 0.0,
-        max_attempts: int = 1,
-        action_delay: float = 0.0,
-        after_sleep: float = 0.0,
-        expect_time_out: float = 1.0,
-        expect_settle_time: float = 0.0,
-        while_condition=None,
-        repeat_action=None,
-        repeat_interval: float = 0.0,
-        max_repeat: int = 0,
-        draw: bool = False,
-        raise_if_not_found: bool = False,
-    ) -> Hit | bool | None:
-        """执行一次完整 Action 生命周期：等条件 → 动作 → 验证结果。
-
-        三阶段流程：
-
-        1. **等条件**：``condition`` 在 ``time_out`` 内命中才继续；未命中则返回 False。
-           若 ``condition`` 为 ``None``，则跳过等待直接执行动作。
-        2. **动作 + 验证**：执行 ``action``，再用 ``expect`` 验证；
-           未通过则重试，最多 ``max_attempts`` 次。
-        3. **持续阶段**（仅当给出 ``while_condition``）：只要 ``while_condition``
-           持续命中就重复执行 ``repeat_action``；一旦未命中立即停止；
-           每轮之后继续检查 ``expect``，命中即结束并判定成功。
-
-        Args:
-            action: 主动作，签名 ``action(hit: Hit) -> bool | None`` 或 ``action() -> bool | None``。
-            condition: 前置条件判据（A），默认 ``None``（不等条件直接执行动作）。
-            expect: 预期结果判据（C）。``None`` 表示「动作成功即返回」
-                （调用方声明该动作没有可验证的结果）。
-            time_out: 等待 ``condition`` 命中的总超时；持续阶段也受此总时限约束。
-            settle_time: ``condition`` 需持续成立的秒数；0（默认）= 命中一次即可。
-                ⚠️ 非 0 时每次判定都要求连续成立够时长，会显著增加耗时。
-            max_attempts: 动作最多执行的次数（含首次）。``expect`` 未通过时会继续下一轮。
-            action_delay: 每次动作前的延时。
-            after_sleep: 每次动作后的延时。
-            expect_time_out: 每次验证 ``expect`` 的等待时间。
-            expect_settle_time: ``expect`` 需持续成立的秒数；含义同 ``settle_time``。
-            while_condition: 持续条件判据（B）；``None`` 时跳过持续阶段。
-            repeat_action: 持续阶段重复执行的动作，签名 ``repeat_action(hit) -> None`` 或 ``repeat_action() -> None``。
-            repeat_interval: 持续阶段每轮动作的前置延时。
-            max_repeat: 持续阶段的动作次数上限；0 表示只受 ``time_out`` 约束。
-            draw: 是否画调试框。注意框 4 秒过期，长循环会重复绘制。
-            raise_if_not_found: 条件未命中时是否抛 ``WaitFailedException``。
-
-        Returns:
-            Hit | bool | None: 命中 ``expect`` 时返回其 ``Hit`` 对象；
-                ``expect=None`` 且动作执行成功时返回 ``True``；
-                失败或超时未命中时返回 ``None``。
-
-        Example:
-            >>> # A≠C：看到宝箱图标 → 点击 → 等解锁界面出现
-            >>> self.wait_action_result(
-            ...     condition=TemplateDetector(FeatureList.treasure_icon),
-            ...     action=lambda hit: self.click(hit.box),
-            ...     expect=TemplateDetector(FeatureList.unlock_ui),
-            ...     time_out=5, expect_time_out=1.5, max_attempts=2,
-            ... )
-        """
-        condition = self._resolve_detector(condition)
-        expect = self._resolve_detector(expect)
-        while_condition = self._resolve_detector(while_condition)
-
-        # ── 阶段一：等待前置条件成立 ──
-        hit = None
-        if condition is not None:
-            for frame in self.loop(time_out, yield_frame=True, raise_if_time_out=False):
-                hit = condition.detect(frame)
-                if hit:
-                    break
-                self.sleep(0.01)
-
-            if not hit:
-                if raise_if_not_found:
-                    raise WaitFailedException()
-                return None
-
-            # settle：要求条件「持续成立」够长时间才认为稳定
-            if settle_time > 0:
-
-                def _still_holds():
-                    return bool(condition.detect(self.next_frame()))
-
-                stable = self.wait_until(
-                    _still_holds,
-                    time_out=settle_time,
-                    settle_time=settle_time,
-                    raise_if_not_found=False,
-                )
-                if not stable:
-                    if raise_if_not_found:
-                        raise WaitFailedException()
-                    return None
-
-        # ── 阶段二：执行动作并验证结果 ──
-        if max_attempts < 1:
-            max_attempts = 1
-
-        for _attempt in range(max_attempts):
-            # 条件在 t0 命中，但若 settle_time > 0，动作发生在 t0 + settle_time，
-            # 此时目标可能已位移（会动的图标）。重取一帧；取不到则沿用旧值，
-            # 不因单帧抖动放弃。
-            fresh = condition.detect(self.next_frame()) if condition else None
-            target = fresh if fresh is not None else hit
-
-            if draw and condition and target and getattr(target, "box", None) is not None:
-                self.draw_boxes(f"action_{condition.name}", [target.box], color="green")
-
-            if action_delay > 0:
-                self.sleep(action_delay)
-            self._invoke_action(action, target)
-            if after_sleep > 0:
-                self.sleep(after_sleep)
-
-            if expect is None:
-                return True
-
-            result = self.wait_expectation(
-                expect,
-                time_out=expect_time_out,
-                settle_time=expect_settle_time,
-            )
-            if result:
-                return result
-            # expect 未通过 → 继续下一轮 attempt
-
-        # ── 阶段三：持续阶段（B 成立期间重复执行附加动作）──
-        if while_condition is None or repeat_action is None:
-            return None
-
-        for repeat_count, frame in enumerate(self.loop(time_out, yield_frame=True, raise_if_time_out=False)):
-            if max_repeat and repeat_count >= max_repeat:
-                break
-
-            hit_b = while_condition.detect(frame)
-            if not hit_b:
-                # B 未命中 → 立即停止附加动作
-                break
-
-            if draw and getattr(hit_b, "box", None) is not None:
-                self.draw_boxes(f"while_{while_condition.name}", [hit_b.box], color="blue")
-
-            if repeat_interval > 0:
-                self.sleep(repeat_interval)
-            self._invoke_action(repeat_action, hit_b)
-
-            if expect is not None:
-                result = self.wait_expectation(
-                    expect,
-                    time_out=expect_time_out,
-                    settle_time=expect_settle_time,
-                )
-                if result:
-                    return result
-
-        return None
-
-    # ── 组合等待点击 ───────────────────────────────────
-
-    def wait_click_feature(
-        self,
-        feature,
-        horizontal_variance=0,
-        vertical_variance=0,
-        threshold=0,
-        relative_x=0.5,
-        relative_y=0.5,
-        time_out=0,
-        pre_action=None,
-        post_action=None,
-        box=None,
-        raise_if_not_found=True,
-        use_gray_scale=False,
-        canny_lower=0,
-        canny_higher=0,
-        click_after_delay=0,
-        settle_time=-1,
-        after_sleep=0,
-        target_height=0,
-        alt: bool = False,
-    ):
-        result = self.wait_until(
-            lambda: self.find_one(
-                feature,
-                horizontal_variance,
-                vertical_variance,
-                threshold,
-                box=box,
-                use_gray_scale=use_gray_scale,
-                canny_lower=canny_lower,
-                canny_higher=canny_higher,
-                target_height=target_height,
-            ),
-            time_out=time_out,
-            pre_action=pre_action,
-            post_action=post_action,
-            raise_if_not_found=raise_if_not_found,
-            settle_time=settle_time,
-        )
-        if result is not None:
-            if click_after_delay > 0:
-                self.sleep(click_after_delay)
-            if alt:
-                x, y = result.relative_with_variance(relative_x, relative_y)
-                self.click_with_alt(x, y, name=result.name, after_sleep=after_sleep)
-            else:
-                self.click_box(result, relative_x, relative_y, after_sleep=after_sleep)
-            return True
-        return False
-
-    def wait_click_ocr(
-        self,
-        x=0,
-        y=0,
-        to_x=1,
-        to_y=1,
-        width=0,
-        height=0,
-        box=None,
-        name=None,
-        match=None,
-        threshold=0,
-        frame=None,
-        target_height=0,
-        time_out=0,
-        raise_if_not_found=False,
-        recheck_time=0,
-        after_sleep=0,
-        post_action=None,
-        log=False,
-        screenshot=False,
-        settle_time=-1,
-        lib="default",
-        alt: bool = False,
-    ):
-        """
-        等待 OCR 命中后立即点击目标。
-
-        Args:
-            x: 区域左上角相对 X 坐标。
-            y: 区域左上角相对 Y 坐标。
-            to_x: 区域右下角相对 X 坐标。
-            to_y: 区域右下角相对 Y 坐标。
-            width: 识别区域宽度。
-            height: 识别区域高度。
-            box: 识别框。
-            name: 识别区域名称。
-            match: 需要匹配的文本或正则。
-            threshold: OCR 置信度阈值。
-            frame: 输入帧。
-            target_height: 目标缩放高度。
-            time_out: 等待超时时间。
-            raise_if_not_found: 是否在未找到时抛异常。
-            recheck_time: 复检等待时间。
-            after_sleep: 点击后等待时间。
-            post_action: 后置动作。
-            log: 是否记录日志。
-            screenshot: 是否截图。
-            settle_time: 稳定等待时间。
-            lib: OCR 引擎名称。
-            alt: 是否使用 alt+click。
-
-        Returns:
-            list[Box] | None: 命中时返回 OCR 结果，否则返回 None。
-        """
-        result = self.wait_ocr(
-            x,
-            y,
-            width=width,
-            height=height,
-            to_x=to_x,
-            to_y=to_y,
-            box=box,
-            name=name,
-            match=match,
-            threshold=threshold,
-            frame=frame,
-            target_height=target_height,
-            time_out=time_out,
-            raise_if_not_found=raise_if_not_found,
-            post_action=post_action,
-            log=log,
-            screenshot=screenshot,
-            settle_time=settle_time,
-            lib=lib,
-        )
-        if recheck_time > 0:
-            self.sleep(recheck_time)
-            result = self.ocr(
-                x,
-                y,
-                width=width,
-                height=height,
-                to_x=to_x,
-                to_y=to_y,
-                box=box,
-                name=name,
-                match=match,
-                threshold=threshold,
-                frame=frame,
-                target_height=target_height,
-                log=log,
-                screenshot=screenshot,
-                lib=lib,
-            )
-
-        if result is not None:
-            if alt:
-                self.click_with_alt(result, after_sleep=after_sleep)
-            else:
-                self.click(result, after_sleep=after_sleep)
-            return result
-
-        if isinstance(match, (list, tuple)):
-            match_text = [getattr(m, "pattern", m) for m in match]
-        else:
-            match_text = getattr(match, "pattern", match)
-        self.log_info(
-            self.tr("wait ocr no box {x} {y} {width} {height} {to_x} {to_y} {match}").format(
-                x=x, y=y, width=width, height=height, to_x=to_x, to_y=to_y, match=match_text
-            )
-        )

@@ -33,7 +33,7 @@ def draw_button(frame, rect, face, ink, glyphs):
 class TestClaimShop(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.27 FeatureSet.__init__ 漏标 str | None
         cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
 
     def setUp(self):
@@ -120,11 +120,11 @@ class TestClaimShop(unittest.TestCase):
         draw_button(detail, CONFIRM, YELLOW, BROWN, 4)
         return [(SHOP, listing), (SHOP, listing), (set(), detail)]
 
-    def test_stuck_after_confirmation_recovers_without_clicking_again(self):
+    def test_stuck_free_confirmation_retries_then_recovers(self):
         for destination in (SHOP, {FeatureList.char_button}):
             with self.subTest(destination=destination):
                 task = self.replay(self.free_claim_scenes(), after_escape=(destination, self.shop))
-                self.assertEqual(task.click.call_count, 2)
+                self.assertGreater(task.click.call_count, 2)
                 task.send_key.assert_called_once_with("esc")
 
     def test_late_reward_after_loading_is_closed_without_escape(self):
@@ -192,10 +192,9 @@ class TestClaimShop(unittest.TestCase):
         hidden = self.listing(marker_x=1459)
         other = self.listing(icon_x=860, marker_x=1459)
         selected = self.listing(icon_x=908, marker_x=980)  # 点击后标签栏仍可移动
-        task = self.replay([(SHOP, hidden)] * 3 + [(SHOP, other), (SHOP, selected)])
+        task = self.replay([(SHOP, hidden)] * 5 + [(SHOP, other), (SHOP, selected)])
         scrolls = [call.args for call in task.scroll.call_args_list]
-        self.assertEqual(len(scrolls), 2)
-        self.assertTrue(scrolls[0][2] * scrolls[1][2] < 0)
+        self.assertEqual([args[2] for args in scrolls], [-5, -5, -5, 5])
         self.assertTrue(all(640 < x < 1910 and 125 < y < 175 for x, y, _ in scrolls))
         task.click.assert_called_once()
         self.assertEqual(task.click.call_args.args[0].x, 860)
@@ -207,6 +206,6 @@ class TestClaimShop(unittest.TestCase):
             draw_button(frame, CARD, YELLOW, BROWN, 4)
         missing = self.replay([(SHOP, hidden)])
         missing.click.assert_not_called()
-        self.assertEqual(missing.scroll.call_count, 2)
+        self.assertEqual(missing.scroll.call_count, 6)
         changed = self.replay([(SHOP, self.shop), (SHOP, other)])
         changed.click.assert_not_called()

@@ -1,6 +1,6 @@
 """Persist UID patches on the consumer only; keep ok's foreground visibility gate.
 
-Adapted for ok-script 3.0.23:
+Adapted for ok-script 3.0.27:
 - ``_OverlayController`` routes window/source updates through
   ``Win32GdiOverlay.sync_source_window`` -> ``_set_overlay_geometry`` instead of
   ``update_overlay``, so we wrap ``_set_overlay_geometry`` to cover both paths.

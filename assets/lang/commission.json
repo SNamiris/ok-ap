@@ -99,7 +99,7 @@
         "zh_CN": {"string": "苍雷之卫"},
         "zh_TW": {"string": "蒼雷之衛"},
         "en_US": {"string": ""},
-        "ja_JP": {"string": "蒼雷の護り"},
+        "ja_JP": {"pattern": "^蒼雷の(?:防護|護り)$"},
         "ko_KR": {"string": ""},
         "es_ES": {"string": ""}
     },
@@ -107,7 +107,7 @@
         "zh_CN": {"string": "烈炎之佑"},
         "zh_TW": {"string": "烈炎之佑"},
         "en_US": {"string": ""},
-        "ja_JP": {"string": "烈炎の護り"},
+        "ja_JP": {"pattern": "^烈炎の(?:加護|護り)$"},
         "ko_KR": {"string": ""},
         "es_ES": {"string": ""}
     },
@@ -123,7 +123,7 @@
         "zh_CN": {"string": "湍流之守"},
         "zh_TW": {"string": "湍流之守"},
         "en_US": {"string": ""},
-        "ja_JP": {"string": "急流の護り"},
+        "ja_JP": {"pattern": "^急流の(?:守護|護り)$"},
         "ko_KR": {"string": ""},
         "es_ES": {"string": ""}
     },
@@ -131,7 +131,7 @@
         "zh_CN": {"string": "丘薮之陲"},
         "zh_TW": {"string": "丘藪之陲"},
         "en_US": {"string": ""},
-        "ja_JP": {"string": "丘陵の辺境"},
+        "ja_JP": {"pattern": "^丘陵の(?:境界|辺境)$"},
         "ko_KR": {"string": ""},
         "es_ES": {"string": ""}
     },
@@ -139,7 +139,7 @@
         "zh_CN": {"string": "长风之护"},
         "zh_TW": {"string": "長風之護"},
         "en_US": {"string": ""},
-        "ja_JP": {"string": "大気の護り"},
+        "ja_JP": {"pattern": "^大気の(?:抱擁|護り)$"},
         "ko_KR": {"string": ""},
         "es_ES": {"string": ""}
     },
@@ -155,7 +155,7 @@
         "zh_CN": {"string": "严寒之屏"},
         "zh_TW": {"string": "嚴寒之屏"},
         "en_US": {"string": ""},
-        "ja_JP": {"string": "厳寒の壁"},
+        "ja_JP": {"pattern": "^厳寒の防?壁$"},
         "ko_KR": {"string": ""},
         "es_ES": {"string": ""}
     },
@@ -163,7 +163,7 @@
         "zh_CN": {"string": "日月之捍"},
         "zh_TW": {"string": "日月之捍"},
         "en_US": {"string": ""},
-        "ja_JP": {"string": "日月の守り"},
+        "ja_JP": {"pattern": "^(?:陽月の防衛|日月の守り)$"},
         "ko_KR": {"string": ""},
         "es_ES": {"string": ""}
     },
@@ -171,7 +171,7 @@
         "zh_CN": {"string": "急炽之御"},
         "zh_TW": {"pattern": "^急熾之[御禦]$"},
         "en_US": {"string": ""},
-        "ja_JP": {"string": "急熾の守り"},
+        "ja_JP": {"pattern": "^急熾の(?:障壁|守り)$"},
         "ko_KR": {"string": ""},
         "es_ES": {"string": ""}
     }

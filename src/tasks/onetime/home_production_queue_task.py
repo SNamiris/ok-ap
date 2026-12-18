@@ -17,14 +17,14 @@ from src.data.home_products import (
     TARGET,
 )
 from src.data.page import page_main
+from src.home.buildings import BuildingNavigator
+from src.home.reading import HomeReadError
+from src.home.terminal import terminal_store
 from src.icons import Icons
-from src.tasks.daily.daily_feature import DailyFeature
-from src.tasks.home_orders.interface import OrderReadError
 from src.tasks.home_production.interface import ProductionInterface
 from src.tasks.home_production.models import production_entries
 from src.tasks.home_production.progress import ProductionProgress
 from src.tasks.home_production.scheduler import ProductionScheduler
-from src.tasks.onetime.home_daily_task import HomeDailyTask
 
 
 class ProductionUnavailable(RuntimeError):
@@ -46,6 +46,9 @@ def production_options(*, route=False):
 
 
 class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
+    uses_home = True
+    queue_replay_safe = True
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "生产队列"
@@ -116,56 +119,76 @@ class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
                 name = self.tr(HOME_PRODUCTS[entry.product].name)
                 self.info_set(f"{index + 1}. {name}", " · ".join(filter(None, (count, status, entry.reason))))
 
-    def run_plan(self, name, *, shared_visit=False):
-        """Callers never inherit the standalone wait mode or touch its checkpoint."""
+    def named_entries(self, name):
         try:
             plan = queue_plans.read_plans(PRODUCTION_PLANS_FILE).get(name)
             if not name or not isinstance(plan, dict):
                 raise ProductionUnavailable(self.tr("请选择有效的生产方案。"))
-            entries = self.production_entries(plan.get("queue"))
-        except (OSError, ValueError, OrderReadError) as exc:
+            return self.production_entries(plan.get("queue"))
+        except (OSError, ValueError, HomeReadError) as exc:
             raise ProductionUnavailable(str(exc)) from exc
+
+    def run_plan(self, name, *, shared_visit=False, rows=None):
+        """Daily callers never inherit the standalone mode or touch its checkpoint."""
         try:
-            self._execute(entries, ONCE, shared_visit=shared_visit)
-        except (OrderReadError, WaitFailedException, TimeoutError) as exc:
+            entries = self.named_entries(name) if rows is None else self.production_entries(rows)
+            ctx = vars(self).get("queue_context")
+            self._execute(entries, shared_visit=shared_visit, checkpoint=ctx.checkpoint if ctx else None)
+        except (HomeReadError, WaitFailedException, TimeoutError) as exc:
             raise ProductionUnavailable(str(exc)) from exc
 
     def run(self):
-        mode = self.config.get(MODE_KEY, ONCE)
-        if mode not in (ONCE, TARGET, CONTINUOUS):
-            raise ValueError(self.tr("请选择执行模式。"))
-        entries = self._configured_entries()
-        progress = None
-        if mode == TARGET:
-            if any(row.quantity is None for row in entries):
-                raise ValueError(self.tr("定量生产需要为每项填写件数，不能使用 MAX。"))
-            progress = self._progress(entries)
-            progress.restore()
-            if not any(row.needs_batch for row in entries):
-                self._publish_progress(entries)
-                progress.clear()
-                return
-        interval = self.config.get(INTERVAL_KEY, 15) if mode == CONTINUOUS else 15
-        if type(interval) is not int or not 1 <= interval <= 1440:
-            raise ValueError(self.tr("补产间隔应为 1 到 1440 分钟。"))
-        # Only standalone runs collect both home rewards before entering the building list.
-        harvest = DailyFeature(self, HomeDailyTask, switch_key="家园每日", run_method="claim")
-        if harvest.run() is False:
-            return False
-        self._execute(entries, mode, progress=progress, interval=interval)
+        from src.tasks.home_production.queue_adapter import production_plan
+        from src.tasks.onetime.super_queue_task import SuperQueueTask
 
-    def _execute(self, entries, mode, *, progress=None, interval=15, shared_visit=False):
+        plan = production_plan(self.config, account=self.current_account_id, tr=self.tr)
+        return self.get_task_by_class(SuperQueueTask).run_preset(plan, owner=self)
+
+    def _prepare_terminal(self):
+        context = vars(self).get("queue_context")
+        store = context.host.home_store if context else terminal_store
+        ledger = store.read()
+        if ledger.unsettled:
+            raise ProductionUnavailable(self.tr("有批次尚未核实入包，请检查游戏后更新库存。"))
+        if ledger.account != self.current_account_id:
+            if context:
+                raise ProductionUnavailable(self.tr("请核对账号与家园终端的归属。"))
+            # A multi-account daily can visit another home with its own scoped
+            # settings. The independent recipe reads live slots, never that owner's stock.
+            return
+        if ledger.updated and not ledger.stale:
+            with store.edit(account=ledger.account) as state:
+                if state.unsettled:
+                    raise ProductionUnavailable(self.tr("请先完成或取消家园待办再重新绑定。"))
+                state.stale = True
+
+    def _execute(self, entries, *, progress=None, shared_visit=False, checkpoint=None):
+        self._prepare_terminal()
         self.info_clear()
         self._active_station = None
         scheduler = ProductionScheduler(self, progress)
-        scheduler.run(entries, mode, interval)
+        # Retries keep the current pass's confirmed amounts, even for non-target
+        # rows. Never carry these in-memory totals to another occurrence.
+        if checkpoint is not None and not progress:
+            saved = checkpoint.get("production_rows")
+            if saved and [row.selection for row in entries] == [selection for selection, _, _ in saved]:
+                for row, (_, count, incomplete) in zip(entries, saved, strict=True):
+                    row.scheduled, row.count_incomplete = count, incomplete
+        try:
+            scheduler.run(entries)
+        finally:
+            if checkpoint is not None and not progress:
+                checkpoint["production_rows"] = [(e.selection, e.scheduled, e.count_incomplete) for e in entries]
         if any(e.uncertain for e in entries):
             raise ProductionUnconfirmed(self.tr("批次待核对"))
         self.leave_building()
-        if not shared_visit:
-            self.ui_ensure(page_main)
+        BuildingNavigator(self).leave_list()
+        if not shared_visit and not self.ui_ensure(page_main):
+            raise HomeReadError("Could not return from home production")
         if progress and all(e.scheduled == e.quantity for e in entries):
             progress.clear()
         issues = [e.reason for e in entries if e.needs_batch and e.reason and e.reason != self.tr("建筑忙碌")]
         if issues:
             raise ProductionUnavailable("、".join(dict.fromkeys(issues)))
+        if checkpoint is not None:
+            checkpoint.pop("production_rows", None)

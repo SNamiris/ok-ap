@@ -1,4 +1,4 @@
-"""Read literal META labels and load one trusted local package for the duration of its use."""
+"""Read literal META labels and load a local package for the duration of its use."""
 
 import ast
 import sys
@@ -57,7 +57,7 @@ def local_meta(path: Path):
 
 @contextmanager
 def local_package(path: Path):
-    """Read companion data from the same reviewed snapshot as the running Python package."""
+    """Read companion data from the same snapshot as the running Python package."""
     from src.workshop.store import execution_path
 
     with execution_path(path) as source, _load(source.resolve()) as meta:

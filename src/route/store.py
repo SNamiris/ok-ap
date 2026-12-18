@@ -336,7 +336,7 @@ def configured_difficulties(config):
     return levels
 
 
-def _validate_plan(plan):
+def validate_route_settings(plan):
     if not isinstance(plan, dict) or not isinstance(plan.get("repeat"), bool):
         raise ValueError("Invalid route plan")
     queue = plan.get("queue")
@@ -345,7 +345,10 @@ def _validate_plan(plan):
     min_cycle_ms = plan.get("min_cycle_ms", 0)
     if type(min_cycle_ms) is not int or not 0 <= min_cycle_ms <= MAX_CYCLE_TIME_MS:
         raise ValueError("Invalid minimum route cycle time")
-    levels = plan.get("map_difficulties", {})
+    validate_map_difficulties(plan.get("map_difficulties", {}))
+
+
+def validate_map_difficulties(levels):
     if not isinstance(levels, dict) or not levels.keys() <= {str(area) for area in MAP_DIFFICULTY_KEYS}:
         raise ValueError("Invalid route difficulty maps")
     for area, level in levels.items():
@@ -359,7 +362,7 @@ def _validate_plan(plan):
 
 def load_route_settings(name, *, path=None):
     plan = queue_plans.read_plans(path or ROUTE_PLANS_FILE)[name]
-    _validate_plan(plan)
+    validate_route_settings(plan)
     return plan
 
 
@@ -372,15 +375,12 @@ def load_route_plan(name, *, path=None, include_cycle_time=False):
 
 def save_route_plan(name, queue, repeat, *, overwrite=False, path=None, min_cycle_ms=None, map_difficulties=None):
     """Return False when replacing an existing plan needs confirmation."""
-    name = name.strip()
-    if not name:
-        raise ValueError("Missing route plan name")
     plan = {"queue": queue, "repeat": repeat}
     if min_cycle_ms is not None:
         plan["min_cycle_ms"] = min_cycle_ms
     if map_difficulties:
         plan["map_difficulties"] = {str(area): level for area, level in map_difficulties.items()}
-    _validate_plan(plan)
+    validate_route_settings(plan)
     return queue_plans.save_plan(path or ROUTE_PLANS_FILE, name, plan, overwrite=overwrite)
 
 
@@ -495,7 +495,8 @@ class RouteStore:
             raise ValueError("Invalid route directory")
         return folder
 
-    def load(self, key):
+    def load(self, key, *, initialize_meta=True):
+        """Validate a route. Import previews can opt out of installing a missing default meta.py."""
         # Accept renamed directories when a user copies a route between installations.
         folder = self._folder(key)
         with self._lock:
@@ -542,7 +543,8 @@ class RouteStore:
                     sub_dir = subs_root / sub_id
                     origin, points = _read_segment_headers(sub_dir, area, waypoint, origin)
                     subs.append(SubRoute(sub_dir, sub_id, sub_name, area.id, waypoint.id, origin, points, sub_options))
-                _ensure_meta(folder)
+                if initialize_meta:
+                    _ensure_meta(folder)
                 return Route.of(folder, data["name"], type_id, subs, options)
 
             if (
@@ -556,7 +558,8 @@ class RouteStore:
             origin = _origin(area, waypoint, data["origin"])
             # Read only headers in the editor. Playback validates observations and continuity.
             origin, points = _read_segment_headers(folder, area, waypoint, origin)
-            _ensure_meta(folder)
+            if initialize_meta:
+                _ensure_meta(folder)
             return Route(folder, data["name"], area.id, waypoint.id, origin, type_id, points, options)
 
     def folders(self):

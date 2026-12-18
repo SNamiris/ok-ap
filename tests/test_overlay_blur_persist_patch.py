@@ -73,7 +73,7 @@ class TestUidOverlayPersistence(unittest.TestCase):
         self.overlay.update_blur_patches(self.patch)
         self.assertTrue(self.overlay.isVisible())
 
-        # ok-script 3.0.23 _OverlayController routes focus events through sync_source_window.
+        # ok-script 3.0.27 _OverlayController routes focus events through sync_source_window.
         source.visible = False
         self.overlay.sync_source_window(source)
         self.assertFalse(self.overlay.isVisible())
@@ -127,7 +127,7 @@ class TestUidOverlayPersistence(unittest.TestCase):
             self.proc.last_patches = self.patch
             self.assertTrue(self.overlay.isVisible())
 
-            # In ok-script 3.0.23 _input_loop sleeps while boxes are disabled; disabling the
+            # In ok-script 3.0.27 _input_loop sleeps while boxes are disabled; disabling the
             # setting on Config must still clear the overlay immediately without _poll_input().
             basic["Enable Blur"] = False
             self.assertFalse(self.overlay.isVisible())

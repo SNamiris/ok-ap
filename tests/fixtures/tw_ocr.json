@@ -1,0 +1,959 @@
+{
+  "cn": "35102511",
+  "tw": "3384957",
+  "examples": {
+    "chiyo": {
+      "event": [
+        "刃鳴！狩獵盛典！"
+      ],
+      "quest_prompt": [
+        "解鎖活動「{0}」需要完成任務「{1}」，是否立即前往？"
+      ],
+      "opening": [
+        "刃鳴！狩獵盛典！"
+      ],
+      "activity_menu": [
+        "活動"
+      ],
+      "skip_scene": [
+        "普羅米利亞之上，旅途還將繼續，是否確認跳過本段劇情？",
+        "您已觀看過該段劇情，是否直接跳過？"
+      ],
+      "leave_map": [
+        "本日的行動力尚未用盡，退出後將無法繼續遊歷，是否繼續？"
+      ],
+      "claim": [
+        "領取"
+      ],
+      "milestone_complete": [
+        "已完成"
+      ],
+      "claimed": [
+        "已領取"
+      ]
+    },
+    "cloud_route": {
+      "takeoff": [
+        "起飛 雙擊"
+      ],
+      "altitude": [
+        "提升高度",
+        "降低高度"
+      ]
+    },
+    "commission": {
+      "silver_glimmer": [
+        "銀光閃閃"
+      ],
+      "crystal_extraction": [
+        "結晶萃取"
+      ],
+      "hundredfold_tempering": [
+        "千錘百鍊"
+      ],
+      "fearless_anvil": [
+        "無懼的戰砧"
+      ],
+      "withering_elegy": [
+        "凋零的輓歌"
+      ],
+      "gentle_thunder": [
+        "溫和的雷鳴"
+      ],
+      "deep_nest_nightmare": [
+        "深巢夢魘"
+      ],
+      "forest_dream": [
+        "林間幻夢"
+      ],
+      "devouring_abyss": [
+        "吞噬之淵"
+      ],
+      "scorching_domain": [
+        "焚灼之域"
+      ],
+      "azure_thunder_guard": [
+        "蒼雷之衛"
+      ],
+      "blazing_flame_guard": [
+        "烈炎之佑"
+      ],
+      "evergreen_shelter": [
+        "常青之庇"
+      ],
+      "torrent_guard": [
+        "湍流之守"
+      ],
+      "hill_frontier": [
+        "丘藪之陲"
+      ],
+      "gale_guard": [
+        "長風之護"
+      ],
+      "stone_shield": [
+        "厚岩之盾"
+      ],
+      "frost_barrier": [
+        "嚴寒之屏"
+      ],
+      "sun_moon_guard": [
+        "日月之捍"
+      ],
+      "searing_guard": [
+        "急熾之御"
+      ],
+      "investigate_objective": [
+        "前往調查 0/1"
+      ],
+      "reward_objective": [
+        "打開寶箱，領取任務獎勵"
+      ]
+    },
+    "example": {
+      "confirm_button": [
+        "確認"
+      ],
+      "cancel_button": [
+        "取消"
+      ]
+    },
+    "home": {
+      "little_bobo": [
+        "小份波波餅"
+      ],
+      "egg_hatch_name": [
+        "普通的恩贊奇波蛋",
+        "普通的豐壤奇波蛋",
+        "稀有的恩贊奇波蛋",
+        "稀有的豐壤奇波蛋",
+        "健康的恩贊奇波蛋"
+      ],
+      "egg_hatch_list": [
+        "普通的恩贊奇波蛋",
+        "普通的豐壤奇波蛋",
+        "稀有的恩贊奇波蛋",
+        "稀有的豐壤奇波蛋",
+        "健康的恩贊奇波蛋"
+      ],
+      "egg_hatch_plain_desc": [
+        "可以孵化出未知奇波的蛋。",
+        "栗栗花找到的蛋，能夠孵化出未知奇波。",
+        "栗栗花找到的蛋，能夠孵化出擁有更強天賦的奇波。"
+      ],
+      "egg_hatch_aptitude": [
+        "資質"
+      ],
+      "egg_hatch_aptitude_desc": [
+        "孵化出資質更強的個體。"
+      ],
+      "egg_hatch_healthy_name": [
+        "健康的恩贊奇波蛋"
+      ],
+      "egg_hatch_special": [
+        "閃光",
+        "星彩"
+      ],
+      "egg_hatch_start": [
+        "開始孵化"
+      ],
+      "egg_hatch_cancel": [
+        "取消孵化"
+      ],
+      "egg_hatch_confirm": [
+        "本次孵化將消耗普通的星結卡x1，是否確認孵化？"
+      ],
+      "egg_hatch_stop": [
+        "曦光之蛋"
+      ],
+      "egg_hatch_pillar": [
+        "孵化樁"
+      ]
+    },
+    "home_mill": {
+      "working": [
+        "工作中"
+      ],
+      "ready": [
+        "待收取"
+      ],
+      "crafted": [
+        "製作完成！"
+      ],
+      "product_salt": [
+        "鹽"
+      ],
+      "product_wheat_flour": [
+        "金麥麵粉"
+      ],
+      "product_moon_potato": [
+        "新月薯泥"
+      ],
+      "product_wolf_pepper": [
+        "狼椒粉"
+      ],
+      "product_tomato_sauce": [
+        "紅茄醬"
+      ],
+      "product_corn_flour": [
+        "玉米粉"
+      ],
+      "product_pie_flour": [
+        "派派粉"
+      ]
+    },
+    "home_order": {
+      "normal": [
+        "普通"
+      ],
+      "intermediate": [
+        "中級"
+      ],
+      "advanced": [
+        "高級"
+      ],
+      "building_source": [
+        "家園-工作台"
+      ],
+      "external_source": [
+        "採集"
+      ],
+      "queue_idle": [
+        "空閒中"
+      ],
+      "praise_compass": [
+        "恩贊星律羅盤"
+      ],
+      "fertility_compass": [
+        "豐壤星律羅盤"
+      ]
+    },
+    "home_production": {
+      "softwood_board": [
+        "軟木板"
+      ],
+      "chick_woodcarving": [
+        "苗雞木雕"
+      ],
+      "mini_wolf_god_figurine": [
+        "迷你狼神石俑"
+      ],
+      "leather_kadori_ornament": [
+        "皮製加多利擺飾"
+      ],
+      "forest_mirror_wooden_drum": [
+        "森鏡木鼓"
+      ],
+      "floating_tone_wind_chime": [
+        "浮音風鈴"
+      ],
+      "carved_jewelry_box": [
+        "雕花首飾盒"
+      ],
+      "light_feather_tin_crown": [
+        "輕羽冠"
+      ],
+      "cipher_ring_ornament": [
+        "密文環飾"
+      ],
+      "condensed_crystal_orb": [
+        "凝質晶球"
+      ],
+      "soft_fleece_scarf": [
+        "軟絨圍巾"
+      ],
+      "colorful_feather_crown": [
+        "斑斕羽冠"
+      ],
+      "hardwood_board": [
+        "硬木板"
+      ],
+      "carousel_music_box": [
+        "旋轉小馬音樂盒"
+      ],
+      "patchwork_leather_landscape": [
+        "拼色皮革風景畫"
+      ],
+      "silver_garden_sculpture": [
+        "鐵藝花園雕塑"
+      ],
+      "guli_stove": [
+        "古力爐"
+      ],
+      "rite_of_justice_ornament": [
+        "公正之儀擺飾"
+      ],
+      "jointed_rockhoof_toy": [
+        "木關節岩蹄玩具"
+      ],
+      "stained_glass_ornament": [
+        "彩色窗戶裝飾"
+      ],
+      "condensed_glow_pendant": [
+        "凝輝吊墜"
+      ],
+      "new_sprout_incense": [
+        "新芽塔香"
+      ],
+      "spirit_horn_ornament": [
+        "靈角擺飾"
+      ],
+      "sharp_beak_seal": [
+        "鋒喙契印"
+      ],
+      "large_seeking_totem": [
+        "尋識圖騰（大）"
+      ],
+      "small_seeking_totem": [
+        "尋識圖騰（小）"
+      ],
+      "large_sensing_lantern": [
+        "感應行燈（大）"
+      ],
+      "small_sensing_lantern": [
+        "感應行燈（小）"
+      ],
+      "enzan_compass": [
+        "恩贊星律羅盤"
+      ],
+      "fengrang_compass": [
+        "豐壤星律羅盤"
+      ],
+      "charcoal": [
+        "木炭"
+      ],
+      "wind_copper_ingot": [
+        "風銅錠"
+      ],
+      "bronze_ingot": [
+        "青銅錠"
+      ],
+      "dust_stone_brick": [
+        "塵石磚"
+      ],
+      "mirror_iron_ingot": [
+        "鏡鐵錠"
+      ],
+      "void_iron_ingot": [
+        "空鐵錠"
+      ],
+      "hard_stone_brick": [
+        "堅岩磚"
+      ],
+      "rough_leather": [
+        "粗糙皮革"
+      ],
+      "fine_leather": [
+        "精鞣皮革"
+      ],
+      "moon_hemp_cloth": [
+        "月麻布"
+      ],
+      "cloud_cotton_cloth": [
+        "雲棉布"
+      ],
+      "hardwood": [
+        "硬木"
+      ],
+      "bright_tin_ore": [
+        "閃錫礦"
+      ],
+      "mirror_iron_ore": [
+        "鏡鐵礦"
+      ],
+      "void_iron_ore": [
+        "空鐵礦"
+      ],
+      "starbond_shard": [
+        "細碎的星結之輝"
+      ],
+      "hard_stone": [
+        "堅岩"
+      ],
+      "intact_hide": [
+        "完整的獸皮"
+      ],
+      "ancestral_spirit_droplet": [
+        "祖靈水滴"
+      ],
+      "ancestral_spirit_rain": [
+        "祖靈之雨"
+      ],
+      "precious_starbond_card": [
+        "珍貴的星結卡"
+      ],
+      "distinguished_starbond_card": [
+        "出眾的星結卡"
+      ],
+      "radiant_starbond_card": [
+        "閃耀的星結卡"
+      ],
+      "exceptional_starbond_card": [
+        "卓然的星結卡"
+      ],
+      "gilded_starbond_card": [
+        "鎏光的星結卡"
+      ],
+      "flawless_starbond_card": [
+        "無瑕的星結卡"
+      ],
+      "unopened_ordinary_memory": [
+        "未開封的平凡記憶"
+      ],
+      "unopened_special_memory": [
+        "未開封的特別記憶"
+      ],
+      "unopened_precious_memory": [
+        "未開封的珍貴記憶"
+      ],
+      "salt": [
+        "鹽"
+      ],
+      "wheat_flour": [
+        "金麥麵粉"
+      ],
+      "moon_potato_mash": [
+        "新月薯泥"
+      ],
+      "wolf_pepper_powder": [
+        "狼椒粉"
+      ],
+      "tomato_sauce": [
+        "紅茄醬"
+      ],
+      "corn_flour": [
+        "玉米粉"
+      ],
+      "pie_flour": [
+        "派派粉"
+      ],
+      "golden_wheat_bread": [
+        "金麥麵包"
+      ],
+      "corn_pancake": [
+        "玉米煎餅"
+      ],
+      "surprise_popcorn": [
+        "驚奇爆米花"
+      ],
+      "poultry_wrap": [
+        "禽肉捲餅"
+      ],
+      "charcoal_grilled_meat": [
+        "大塊頭炭烤肉"
+      ],
+      "creamy_mashed_potatoes": [
+        "乳香薯泥"
+      ],
+      "tomato_braised_steak": [
+        "紅燴肉排"
+      ],
+      "moon_potato_stew": [
+        "新月燉肉"
+      ],
+      "wolffang_moon_potato": [
+        "狼牙月薯"
+      ],
+      "shalulu_skewers": [
+        "夏露露風味烤串"
+      ],
+      "sweet_pickles": [
+        "甘味醬菜"
+      ],
+      "carrot_rib_soup": [
+        "紅蘿蔔排骨湯"
+      ],
+      "savory_omelette": [
+        "蛋燒滿味"
+      ],
+      "small_popo_cake": [
+        "小份波波餅"
+      ],
+      "luluca_remedy": [
+        "璐璐卡愛心藥膳(改)"
+      ],
+      "luluca_nutritious_meal": [
+        "璐璐卡營養餐"
+      ],
+      "starborn_vegetable_meatballs": [
+        "星臨者素肉丸"
+      ],
+      "refreshing_salad": [
+        "清爽沙拉"
+      ],
+      "wheatfield_breeze": [
+        "風拂麥田"
+      ],
+      "fluffy_cloud_candy": [
+        "浮浮雲朵糖"
+      ],
+      "autumn_country_pie": [
+        "秋日田園派"
+      ],
+      "round_pumpkin_bun": [
+        "圓滾滾南瓜包"
+      ],
+      "two_tone_pie_candy": [
+        "雙色派派糖"
+      ],
+      "lucky_sweet_cake": [
+        "幸運甜糕"
+      ],
+      "tomato_honey": [
+        "紅茄蜜"
+      ],
+      "golden_red_honey": [
+        "金紅蜜語"
+      ],
+      "juicy_meat_stew": [
+        "汁汁燉肉"
+      ],
+      "flying_swallow_souffle": [
+        "飛燕舒芙蕾"
+      ],
+      "crispy_pie_pastry": [
+        "派派酥"
+      ],
+      "swift_runner": [
+        "跑得快"
+      ],
+      "honey_moon_potato": [
+        "蜜汁新月薯"
+      ],
+      "three_flower_dew": [
+        "三花露"
+      ],
+      "fiery_red_fruit": [
+        "火辣辣辣紅果"
+      ],
+      "overflowing_granary": [
+        "穀倉豐收"
+      ],
+      "sizzling_salt_baked_meat": [
+        "滋滋鹽焗肉"
+      ],
+      "overnight_wheat": [
+        "隔夜金麥"
+      ],
+      "medium_popo_cake": [
+        "中份波波餅"
+      ],
+      "tomato_baked_eggs": [
+        "紅茄烘蛋"
+      ],
+      "honey_pancakes": [
+        "蜂蜜鬆餅"
+      ],
+      "wheat_milk_breakfast": [
+        "金麥奶早餐"
+      ],
+      "rolled_omelette": [
+        "捲捲蛋餅"
+      ],
+      "tomato_juice": [
+        "紅茄汁"
+      ],
+      "tomato_meatballs": [
+        "茄紅肉丸"
+      ],
+      "warming_stew": [
+        "暖洋洋燉菜"
+      ],
+      "rich_tomato_noodles": [
+        "濃郁茄汁燴麵"
+      ],
+      "wheat_and_thigh_layers": [
+        "金麥腿扒千層"
+      ],
+      "harvest_blessing": [
+        "豐獲恩典"
+      ],
+      "jack_pumpkin_cake": [
+        "南瓜傑克蛋糕"
+      ],
+      "friendship_dumplings": [
+        "友愛團子"
+      ],
+      "pearl_mashed_potato": [
+        "珍珠薯泥"
+      ],
+      "large_popo_cake": [
+        "大份波波餅"
+      ],
+      "workbench": [
+        "工作台"
+      ],
+      "workshop": [
+        "工作室"
+      ],
+      "furnace": [
+        "熔爐"
+      ],
+      "smeltery": [
+        "熔煉鋪"
+      ],
+      "tanning_table": [
+        "製革台"
+      ],
+      "tannery": [
+        "製革鋪"
+      ],
+      "spinning_wheel": [
+        "紡車"
+      ],
+      "weavery": [
+        "紡織鋪"
+      ],
+      "elemental_kiln": [
+        "元素石爐"
+      ],
+      "alchemy": [
+        "煉金台"
+      ],
+      "resonance": [
+        "共鳴石台"
+      ],
+      "mill": [
+        "磨坊"
+      ],
+      "cooking_pot": [
+        "烹飪鍋"
+      ],
+      "cooking_shop": [
+        "料理鋪"
+      ],
+      "all_recipes": [
+        "全部"
+      ],
+      "merchandise": [
+        "商品"
+      ],
+      "exploration_tools": [
+        "冒險"
+      ],
+      "other_recipes": [
+        "生產"
+      ],
+      "elemental_fusion": [
+        "合成"
+      ],
+      "starbond_cards": [
+        "星結"
+      ],
+      "memories": [
+        "記憶"
+      ],
+      "elemental_conversion": [
+        "轉換"
+      ],
+      "start_hatching": [
+        "開始孵化"
+      ],
+      "hatch_card_prompt": [
+        "本次孵化將消耗普通的星結卡x1，是否確認孵化？",
+        "本次孵化將消耗奇特的星結卡x1，是否確認孵化？",
+        "本次孵化將消耗珍貴的星結卡x1，是否確認孵化？",
+        "本次孵化將消耗閃耀的星結卡x1，是否確認孵化？",
+        "本次孵化將消耗鎏光的星結卡x1，是否確認孵化？",
+        "本次孵化將消耗卓然的星結卡x1，是否確認孵化？",
+        "本次孵化將消耗精美的星結卡x1，是否確認孵化？",
+        "本次孵化將消耗出眾的星結卡x1，是否確認孵化？",
+        "本次孵化將消耗無瑕的星結卡x1，是否確認孵化？"
+      ],
+      "no_upgrade_chance": [
+        "升星機率：無"
+      ],
+      "prefer_low_quality": [
+        "優先低品質食材"
+      ],
+      "prefer_high_quality": [
+        "優先高品質食材"
+      ]
+    },
+    "login": {
+      "resource_update": [
+        "需要更新 1.2G 的遊戲資源"
+      ],
+      "update_restart": [
+        "偵測到遊戲更新，需要重新啟動遊戲完成更新",
+        "偵測到遊戲更新，請重新啟動遊戲以完成更新"
+      ]
+    },
+    "map_names": {
+      "area_100000": [
+        "新芽山谷"
+      ],
+      "waypoint_1000001": [
+        "狼嚎平原·星脈節點"
+      ],
+      "waypoint_1000002": [
+        "倚風林地·星脈節點"
+      ],
+      "waypoint_1000003": [
+        "霧葉密林·星脈節點"
+      ],
+      "waypoint_1000004": [
+        "緣岩山地·星脈節點"
+      ],
+      "waypoint_1000005": [
+        "跡影崖谷·星脈節點"
+      ],
+      "waypoint_1000011": [
+        "灰石遺蹟·簡易節點"
+      ],
+      "waypoint_1000012": [
+        "殘跡深澗·簡易節點"
+      ],
+      "waypoint_1000013": [
+        "沐風小徑·簡易節點"
+      ],
+      "waypoint_1000014": [
+        "風障山塢·簡易節點"
+      ],
+      "waypoint_1000015": [
+        "喚雷遺蹟·簡易節點"
+      ],
+      "waypoint_1000016": [
+        "帝那圖姆·簡易節點"
+      ],
+      "waypoint_1000017": [
+        "幽灣白陵·簡易節點"
+      ],
+      "waypoint_1000100": [
+        "夏露露村"
+      ],
+      "waypoint_1000101": [
+        "弗利斯城邦"
+      ],
+      "waypoint_100101": [
+        "日渡塵影·日渡塔遺跡"
+      ],
+      "waypoint_1001001": [
+        "巨刺兇鳥"
+      ],
+      "waypoint_1001002": [
+        "鐵鬃霸主"
+      ],
+      "waypoint_1001003": [
+        "角鬥蜥"
+      ],
+      "waypoint_1001004": [
+        "森彩靈蝶"
+      ],
+      "waypoint_1001005": [
+        "怯影之翼"
+      ],
+      "area_101000": [
+        "弗利斯城邦"
+      ],
+      "waypoint_1010002": [
+        "融冬湖·星脈節點"
+      ],
+      "waypoint_1010003": [
+        "弗利斯城·星脈節點"
+      ],
+      "waypoint_1010004": [
+        "迷跡森林·星脈節點"
+      ],
+      "waypoint_1010005": [
+        "終戰之痕·星脈節點"
+      ],
+      "waypoint_1010001": [
+        "貢多洛鎮·簡易節點"
+      ],
+      "waypoint_1010006": [
+        "護林員之家·簡易節點"
+      ],
+      "waypoint_1010007": [
+        "繽紛巡遊團·簡易節點"
+      ],
+      "waypoint_1010008": [
+        "花林幽境·簡易節點"
+      ],
+      "waypoint_1010009": [
+        "壬陽關·簡易節點"
+      ],
+      "waypoint_1010010": [
+        "執言者祭壇·簡易節點"
+      ],
+      "waypoint_1010011": [
+        "融冬飛瀑·簡易節點"
+      ],
+      "waypoint_1010012": [
+        "瀑布湖·簡易節點"
+      ],
+      "waypoint_1010014": [
+        "豐饒谷地·簡易節點"
+      ],
+      "waypoint_1010013": [
+        "委託·弗利斯城邦"
+      ],
+      "waypoint_1011001": [
+        "雷冠犛"
+      ],
+      "waypoint_1011004": [
+        "炎鬃霸主"
+      ],
+      "waypoint_1011002": [
+        "幻域獸·柯瑞夏"
+      ],
+      "waypoint_1011003": [
+        "幻域獸·阿瑪爾蒂亞"
+      ],
+      "area_200000": [
+        "夏露露村"
+      ],
+      "waypoint_2000001": [
+        "夏露露村·星脈節點"
+      ],
+      "waypoint_2005003": [
+        "委託·夏露露村"
+      ],
+      "area_701001": [
+        "家園"
+      ],
+      "waypoint_70103": [
+        "牧場"
+      ],
+      "waypoint_70104": [
+        "主宅"
+      ],
+      "waypoint_70105": [
+        "景觀區"
+      ],
+      "waypoint_70106": [
+        "中央廣場"
+      ]
+    },
+    "map_ui": {
+      "difficulty_change": [
+        "切換難度"
+      ],
+      "mount": [
+        "騎乘"
+      ],
+      "flying": [
+        "退出騎乘",
+        "提升高度",
+        "降低高度"
+      ],
+      "kibo_recall": [
+        "喚回奇波"
+      ],
+      "kibo_summon": [
+        "召喚出奇波"
+      ],
+      "region_title": [
+        "冒險地圖"
+      ],
+      "world_title": [
+        "世界地圖"
+      ],
+      "travel": [
+        "傳送"
+      ],
+      "track": [
+        "追蹤",
+        "取消追蹤"
+      ],
+      "locked": [
+        "未解鎖",
+        "未啟動",
+        "傳送點未解鎖~",
+        "對應地區尚未開放，請繼續探索地圖"
+      ],
+      "enter_home": [
+        "進入家園"
+      ],
+      "leave_home": [
+        "離開家園"
+      ],
+      "ranch": [
+        "前往牧場"
+      ],
+      "house": [
+        "前往主宅"
+      ],
+      "garden": [
+        "前往景觀區"
+      ],
+      "square": [
+        "前往中央廣場"
+      ]
+    },
+    "resource_gathering": {
+      "egg_name": [
+        "奇波蛋"
+      ],
+      "gather_result": [
+        "獲得"
+      ],
+      "blocked_label": [
+        "對話",
+        "調查",
+        "採集建築_修復",
+        "開啟挑戰",
+        "水車_修復",
+        "投餵點_修復",
+        "漁場_修復",
+        "採集小屋_修復",
+        "開啟祖靈試煉",
+        "雙人互動",
+        "修復",
+        "進入試煉",
+        "城鎮商店",
+        "雲遊商店",
+        "水果商店",
+        "栗栗花小舖",
+        "呱呱小舖",
+        "挑戰開始",
+        "奇波變身",
+        "閱讀",
+        "觸摸花瓣",
+        "與芃芃互動",
+        "閱讀",
+        "開始挑戰"
+      ]
+    },
+    "skip_dialog": {
+      "skip_story_prompt": [
+        "普羅米利亞之上，旅途還將繼續，是否確認跳過本段劇情？"
+      ]
+    }
+  },
+  "exclusions": {
+    "chiyo": {
+      "quest_prompt": [
+        "確定要放棄目前修行進度，重新開始「刃鳴！狩獵盛典！」嗎？"
+      ],
+      "claim": [
+        "已領取"
+      ]
+    },
+    "home_production": {
+      "hatch_card_prompt": [
+        "原本選定的星結卡已在遊戲中被用盡，是否調整本次孵化使用的星結卡？"
+      ]
+    },
+    "login": {
+      "resource_update": [
+        "是否確認開始檢測遊戲資源完整性？",
+        "偵測到遊戲更新，需要重新啟動遊戲完成更新",
+        "偵測到遊戲更新，請重新啟動遊戲以完成更新"
+      ],
+      "update_restart": [
+        "是否確認開始檢測遊戲資源完整性？",
+        "需要更新 1.2G 的遊戲資源"
+      ]
+    },
+    "home": {
+      "egg_hatch_name": [
+        "星彩的恩贊奇波蛋",
+        "健康的豐穰奇波蛋",
+        "曦光之蛋"
+      ],
+      "egg_hatch_plain_desc": [
+        "栗栗花找到的蛋，能夠孵化出星彩奇波。"
+      ]
+    }
+  }
+}

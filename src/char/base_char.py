@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from ok import Logger
 
 from src.image.combat_hud import skill_ready
+from src.interaction.key import release_held_input
 
 if TYPE_CHECKING:
     from src.combat.combat import Combat
@@ -152,19 +153,22 @@ class BaseChar:
         return False
 
     def cast_skill_once(self, key: str, *, settle: float = 0.35) -> SkillCastResult:
-        """最多发一次键。剩余充能使图标持续就绪时，只报告已发键。"""
+        """后端明确拒绝时重新检查角色。充能未熄灭时只报告已发送，避免多耗一层。"""
         if key not in ("r", "e", "q") or not isfinite(settle) or settle < 0:
             raise ValueError("Expected r/e/q and a finite nonnegative settle time")
-        for frame in self.action_frames(1.0):
-            if not self.skill_ready(key, frame=frame) or self.task.send_key(key) is False:
-                return SkillCastResult.NOT_SENT
-            break
-        else:
-            return SkillCastResult.NOT_SENT
-        until = self.task.active_time() + settle
-        result = SkillCastResult.SENT
-        for frame in self.action_frames(settle + 1.0):
-            if not self.skill_ready(key, frame=frame):
+        until = None
+        result = SkillCastResult.NOT_SENT
+        for frame in self.action_frames(settle + 2.0):
+            ready = self.skill_ready(key, frame=frame)
+            if until is None:
+                if not ready:
+                    return SkillCastResult.NOT_SENT
+                if self.task.send_key(key) is False:
+                    continue
+                result = SkillCastResult.SENT
+                until = self.task.active_time() + settle
+                continue
+            if not ready:
                 result = SkillCastResult.CONFIRMED
             if self.task.active_time() >= until:
                 break
@@ -177,8 +181,7 @@ class BaseChar:
             if not self.skill_ready(key, frame=frame):
                 return last_press is not None
             now = self.task.active_time()
-            if last_press is None or now - last_press >= 0.22:
-                self.task.send_key(key)
+            if (last_press is None or now - last_press >= 0.22) and self.task.send_key(key) is not False:
                 last_press = now
         return False
 
@@ -201,7 +204,7 @@ class BaseChar:
             if self.task.active_time() < next_attack:
                 continue
             if self.task.click(down_time=down_time) is False:
-                return False
+                continue
             count -= 1
             if not count:
                 return not interval or self.wait_action(interval)
@@ -212,32 +215,33 @@ class BaseChar:
         """保持左键，失去当前角色、破盾抢占或任务中断时在原来的输入设备上松开。"""
         if any(t < 0 or not isfinite(t) for t in (duration, settle)):
             raise ValueError("Hold and settle times must be finite and nonnegative")
-        if not self.wait_action():
-            return False
-        interaction = self.task.executor.interaction
-        try:
-            interaction.mouse_down(key="left")
-            for frame in self.task.loop(time_out=duration, raise_if_time_out=False):
-                self.check_combat()
-                if (
-                    self.task.executor.interaction is not interaction
-                    or not self.state.active
-                    or self.combat.update_state(frame) is not self
-                    or self.combat.handle_frame_action()
-                ):
-                    return False
-        finally:
-            interaction.mouse_up(key="left")
-        return not settle or self.wait_action(settle)
+        for _ in self.action_frames(1.0):
+            interaction = self.task.executor.interaction
+            try:
+                if interaction.mouse_down(key="left") is False:
+                    continue
+                for frame in self.task.loop(time_out=duration, raise_if_time_out=False):
+                    self.check_combat()
+                    if (
+                        self.task.executor.interaction is not interaction
+                        or not self.state.active
+                        or self.combat.update_state(frame) is not self
+                        or self.combat.handle_frame_action()
+                    ):
+                        return False
+            finally:
+                release_held_input(interaction, "left", mouse=True)
+            return not settle or self.wait_action(settle)
+        return False
 
     def dodge(self) -> bool:
-        return self.wait_action() and self.task.send_key("lshift", down_time=0.08) is not False
+        return any(self.task.send_key("lshift", down_time=0.08) is not False for _ in self.action_frames(1.0))
 
     def jump(self) -> bool:
-        return self.wait_action() and self.task.send_key("space", down_time=0.08) is not False
+        return any(self.task.send_key("space", down_time=0.08) is not False for _ in self.action_frames(1.0))
 
     def block(self) -> bool:
-        return self.wait_action() and self.task.click(key="right", down_time=0.08) is not False
+        return any(self.task.click(key="right", down_time=0.08) is not False for _ in self.action_frames(1.0))
 
     def sleep(self, sec: float, check_combat: bool = True) -> None:
         self.combat.sleep(sec, check_combat=check_combat)

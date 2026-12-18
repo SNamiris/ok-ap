@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import atexit
 import json
-import math
 import os
 import struct
 import time
@@ -142,43 +141,45 @@ class GameChildSessionInteraction(ChildSessionInteraction):
         self._pressed_keys: dict[str, tuple[str, int]] = {}  # logical key -> (agent key, hold count)
         self._pending_key_releases: set[str] = set()
         self._held_buttons: set[str] = set()
-        self._agent_capabilities: tuple[tuple[object, object] | None, bool] = (None, False)
+        self._park_after_release = False
+
+    @_serialized_input
+    def park_cursor(self) -> None:
+        if not self._held_buttons:
+            self._call_ok("park")
 
     def _call_ok(self, cmd: str, **kwargs) -> bool:
         return self._call(cmd, **kwargs) is not None
 
-    def _supports_ap_agent(self) -> bool:
-        info = self.client.agent_info() or {}
-        identity = (info.get("pid"), info.get("port")) if info else None
-        if identity is None:
-            return False
-        cached_id, supported = self._agent_capabilities
-        if cached_id == identity:
-            return supported
-        reply = self.client.try_call("ping")
-        if reply is None:
-            return False
-        supported = bool(reply.get("ap_agent"))
-        self._agent_capabilities = (identity, supported)
-        return supported
-
     @_serialized_input
     def click(self, x=-1, y=-1, move_back=False, name=None, move=True, down_time=0.05, key="left"):
         BaseInteraction.click(self, x, y, move_back=move_back, name=name, move=move, down_time=down_time, key=key)
-        return self._call_ok("click", x=int(x), y=int(y), key=key, down_time=float(down_time))
+        payload: dict[str, Any] = {"x": int(x), "y": int(y), "key": key, "down_time": float(down_time)}
+        if x >= 0 and y >= 0 and not self._held_buttons:
+            payload["park"] = True
+        return self._call_ok("click", **payload)
 
     @_serialized_input
     def mouse_down(self, x=-1, y=-1, name=None, key="left"):
+        position = x >= 0 and y >= 0
         if self._call_ok("mouse_down", x=int(x), y=int(y), key=key):
             self._held_buttons.add(key)
+            if position:
+                self._park_after_release = True
             return True
         return False
 
     @_serialized_input
     def mouse_up(self, key="left", name=None):
-        ok = self._call_ok("mouse_up", key=key)
+        releasing_last = key in self._held_buttons and len(self._held_buttons) == 1
+        payload: dict[str, Any] = {"key": key}
+        if releasing_last and self._park_after_release:
+            payload["park"] = True
+        ok = self._call_ok("mouse_up", **payload)
         if ok:
             self._held_buttons.discard(key)
+            if not self._held_buttons:
+                self._park_after_release = False
         return ok
 
     @_serialized_input
@@ -187,39 +188,24 @@ class GameChildSessionInteraction(ChildSessionInteraction):
 
     @_serialized_input
     def move_relative(self, dx, dy, *, steps: int = 1, delay: float = 0.0):
-        dx_i, dy_i = int(dx), int(dy)
-        steps_i = max(1, int(steps))
-        delay_f = max(0.0, float(delay))
-        if self._supports_ap_agent():
-            return self._call_ok("move_relative", dx=dx_i, dy=dy_i, steps=steps_i, delay=delay_f)
-        for i in range(1, steps_i + 1):
-            step_dx = round(dx_i * i / steps_i) - round(dx_i * (i - 1) / steps_i)
-            step_dy = round(dy_i * i / steps_i) - round(dy_i * (i - 1) / steps_i)
-            if not self._call_ok("move_relative", dx=step_dx, dy=step_dy):
-                return False
-            if delay_f > 0:
-                time.sleep(delay_f)
-        return True
+        return self._call_ok(
+            "move_relative",
+            dx=int(dx),
+            dy=int(dy),
+            steps=max(1, int(steps)),
+            delay=max(0.0, float(delay)),
+        )
 
     @_serialized_input
     def smooth_drag(self, start: tuple[float, float], end: tuple[float, float], duration: float = 0.12) -> bool:
-        sx, sy = round(start[0]), round(start[1])
-        ex, ey = round(end[0]), round(end[1])
-        dur = max(0.0, float(duration))
-        if self._supports_ap_agent():
-            return self._call_ok("smooth_drag", from_x=sx, from_y=sy, to_x=ex, to_y=ey, duration=dur)
-        distance = math.hypot(ex - sx, ey - sy)
-        steps = max(2, min(40, int(distance / 5)))
-        sleep_time = dur / steps
-        for i in range(steps + 1):
-            t = i / steps
-            x = round(sx + (ex - sx) * t)
-            y = round(sy + (ey - sy) * t)
-            if not self._call_ok("move", x=x, y=y):
-                return False
-            if sleep_time > 0:
-                time.sleep(sleep_time)
-        return True
+        return self._call_ok(
+            "smooth_drag",
+            from_x=round(start[0]),
+            from_y=round(start[1]),
+            to_x=round(end[0]),
+            to_y=round(end[1]),
+            duration=max(0.0, float(duration)),
+        )
 
     @_serialized_input
     def scroll(self, x, y, scroll_amount):
@@ -227,15 +213,17 @@ class GameChildSessionInteraction(ChildSessionInteraction):
 
     @_serialized_input
     def swipe(self, from_x, from_y, to_x, to_y, duration, settle_time=0):
-        return self._call_ok(
-            "swipe",
-            from_x=int(from_x),
-            from_y=int(from_y),
-            to_x=int(to_x),
-            to_y=int(to_y),
-            duration=float(duration) / 1000,
-            settle_time=float(settle_time or 0),
-        )
+        payload: dict[str, Any] = {
+            "from_x": int(from_x),
+            "from_y": int(from_y),
+            "to_x": int(to_x),
+            "to_y": int(to_y),
+            "duration": float(duration) / 1000,
+            "settle_time": float(settle_time or 0),
+        }
+        if from_x >= 0 and from_y >= 0 and not self._held_buttons:
+            payload["park"] = True
+        return self._call_ok("swipe", **payload)
 
     def send_key(self, key, down_time=0.02):
         BaseInteraction.send_key(self, key, down_time)
@@ -317,6 +305,7 @@ class GameChildSessionInteraction(ChildSessionInteraction):
         self._pressed_keys.clear()
         self._pending_key_releases.clear()
         self._held_buttons.clear()
+        self._park_after_release = False
 
 
 _EXPLORER_POLICIES_KEY = r"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer"

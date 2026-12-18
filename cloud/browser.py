@@ -12,9 +12,9 @@ from secrets import token_hex
 
 import cv2
 import psutil
-import win32con
 import win32gui
 import win32process
+from ok import og
 from ok.device.capture_methods.browser import FAKE_POINTER_LOCK_JS, FRAME_SOURCE_TIMEOUT, BrowserCaptureMethod
 from ok.device.capture_methods.browser_webrtc import TAP_JS, WebRtcFrameReceiver
 from playwright.async_api import Error as PlaywrightError
@@ -60,7 +60,12 @@ GAME_TAP = (
       this.port = port1;
       port1.onmessage = ({data}) => {
         if (data === 'open') { this.readyState = 1; this.onopen?.(); }
-        if (data === 'request') this.onmessage?.();
+        if (data === 'request') {
+          // The upstream handler clones tap.latest synchronously, before its first await.
+          // A newer frame may already be available when Python receives this reply.
+          this.frameStamp = window.__okWebRtcTap?.latest?.timestamp;
+          this.onmessage?.();
+        }
         if (data === 'error') this.onerror?.();
         if (data === 'close') this.close();
       };
@@ -107,7 +112,8 @@ STREAM_STATE = """(() => {
     const valid = last && tap.element === s.el && (s.el.tagName === 'CANVAS'
       ? tap.source.canvas === s.el : s.el.srcObject?.getVideoTracks?.().includes(tap.source));
     const age = valid ? sampled - updated : Infinity;
-    return [s.stamp, generation, s.x, s.y, s.width, s.height, Number.isFinite(age) ? age : null];
+    return [s.stamp, generation, s.x, s.y, s.width, s.height,
+            tap?.ws?.frameStamp ?? null, Number.isFinite(age) ? age : null];
   }});
 })()"""
 
@@ -115,10 +121,13 @@ STREAM_STATE = """(() => {
 class BrowserSession(BrowserCaptureMethod):
     exit_event: threading.Event
 
-    def __init__(self, profile):
+    def __init__(self, profile, executable=None):
         self.profile = Path(profile).resolve()
+        self.browser_executable = Path(executable).resolve() if executable else None
+        self.playwright = None
         self.inputs = None
         self._screencasting = False
+        self._stream_frames = threading.local()
         self._close_lock = threading.Lock()
         self._closer = None
         self._submission_lock = threading.RLock()
@@ -182,39 +191,48 @@ class BrowserSession(BrowserCaptureMethod):
     def start_browser(self):
         if not self._loop_ready.wait(5):
             raise TimeoutError("云游戏浏览器线程未就绪")
+        if self.browser_executable is not None and not self.browser_executable.is_file():
+            message = "浏览器路径不存在：{path}"
+            if og.app is not None:
+                message = og.app.tr(message)
+            raise FileNotFoundError(message.format(path=self.browser_executable))
         self._run(self._start_browser_async(), timeout=45)
 
     async def _launch_browser_async(self):
         self.playwright = await async_playwright().start()
         # The upstream launcher brings its page to the foreground to find its HWND.
-        # Keep its private Playwright pipe, create our first window minimized and
+        # Use a private Playwright pipe, create our first window minimized and
         # find it by the dedicated browser process, independently of its page title.
+        args = [
+            "--remote-debugging-pipe",
+            f"--user-data-dir={self.profile}",
+            # Keep Playwright's pipe attached when ok-ap runs as administrator
+            # or Windows applies a compatibility layer.
+            "--enable-automation",
+            "--no-startup-window",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-sync",
+            "--disable-background-networking",
+            "--disable-background-timer-throttling",
+            "--disable-renderer-backgrounding",
+            "--disable-backgrounding-occluded-windows",
+            "--disable-features=CalculateNativeWinOcclusion",
+            "--force-device-scale-factor=1",
+            "--window-size=1920,1080",
+        ]
+        # An explicit Edge path still needs to keep the same process and Playwright pipe.
+        if self.browser_executable is None or self.browser_executable.name.lower() == "msedge.exe":
+            args.append("--edge-skip-compat-layer-relaunch")
         self.browser = await self.playwright.chromium.launch_persistent_context(
             str(self.profile),
-            channel="msedge",
+            channel=None if self.browser_executable else "msedge",
+            executable_path=str(self.browser_executable) if self.browser_executable else None,
             headless=False,
             ignore_default_args=True,
             viewport={"width": SIZE[0], "height": SIZE[1]},
             device_scale_factor=1,
-            args=[
-                "--remote-debugging-pipe",
-                f"--user-data-dir={self.profile}",
-                # Keep Playwright's pipe attached when ok-ap runs as administrator
-                # or Windows applies a compatibility layer.
-                "--enable-automation",
-                "--edge-skip-compat-layer-relaunch",
-                "--no-startup-window",
-                "--no-first-run",
-                "--no-default-browser-check",
-                "--disable-sync",
-                "--disable-background-networking",
-                "--disable-background-timer-throttling",
-                "--disable-renderer-backgrounding",
-                "--disable-backgrounding-occluded-windows",
-                "--disable-features=CalculateNativeWinOcclusion",
-                "--force-device-scale-factor=1",
-                "--window-size=1920,1080",
-            ],
+            args=args,
         )
         await self.browser.add_init_script(script=f"({FAKE_POINTER_LOCK_JS})();\n{GUARD};\n{STREAM_STATE}")
         browser = self.browser.browser
@@ -225,14 +243,20 @@ class BrowserSession(BrowserCaptureMethod):
         pid = next(p["id"] for p in info["processInfo"] if p["type"] == "browser")
         self.exe_full_path = psutil.Process(pid).exe()
         async with self.browser.expect_page() as new_page:
-            await browser_cdp.send(
+            target = await browser_cdp.send(
                 "Target.createTarget",
                 {"url": "about:blank", "newWindow": True, "background": True, "windowState": "minimized"},
+            )
+            # Edge may report the first target as minimized while its native
+            # window is still active. Have Edge release focus itself. Calling
+            # ShowWindow from this process can leave a minimized HWND active.
+            window = await browser_cdp.send("Browser.getWindowForTarget", {"targetId": target["targetId"]})
+            await browser_cdp.send(
+                "Browser.setWindowBounds", {"windowId": window["windowId"], "bounds": {"windowState": "minimized"}}
             )
         self.page = page = await new_page.value
         await browser_cdp.detach()
         self.hwnd = await self._window_for(pid)
-        win32gui.ShowWindow(self.hwnd, win32con.SW_SHOWMINNOACTIVE)
         cdp = await self.browser.new_cdp_session(page)
         await cdp.send("Emulation.setFocusEmulationEnabled", {"enabled": True})
 
@@ -255,6 +279,16 @@ class BrowserSession(BrowserCaptureMethod):
         self._relay = f"https://{token_hex(16)}.invalid"
         await page.route(self._relay + "/*", self._serve_relay)
         await self._open_lobby(page)
+
+    async def _close_async(self):
+        # ok-script 3.0.27 uses CDP directly. Our Playwright driver must stop on
+        # the browser loop after its context closes, including failed launches.
+        try:
+            await super()._close_async()
+        finally:
+            driver, self.playwright = self.playwright, None
+            if driver is not None:
+                await driver.stop()
 
     async def _serve_relay(self, route):
         request = route.request
@@ -315,7 +349,7 @@ class BrowserSession(BrowserCaptureMethod):
         for _ in range(50):
             windows = []
             win32gui.EnumWindows(collect, windows)
-            if len(windows) == 1:
+            if len(windows) == 1 and win32gui.IsIconic(windows[0]) and win32gui.GetForegroundWindow() != windows[0]:
                 return windows[0]
             await asyncio.sleep(0.05)
         raise RuntimeError("无法确定云游戏专用浏览器窗口")
@@ -328,7 +362,12 @@ class BrowserSession(BrowserCaptureMethod):
         return self.exe_full_path
 
     def frame(self, busy_wait=0):
+        self._stream_frames.identity = None
         return self.get_frame(busy_wait=busy_wait)
+
+    @property
+    def stream_frame_id(self):
+        return getattr(self._stream_frames, "identity", None)
 
     async def _install_tap_async(self):
         page, inputs = self.page, self.inputs
@@ -369,18 +408,21 @@ class BrowserSession(BrowserCaptureMethod):
         if (
             frame is None
             or not after
-            or before[:-1] != after[:-1]
+            or before[:-2] != after[:-2]
             or before[-1] is None
             or after[-1] is None
             or before[-1] + (time.monotonic() - started) * 1000 > 650
             or after[-1] > 650
         ):
             return None
-        _, _, x, y, width, height, _ = after
+        surface, generation, x, y, width, height, stamp, _ = after
         game = frame[max(0, round(y)) : round(y + height), max(0, round(x)) : round(x + width)]
         if game.size == 0:
             return None
-        return game if game.shape[:2] == SIZE[::-1] else cv2.resize(game, SIZE)
+        result = game if game.shape[:2] == SIZE[::-1] else cv2.resize(game, SIZE)
+        if stamp is not None:
+            self._stream_frames.identity = ((surface, generation), stamp)
+        return result
 
     def call(self, op, *, key_deadline=None, **fields):
         return self._run(self._call(op, fields, key_deadline))

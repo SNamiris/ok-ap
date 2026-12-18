@@ -191,6 +191,32 @@ class TestRhythmVision(unittest.TestCase):
         self.assertGreater(long.tail, 1400)
         self.assertTrue(long.clipped)
 
+    def test_blue_hold_over_dark_leaves_plays_until_the_tail(self):
+        player = RhythmPlayer()
+        for at, position in ((0.0, "far"), (0.250, "middle"), (0.358, "near")):
+            frame = _imread(FIXTURES / f"dark_blue_hold_{position}.png")
+            (blue,) = self.detector.detect(frame)
+            self.assertEqual(blue.color, "blue")
+            self.assertTrue(blue.long, position)
+            self.assertEqual(blue.clipped, position == "far")
+            if not blue.clipped:
+                self.assertAlmostEqual(blue.tail - blue.head, 576, delta=3)
+            player.update([blue], at, lead=player.speed * 0.05)
+
+        # 这根长条约 0.74 秒。短音符会在 45 ms 后松开。
+        pressed = player.next_deadline(0.05) + 0.001
+        for elapsed, expected in ((0.0, ("a",)), (0.7, ("a",)), (0.8, ())):
+            keys, _ = player.update([], pressed + elapsed, lead=player.speed * 0.05)
+            self.assertEqual(keys, expected)
+
+    def test_blue_short_notes_stay_short_against_a_uniform_blue_hue(self):
+        frame = _imread(FIXTURES / "blue_red.png")
+        # 在第二枚蓝色短音符后接入同色背景，亮度跨过阈值，但没有长条的蓝青渐变。
+        frame[505:572, 1392:1760] = (170, 110, 50)
+        frame[541:563, 1392:1760] = (185, 120, 55)
+        blues = [n for n in self.detector.detect(frame) if n.color == "blue"]
+        self.assertEqual([n.long for n in blues], [False, False])
+
     def test_purple_hold_connected_to_background_has_a_gray_tail(self):
         frame = cv2.imread(str(FIXTURES / "local_pc_purple_hold.png"))
         self.assertTrue(self.detector.is_active(frame))
@@ -576,6 +602,33 @@ class TestRhythmTiming(unittest.TestCase):
 class TestRhythmTaskLifecycle(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch("win32gui.GetForegroundWindow", return_value=123))
+
+    def test_partial_chord_retries_only_while_the_note_is_still_requested(self):
+        task = task_harness()
+        device = task.executor.interaction
+        device.send_key_down.side_effect = [True, False, True, False]
+        task._set_keys(123, ("a", "d"))
+        self.assertEqual(task._held_keys, {"a"})
+        task._set_keys(123, ("a", "d"))
+        self.assertEqual(task._held_keys, {"a", "d"})
+        task._set_keys(123, ())
+        task._set_keys(123, ("a",))
+        task._set_keys(123, ())
+        self.assertEqual([arg.args[0] for arg in device.send_key_down.call_args_list], ["a", "d", "d", "a"])
+        self.assertFalse(task._held_keys)
+
+    def test_device_change_cancels_and_retries_release_only_on_the_original_device(self):
+        task = task_harness()
+        device = task.executor.interaction
+        device.send_key_up.side_effect = [False, True]
+        task._set_keys(123, ("a",))
+        task.executor.interaction = MagicMock()
+        task._set_keys(123, ("d",))
+        self.assertTrue(task._cancel.is_set())
+        self.assertFalse(task._held_keys)
+        self.assertEqual(device.send_key_up.call_count, 2)
+        task.executor.interaction.send_key_up.assert_not_called()
+        task.executor.interaction.send_key_down.assert_not_called()
 
     def test_retrigger_only_releases_the_new_notes_keys(self):
         task = task_harness()

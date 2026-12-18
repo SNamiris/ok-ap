@@ -9,7 +9,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from src.yolo.shiny_views import PAD_COLOR, ShinyLayout
+from src.image.shiny_views import PAD_COLOR, ShinyLayout
 
 VIEWS = ("minimap", "field")
 SEED = 20261211

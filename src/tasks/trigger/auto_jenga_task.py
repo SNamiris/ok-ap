@@ -1,4 +1,4 @@
-"""祖赞卡之梯：观测悬挂图腾，预测着陆时的塔顶，单次释放后等待新图腾。"""
+"""祖赞卡之梯：观测悬挂图腾，预测着陆时的塔顶，按新帧核实放置结果并重新对准。"""
 
 import logging
 import math
@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, TypedDict
 import numpy as np
 
 from src.image.jenga_detector import JengaDetector, JengaPiece
+from src.interaction.key import release_held_input
 
 if TYPE_CHECKING:
     import threading
@@ -846,11 +847,9 @@ class JengaGameplayMixin(_MinigameBase):
         with self._key_lock:
             if self._held_key is not None:
                 interaction = self._held_interaction or self.executor.interaction
-                try:
-                    interaction.send_key_up(self._held_key)
-                finally:
-                    self._held_key = None
-                    self._held_interaction = None
+                release_held_input(interaction, self._held_key)
+                self._held_key = None
+                self._held_interaction = None
 
     def _capture_context(self):
         # pause_start changes even when next_frame blocks through a complete
@@ -878,6 +877,9 @@ class JengaGameplayMixin(_MinigameBase):
                 # Check at dispatch, after both waits, before holding any key.
                 if deadline is not None and time.perf_counter() > deadline:
                     return False
+                if self._held_key is not None:
+                    self._release_key()
+                    return False
                 self._held_key = key
                 self._held_interaction = self.executor.interaction
                 if self._held_interaction.send_key_down(key, activate=False) is False:
@@ -887,41 +889,6 @@ class JengaGameplayMixin(_MinigameBase):
             return True
         finally:
             self._release_key()
-
-    def _wait_placement(self, hwnd):
-        """Confirm the rendered result before accepting another piece."""
-        votes = {}
-        last_pixels = None
-        last_observed = -math.inf
-        capture_context = self._capture_context()
-        for frame in self.loop(time_out=2.5, raise_if_time_out=False):
-            if (
-                not self._can_input(hwnd)
-                or self._capture_context() != capture_context
-                or frame is None
-                or not self._jenga_detector.is_active(frame)
-            ):
-                return None
-            captured = time.perf_counter()
-            observed_at = getattr(getattr(self.executor, "method", None), "frame_timestamp", None)
-            if isinstance(observed_at, (int, float)):
-                if (
-                    not math.isfinite(observed_at)
-                    or not -0.01 <= captured - observed_at <= 0.18
-                    or observed_at <= last_observed
-                ):
-                    continue
-                last_observed = observed_at
-            pixels = frame[::8, ::8, :3]
-            if last_pixels is not None and np.array_equal(pixels, last_pixels):
-                continue
-            last_pixels = pixels.copy()
-            result = self._jenga_detector.placement_result(frame)
-            if result:
-                votes[result] = votes.get(result, 0) + 1
-                if votes[result] >= 2:
-                    return result
-        return None
 
     def _place_totems(self, hwnd):
         self._jenga_detector.reset_tracking(clear_learned=True)
@@ -944,6 +911,8 @@ class JengaGameplayMixin(_MinigameBase):
             changed_at = time.perf_counter()
             last_observed = -math.inf
             missing_since = None
+            pending = None
+            votes = {}
             for _ in self.loop(time_out=math.inf, yield_frame=False, raise_if_time_out=False):
                 if not self._can_input(hwnd) or self._capture_context() != capture_context:
                     break
@@ -981,6 +950,27 @@ class JengaGameplayMixin(_MinigameBase):
                     continue
                 changed_at = captured
                 last_pixels = pixels.copy()
+                if pending is not None:
+                    released_at, source, piece = pending
+                    result = self._jenga_detector.placement_result(frame)
+                    if result:
+                        votes[result] = votes.get(result, 0) + 1
+                    if votes.get(result, 0) < 2:
+                        if captured - released_at < 2.5:
+                            continue
+                        result = None
+                    logger.info("Jenga placement result=%s", result or "unknown")
+                    confirmed = result in ("perfect", "good")
+                    self._jenga_detector.learn(source, piece, placement_confirmed=confirmed)
+                    if confirmed:
+                        player.confirm_placement()
+                    else:
+                        # A lost F leaves the old piece in motion. Fit the next
+                        # safe window from scratch before issuing another pulse.
+                        player = self._new_player()
+                    pending = None
+                    missing_since = None
+                    continue
                 observation = self._jenga_detector.detect(frame)
                 now = time.perf_counter()
                 if observation is None:
@@ -1009,26 +999,16 @@ class JengaGameplayMixin(_MinigameBase):
                 if delay:
                     time.sleep(delay)
                 if self._drop(hwnd, deadline=deadline, capture_context=capture_context):
-                    player.mark_released(time.perf_counter(), observation.carried)
+                    released_at = time.perf_counter()
+                    player.mark_released(released_at, observation.carried)
+                    pending = released_at, frame.copy(), observation.carried
+                    votes.clear()
                     logger.debug(
                         "Jenga release carried_x=%.1f tower_x=%.1f frame_age=%.3f",
                         observation.carried.x,
                         observation.tower.x,
                         now - observed_at,
                     )
-                    result = self._wait_placement(hwnd)
-                    logger.info("Jenga placement result=%s", result or "unknown")
-                    confirmed = result in ("perfect", "good")
-                    self._jenga_detector.learn(frame, observation.carried, placement_confirmed=confirmed)
-                    if confirmed:
-                        player.confirm_placement()
-                    else:
-                        # Judgment polling consumed the disappearance frames.
-                        # Rebuild both motion and receiver identity instead of
-                        # keeping an unresolved release latch or a false top.
-                        player = self._new_player()
-                    missing_since = None
-                    last_pixels = None
         finally:
             self._release_key()
             self._jenga_detector.reset_tracking(clear_learned=True)

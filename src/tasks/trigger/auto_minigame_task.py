@@ -10,6 +10,7 @@ from src.core.game_window import matches_window_sample
 from src.icons import Icons
 from src.interaction.child_session import child_session_window_id, is_child_session_window
 from src.patches.native_background import native_background_paused
+from src.super_queue.shiny import background_blocked
 from src.tasks.trigger.auto_jenga_task import JengaGameplayMixin
 from src.tasks.trigger.auto_rhythm_task import RhythmGameplayMixin
 from src.tasks.trigger.treasure_unlock_task import TreasureUnlockGameplayMixin
@@ -48,6 +49,7 @@ class AutoMinigameTask(JengaGameplayMixin, RhythmGameplayMixin, TreasureUnlockGa
         return (
             not self._destroyed
             and not native_background_paused(self.executor)
+            and not background_blocked(self)
             and (self._active_game is None or self.config[self._active_game])
             and self.can_input_in_foreground(hwnd)
         )

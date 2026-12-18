@@ -95,7 +95,6 @@ class TaskHarness:
         )
         task.scale_distance = lambda value, minimum=1: max(minimum, int(value))
         task.resolution_scale = lambda: 1.0
-        task.wait_until = Mock(side_effect=self._wait_until)
 
         self.task = task
 
@@ -103,14 +102,6 @@ class TaskHarness:
 
     def _advance(self, seconds):
         self.now += seconds
-
-    def _wait_until(self, condition, time_out=0, settle_time=-1, **_kwargs):
-        """简化语义：条件成立后连续两次成立才算稳定（对应 settle_time > 0）。"""
-        if not condition():
-            return None
-        if settle_time and settle_time > 0 and not condition():
-            return None
-        return True
 
     # ── 假模板匹配 ──
 

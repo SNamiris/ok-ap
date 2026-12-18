@@ -8,10 +8,10 @@ from unittest.mock import Mock, patch
 import numpy as np
 from ok.util.config import Config
 
+from src.account import store as accounts
 from src.config import config
 from src.core.user_data import ACCOUNT_OVERRIDES_FILE
 from src.data.char_templates import CharTemplateStore
-from src.tasks.account import account_scope_store as accounts
 from src.tasks.onetime.daily_task import DailyTask
 
 

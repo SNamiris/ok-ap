@@ -30,7 +30,7 @@
       "pattern": "(?i)^(?:Ready)$"
     },
     "ja_JP": {
-      "pattern": "(?i)^(?:受取待ち)$"
+      "pattern": "(?i)^(?:受取待ち|収穫待ち)$"
     },
     "ko_KR": {
       "pattern": "(?i)^(?:수령대기)$"

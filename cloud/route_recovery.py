@@ -1,8 +1,5 @@
 """Bound recovery of cloud input failures without changing a recorded route."""
 
-import math
-from itertools import count
-
 from ok.task.exceptions import FinishedException, TaskDisabledException
 from playwright.async_api import Error as PlaywrightError
 
@@ -10,10 +7,10 @@ from cloud.stream_recovery import CloudStreamInterrupted, _page, recover_stream
 from src.combat.combat_state import CombatOutcome
 from src.core.base_mixin.map_mixin import MapUnavailableError
 from src.image.combat_hud import battle_visible
-from src.route.base_scheduler import RoutePause
-from src.route.navigation import RouteNavigationError, party_and_minimap_visible
+from src.interaction.mouse import InputFocusError
+from src.route.navigation import RouteInputReleaseError, RouteNavigationError, party_and_minimap_visible
 from src.route.shiny_scheduler import ShinyScheduler
-from src.tasks.onetime.run_route_task import RunRouteTask as NativeRunRouteTask
+from src.tasks.onetime.super_queue_task import SuperQueueTask as NativeSuperQueueTask
 
 
 class CloudRouteStalled(TaskDisabledException):
@@ -24,7 +21,7 @@ class NoRouteProgress(RouteNavigationError):
     pass
 
 
-class CloudRouteRecovery(NativeRunRouteTask):
+class CloudRouteRecovery(NativeSuperQueueTask):
     _repeat_queue = False
     _watch_stream = False
     _next_stream_check = 0.0
@@ -34,45 +31,19 @@ class CloudRouteRecovery(NativeRunRouteTask):
         return False
 
     def reconnect_cloud_stream(self, task):
-        return recover_stream(task, allow_start=self._repeat_queue)
-
-    def run(self):
-        if self.single_route_key or not self.config.get(self.repeat_config_key):
-            return super().run()
-        cycle_ms = self._minimum_cycle_time()
-        self._repeat_queue = True
-        failed = False
         try:
-            for cycle in count(1):
-                if self.executor.exit_event.is_set():
-                    return
-                try:
-                    if failed:
-                        # Release before issuing any new gameplay input. Back off even
-                        # if the device or a custom route's cleanup is still broken.
-                        try:
-                            self.executor.interaction.release_inputs()
-                        finally:
-                            self.executor.exit_event.wait(3)
-                        failed = False
-                        if self.executor.exit_event.is_set():
-                            return
-                    self.executor.check_enabled()
-                    cycle_started_at = self._run_cycle(self._configured_queue(), cycle)
-                except RoutePause:
-                    return
-                except Exception as exc:
-                    if isinstance(exc, TaskDisabledException):
-                        # A route can raise this signal itself. Honor an actual stop,
-                        # cancellation or handoff recorded by the framework.
-                        if not self.enabled or self.executor.current_task is not self or self.paused:
-                            raise
-                        self.executor.check_enabled(check_pause=False)
-                    self.logger.exception(f"Cloud route: 第 {cycle} 轮中断，下一轮重新调度")
-                    failed = True
-                else:
-                    if cycle_ms:
-                        self._wait_for_next_cycle(cycle_started_at + cycle_ms / 1000)
+            return recover_stream(task, allow_start=self._repeat_queue)
+        finally:
+            # A timeout can follow a successful page reload. Revalidate the
+            # active route's map even if the recovery attempt itself failed.
+            task.invalidate_difficulties()
+
+    def _run_plan(self, plan):
+        # Both direct and preset launches pass through here. A trial uses a
+        # snapshot of the saved plan and must not inherit its recurring policy.
+        self._repeat_queue = plan.repeat and not self.trial
+        try:
+            return super()._run_plan(plan)
         finally:
             self._repeat_queue = False
 
@@ -88,31 +59,35 @@ class CloudRouteRecovery(NativeRunRouteTask):
         if not self._repeat_queue or route.type_id != "shiny":
             return super().run_route(route, scheduler=scheduler)
         device = self.executor.interaction
-        for _ in self.loop(time_out=math.inf, yield_frame=False):
+        remaining = 2
+        for _ in self.loop(time_out=300, yield_frame=False):
             self.executor.check_enabled()
             self._watch_stream = True
             try:
                 return super().run_route(route, scheduler=scheduler)
-            except (TaskDisabledException, FinishedException):
+            except (TaskDisabledException, FinishedException, RouteInputReleaseError, InputFocusError):
                 raise
             except Exception as exc:
                 self.logger.warning(f"Cloud route interrupted: {type(exc).__name__}: {exc}")
                 if not isinstance(exc, CloudStreamInterrupted) and _page(device.capture.session) == "play":
                     frame = device.capture.get_frame()
                     if frame is not None and (party_and_minimap_visible(frame) or battle_visible(frame)):
-                        raise  # The outer queue ends this entire pass.
+                        raise  # The scheduler owns the failed action's retry budget.
             finally:
                 self._watch_stream = False
 
+            if not remaining:
+                raise CloudRouteStalled(self.tr("串流恢复次数已耗尽。"))
+            remaining -= 1
             with self.watching(route.type_id, route, scheduler=scheduler):
-                for _ in self.loop(time_out=math.inf, yield_frame=False):
+                for _ in self.loop(time_out=60, yield_frame=False):
                     self.executor.check_enabled()
                     try:
                         self.reconnect_cloud_stream(self)
                         device.release_inputs()
                         self.logger.info("Cloud route: 串流已恢复，从本轮起点继续")
                         break
-                    except (TaskDisabledException, FinishedException):
+                    except (TaskDisabledException, FinishedException, RouteInputReleaseError, InputFocusError):
                         raise
                     except (ConnectionError, TimeoutError, PlaywrightError) as exc:
                         self.logger.warning(f"Cloud recovery: 保留当前轮次，15 秒后重试：{exc}")
@@ -132,17 +107,27 @@ class CloudRouteRecovery(NativeRunRouteTask):
         except MapUnavailableError as exc:
             if type(exc) is not MapUnavailableError or not self._can_drive():
                 raise
-            state = self._map_input_state()
-            self.logger.warning(f"Cloud map unconfirmed: {exc}; browser M before={before}, after={state}")
-            frame = self.next_frame()  # Includes the route's shiny and cancel checks.
-            if not state or state["focus"] not in ("page", "game") or not self._map_hud(frame) or not self._can_drive():
+            for frame in self.loop(time_out=22, raise_if_time_out=False):
+                if frame is None or self.is_loading_screen(frame):
+                    continue
+                state = self._map_input_state()
+                self.logger.warning(f"Cloud map unconfirmed: {exc}; browser M before={before}, after={state}")
+                if not state or state["focus"] not in ("page", "game") or not self._can_drive():
+                    raise
+                # Re-arm input only on the live field. Each map attempt checks
+                # fresh screenshots and may already find a late transition.
+                if self._map_hud(frame):
+                    height, width = frame.shape[:2]
+                    self.click(width // 2, height // 2, down_time=0.08)
+                    self.sleep(0.2)
+                try:
+                    super()._open_player_map()
+                    break
+                except MapUnavailableError as retry:
+                    if type(retry) is not MapUnavailableError:
+                        raise
+            else:
                 raise
-            # Re-arm the official stream's input just as a click on the field would.
-            # CloudInteraction targets only the authorized surface via the private browser.
-            height, width = frame.shape[:2]
-            self.click(width // 2, height // 2, down_time=0.08)
-            self.sleep(0.2)
-            super()._open_player_map()
         self.logger.info(f"Cloud map confirmed on stream: browser M before={before}, after={self._map_input_state()}")
 
     def _create_scheduler(self, route, factory):

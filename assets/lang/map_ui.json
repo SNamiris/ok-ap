@@ -33,7 +33,7 @@
     },
     "kibo_summon": {
         "zh_CN": {"pattern": "召出奇波"},
-        "zh_TW": {"pattern": "召出奇波"},
+        "zh_TW": {"pattern": "召[喚唤]?出奇波"},
         "en_US": {"pattern": "(?!)"},
         "ja_JP": {"pattern": "キボを召喚"},
         "ko_KR": {"pattern": "(?!)"},
@@ -81,7 +81,7 @@
     },
     "locked": {
         "zh_CN": {"pattern": "未解锁|尚未开启|尚未开放|暂未开放|未激活|未开启|未开放"},
-        "zh_TW": {"pattern": "未解鎖|尚未開啟|尚未開放|未啟用"},
+        "zh_TW": {"pattern": "未解鎖|未開啟|未開放|未啟動|未啟用"},
         "en_US": {"pattern": "(?i)\\blocked\\b|\\bnot (?:yet )?unlocked\\b"},
         "ja_JP": {"pattern": "未解放|未開放|[解開]放されてい(?:ません|ない)"},
         "ko_KR": {"pattern": "미개방|잠겨|미해금"},

@@ -2,9 +2,14 @@
 
 from functools import wraps
 
-from cloud.route import RunRouteTask as CloudRoute
+from cloud.route import SuperQueueTask as CloudRoute
 from src.interaction.cloud_game import CloudInteraction
-from src.tasks.onetime.run_route_task import RunRouteTask as NativeRoute
+from src.tasks.onetime.run_route_task import RunRouteTask as RoutePreset
+from src.tasks.onetime.super_queue_task import SuperQueueTask as NativeRoute
+
+
+class RunRouteTask(RoutePreset):
+    """Preserve the registered MCP ID. All device-specific work belongs to SuperQueueTask."""
 
 
 def _by_device(cloud_method):
@@ -19,8 +24,8 @@ def _by_device(cloud_method):
     return dispatch
 
 
-class RunRouteTask(CloudRoute):
-    run = _by_device(CloudRoute.run)
+class SuperQueueTask(CloudRoute):
+    _run_plan = _by_device(CloudRoute._run_plan)
     run_route = _by_device(CloudRoute.run_route)
     _window_open = _by_device(CloudRoute._window_open)
     _create_scheduler = _by_device(CloudRoute._create_scheduler)

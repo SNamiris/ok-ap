@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from typing import TYPE_CHECKING, Literal, overload
 
 if TYPE_CHECKING:
@@ -32,6 +32,8 @@ if TYPE_CHECKING:
         lang: LangAccessor
         once_sleep_time: float
 
+        @property
+        def safe_box(self) -> Box: ...
         def active_time(self) -> float: ...
         @overload
         def loop(
@@ -77,6 +79,8 @@ if TYPE_CHECKING:
             delay: float = 0.2,
             max_attempts: int = 3,
             raise_if_not_found: bool = True,
+            *,
+            visible: Callable[[np.ndarray], bool] | None = None,
         ) -> Hit | None: ...
         def click(
             self,

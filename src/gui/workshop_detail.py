@@ -163,6 +163,8 @@ class DetailDialog(WorkshopDialog):
                 self.version.addItem(f"{version['version']}   ·   {status}   ·   {version['created_at'][:10]}", version)
                 if version["id"] == self.work["version_id"]:
                     self.version.setCurrentIndex(self.version.count() - 1)
+                    if version.get("cover_url"):
+                        self.work = {**self.work, "cover_url": version["cover_url"]}
         self._version_changed()
 
     def _version_changed(self):

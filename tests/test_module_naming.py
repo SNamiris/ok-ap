@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 import subprocess
@@ -30,6 +31,9 @@ class TestModuleNaming(unittest.TestCase):
         result = subprocess.run(
             [GIT, "ls-files", "src"],
             cwd=ROOT,
+            # On Windows patch.dict(os.environ) can drop empty GIT_CONFIG_VALUE_n
+            # from the native environment while the Python mapping retains them.
+            env=os.environ.copy(),
             capture_output=True,
             text=True,
             encoding="utf-8",

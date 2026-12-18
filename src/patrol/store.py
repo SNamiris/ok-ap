@@ -282,7 +282,7 @@ class PatrolStore:
     def folders(self):
         return sorted(p.parent.name for p in self.directory.glob("*/patrol.json"))
 
-    def load(self, key):
+    def load(self, key, *, initialize_meta=True):
         folder = self.folder(key)
         with self._lock:
             plan = Patrol.parse(folder, (folder / "patrol.json").read_bytes())
@@ -290,6 +290,8 @@ class PatrolStore:
             if not meta.exists():
                 if workshop.managed(folder):
                     raise FileNotFoundError(meta)
+                if not initialize_meta:
+                    return plan
                 template = Path(__file__).with_name("default_meta.py").read_bytes()
                 try:
                     with meta.open("xb") as stream:

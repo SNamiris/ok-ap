@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from src.image.rhythm_detector import JUDGE_X, RhythmDetector, RhythmNote
+from src.interaction.key import release_held_input
 
 if TYPE_CHECKING:
     from src.core.base_game_task import BaseGameTask
@@ -302,31 +303,47 @@ class RhythmGameplayMixin(_MinigameBase):
         self._rhythm_detector = RhythmDetector()
         self.player = RhythmPlayer()
         self._held_keys = set()
+        self._rhythm_interaction = None
         self._last_frame_at = 0.0
         self._cancel = threading.Event()
 
     def _release_keys(self):
-        # 不走 BaseTask.send_key_up：它在禁用/暂停时先 check_enabled，会阻止清理。
+        # 即使设备已经重连，也只能在原设备清理。保留未能释放的键供退出时重试。
         with self._key_lock:
+            if not self._held_keys:
+                self._rhythm_interaction = None
+                return
+            interaction = self._rhythm_interaction
+            if interaction is None:
+                interaction = self.executor.interaction
             for key in tuple(self._held_keys):
                 try:
-                    self.executor.interaction.send_key_up(key)
+                    release_held_input(interaction, key)
                 except Exception:
                     logger.exception("Failed to release rhythm key %s", key)
                 else:
                     self._held_keys.discard(key)
+            if not self._held_keys:
+                self._rhythm_interaction = None
 
     def _set_keys(self, hwnd, keys, retrigger=False):
         with self._key_lock:
             if self._cancel.is_set():
                 return
+            interaction = self.executor.interaction
+            if self._rhythm_interaction is not None and interaction is not self._rhythm_interaction:
+                self._stop_reason = "rhythm input device changed"
+                self._cancel.set()
+                self._release_keys()
+                return
+            self._rhythm_interaction = interaction
             wanted = set(keys)
             retrigger_keys = wanted if retrigger is True else set(retrigger or ())
             changed_at = time.perf_counter() if wanted != self._held_keys or retrigger else None
             retriggered = []
             for key in tuple(self._held_keys):
                 if key not in wanted or key in retrigger_keys:
-                    self.executor.interaction.send_key_up(key)
+                    release_held_input(interaction, key)
                     self._held_keys.remove(key)
                     if key in wanted:
                         retriggered.append(key)
@@ -342,8 +359,10 @@ class RhythmGameplayMixin(_MinigameBase):
                         self._cancel.set()
                         return
                     # 双键连续 key-down，中间不截图、不 sleep，之后统一 key-up。
-                    if self.executor.interaction.send_key_down(key, activate=False) is False:
-                        raise RuntimeError("Rhythm key-down failed")
+                    if interaction.send_key_down(key, activate=False) is False:
+                        # The next update can still request this key within the current note.
+                        # Never replay it after the player has removed the hold.
+                        continue
                     self._held_keys.add(key)
             if changed_at is not None:
                 logger.debug(
@@ -363,6 +382,10 @@ class RhythmGameplayMixin(_MinigameBase):
                 return
 
     def _play_song(self, hwnd):
+        if self._held_keys:
+            self._release_keys()
+            if self._held_keys:
+                return
         capture_started = time.perf_counter()
         frame = self.next_frame()
         captured = time.perf_counter()

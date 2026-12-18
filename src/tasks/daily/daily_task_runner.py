@@ -87,6 +87,7 @@ class DailyTaskRunner:
         # 轮次是「切号成功后」才 yield 出来的，切号失败时并未真正进入该轮。
         # 用这个标记区分「任务执行中异常」和「切号阶段异常」，避免用上一轮的残留状态补记一条假的轮次。
         self._round_entered: bool = False
+        self._round_account = None
 
     def _tr(self, message: str) -> str:
         """翻译失败时退回原文，避免编排器把任务拖崩。"""
@@ -101,6 +102,8 @@ class DailyTaskRunner:
         )
 
     def _current_account_info(self) -> dict[str, str]:
+        if self._round_entered and self._round_account is not None:
+            return self._round_account
         return {
             "account_user": str(getattr(self.task, "current_user", "") or ""),
             "account_id": str(getattr(self.task, "current_account_id", "") or ""),
@@ -144,6 +147,7 @@ class DailyTaskRunner:
     def _mark_round_context(self, round_index: int, repeat_total: int):
         self._current_round_index = round_index
         self._current_repeat_total = repeat_total
+        self._round_account = self._current_account_info()
         self._round_entered = True
         self.final_summary["actual_repeat_total"] = repeat_total
 
@@ -172,6 +176,33 @@ class DailyTaskRunner:
 
     def _reset_task_status(self):
         self.task_status = _new_task_status(self.task_items)
+
+    def finish_group(self, grouped, *, interrupted=False):
+        """Fold one queue occurrence into the existing report without replaying its steps."""
+        self._mark_round_context(1, 1)
+        sections = tuple(self.task_status["all"])
+        self.task_status["all"].clear()
+        for key in sections:
+            statuses = grouped.get(key, ())
+            failures = [result for result in statuses if result.result == "failed"]
+            if failures:
+                self.task_status["failed"].append(key)
+                self.set_task_failure(failures[0].detail or self._tr("任务返回 False"), task_name=key)
+            elif any(result.result == "aborted" for result in statuses):
+                self.task_status["aborted"].append(key)
+                self.final_summary["current_task"] = key
+            elif any(result.result == "pending" for result in statuses):
+                self.task_status["all"].append(key)
+            elif not statuses or any(result.result == "skipped" for result in statuses):
+                self.task_status["skipped"].append(key)
+            else:
+                self.task_status["success"].append(key)
+        self._append_round_summary(1, 1)
+        self._round_entered = False
+        self.final_summary["status"] = (
+            "已中止" if interrupted else ("部分失败" if self.task_status["failed"] else "完成")
+        )
+        self._sync_task_status_info()
 
     def _sync_task_status_info(self):
         if not self.publish_info:
@@ -248,28 +279,37 @@ class DailyTaskRunner:
         """按清单顺序执行全部任务项，异常在记录与截图后继续向外传播。"""
         self.task.log_info(self._tr("开始执行日常任务..."), notify=True)
         self.final_summary["status"] = "运行中"
+        rounds = self._iter_rounds(repeat_times)
         try:
-            for repeat_idx, repeat_total in self._iter_rounds(repeat_times):
+            for repeat_idx, repeat_total in rounds:
                 round_index = repeat_idx + 1
                 self._rounds_executed += 1
                 self._mark_round_context(round_index, repeat_total)
                 self._reset_task_status()
 
                 if self._is_multi_account():
-                    # 切号后需要先回到主界面，登录流程可能较慢，给更长的超时
-                    if getattr(self.task, "_logged_in", False):
-                        self.task.ensure_main(**self.ensure_main_kwargs)
-                    else:
-                        self.task.ensure_main(time_out=600)
+                    self.task.ensure_main(time_out=600)
 
                 self.task.log_info(
                     self._tr("开始第 {idx}/{total} 轮任务执行").format(idx=round_index, total=repeat_total)
                 )
 
-                for item in self.task_items:
+                ctx = vars(self.task).get("queue_context") if not self._is_multi_account() else None
+                if ctx and ctx.checkpoint.get("daily"):
+                    self.task_status = {k: list(v) for k, v in ctx.checkpoint["daily"].items()}
+                for index, item in enumerate(self.task_items):
+                    if ctx and index < ctx.checkpoint.get("next", 0):
+                        continue
                     key, func = item[0], item[1]
                     predicate = item[2] if len(item) > 2 else None
                     self.execute_task(key, func, predicate)
+                    if ctx:
+                        if key not in self.task_status["skipped"]:
+                            self.task.ensure_main(**self.ensure_main_kwargs)
+                        if ctx.boundary(
+                            {"daily": self.task_status, "next": index + 1}, final=index + 1 == len(self.task_items)
+                        ):
+                            return
 
                 # 单轮时保持改造前的原文案，多轮才加轮次前缀
                 if self.task_status["failed"]:
@@ -310,6 +350,8 @@ class DailyTaskRunner:
                     self.task.log_info(self._tr("所有任务均成功完成!"), notify=True)
         except Exception as e:
             self.handle_exception(e)
+        finally:
+            rounds.close()
 
     def handle_exception(self, e: Exception):
         """记录异常现场后重新抛出，保持「异常向外传播」的原有语义。"""

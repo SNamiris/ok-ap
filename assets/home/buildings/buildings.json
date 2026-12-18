@@ -1,0 +1,396 @@
+{
+  "server": "cn",
+  "version": "35102511",
+  "texture_version": "3403586",
+  "language": "chs",
+  "buildings": {
+    "10000": {
+      "name": "工作台",
+      "production_group": 1,
+      "production_type": 6,
+      "list_type": 1,
+      "tabs": [
+        301,
+        303,
+        1008,
+        1009
+      ],
+      "template": "669900f4548a4d1c82d2685da42e72f4.bin",
+      "animation_frames": 40
+    },
+    "10011": {
+      "name": "奇波餐桌"
+    },
+    "20041": {
+      "name": "熔炉",
+      "production_group": 4,
+      "production_type": 5,
+      "list_type": 2,
+      "tabs": [],
+      "template": "451a9e447919973355a803ee21aa8a29.bin",
+      "animation_frames": 16
+    },
+    "20051": {
+      "name": "武器台",
+      "production_group": 10,
+      "production_type": 7,
+      "list_type": 0,
+      "tabs": [
+        5001,
+        5002,
+        5003
+      ],
+      "template": "0fdc121407bb00e4eb71ccbc337f5d6e.bin",
+      "animation_frames": 40
+    },
+    "20071": {
+      "name": "制革台",
+      "production_group": 6,
+      "production_type": 10,
+      "list_type": 2,
+      "tabs": [],
+      "template": "cc27ce265e05605feb0b4981c221c44e.bin",
+      "animation_frames": 10
+    },
+    "20081": {
+      "name": "纺车",
+      "production_group": 5,
+      "production_type": 11,
+      "list_type": 2,
+      "tabs": [],
+      "template": "81dd8fdec1e583f07f78e460cea9435d.bin",
+      "animation_frames": 12
+    },
+    "20091": {
+      "name": "元素石炉",
+      "production_group": 7,
+      "production_type": 12,
+      "list_type": 1,
+      "tabs": [],
+      "template": "d795fbd1ddae2ef51fde160281888c58.bin",
+      "animation_frames": 32
+    },
+    "20101": {
+      "name": "防具台",
+      "production_group": 11,
+      "production_type": 16,
+      "list_type": 0,
+      "tabs": [
+        5004,
+        5005,
+        5006,
+        5007
+      ],
+      "template": "669900f4548a4d1c82d2685da42e72f4.bin",
+      "animation_frames": 40
+    },
+    "20141": {
+      "name": "磨坊",
+      "production_group": 14,
+      "production_type": 19,
+      "list_type": 2,
+      "tabs": [
+        201
+      ],
+      "template": "40e27207c7168419817baa9035464d62.bin",
+      "animation_frames": 32
+    },
+    "20161": {
+      "name": "旱田"
+    },
+    "20171": {
+      "name": "耕作小屋",
+      "template": "0ebf4fe5548351a5bd96f52ecf6fdc00.bin",
+      "animation_frames": 12
+    },
+    "20201": {
+      "name": "熔炼铺",
+      "production_group": 17,
+      "production_type": 5,
+      "list_type": 2,
+      "tabs": [],
+      "template": "ff7f478358a5b3b6a38d80622a6a3ab1.bin",
+      "animation_frames": 8
+    },
+    "20211": {
+      "name": "制革铺",
+      "production_group": 18,
+      "production_type": 10,
+      "list_type": 2,
+      "tabs": [],
+      "template": "fa5ffb1c6881f8bde9d5ca53f9651df2.bin",
+      "animation_frames": 8
+    },
+    "20221": {
+      "name": "纺织铺",
+      "production_group": 19,
+      "production_type": 11,
+      "list_type": 2,
+      "tabs": [],
+      "template": "af74b41b02e22bfb34ba7ff3f3030a64.bin",
+      "animation_frames": 16
+    },
+    "20231": {
+      "name": "工作室",
+      "production_group": 20,
+      "production_type": 6,
+      "list_type": 1,
+      "tabs": [
+        301,
+        303,
+        1008,
+        1009
+      ],
+      "template": "64e1e7769a1909d4f668f2e313b40b00.bin",
+      "animation_frames": 40
+    },
+    "20241": {
+      "name": "锻造铺",
+      "production_group": 21,
+      "production_type": 7,
+      "list_type": 1,
+      "tabs": [
+        5001,
+        5002,
+        5003
+      ],
+      "template": "c4af96852fa41c9165ae8f228fa8796c.bin",
+      "animation_frames": 40
+    },
+    "20251": {
+      "name": "防具铺",
+      "production_group": 22,
+      "production_type": 16,
+      "list_type": 1,
+      "tabs": [
+        5004,
+        5005,
+        5006,
+        5007
+      ],
+      "template": "a334082dba6ae31dcce6e1e0b09ec5c6.bin",
+      "animation_frames": 40
+    },
+    "20271": {
+      "name": "料理铺",
+      "production_group": 24,
+      "production_type": 14,
+      "list_type": 1,
+      "tabs": [
+        207,
+        201,
+        206,
+        203,
+        204
+      ],
+      "template": "a87a7b68675260acbaf154ba479ab2e4.bin",
+      "animation_frames": 32
+    },
+    "20331": {
+      "name": "良田"
+    },
+    "30051": {
+      "name": "汁石木船"
+    },
+    "30061": {
+      "name": "篝火柱"
+    },
+    "30071": {
+      "name": "火盆"
+    },
+    "30081": {
+      "name": "木板车"
+    },
+    "30091": {
+      "name": "祭灵之鼓"
+    },
+    "30101": {
+      "name": "夏露露特色鱼肉摊"
+    },
+    "30111": {
+      "name": "「紫丁花」盆栽"
+    },
+    "30121": {
+      "name": "「储备粮」"
+    },
+    "30131": {
+      "name": "小木马"
+    },
+    "30141": {
+      "name": "「笔直」的灯柱"
+    },
+    "30151": {
+      "name": "「木桩开会」"
+    },
+    "30161": {
+      "name": "鸮面图腾"
+    },
+    "30171": {
+      "name": "狼神礼赞"
+    },
+    "30181": {
+      "name": "「蜜粉花」盆栽"
+    },
+    "30191": {
+      "name": "「野山团」盆栽"
+    },
+    "30201": {
+      "name": "「倾斜」的灯柱"
+    },
+    "30211": {
+      "name": "「弯曲」的灯柱"
+    },
+    "30221": {
+      "name": "蘑菇树桩"
+    },
+    "30231": {
+      "name": "孵化桩",
+      "production_group": 0,
+      "production_type": 0,
+      "list_type": 1,
+      "tabs": [],
+      "template": "7468b09713d83d52063bcd5fa0b7233b.bin",
+      "animation_frames": 40
+    },
+    "30241": {
+      "name": "奇波神龛"
+    },
+    "30261": {
+      "name": "野外采集派驻"
+    },
+    "50011": {
+      "name": "夏露露风宿舍"
+    },
+    "50021": {
+      "name": "弗利斯风宿舍"
+    },
+    "60011": {
+      "name": "交易站"
+    },
+    "80011": {
+      "name": "元素星楔"
+    },
+    "90011": {
+      "name": "炼金台",
+      "production_group": 30,
+      "production_type": 13,
+      "list_type": 1,
+      "tabs": [],
+      "template": "0db2c889d8c717292984dc1bbe7a4bbe.bin",
+      "animation_frames": 34
+    },
+    "100011": {
+      "name": "烹饪锅",
+      "production_group": 9,
+      "production_type": 14,
+      "list_type": 1,
+      "tabs": [
+        207,
+        201,
+        206,
+        203,
+        204
+      ],
+      "template": "c4b2401da7fb503127b2908768aae513.bin",
+      "animation_frames": 28
+    },
+    "110011": {
+      "name": "共鸣石台",
+      "production_group": 8,
+      "production_type": 15,
+      "list_type": 2,
+      "tabs": [
+        7001,
+        7002,
+        7003
+      ],
+      "template": "4a0a1d0efde4cfd2b392c7a123c07197.bin",
+      "animation_frames": 40
+    },
+    "130011": {
+      "name": "林果园",
+      "collection_plan": 13001101,
+      "template": "673ed6ed6c6a45bd928cbe3610d485e2.bin",
+      "animation_frames": 10
+    },
+    "130021": {
+      "name": "风铜矿场",
+      "collection_plan": 13002101,
+      "preview_icon": "tex_icon_item_ore04.webp",
+      "template": "f1310d821e71ae2e344ea127eba44ced.bin",
+      "animation_frames": 10
+    },
+    "130031": {
+      "name": "星辉矿场",
+      "collection_plan": 13003101,
+      "template": "cda753d26fbc47ac2298c7eb91268fc4.bin",
+      "animation_frames": 10
+    },
+    "130041": {
+      "name": "元素祭坛",
+      "collection_plan": 13004101,
+      "template": "93f23a35c8b7a97e8b145cde5a5109f1.bin",
+      "animation_frames": 40
+    },
+    "130051": {
+      "name": "投食点",
+      "collection_plan": 13005101,
+      "template": "5767aba53fec771f4359fe4612348499.bin",
+      "animation_frames": 24
+    },
+    "130101": {
+      "name": "奇波展示台"
+    },
+    "130111": {
+      "name": "闪锡矿场",
+      "collection_plan": 13006101,
+      "preview_icon": "tex_icon_item_ore07.webp",
+      "template": "f1310d821e71ae2e344ea127eba44ced.bin",
+      "animation_frames": 10
+    },
+    "130121": {
+      "name": "镜铁矿场",
+      "collection_plan": 13007101,
+      "preview_icon": "tex_icon_item_ore03.webp",
+      "template": "f1310d821e71ae2e344ea127eba44ced.bin",
+      "animation_frames": 10
+    },
+    "130131": {
+      "name": "空铁矿场",
+      "collection_plan": 13008101,
+      "preview_icon": "tex_icon_item_ore17.webp",
+      "template": "f1310d821e71ae2e344ea127eba44ced.bin",
+      "animation_frames": 10
+    },
+    "140001": {
+      "name": "炽烈图腾"
+    },
+    "140002": {
+      "name": "风语图腾"
+    },
+    "140003": {
+      "name": "磐岩图腾"
+    },
+    "140004": {
+      "name": "翠生图腾"
+    },
+    "140005": {
+      "name": "霜冻图腾"
+    },
+    "140006": {
+      "name": "浮波图腾"
+    },
+    "140007": {
+      "name": "惊霆图腾"
+    },
+    "140008": {
+      "name": "流光图腾"
+    },
+    "140009": {
+      "name": "幽邃图腾"
+    },
+    "140010": {
+      "name": "活力图腾"
+    }
+  }
+}

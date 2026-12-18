@@ -29,67 +29,26 @@ class TestInteractionTask(BaseGameTask):
         method = self.config.get("点击方式", "post")
         self.log_info(f"测试输入方式: {method}", notify=True)
         self.ensure_tool_window_capture()
-        if method == "post":
-            self._test_post()
-        elif method == "foreground_post":
-            self._test_foreground_post()
-        elif method == "pynput":
-            self._test_pynput()
-        elif method == "pydirect":
-            self._test_pydirect()
-        elif method == "alt_click":
-            self._test_alt_click()
-
-    def _test_post(self):
-        """PostMessage 后台点击（默认方式）"""
-        self.log_info("使用 PostMessage 点击")
-        result = self.wait_click_feature(
-            feature=FeatureList.account_switch,
-            time_out=10,
-        )
-        self.log_info(f"PostMessage 点击结果: {result}", notify=True)
-
-    def _test_foreground_post(self):
-        """前台 + PostMessage"""
-        self.log_info("使用 ForegroundPostMessage 点击")
-        self.ensure_in_front()
-        self.sleep(0.5)
-        result = self.wait_click_feature(
-            feature=FeatureList.account_switch,
-            time_out=10,
-        )
-        self.log_info(f"ForegroundPostMessage 点击结果: {result}", notify=True)
-
-    def _test_pynput(self):
-        """pynput 前台点击"""
-        self.log_info("使用 pynput 点击")
-        self.ensure_in_front()
-        self.sleep(0.5)
-        result = self.wait_click_ocr(
-            match="account_switch",
-            time_out=10,
-            alt=True,
-        )
-        self.log_info(f"pynput 点击结果: {result}", notify=True)
-
-    def _test_pydirect(self):
-        """pydirectinput 前台点击"""
-        self.log_info("使用 pydirectinput 点击")
-        self.ensure_in_front()
-        self.sleep(0.5)
-        result = self.wait_click_ocr(
-            match="account_switch",
-            time_out=10,
-            alt=True,
-        )
-        self.log_info(f"pydirectinput 点击结果: {result}", notify=True)
-
-    def _test_alt_click(self):
-        """Alt + 点击"""
-        self.log_info("使用 Alt+Click 点击")
-        result = self.wait_click_ocr(
-            match="account_switch",
-            time_out=10,
-            alt=True,
-        )
-        self.log_info(f"Alt+Click 点击结果: {result}", notify=True)
+        if method in ("foreground_post", "pynput", "pydirect"):
+            self.ensure_in_front()
+        use_alt = method in ("pynput", "pydirect", "alt_click")
+        clicked = False
+        missing = 0
+        for frame in self.loop(10, raise_if_time_out=False):
+            if frame is None:
+                missing = 0
+                continue
+            button = self.find_one(FeatureList.account_switch, frame=frame)
+            if button:
+                missing = 0
+                if use_alt:
+                    self.click_with_alt(button, after_sleep=0.5)
+                else:
+                    self.click(button, after_sleep=0.5)
+                clicked = True
+            elif clicked:
+                missing += 1
+                if missing >= 2:
+                    self.log_info(f"{method} 点击结果: True", notify=True)
+                    return
+        self.log_info(f"{method} 点击结果: False", notify=True)

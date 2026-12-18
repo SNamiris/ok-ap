@@ -52,7 +52,7 @@ class TestMinigameTriggers(unittest.TestCase):
         frame = cv2.imread(str(TREASURE_FRAME))
         self.assertIsNotNone(frame)
         assert frame is not None
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.27 FeatureSet.__init__ 漏标 str | None
         self.executor.feature_set = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         self.executor.device_manager.supported_ratio = 16 / 9
         self.executor.method.height, self.executor.method.width = frame.shape[:2]
@@ -241,8 +241,11 @@ class TestMinigameTriggers(unittest.TestCase):
         task = self.minigame_task("祖赞卡之梯")
         frame = screenshot("jenga/start.png")
         self.executor.nullable_frame.return_value = frame
-        task.next_frame = Mock(side_effect=[frame, frame, screenshot("jenga/complete.png")])
-        task._wait_placement = Mock(return_value="good")
+        first, second = frame.copy(), frame.copy()
+        first[0, 0] = 1
+        second[0, 0] = 2
+        task._jenga_detector.placement_result = Mock(return_value="good")
+        task.next_frame = Mock(side_effect=[frame, frame, first, second, screenshot("jenga/complete.png")])
         player = player_type.return_value
         player.horizontal_geometry = None
         player.release_delay = 0
@@ -336,7 +339,10 @@ class TestMinigameTriggers(unittest.TestCase):
         self.executor.nullable_frame.return_value = frame
 
         band = task._detector().find(frame, task._roi())[0]
-        with patch.object(task, "wait_expectation", return_value=False):
+        with (
+            patch.object(task, "loop", side_effect=lambda *a, **kw: [self.executor.nullable_frame()]),
+            patch.object(task, "_find_treasure_key", return_value=band),
+        ):
             foreground.return_value = 99
             task._click_band(band, 42)
             task.click.assert_not_called()

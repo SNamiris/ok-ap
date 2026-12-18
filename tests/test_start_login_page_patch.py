@@ -163,7 +163,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
     def test_blocks_launched_game_until_real_page_login_appears(self):
         login_frame = _load_login_source_frame()
         splash_frame = np.zeros_like(login_frame)
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.27 FeatureSet.__init__ 漏标 str | None
         feature_set = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
 
         show_login = threading.Event()
@@ -210,7 +210,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
     def test_do_start_blocks_task_execution_until_page_login_appears(self):
         login_frame = _load_login_source_frame()
         splash_frame = np.zeros_like(login_frame)
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.27 FeatureSet.__init__ 漏标 str | None
         feature_set = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
 
         show_login = threading.Event()
@@ -295,7 +295,7 @@ class TestStartLoginPagePatch(unittest.TestCase):
 
     def test_issue_231_confirms_update_and_waits_for_login_even_after_long_download(self):
         ocr = ONNXPaddleOcr(logger=logging.getLogger(__name__), use_angle_cls=False, use_npu=False, use_openvino=True)
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 允许拆分模板不传 COCO。
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.27 允许拆分模板不传 COCO。
         features = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         login = _load_login_source_frame()
         update = _update_frame()
@@ -324,6 +324,42 @@ class TestStartLoginPagePatch(unittest.TestCase):
                     self.assertTrue(controller.start_device())
                 dm.interaction.click.assert_called_once_with(1173, 670, down_time=0.05)
                 self.assertIsNone(next(frames, None), "必须等到登录页出现才能启动任务")
+
+    def test_restart_prompt_must_explicitly_identify_the_update(self):
+        frame = _update_frame()
+        executor = Mock()
+        confirm = Mock()
+        executor.feature_set.find_feature.return_value = [confirm]
+        for message, expected in (
+            ("检测到更新内容，游戏即将重启", "update_restart"),
+            ("检测到更新内容 游戏即将重启", "update_restart"),
+            ("当前存在未下载的更新内容，游戏即将重启。", "update_restart"),
+            ("检测到游戏更新，需要重启游戏完成更新", "update_restart"),
+            ("检测到游戏更新，请重启游戏完成更新", "update_restart"),
+            ("请重启游戏完成更新", None),
+            ("偵測到遊戲更新，需要重新啟動遊戲完成更新", "update_restart"),
+            ("偵測到遊戲更新，請重新啟動遊戲以完成更新", "update_restart"),
+            ("需要更新 1.2G 的遊戲資源", "resource_update"),
+            ("是否確認開始檢測遊戲資源完整性？", None),
+            ("檢查完成，遊戲即將重新啟動，重啟後將下載缺失資源", None),
+            ("檔案不完整，請重新啟動遊戲", None),
+            (
+                "アップデートが見つかりました。アップデートを完了するにはゲームを再起動する必要があります。",
+                "update_restart",
+            ),
+            ("ゲームの更新が検出されました。ゲームを再起動し更新を完了してください。", "update_restart"),
+            ("ゲームを再起動し更新を完了してください。", None),
+            ("ゲームリソースの整合性のチェックを行いますか？", None),
+            ("更新完毕，即将进入游戏！", None),
+            ("检查完成，游戏即将重启，重启后将下载缺失资源", None),
+            ("资源不完整，请重启游戏", None),
+            ("是否确认开始检测游戏资源完整性？", None),
+            ("リソースが不完全です。ゲームを再起動してください。", None),
+        ):
+            with self.subTest(message=message):
+                executor.ocr_lib.return_value.ocr.return_value = [[(None, (message, 0.99))]]
+                result = start_login_page_patch._find_resource_update_confirm(frame, executor)
+                self.assertEqual(result, (expected, confirm) if expected is not None else None)
 
     def test_unrelated_confirmation_does_not_click_or_block_connected_game(self):
         method = Mock()
@@ -444,21 +480,37 @@ class TestStartLoginPagePatch(unittest.TestCase):
 
     def test_failed_update_click_retries_only_after_delay_and_fresh_recognition(self):
         update = _update_frame()
+        restart = _update_frame("update_restart")
         login = _load_login_source_frame()
         method = Mock()
         method.connected.return_value = True
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 允许拆分模板不传 COCO。
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.27 允许拆分模板不传 COCO。
         features = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         controller, dm, _, _ = self._build_controller_env(connected=False, capture_method=method, feature_set=features)
         clock = Mock()
         clicks = []
-        frames = iter([(0, update), (1, update), (6, update), (7, update), (8, login)])
+        frames = iter(
+            [
+                (0, update),
+                (1, update),
+                (6, update),
+                (7, update),
+                (8, restart),
+                (9, restart),
+                (12.9, restart),
+                (13, restart),
+                (14, login),
+            ]
+        )
 
         def capture(busy_wait=0):
             clock.monotonic.return_value, frame = next(frames)
             return frame
 
         def recognize(image):
+            if clock.monotonic() >= 8:
+                # 下载确认后还有重启提示。仍需核对新帧、限制重试频率并等待登录页。
+                return [[(None, ("检测到更新内容，", 0.98)), (None, ("游戏即将重启", 0.97))]]
             message = "是否退出游戏？" if clock.monotonic() == 6 else "需要更新 1.2 G 的游戏资源"
             return [[(None, (message, 0.99))]]
 
@@ -471,7 +523,9 @@ class TestStartLoginPagePatch(unittest.TestCase):
         dm.interaction.click.side_effect = click
         with patch.object(start_login_page_patch, "time", clock):
             self.assertTrue(controller.start_device())
-        self.assertEqual(clicks, [0, 7])
+        # 下载和重启分别限频。重启可在第 8 秒首次确认，同类重试必须等到第 13 秒。
+        self.assertEqual(clicks, [0, 7, 8, 13])
+        self.assertIsNone(next(frames, None))
 
     def test_cancel_start_unblocks_waiting_for_page_login(self):
         splash_frame = np.zeros((1080, 1920, 3), dtype=np.uint8)

@@ -26,7 +26,7 @@ from src.tasks.trigger.auto_pickup_task import (
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SINGLE_COLLECT_SCREENSHOT = REPO_ROOT / "ok_templates" / "screenshot_20261127_005435.png"
-MULTI_COLLECT_SCREENSHOT = REPO_ROOT / "ok_templates" / "screenshot_20261127_005441.png"
+MULTI_COLLECT_ROWS = REPO_ROOT / "tests" / "fixtures" / "gathering" / "two_flowers_ja.png"
 INITIAL_FRAME = mock.Mock(shape=(1080, 1920, 3))
 COLLECT_ICON = Box(1154, 552, 32, 32)
 
@@ -228,11 +228,17 @@ class TestAutoPickupTask(unittest.TestCase):
             "藏在这里",
             "堆叠抱枕",
             "商店",
+            "栗栗花小铺",
+            "栗栗花小舖",
             "继续前进",
             "下一阶段",
             "结束教程",
             "退出副本",
             "第3層",
+            "第2层",
+            "开启挑战",
+            "双人交互",
+            "进入试炼",
             "營地商店",
             "深藏器中烏咪",
             "調查",
@@ -242,6 +248,26 @@ class TestAutoPickupTask(unittest.TestCase):
             for label in labels:
                 with self.subTest(locale=locale, label=label):
                     self.assertIsNotNone(pattern.search(label))
+            for name in ("金麦腿扒千层", "普通金麥腿扒千層"):
+                with self.subTest(locale=locale, name=name):
+                    self.assertIsNone(pattern.search(name))
+
+    def test_japanese_interactions_are_not_resources(self):
+        task = _build_task()
+        task.lang = get_lang_accessor("ja_JP")
+        task.find_one = mock.Mock(return_value=COLLECT_ICON)
+        for name in (
+            "話しかける",
+            "花びらに触れる",
+            "キボ 変身",
+            "リリカの購買店",
+            "コロコロショップ",
+            "ポンポンと交流",
+            "ムーンベリー",
+        ):
+            with self.subTest(name=name):
+                task.ocr = mock.Mock(return_value=[Box(0, 0, 30, 10, name=name, confidence=0.96)])
+                self.assertEqual(task._can_collect(INITIAL_FRAME), name == "ムーンベリー")
 
     def test_editable_blacklist_checks_selected_name_before_each_press(self):
         task = _build_task()
@@ -276,7 +302,7 @@ class TestAutoPickupRealScreenshots(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.27 FeatureSet.__init__ 漏标 str | None
         cls.feature_set = FeatureSet(debug=False, coco_json=None, **app_config["template_matching"])
 
     @unittest.skipUnless(SINGLE_COLLECT_SCREENSHOT.exists(), "本地缺少单目标拾取截图样本")
@@ -318,13 +344,10 @@ class TestAutoPickupRealScreenshots(unittest.TestCase):
         task.send_key.assert_not_called()
         task.next_frame.assert_not_called()
 
-    @unittest.skipUnless(
-        SINGLE_COLLECT_SCREENSHOT.exists() and MULTI_COLLECT_SCREENSHOT.exists(),
-        "本地缺少拾取交互截图样本",
-    )
     def test_real_screenshots_trigger_repeated_f_until_cleared(self):
-        multi_frame = cv2.imread(str(MULTI_COLLECT_SCREENSHOT))
         single_frame = cv2.imread(str(SINGLE_COLLECT_SCREENSHOT))
+        multi_frame = np.zeros_like(single_frame)
+        multi_frame[541:646, 1064:1495] = cv2.imread(str(MULTI_COLLECT_ROWS))
         blank_frame = np.zeros_like(single_frame)
         self.feature_set.check_size(multi_frame)
 

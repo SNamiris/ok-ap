@@ -7,7 +7,7 @@ from src.yolo.model_registry import (
     build_yolo_model_settings,
     list_target_names,
 )
-from src.yolo.models import YoloModelSpec
+from src.yolo.models import SHINY_MODEL_KEY, YoloModelSpec
 
 logger = Logger.get_logger(__name__)
 
@@ -16,15 +16,25 @@ class YoloModelLoader:
     def __init__(self, yolo_config: dict | None = None):
         self.default_model_key, self.model_settings = build_yolo_model_settings(yolo_config)
         self._name_to_model_key = build_name_to_model_map(self.model_settings)
+        # Routes using yolo_detect("shiny") still receive source-coordinate boxes.
+        self._name_to_model_key[SHINY_MODEL_KEY] = SHINY_MODEL_KEY
+        if yolo_config and yolo_config.get("default_model") == SHINY_MODEL_KEY:
+            self.default_model_key = SHINY_MODEL_KEY
         self._active_model_key: str | None = None
         self._active_detector = None
 
     def target_names(self, model_key: str | None = None) -> list[str]:
         key = model_key or self.default_model_key
+        if key == SHINY_MODEL_KEY:
+            return [SHINY_MODEL_KEY]
         return list_target_names(self.model_settings, key)
 
     def get_model_info(self, model_key: str | None = None) -> YoloModelSpec:
         key = model_key or self.default_model_key
+        if key == SHINY_MODEL_KEY:
+            from src.image.shiny_appearance import VERIFIER
+
+            return {"model_path": str(VERIFIER), "labels": {0: SHINY_MODEL_KEY}}
         if key not in self.model_settings:
             raise ValueError(f"未知 YOLO 模型: {key}")
         return self.model_settings[key]
@@ -41,19 +51,16 @@ class YoloModelLoader:
         if self._active_model_key == key and self._active_detector is not None:
             return self._active_detector
 
-        model_info = self.get_model_info(key)
-        model_path = model_info["model_path"]
-        labels = model_info.get("labels", {})
+        if key == SHINY_MODEL_KEY:
+            from src.image.shiny_detector import ShinyDetector
 
-        from src.yolo.openvino_detector import OpenVinoYolo8Detect
-
-        logger.info(f"Loading YOLO model [{key}] from {model_path}")
-        if minimap_path := model_info.get("minimap_path"):
-            from src.yolo.shiny_detector import ShinyDetector
-
-            detector = ShinyDetector(minimap_path, model_path, labels.get(0, "shiny"))
+            detector = ShinyDetector()
         else:
-            detector = OpenVinoYolo8Detect(weights=model_path, labels=labels)
+            from src.yolo.openvino_detector import OpenVinoYolo8Detect
+
+            model_info = self.get_model_info(key)
+            logger.info(f"Loading YOLO model [{key}] from {model_info['model_path']}")
+            detector = OpenVinoYolo8Detect(weights=model_info["model_path"], labels=model_info["labels"])
         self._active_model_key = key
         self._active_detector = detector
         return detector

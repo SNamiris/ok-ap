@@ -1,8 +1,8 @@
-"""ok-script 3.0.23 的窗口捕获兼容处理。升级框架时复核能力检查和取帧入口。"""
+"""ok-script 3.0.27 的窗口捕获兼容处理。升级框架时复核能力检查和取帧入口。"""
 
 import ctypes
 from collections.abc import Callable
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from ctypes import wintypes
 from typing import Protocol, cast
 
@@ -10,7 +10,10 @@ import numpy as np
 import win32gui
 from ok import Logger
 from ok.device.capture_methods import bitblt, bitblt_utils, update
+from ok.task.exceptions import CaptureBusyException
 from ok.util import window
+
+from src.patches.capture_timestamp_patch import install_capture_timestamp_patch
 
 logger = Logger.get_logger(__name__)
 
@@ -69,16 +72,26 @@ def _capture_render_full(context, hwnd, width, height, x, y, render_full_content
 
 
 def reset_restored_wgc(hwnd):
-    """最小化后旧帧池可能不再回调。仅关闭该窗口的 WGC，下次取帧由框架重新建立。"""
+    """最小化后旧帧池可能不再回调。仅重建输入操作刚恢复的窗口的 WGC 会话。"""
     from ok import og
     from ok.device.capture_methods.windows_graphics import WindowsGraphicsCaptureMethod
 
     method = getattr(og.device_manager, "capture_method", None)
-    if isinstance(method, WindowsGraphicsCaptureMethod) and method.capture_hwnd == hwnd:
+    if not isinstance(method, WindowsGraphicsCaptureMethod):
+        return
+    # 使用已打开会话的目标，避免窗口刚切换时关闭其他窗口的会话。
+    signature = method.capture_target_signature
+    if signature and signature[0] == hwnd:
         method.close()
+        # 3.0.27 关闭后 connected() 返回 False，执行器不会再请求帧。
+        # 若其他线程已持有取帧锁，它会自行重建会话。
+        if method.get_capture_hwnd() == hwnd:
+            with suppress(CaptureBusyException):
+                method.start_or_stop()
 
 
 def install_window_capture_patch():
+    install_capture_timestamp_patch()
     # OK 初始化时会先过滤截图选项，必须在构造 OK 之前安装。设备连接还会再检查一次。
     if window.WGC_MIN_BUILD <= window.WINDOWS_BUILD_NUMBER < window.WGC_NO_BORDER_MIN_BUILD:
         import ok

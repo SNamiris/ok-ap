@@ -1,0 +1,293 @@
+"""Versioned plan data. Calendar triggers use civil time and intervals use epoch seconds."""
+
+import json
+import math
+from copy import deepcopy
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime, time, timedelta, timezone
+from hashlib import sha256
+from pathlib import Path
+from uuid import uuid4
+
+
+def new_id():
+    return uuid4().hex
+
+
+def number(value, minimum=0):
+    return type(value) in (int, float) and math.isfinite(value) and value >= minimum
+
+
+def valid_id(value):
+    return isinstance(value, str) and len(value) == 32 and all(ch in "0123456789abcdef" for ch in value)
+
+
+def digest(data):
+    return sha256(json.dumps(data, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class Schedule:
+    mode: str = "daily"
+    clock: str = "08:00"
+    day: str = ""  # first day for one-offs and anchored intervals
+    weekday: int = 0
+    interval: int = 3600
+    grace: int = 600
+
+    def __post_init__(self):
+        if self.mode not in ("once", "daily", "weekly", "interval"):
+            raise ValueError("Invalid schedule")
+        if time.fromisoformat(self.clock).strftime("%H:%M") != self.clock:
+            raise ValueError("Invalid time")
+        if self.mode in ("once", "interval"):
+            date.fromisoformat(self.day)
+        if not (
+            type(self.interval) is int
+            and self.interval > 0
+            and type(self.grace) is int
+            and self.grace >= 0
+            and type(self.weekday) is int
+            and 0 <= self.weekday <= 6
+        ):
+            raise ValueError("Invalid recurrence")
+
+    def is_late(self, now: float, slot: float) -> bool:
+        """The configured tolerance is in whole seconds, including the due second."""
+        return math.floor(now - slot) > self.grace
+
+    def window(self, now: float, offset: int | None = None) -> tuple[float | None, float | None]:
+        """Latest due occurrence and next one. Never enumerate missed intervals."""
+        zone = timezone(timedelta(minutes=offset)) if offset is not None else None
+        clock = time.fromisoformat(self.clock)
+
+        def at(day):
+            local = datetime.combine(day, clock, tzinfo=zone)
+            stamp = local.timestamp()
+            # fold=0 chooses the first occurrence. Skip missing civil times.
+            return stamp if datetime.fromtimestamp(stamp, zone) == local else None
+
+        if self.mode in ("once", "interval"):
+            anchor = at(date.fromisoformat(self.day))
+            if anchor is None:
+                return None, None
+            if now < anchor:
+                return None, anchor
+            if self.mode == "once":
+                return anchor, None
+            last = anchor + math.floor((now - anchor) / self.interval) * self.interval
+            return last, last + self.interval
+        today = datetime.fromtimestamp(now, zone).date()
+        step = 1
+        if self.mode == "weekly":
+            today -= timedelta(days=(today.weekday() - self.weekday) % 7)
+            step = 7
+        latest = None
+        for shift in range(-2, 3):
+            stamp = at(today + timedelta(days=shift * step))
+            if stamp is not None:
+                if stamp > now:
+                    return latest, stamp
+                latest = stamp
+        return latest, None
+
+
+@dataclass(frozen=True)
+class Member:
+    kind: str
+    target: str
+    id: str = field(default_factory=new_id)
+    label: str = ""
+    enabled: bool = True
+    schedule: Schedule | None = None
+    cooldown: int = 0
+    from_start: bool = False
+    retries: int = 2
+    pause_on_failure: bool = False
+    stall_timeout: int = 900
+    options: dict = field(default_factory=dict)
+    children: tuple["Member", ...] = ()
+    min_cycle_ms: int = 0
+    depends_on: tuple[str, ...] = ()
+    retry_interval: int | None = None
+    on_failure: str = "skip"
+    legacy_home_order: bool = False
+
+    def __post_init__(self):
+        if (
+            self.kind
+            not in ("route", "patrol", "order", "task", "production", "group", "difficulty", "replenish", "daily_step")
+            or not isinstance(self.target, str)
+            or not self.target.strip()
+            or (self.kind != "production" and not valid_id(self.id))
+            or not isinstance(self.label, str)
+            or not isinstance(self.options, dict)
+            or not all(isinstance(key, str) for key in self.options)
+            or not all(
+                type(n) is int and 0 <= n <= 2147483647
+                for n in (self.cooldown, self.retries, self.stall_timeout, self.min_cycle_ms)
+            )
+            or self.retries > 20
+            or self.on_failure not in ("skip", "tail", "end_group", "stop")
+            or (
+                self.retry_interval is not None
+                and (type(self.retry_interval) is not int or not 0 <= self.retry_interval <= 2147483647)
+            )
+            or not isinstance(self.children, tuple)
+            or not isinstance(self.depends_on, tuple)
+            or not all(valid_id(uid) for uid in self.depends_on)
+            or not all(
+                type(b) is bool for b in (self.enabled, self.from_start, self.pause_on_failure, self.legacy_home_order)
+            )
+            or (self.schedule is not None and not isinstance(self.schedule, Schedule))
+        ):
+            raise ValueError("Invalid member")
+        if self.kind == "group":
+            self._validate_group()
+        elif self.children or self.min_cycle_ms:
+            raise ValueError("Only a group can have children or a minimum cycle time")
+        if self.kind == "difficulty":
+            level = self.options.get("level")
+            minimum = {"100000": 1, "101000": 2}.get(self.target)
+            if minimum is None or type(level) is not int or not minimum <= level <= 7:
+                raise ValueError("Invalid map difficulty")
+        if self.kind in ("route", "patrol") and (
+            Path(self.target).name != self.target or self.target in (".", "..") or ":" in self.target
+        ):
+            raise ValueError("Invalid folder")
+        if self.kind == "order":
+            quantity = self.options.get("quantity", 1)
+            if not self.target.isdecimal():
+                from src.data.home_orders import FOOD_PRIORITIES
+
+                if self.target not in map(str, FOOD_PRIORITIES):
+                    raise ValueError("Invalid order")
+            if (
+                type(quantity) is not int
+                or not 1 <= quantity <= 99999
+                or type(self.options.get("kiln", False)) is not bool
+            ):
+                raise ValueError("Invalid order")
+
+    def _validate_group(self):
+        # A dependency can only refer to an earlier step. This also rules out cycles.
+        seen = set()
+        enabled = set()
+        for step in self.children:
+            if (
+                not isinstance(step, Member)
+                or step.kind in ("group", "production")
+                or step.schedule is not None
+                or step.cooldown
+                or step.id == self.id
+                or step.id in seen
+                or not set(step.depends_on) <= (enabled if step.enabled else seen)
+            ):
+                raise ValueError("Invalid group step")
+            seen.add(step.id)
+            if step.enabled:
+                enabled.add(step.id)
+        if not enabled:
+            raise ValueError("A group needs at least one enabled step")
+
+    def copy_row(self):
+        """Give a new preset reference its own timing, checkpoints and dependency IDs."""
+        ids = {step.id: new_id() for step in self.children}
+        children = tuple(
+            replace(
+                step,
+                id=ids[step.id],
+                options=deepcopy(step.options),
+                depends_on=tuple(ids[uid] for uid in step.depends_on),
+            )
+            for step in self.children
+        )
+        return replace(self, id=new_id(), options=deepcopy(self.options), children=children)
+
+    @classmethod
+    def parse(cls, row, *, child=False):
+        if not isinstance(row, dict) or "id" not in row:
+            raise ValueError("Invalid member")
+        values = row.copy()
+        schedule = values.pop("schedule", None)
+        steps = values.pop("children", ())
+        dependencies = values.pop("depends_on", ())
+        if (
+            not isinstance(steps, (list, tuple))
+            or not isinstance(dependencies, (list, tuple))
+            or (child and (steps or values.get("kind") == "group"))
+        ):
+            raise ValueError("Invalid group")
+        return cls(
+            **values,
+            schedule=None if schedule is None else Schedule(**schedule),
+            children=tuple(cls.parse(step, child=True) for step in steps),
+            depends_on=tuple(dependencies),
+        )
+
+
+PRODUCTION = Member("production", "production", id="production")
+
+
+@dataclass(frozen=True)
+class Plan:
+    members: tuple[Member, ...] = ()
+    id: str = field(default_factory=new_id)
+    production: bool = True
+    threshold: int = 120
+    account: str = ""
+    offset: int | None = None
+    failure_limit: int = 3
+    isolate_seconds: int = 1800
+    version: int = 2
+    repeat: bool = True
+    shiny_policy: str = "stop"
+
+    def __post_init__(self):
+        if (
+            type(self.version) is not int
+            or self.version not in (1, 2)
+            or not valid_id(self.id)
+            or type(self.production) is not bool
+            or type(self.repeat) is not bool
+            or self.shiny_policy not in ("stop", "risky", "map")
+            or not isinstance(self.account, str)
+            or (self.offset is not None and (type(self.offset) is not int or not -720 <= self.offset <= 840))
+            or not all(
+                type(n) is int and 0 <= n <= 2147483647
+                for n in (self.threshold, self.failure_limit, self.isolate_seconds)
+            )
+            or self.failure_limit < 1
+            or self.isolate_seconds < 1
+            or any(not isinstance(m, Member) or m.kind == "production" or m.depends_on for m in self.members)
+        ):
+            raise ValueError("Invalid queue plan")
+        ids = [item.id for row in self.members for item in (row, *row.children)]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Duplicate queue member ID")
+
+    @classmethod
+    def parse(cls, raw):
+        if not isinstance(raw, dict) or not {"id", "version", "members"} <= raw.keys():
+            raise ValueError("Invalid plan header")
+        data = raw.copy()
+        data.pop("auto_resume", None)  # Older saved plans included this option.
+        legacy = type(data["version"]) is int and data["version"] == 1
+        if legacy:
+            data["version"] = 2
+        rows = data.pop("members")
+        if not isinstance(rows, (list, tuple)):
+            raise ValueError("Invalid queue members")
+        members = tuple(Member.parse(row) for row in rows)
+        if legacy:
+            # Preserve the upstream hatch-before-seeding order after saving as v2.
+            # Keep migration metadata out of task options (validated against user settings).
+            home_presets = {
+                "src.tasks.onetime.daily_task.DailyTask",
+                "src.tasks.onetime.home_daily_task.HomeDailyTask",
+            }
+            members = tuple(
+                replace(m, legacy_home_order=True) if m.kind == "task" and m.target in home_presets else m
+                for m in members
+            )
+        return cls(members, **data)

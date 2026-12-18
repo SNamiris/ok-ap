@@ -1,0 +1,959 @@
+{
+  "cn": "35102511",
+  "jp": "35107086",
+  "examples": {
+    "chiyo": {
+      "event": [
+        "刃鳴散る！狩猟の祭典"
+      ],
+      "quest_prompt": [
+        "イベント「{0}」を解放するにはクエスト「{1}」を完了する必要があります。今すぐ向かいますか？"
+      ],
+      "opening": [
+        "開幕、狩猟の祭典！"
+      ],
+      "activity_menu": [
+        "イベント"
+      ],
+      "skip_scene": [
+        "ストーリーをスキップしますか？",
+        "このストーリーは閲覧済みです。スキップしますか？"
+      ],
+      "leave_map": [
+        "本日の行動力がまだ残っています。退出すると遊歴を続けられなくなりますが、よろしいですか？"
+      ],
+      "claim": [
+        "受け取る"
+      ],
+      "milestone_complete": [
+        "完了"
+      ],
+      "claimed": [
+        "受取済み"
+      ]
+    },
+    "cloud_route": {
+      "takeoff": [
+        "離陸 を2回押す"
+      ],
+      "altitude": [
+        "高度アップ",
+        "高度ダウン"
+      ]
+    },
+    "commission": {
+      "silver_glimmer": [
+        "銀の輝き"
+      ],
+      "crystal_extraction": [
+        "結晶抽出"
+      ],
+      "hundredfold_tempering": [
+        "千錘百錬"
+      ],
+      "fearless_anvil": [
+        "恐れなき戦場"
+      ],
+      "withering_elegy": [
+        "凋落の挽歌"
+      ],
+      "gentle_thunder": [
+        "穏やかな雷鳴"
+      ],
+      "deep_nest_nightmare": [
+        "深巣の悪夢"
+      ],
+      "forest_dream": [
+        "森に舞う幻夢"
+      ],
+      "devouring_abyss": [
+        "貪食の深淵"
+      ],
+      "scorching_domain": [
+        "灼熱の領域"
+      ],
+      "azure_thunder_guard": [
+        "蒼雷の防護"
+      ],
+      "blazing_flame_guard": [
+        "烈炎の加護"
+      ],
+      "evergreen_shelter": [
+        "常青の庇護"
+      ],
+      "torrent_guard": [
+        "急流の守護"
+      ],
+      "hill_frontier": [
+        "丘陵の境界"
+      ],
+      "gale_guard": [
+        "大気の抱擁"
+      ],
+      "stone_shield": [
+        "厚岩の重盾"
+      ],
+      "frost_barrier": [
+        "厳寒の防壁"
+      ],
+      "sun_moon_guard": [
+        "陽月の防衛"
+      ],
+      "searing_guard": [
+        "急熾の障壁"
+      ],
+      "investigate_objective": [
+        "調査へ向かう 0/1"
+      ],
+      "reward_objective": [
+        "宝箱を開けて、クエスト報酬を受け取る"
+      ]
+    },
+    "example": {
+      "confirm_button": [
+        "確認"
+      ],
+      "cancel_button": [
+        "キャンセル"
+      ]
+    },
+    "home": {
+      "little_bobo": [
+        "ポポクッキー（小）"
+      ],
+      "egg_hatch_name": [
+        "普通の恩恵のキボのタマゴ",
+        "普通の豊穣のキボのタマゴ",
+        "希少な恩恵のキボのタマゴ",
+        "希少な豊穣キボのタマゴ",
+        "健康な恩恵のキボのタマゴ"
+      ],
+      "egg_hatch_list": [
+        "普通の恩恵のキボのタマゴ",
+        "普通の豊穣のキボのタマゴ",
+        "希少な恩恵のキボのタマゴ",
+        "希少な豊穣キボのタマゴ",
+        "健康な恩恵のキボのタマゴ"
+      ],
+      "egg_hatch_plain_desc": [
+        "未知のキボが孵化するタマゴ。",
+        "リリカが見つけたタマゴ。未知のキボが孵化する。",
+        "リリカが見つけたタマゴ。より優れた才能を持つキボが孵化する。"
+      ],
+      "egg_hatch_aptitude": [
+        "資質"
+      ],
+      "egg_hatch_aptitude_desc": [
+        "より資質の高い個体が孵化する。"
+      ],
+      "egg_hatch_healthy_name": [
+        "健康な恩恵のキボのタマゴ"
+      ],
+      "egg_hatch_special": [
+        "輝く",
+        "星彩"
+      ],
+      "egg_hatch_start": [
+        "孵化開始"
+      ],
+      "egg_hatch_cancel": [
+        "孵化キャンセル"
+      ],
+      "egg_hatch_confirm": [
+        "今回の孵化には普通のステラカード×1を消費します。孵化を確定しますか？"
+      ],
+      "egg_hatch_stop": [
+        "曙光のタマゴ"
+      ],
+      "egg_hatch_pillar": [
+        "孵化ポスト"
+      ]
+    },
+    "home_mill": {
+      "working": [
+        "作業中"
+      ],
+      "ready": [
+        "収穫待ち"
+      ],
+      "crafted": [
+        "完成！"
+      ],
+      "product_salt": [
+        "塩"
+      ],
+      "product_wheat_flour": [
+        "金麦粉"
+      ],
+      "product_moon_potato": [
+        "イモペースト"
+      ],
+      "product_wolf_pepper": [
+        "レッチルフの粉"
+      ],
+      "product_tomato_sauce": [
+        "潤いトマトソース"
+      ],
+      "product_corn_flour": [
+        "コーンミール"
+      ],
+      "product_pie_flour": [
+        "ペペパウダー"
+      ]
+    },
+    "home_order": {
+      "normal": [
+        "普通"
+      ],
+      "intermediate": [
+        "中級"
+      ],
+      "advanced": [
+        "上級"
+      ],
+      "building_source": [
+        "農園-作業台"
+      ],
+      "external_source": [
+        "採集"
+      ],
+      "queue_idle": [
+        "待機中"
+      ],
+      "praise_compass": [
+        "恩恵の星律コンパス"
+      ],
+      "fertility_compass": [
+        "豊穣の星律コンパス"
+      ]
+    },
+    "home_production": {
+      "softwood_board": [
+        "軟らかい木板"
+      ],
+      "chick_woodcarving": [
+        "キャベッコの木彫り"
+      ],
+      "mini_wolf_god_figurine": [
+        "小さな大狼石像"
+      ],
+      "leather_kadori_ornament": [
+        "革製のガドリの置物"
+      ],
+      "forest_mirror_wooden_drum": [
+        "森鏡の木鼓"
+      ],
+      "floating_tone_wind_chime": [
+        "浮音の風鈴"
+      ],
+      "carved_jewelry_box": [
+        "彫刻の宝石箱"
+      ],
+      "light_feather_tin_crown": [
+        "軽羽の冠"
+      ],
+      "cipher_ring_ornament": [
+        "秘文の環飾り"
+      ],
+      "condensed_crystal_orb": [
+        "凝質の晶球"
+      ],
+      "soft_fleece_scarf": [
+        "綿毛のマフラー"
+      ],
+      "colorful_feather_crown": [
+        "まだらの羽冠"
+      ],
+      "hardwood_board": [
+        "硬い木板"
+      ],
+      "carousel_music_box": [
+        "回転木馬のオルゴール"
+      ],
+      "patchwork_leather_landscape": [
+        "皮革の風景画"
+      ],
+      "silver_garden_sculpture": [
+        "鉄製の花園の彫像"
+      ],
+      "guli_stove": [
+        "チョノコ炉"
+      ],
+      "rite_of_justice_ornament": [
+        "公正の儀の置物"
+      ],
+      "jointed_rockhoof_toy": [
+        "木製のポニーロの玩具"
+      ],
+      "stained_glass_ornament": [
+        "ステンドグラス装飾"
+      ],
+      "condensed_glow_pendant": [
+        "凝輝のペンダント"
+      ],
+      "new_sprout_incense": [
+        "芽吹の香"
+      ],
+      "spirit_horn_ornament": [
+        "霊角の置物"
+      ],
+      "sharp_beak_seal": [
+        "鋭いくちばしの契印"
+      ],
+      "large_seeking_totem": [
+        "探索のトーテム（大）"
+      ],
+      "small_seeking_totem": [
+        "探索のトーテム（小）"
+      ],
+      "large_sensing_lantern": [
+        "感応のランタン（大）"
+      ],
+      "small_sensing_lantern": [
+        "感応のランタン（小）"
+      ],
+      "enzan_compass": [
+        "恩恵の星律コンパス"
+      ],
+      "fengrang_compass": [
+        "豊穣の星律コンパス"
+      ],
+      "charcoal": [
+        "木炭"
+      ],
+      "wind_copper_ingot": [
+        "風銅インゴット"
+      ],
+      "bronze_ingot": [
+        "青銅のインゴット"
+      ],
+      "dust_stone_brick": [
+        "片塵石のブロック"
+      ],
+      "mirror_iron_ingot": [
+        "鏡鉄のインゴット"
+      ],
+      "void_iron_ingot": [
+        "空鉄のインゴット"
+      ],
+      "hard_stone_brick": [
+        "堅岩石のブロック"
+      ],
+      "rough_leather": [
+        "荒い革"
+      ],
+      "fine_leather": [
+        "なめし革"
+      ],
+      "moon_hemp_cloth": [
+        "月光麻の布地"
+      ],
+      "cloud_cotton_cloth": [
+        "クモノワタの布地"
+      ],
+      "hardwood": [
+        "硬い木"
+      ],
+      "bright_tin_ore": [
+        "閃錫鉱"
+      ],
+      "mirror_iron_ore": [
+        "鏡鉄鉱"
+      ],
+      "void_iron_ore": [
+        "空鉄鉱"
+      ],
+      "starbond_shard": [
+        "砕けた星輝鉱"
+      ],
+      "hard_stone": [
+        "堅岩石"
+      ],
+      "intact_hide": [
+        "綺麗な獣の皮"
+      ],
+      "ancestral_spirit_droplet": [
+        "御霊の雫"
+      ],
+      "ancestral_spirit_rain": [
+        "御霊の雨"
+      ],
+      "precious_starbond_card": [
+        "希少なステラカード"
+      ],
+      "distinguished_starbond_card": [
+        "上質なステラカード"
+      ],
+      "radiant_starbond_card": [
+        "閃耀のステラカード"
+      ],
+      "exceptional_starbond_card": [
+        "奇跡のステラカード"
+      ],
+      "gilded_starbond_card": [
+        "流光のステラカード"
+      ],
+      "flawless_starbond_card": [
+        "無垢なステラカード"
+      ],
+      "unopened_ordinary_memory": [
+        "未開封のありふれた記憶"
+      ],
+      "unopened_special_memory": [
+        "未開封の特別な記憶"
+      ],
+      "unopened_precious_memory": [
+        "未開封の貴重な記憶"
+      ],
+      "salt": [
+        "塩"
+      ],
+      "wheat_flour": [
+        "金麦粉"
+      ],
+      "moon_potato_mash": [
+        "イモペースト"
+      ],
+      "wolf_pepper_powder": [
+        "レッチルフの粉"
+      ],
+      "tomato_sauce": [
+        "潤いトマトソース"
+      ],
+      "corn_flour": [
+        "コーンミール"
+      ],
+      "pie_flour": [
+        "ペペパウダー"
+      ],
+      "golden_wheat_bread": [
+        "金麦パン"
+      ],
+      "corn_pancake": [
+        "コーンクラッカー"
+      ],
+      "surprise_popcorn": [
+        "弾けるどっきりコーン"
+      ],
+      "poultry_wrap": [
+        "若鳥のブリトー"
+      ],
+      "charcoal_grilled_meat": [
+        "がっつり炭火炙り肉"
+      ],
+      "creamy_mashed_potatoes": [
+        "クリーミーポテト"
+      ],
+      "tomato_braised_steak": [
+        "トマトと肉のシチュー"
+      ],
+      "moon_potato_stew": [
+        "シンゲツイモの煮込み"
+      ],
+      "wolffang_moon_potato": [
+        "ウルフリット"
+      ],
+      "shalulu_skewers": [
+        "シャルル流串焼き"
+      ],
+      "sweet_pickles": [
+        "蜜漬けピクルス"
+      ],
+      "carrot_rib_soup": [
+        "紅あまコンソメスープ"
+      ],
+      "savory_omelette": [
+        "たっぷり卵トースト"
+      ],
+      "small_popo_cake": [
+        "ポポクッキー（小）"
+      ],
+      "luluca_remedy": [
+        "ルルカの真心薬膳（改）"
+      ],
+      "luluca_nutritious_meal": [
+        "ルルカの特製料理"
+      ],
+      "starborn_vegetable_meatballs": [
+        "星臨者の野菜肉団子"
+      ],
+      "refreshing_salad": [
+        "さっぱりリーフサラダ"
+      ],
+      "wheatfield_breeze": [
+        "ウィンドフィールパイ"
+      ],
+      "fluffy_cloud_candy": [
+        "クロディキャンディ"
+      ],
+      "autumn_country_pie": [
+        "ハニーハーベスト"
+      ],
+      "round_pumpkin_bun": [
+        "うっとりカボチャパン"
+      ],
+      "two_tone_pie_candy": [
+        "二色のペペアメ"
+      ],
+      "lucky_sweet_cake": [
+        "幸運の蒸しパン"
+      ],
+      "tomato_honey": [
+        "蜜焼き潤いトマト"
+      ],
+      "golden_red_honey": [
+        "金紅のスウィーティ"
+      ],
+      "juicy_meat_stew": [
+        "ホロホロ肉煮込み"
+      ],
+      "flying_swallow_souffle": [
+        "スイフトスフレ"
+      ],
+      "crispy_pie_pastry": [
+        "ペペパイ"
+      ],
+      "swift_runner": [
+        "俊足焼き"
+      ],
+      "honey_moon_potato": [
+        "蜜がけシンゲツイモ"
+      ],
+      "three_flower_dew": [
+        "スリーフラワーデュー"
+      ],
+      "fiery_red_fruit": [
+        "超激辛エイプル"
+      ],
+      "overflowing_granary": [
+        "豊作の悦び"
+      ],
+      "sizzling_salt_baked_meat": [
+        "ジュージュー塩焼き肉"
+      ],
+      "overnight_wheat": [
+        "宵越しの金麦"
+      ],
+      "medium_popo_cake": [
+        "ポポクッキー（中）"
+      ],
+      "tomato_baked_eggs": [
+        "潤いトマトのオムレツ"
+      ],
+      "honey_pancakes": [
+        "ハチミツパンケーキ"
+      ],
+      "wheat_milk_breakfast": [
+        "金麦ミルクの朝食"
+      ],
+      "rolled_omelette": [
+        "卵くるくる巻き"
+      ],
+      "tomato_juice": [
+        "潤いトマトジュース"
+      ],
+      "tomato_meatballs": [
+        "トマトミートボール"
+      ],
+      "warming_stew": [
+        "ポカポカポトフ"
+      ],
+      "rich_tomato_noodles": [
+        "濃厚トマトパスタ"
+      ],
+      "wheat_and_thigh_layers": [
+        "金麦とハムのサンド"
+      ],
+      "harvest_blessing": [
+        "ハーベストグリル"
+      ],
+      "jack_pumpkin_cake": [
+        "カボチャ霊のケーキ"
+      ],
+      "friendship_dumplings": [
+        "友愛団子"
+      ],
+      "pearl_mashed_potato": [
+        "真珠ポテトピュレ"
+      ],
+      "large_popo_cake": [
+        "ポポクッキー（大）"
+      ],
+      "workbench": [
+        "作業台"
+      ],
+      "workshop": [
+        "工作工房"
+      ],
+      "furnace": [
+        "溶鉱炉"
+      ],
+      "smeltery": [
+        "精錬所"
+      ],
+      "tanning_table": [
+        "製革台"
+      ],
+      "tannery": [
+        "製革所"
+      ],
+      "spinning_wheel": [
+        "紡ぎ車"
+      ],
+      "weavery": [
+        "織物工房"
+      ],
+      "elemental_kiln": [
+        "元素石炉"
+      ],
+      "alchemy": [
+        "錬金台"
+      ],
+      "resonance": [
+        "共鳴の石台"
+      ],
+      "mill": [
+        "製粉所"
+      ],
+      "cooking_pot": [
+        "調理鍋"
+      ],
+      "cooking_shop": [
+        "調理場"
+      ],
+      "all_recipes": [
+        "すべて"
+      ],
+      "merchandise": [
+        "商品"
+      ],
+      "exploration_tools": [
+        "冒険"
+      ],
+      "other_recipes": [
+        "生産"
+      ],
+      "elemental_fusion": [
+        "合成"
+      ],
+      "starbond_cards": [
+        "スターリンク"
+      ],
+      "memories": [
+        "記憶"
+      ],
+      "elemental_conversion": [
+        "変換"
+      ],
+      "start_hatching": [
+        "孵化開始"
+      ],
+      "hatch_card_prompt": [
+        "今回の孵化には普通のステラカード×1を消費します。孵化を確定しますか？",
+        "今回の孵化には特殊なステラカード×1を消費します。孵化を確定しますか？",
+        "今回の孵化には希少なステラカード×1を消費します。孵化を確定しますか？",
+        "今回の孵化には閃耀のステラカード×1を消費します。孵化を確定しますか？",
+        "今回の孵化には流光のステラカード×1を消費します。孵化を確定しますか？",
+        "今回の孵化には奇跡のステラカード×1を消費します。孵化を確定しますか？",
+        "今回の孵化には精緻なステラカード×1を消費します。孵化を確定しますか？",
+        "今回の孵化には上質なステラカード×1を消費します。孵化を確定しますか？",
+        "今回の孵化には無垢なステラカード×1を消費します。孵化を確定しますか？"
+      ],
+      "no_upgrade_chance": [
+        "ランクアップ確率：無"
+      ],
+      "prefer_low_quality": [
+        "低品質食材を優先"
+      ],
+      "prefer_high_quality": [
+        "高品質食材を優先"
+      ]
+    },
+    "login": {
+      "resource_update": [
+        "ゲームリソースの更新が必要です。 (1.2G)"
+      ],
+      "update_restart": [
+        "アップデートが見つかりました。アップデートを完了するにはゲームを再起動する必要があります。",
+        "ゲームの更新が検出されました。ゲームを再起動し更新を完了してください。"
+      ]
+    },
+    "map_names": {
+      "area_100000": [
+        "芽吹の谷"
+      ],
+      "waypoint_1000001": [
+        "遠吠え平原・星脈ノード"
+      ],
+      "waypoint_1000002": [
+        "風導の森・星脈ノード"
+      ],
+      "waypoint_1000003": [
+        "霧隠れの森・星脈ノード"
+      ],
+      "waypoint_1000004": [
+        "鷹の連峰・星脈ノード"
+      ],
+      "waypoint_1000005": [
+        "影蝕の崖・星脈ノード"
+      ],
+      "waypoint_1000011": [
+        "灰石遺跡・簡易ノード"
+      ],
+      "waypoint_1000012": [
+        "遺構の渓流・簡易ノード"
+      ],
+      "waypoint_1000013": [
+        "風浴び小道・簡易ノード"
+      ],
+      "waypoint_1000014": [
+        "風障りの山砦・簡易ノード"
+      ],
+      "waypoint_1000015": [
+        "招雷の遺跡・簡易ノード"
+      ],
+      "waypoint_1000016": [
+        "ティナトゥム・簡易ノード"
+      ],
+      "waypoint_1000017": [
+        "幽湾の白き洞・簡易ノード"
+      ],
+      "waypoint_1000100": [
+        "シャルル村"
+      ],
+      "waypoint_1000101": [
+        "都市国家フリス"
+      ],
+      "waypoint_100101": [
+        "天道の余塵・天道の塔の遺跡"
+      ],
+      "waypoint_1001001": [
+        "スパイトホーン"
+      ],
+      "waypoint_1001002": [
+        "キングラーガ"
+      ],
+      "waypoint_1001003": [
+        "ギガンシャウラ"
+      ],
+      "waypoint_1001004": [
+        "モルフォーレ"
+      ],
+      "waypoint_1001005": [
+        "ナイトフォール"
+      ],
+      "area_101000": [
+        "都市国家フリス"
+      ],
+      "waypoint_1010002": [
+        "メルトレイク・星脈ノード"
+      ],
+      "waypoint_1010003": [
+        "フリス市街・星脈ノード"
+      ],
+      "waypoint_1010004": [
+        "迷跡の森・星脈ノード"
+      ],
+      "waypoint_1010005": [
+        "戦禍の痕・星脈ノード"
+      ],
+      "waypoint_1010001": [
+        "ゴンドーロ・簡易ノード"
+      ],
+      "waypoint_1010006": [
+        "森の番人の家・簡易ノード"
+      ],
+      "waypoint_1010007": [
+        "カラフルパレード団・簡易ノード"
+      ],
+      "waypoint_1010008": [
+        "花林の幽境・簡易ノード"
+      ],
+      "waypoint_1010009": [
+        "壬陽関・簡易ノード"
+      ],
+      "waypoint_1010010": [
+        "託言の祭壇・簡易ノード"
+      ],
+      "waypoint_1010011": [
+        "メルトレイクの瀑布・簡易ノード"
+      ],
+      "waypoint_1010012": [
+        "カスカード湖・簡易ノード"
+      ],
+      "waypoint_1010014": [
+        "ハーベストバレー・簡易ノード"
+      ],
+      "waypoint_1010013": [
+        "依頼・都市国家フリス"
+      ],
+      "waypoint_1011001": [
+        "ライカウモ"
+      ],
+      "waypoint_1011004": [
+        "フレイムラーガ"
+      ],
+      "waypoint_1011002": [
+        "セレーシャ"
+      ],
+      "waypoint_1011003": [
+        "幻域獣・アマルテイア"
+      ],
+      "area_200000": [
+        "シャルル村"
+      ],
+      "waypoint_2000001": [
+        "シャルル村・星脈ノード"
+      ],
+      "waypoint_2005003": [
+        "依頼・シャルル村"
+      ],
+      "area_701001": [
+        "農園"
+      ],
+      "waypoint_70103": [
+        "牧場"
+      ],
+      "waypoint_70104": [
+        "母屋"
+      ],
+      "waypoint_70105": [
+        "景観エリア"
+      ],
+      "waypoint_70106": [
+        "中央広場"
+      ]
+    },
+    "map_ui": {
+      "difficulty_change": [
+        "難易度を切り替える"
+      ],
+      "mount": [
+        "キボに乗る"
+      ],
+      "flying": [
+        "キボから降りる",
+        "高度アップ",
+        "高度ダウン"
+      ],
+      "kibo_recall": [
+        "キボを呼び戻す"
+      ],
+      "kibo_summon": [
+        "キボを召喚"
+      ],
+      "region_title": [
+        "冒険マップ"
+      ],
+      "world_title": [
+        "ワールドマップ"
+      ],
+      "travel": [
+        "ワープ"
+      ],
+      "track": [
+        "追跡",
+        "追跡解除"
+      ],
+      "locked": [
+        "未解放",
+        "未解放",
+        "ワープポイントが未解放です。",
+        "対象エリアはまだ解放されていません。マップの探索を続けてください"
+      ],
+      "enter_home": [
+        "農園へ移動する"
+      ],
+      "leave_home": [
+        "農園から出る"
+      ],
+      "ranch": [
+        "牧場へ移動"
+      ],
+      "house": [
+        "母屋へ移動"
+      ],
+      "garden": [
+        "景観エリアへ移動"
+      ],
+      "square": [
+        "中央広場へ移動"
+      ]
+    },
+    "resource_gathering": {
+      "egg_name": [
+        "キボのタマゴ"
+      ],
+      "gather_result": [
+        "獲得"
+      ],
+      "blocked_label": [
+        "話しかける",
+        "調べる",
+        "採集設備_修復",
+        "挑戦開始",
+        "水車_修復",
+        "餌やり場_修復",
+        "漁場_修復",
+        "採集小屋_修復",
+        "御霊の試練を開始",
+        "ふたりでインタラクト",
+        "修復する",
+        "試練開始",
+        "街のショップ",
+        "行商ショップ",
+        "果物ショップ",
+        "リリカの購買店",
+        "コロコロショップ",
+        "挑戦開始",
+        "キボ変身",
+        "読む",
+        "花びらに触れる",
+        "ポンポンと交流",
+        "読む",
+        "チャレンジ開始"
+      ]
+    },
+    "skip_dialog": {
+      "skip_story_prompt": [
+        "ストーリーをスキップしますか？"
+      ]
+    }
+  },
+  "exclusions": {
+    "chiyo": {
+      "quest_prompt": [
+        "現在の修行進捗を破棄し、「刃鳴散る！狩猟の祭典」を最初からやり直しますか？"
+      ],
+      "claim": [
+        "受取済み"
+      ]
+    },
+    "home_production": {
+      "hatch_card_prompt": [
+        "選択していたステラカードはゲーム内ですべて消費されました。今回孵化に使用するステラカードを変更しますか？"
+      ]
+    },
+    "login": {
+      "resource_update": [
+        "ゲームリソースの整合性のチェックを行いますか？",
+        "アップデートが見つかりました。アップデートを完了するにはゲームを再起動する必要があります。",
+        "ゲームの更新が検出されました。ゲームを再起動し更新を完了してください。"
+      ],
+      "update_restart": [
+        "ゲームリソースの整合性のチェックを行いますか？",
+        "ゲームリソースの更新が必要です。 (1.2G)"
+      ]
+    },
+    "home": {
+      "egg_hatch_name": [
+        "星彩の恩恵のキボのタマゴ",
+        "健康な豊穣キボのタマゴ",
+        "曙光のタマゴ"
+      ],
+      "egg_hatch_plain_desc": [
+        "リリカが見つけたタマゴ。星彩のキボが孵化する。"
+      ]
+    }
+  }
+}

@@ -1,7 +1,11 @@
+import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import mock
 
 from ok import WaitFailedException
+from ok.util.config import Config
 
 from src.data.page import Page
 from src.tasks.test.test_ui_navigate_task import TestUINavigateTask
@@ -38,6 +42,19 @@ class TestUINavigateTaskCase(unittest.TestCase):
         # Ensure registered pages are in options
         for page_name in Page.all_pages:
             self.assertIn(page_name, config_type["目标界面"]["options"])
+
+    def test_removed_destination_falls_back_without_changing_other_options(self):
+        with TemporaryDirectory() as tmp, mock.patch.object(Config, "config_folder", tmp):
+            task = build_task()
+            path = Path(tmp) / "TestUINavigateTask.json"
+            for saved in ("page_removed", "page_menu"):
+                config = {"目标界面": saved, "超时时间(秒)": 26.0, "防抖等待(秒)": 0.5}
+                path.write_text(json.dumps(config), encoding="utf-8")
+                task.load_config()
+                if saved not in Page.all_pages:
+                    config["目标界面"] = task.default_config["目标界面"]
+                self.assertEqual(task.config, config)
+                self.assertEqual(json.loads(path.read_text(encoding="utf-8")), config)
 
     @mock.patch.object(TestUINavigateTask, "ui_goto")
     def test_run_success(self, mock_ui_goto):

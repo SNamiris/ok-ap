@@ -24,6 +24,7 @@ from PySide6.QtWidgets import QApplication
 from src.gui.patrol_tab import PatrolTab
 from src.image.kibo_hunt import special_kibo_badges
 from src.image.route_navigation import MinimapLocator
+from src.image.shiny_detector import ShinyBadge, patrol_badges
 from src.patrol import PatrolPoint, PatrolScheduler, PatrolStore
 from src.patrol.calibrator import CalibrationOutcome, CalibratorConfig, CoveredArcs, StationaryCalibrator
 from src.patrol.distance_reader import (
@@ -38,6 +39,7 @@ from src.patrol.distance_reader import (
     read_field_badge_readings,
 )
 from src.patrol.progress import FIELD, Discoveries, Discovery, Progress, save_report
+from src.patrol.queue_adapter import patrol_plan
 from src.patrol.scheduler import PatrolCheckpoint, _CruiseProbe, _TrackingLocator
 from src.patrol.target_tracker import (
     AreaTargetTracker,
@@ -59,8 +61,10 @@ from src.patrol.target_tracker import (
 from src.route.base_scheduler import RoutePause
 from src.route.navigation import RouteInputReleaseError, RouteNavigationError, RouteNavigationMixin, RoutePathBlocked
 from src.route.task import BaseRouteTask
+from src.super_queue.model import Plan
+from src.super_queue.shiny import ShinyGuard
 from src.tasks.onetime.run_patrol_task import RunPatrolTask
-from src.yolo.shiny_detector import ShinyBadge
+from tests.test_patrol import patrol_host
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "kibo"
 
@@ -337,6 +341,24 @@ class PatrolLocatorTest(unittest.TestCase):
         tracker.apply_field_observations([far_obs], 20.0, allow_create=False)
         self.assertEqual(upgraded.xz, (-125.0, 0.0))
 
+    def test_fast_teleport_drops_old_bearing_without_losing_fix_or_claim(self):
+        session = PatrolTargetSession()
+        area = session.tracker(100000)
+        fix = area.register_minimap_fix((400.0, 100.0), 2.0)
+        (old,) = area.register_rim_sightings((0, 0), [90], 2.0, set())
+        self.assertTrue(session.claim_report(fix))
+        session.mark_session_reloaded()
+        (new,) = area.register_rim_sightings((800, 0), [90], 2.5, set())
+        self.assertNotEqual(old.target_id, new.target_id)
+        self.assertIsNone(old.last_bearing_deg)
+        self.assertIs(fix.activity, HudActivity.HISTORICAL)
+        self.assertTrue(fix.locked)
+        self.assertEqual(fix.xz, (400, 100))
+        self.assertFalse(session.claim_report(fix))
+        area.age_hud(24 * 3600)
+        self.assertEqual(len(area.targets), 3)
+        self.assertIs(area.get(fix.target_id), fix)
+
     def test_post_load_kibo_roaming_rejects_shifted_ray_and_avoids_duplicate(self):
         """远距静止（>100m）与近距加载后漫游 ~15m：不因小视差射线交点漂移，也不分裂或重复出金星。"""
         geom = CameraGeometry()
@@ -524,9 +546,14 @@ class PatrolLocatorTest(unittest.TestCase):
         ):
             frame = cv2.imread(str(FIXTURES / name))
             assert frame is not None
-            readings = read_field_badge_readings(frame, tuple(special_kibo_badges(frame)), read_distance=False)
+            readings = read_field_badge_readings(frame, tuple(patrol_badges(frame)), read_distance=False)
             self.assertEqual(len(readings), count)
             self.assertTrue(all(r.placement is placement and r.ambiguous == overlap for r in readings))
+            if overlap:
+                self.assertEqual(sum(not b.minimap for b in special_kibo_badges(frame)), 1)
+                ocr = Mock()
+                read_field_badge_readings(frame, tuple(patrol_badges(frame)), ocr)
+                ocr.assert_not_called()
 
     def simulate(self, values, reader, *, heading=True, position=(0.0, 0.0)):
         tracker = AreaTargetTracker(101000)
@@ -638,6 +665,9 @@ class PatrolLocatorTest(unittest.TestCase):
 class PatrolIntegrationTest(unittest.TestCase):
     def setUp(self):
         self.enterContext(chdir(self.enterContext(TemporaryDirectory())))
+        self.enterContext(
+            patch("src.tasks.onetime.super_queue_task.shiny_guard", ShinyGuard(Path.cwd() / "holds.json"))
+        )
         offline = Future()
         offline.set_result(None)
         self.enterContext(patch("src.gui.patrol_map.request_map", return_value=offline))
@@ -672,7 +702,7 @@ class PatrolIntegrationTest(unittest.TestCase):
             return self.here
 
         self.enterContext(patch.object(MinimapLocator, "locate", locate))
-        self.badges = self.enterContext(patch("src.patrol.scheduler.special_kibo_badges", return_value=()))
+        self.badges = self.enterContext(patch("src.patrol.scheduler.patrol_badges", return_value=()))
         self.ocr = self.enterContext(
             patch("src.patrol.scheduler.make_ocr_recognizer", return_value=Mock(return_value=("125m", 0.99)))
         )
@@ -711,7 +741,10 @@ class PatrolIntegrationTest(unittest.TestCase):
     def test_off_legacy_json_and_strict_queue_snapshot(self):
         self.badges.return_value = (_make_badge(480, 270),)
         scheduler = PatrolScheduler(self.task, self.plan)
-        scheduler.execute()
+        # The upstream detector requires a second distinct observation.
+        scheduler.scan_interval = 0
+        with patch("src.image.kibo_hunt.special_kibo_badges", self.badges):
+            scheduler.execute()
         doc = json.loads((self.task.progress.report / "report.json").read_bytes())
         self.assertEqual(
             set(doc),
@@ -742,18 +775,20 @@ class PatrolIntegrationTest(unittest.TestCase):
             snapshots = []
 
             def entry(folder):
-                snapshots.append((task._target_session, task._checkpoint))
+                snapshots.append((host._target_session, host._checkpoint))
                 task.config["超视距定位"] = value is not True
 
-            task.run_patrol = entry
+            host = patrol_host(executor=task.executor)
+            host.run_patrol = entry
+            host.ensure_main = Mock()
             task.info_set = Mock()
             task.run()
             self.assertEqual(len(snapshots), 2)
             self.assertIs(snapshots[0][0], snapshots[1][0])
             self.assertEqual(isinstance(snapshots[0][0], PatrolTargetSession), value is True)
             self.assertIsNot(snapshots[0][1], snapshots[1][1])
-            self.assertIsNone(task._target_session)
-            self.assertIsNone(task._checkpoint)
+            self.assertIsNone(host._target_session)
+            self.assertIsNone(host._checkpoint)
 
     def test_real_stationary_loop_at_start_after_lift_and_finish_with_session_dedup(self):
         self.plan = replace(self.plan, start_height=2.4, points=(PatrolPoint(self.x + 5, self.z, -2.4),))
@@ -792,8 +827,7 @@ class PatrolIntegrationTest(unittest.TestCase):
     def test_queue_final_calibration_retries_only_the_last_subroute_and_keeps_actions(self):
         key = self.plan.directory.name
         plan = self.store.merge("Both", [key, key])
-        task = RunPatrolTask(Mock(), SimpleNamespace(tr=str))
-        task.config = {task.route_config_key: [plan.directory.name], "超视距定位": True}
+        task = patrol_host(plan, calibration=True)
         task._window_open = task._can_drive = Mock(return_value=True)
         task.teleport_to = self.task.teleport_to
         task._set_mounted = task._ensure_airborne = task._resting_position = Mock(return_value=True)
@@ -832,10 +866,51 @@ class PatrolIntegrationTest(unittest.TestCase):
         self.assertEqual(task.progress.completed, {0, 1})
         task.executor.sleep.assert_called_once_with(1)
 
+    def test_queue_identity_is_shared_across_groups_but_never_across_accounts_or_launches(self):
+        task = patrol_host()
+        task.ensure_main = Mock()
+        member = patrol_plan({"巡游队列": [self.plan.directory.name], "超视距定位": True}).members[0]
+        plan = Plan((member, member.copy_row(), member.copy_row()), repeat=False, production=False)
+        sessions, checkpoints = [], []
+
+        def visit(folder):
+            sessions.append(task._target_session)
+            checkpoints.append(task._checkpoint)
+            # Simulate the next verified account binding, never a display label.
+            task._guard_account = "B" if len(sessions) % 3 == 1 else "A"
+
+        task.current_account_id = "A"
+        task.run_patrol = visit
+        for _ in range(2):
+            task.pending_plan = plan
+            task.run()
+            self.assertIsNone(task._patrol_context)
+        self.assertEqual(len(sessions), 6)
+        self.assertEqual(len(set(map(id, checkpoints))), 6)
+        self.assertIs(sessions[0], sessions[2])
+        self.assertIsNot(sessions[0], sessions[1])
+        self.assertIsNot(sessions[0], sessions[3])
+        self.assertIs(sessions[3], sessions[5])
+
+    def test_capture_change_invalidates_votes_not_world_targets(self):
+        tracker = self.session.tracker(self.plan.area_id)
+        locked = tracker.register_minimap_fix(self.here, 0)
+        scheduler = self.scheduler()
+        scheduler._started = 0
+        scheduler.locator = MinimapLocator(self.plan.area, self.here)
+        self.task.executor.method.stream_frame_id = ("track-1", 1)
+        scheduler.observe(self.frame(), self.here)
+        scheduler._hint_side = BadgePlacement.EDGE_RIGHT
+        self.task.executor.method.stream_frame_id = ("track-2", 1)
+        with self.assertRaises(RouteNavigationError):
+            scheduler.observe(self.frame(), self.here)
+        self.assertIsNone(scheduler._hint_side)
+        self.assertIs(locked.activity, HudActivity.HISTORICAL)
+        self.assertTrue(locked.locked)
+        self.assertEqual(locked.xz, self.here)
+
     def test_abandoned_subroute_keeps_claimed_target_through_deferral_and_duplicate_slots(self):
-        key = self.plan.directory.name
-        task = RunPatrolTask(Mock(), SimpleNamespace(tr=str))
-        task.config = {task.route_config_key: [key, key], "超视距定位": True}
+        task = patrol_host(self.plan, self.plan, calibration=True)
         task._window_open = task._can_drive = Mock(return_value=True)
         task.logger = Mock()
         slots, sessions = [], []
@@ -966,7 +1041,7 @@ class PatrolIntegrationTest(unittest.TestCase):
         app.processEvents()
         item = Discovery((self.x, self.z + 20), "field", 1, 1, self.plan.area_id, 1)
         progress = Progress(self.plan, "running", 0, frozenset(), self.here, (item,), None)
-        task = SimpleNamespace(enabled=True, progress=progress)
+        task = SimpleNamespace(enabled=True, running=False, progress=progress)
         tab.executor = Mock(current_task=task)
         tab.executor.get_task_by_class.return_value = task
         tab._sync()
@@ -1028,7 +1103,9 @@ class PatrolIntegrationTest(unittest.TestCase):
         self.assertLessEqual(math.dist(self.here, point.xz), 10)
         calibrator.assert_called_once()
         self.task._follow_line.assert_called_once()
-        self.assertEqual(self.task._face_departure.call_count, 2)
+        # The upstream 6 m tolerance can require an extra close-range nudge.
+        self.assertEqual(sum("line" in c.kwargs for c in self.task._face_departure.call_args_list), 2)
+        self.assertLessEqual(math.dist(self.here, point.xz), scheduler.arrival_radius)
         self.ocr.return_value.assert_not_called()
 
     def test_rejected_release_never_calibrates_or_turns(self):
@@ -1047,11 +1124,12 @@ class PatrolIntegrationTest(unittest.TestCase):
 
     def test_initial_departure_unconfirmed_does_not_abort_cruise(self):
         scheduler, point = self.prepare_cruise()
-        self.task._face_departure.side_effect = [False, True]
+        self.task._face_departure.side_effect = lambda *a, **kw: self.task._face_departure.call_count > 1
         with patch.object(StationaryCalibrator, "calibrate", return_value=CalibrationOutcome((), 0, 0, True)):
             scheduler.approach(point)
         self.assertFalse(self.held)
-        self.assertEqual(self.task._face_departure.call_count, 2)
+        self.assertEqual(sum("line" in c.kwargs for c in self.task._face_departure.call_args_list), 2)
+        self.assertLessEqual(math.dist(self.here, point.xz), scheduler.arrival_radius)
 
     def test_switch_and_height_guards_custom_approach_and_realign_failure(self):
         scheduler, point = self.prepare_cruise()
@@ -1217,7 +1295,8 @@ class PatrolIntegrationTest(unittest.TestCase):
         scheduler.segment = 0
         scheduler._arrived = True
         scheduler.position = self.here
-        scheduler.on_frame(self.frame())
+        with patch("src.patrol.scheduler.TeamManager.team_state", return_value=(True, 2, 3)):
+            scheduler.on_frame(self.frame())
         self.task.send_key.assert_called_once()
         scheduler.on_frame = Mock(wraps=scheduler.on_frame)
         scheduler._calibrate()

@@ -4,6 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
+import pywintypes
 import win32con
 
 from src.interaction import game_interaction, mouse
@@ -34,6 +35,14 @@ class GameInputTest(unittest.TestCase):
 
     def mock(self, obj, name, **kwargs):
         return self.enterContext(patch.object(obj, name, **kwargs))
+
+    def test_cursor_restore_ignores_win32_error(self):
+        self.device._restore_position = (123, 456)
+        self.move.side_effect = pywintypes.error(0, "SetCursorPos", "failed")
+        with self.assertLogs(game_interaction.__name__, level="DEBUG"):
+            self.device._restore_cursor()
+        self.move.assert_called_once_with((123, 456))
+        self.assertIsNone(self.device._restore_position)
 
     def test_delayed_activation_and_minimized_restore(self):
         self.fg.side_effect = [99, 99, 42, 42]

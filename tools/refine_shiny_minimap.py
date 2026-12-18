@@ -1,17 +1,29 @@
 """Recover native training minimaps and add labelled, partially visible badge animation phases."""
 
 import argparse
+import importlib.util
 import os
 import shutil
+import sys
 from contextlib import ExitStack
 from pathlib import Path
+from unittest.mock import patch
 
 import cv2
 import numpy as np
 
-from src.yolo.shiny_views import ShinyLayout
-from tools.benchmark_shiny import legacy_module
+from src.image.shiny_views import ShinyLayout
 from tools.prepare_shiny_data import read_image, read_json, write_json, write_sample
+
+
+def legacy_module(stack, name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Cannot load archived module {path}")
+    module = importlib.util.module_from_spec(spec)
+    stack.enter_context(patch.dict(sys.modules, {name: module}))
+    spec.loader.exec_module(module)
+    return module
 
 
 def link_file(source, destination):

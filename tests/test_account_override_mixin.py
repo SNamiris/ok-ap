@@ -1,9 +1,32 @@
 import unittest
 
-from src.core.account_override_mixin import AccountOverrideMixin
+from src.account.context import AccountScope
+from src.account.override_mixin import AccountOverrideMixin
 
 
 class TestAccountOverrideMixin(unittest.TestCase):
+    def test_nested_failure_restores_the_outer_view_then_the_framework_config(self):
+        class Task(AccountOverrideMixin):
+            default_config = {"count": 1, "items": []}
+
+        task = Task()
+        original = task.config = {"count": 2, "items": ["original"]}
+        outer = AccountScope("a", "first", lambda name: {"count": "3"})
+        inner = AccountScope("b", "second", lambda name: {"count": "4"})
+        with task.use_account(outer):
+            settings = task.config
+            self.assertEqual(task._sub_task_cfg("count"), 3)
+            with self.assertRaisesRegex(RuntimeError, "cancelled"), task.use_account(inner, options={"count": 5}):
+                self.assertEqual((task.current_account_id, task.current_user), ("b", "second"))
+                self.assertEqual(task._sub_task_cfg("count"), 5)
+                task.config["items"].append("inner")
+                raise RuntimeError("cancelled")
+            self.assertIs(task.account_scope, outer)
+            self.assertIs(task.config, settings)
+            self.assertEqual(task.config, {"count": 3, "items": ["original"]})
+        self.assertIs(task.config, original)
+        self.assertEqual((task.current_account_id, task.current_user), ("", ""))
+
     def test_coerce_bool_from_string_true(self):
         result = AccountOverrideMixin._coerce_override_value(True, "true")
         self.assertTrue(result)

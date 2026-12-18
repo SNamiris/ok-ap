@@ -118,5 +118,45 @@
     "es_ES": {
       "pattern": "(?i)^(?:Inactiv[oa]|Libre)$"
     }
+  },
+  "praise_compass": {
+    "zh_CN": {
+      "string": "恩赞星律罗盘"
+    },
+    "zh_TW": {
+      "string": "恩贊星律羅盤"
+    },
+    "en_US": {
+      "string": "Enzan Starlaw Compass"
+    },
+    "ja_JP": {
+      "string": "恩恵の星律コンパス"
+    },
+    "ko_KR": {
+      "string": "은찬 별율 나침반"
+    },
+    "es_ES": {
+      "string": "Brújula estelar de Enzan"
+    }
+  },
+  "fertility_compass": {
+    "zh_CN": {
+      "string": "丰壤星律罗盘"
+    },
+    "zh_TW": {
+      "string": "豐壤星律羅盤"
+    },
+    "en_US": {
+      "string": "Fengrang Starlaw Compass"
+    },
+    "ja_JP": {
+      "string": "豊穣の星律コンパス"
+    },
+    "ko_KR": {
+      "string": "풍양 별율 나침반"
+    },
+    "es_ES": {
+      "string": "Brújula estelar de Fengrang"
+    }
   }
 }

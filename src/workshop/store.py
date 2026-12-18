@@ -1,4 +1,4 @@
-"""Shared installation state, crash recovery, and the trust gate used by both runtimes."""
+"""Shared installation state, crash recovery and runtime snapshots of reviewed files."""
 
 import hashlib
 import json
@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 from PySide6.QtCore import QLockFile
 
 from src.core.user_data import COMBAT_DIR, PATROL_DIR, ROUTE_DIR, WORKSHOP_DIR
-from src.workshop.package import MARKER, folder_files, require_plain, write_files
+from src.workshop.package import MARKER, folder_files, inspect_files, require_plain, write_files
 
 ROOTS = {"combat": COMBAT_DIR, "route": ROUTE_DIR, "patrol": PATROL_DIR}
 STATE = WORKSHOP_DIR / "installed.json"
@@ -24,10 +24,10 @@ PACKAGES = WORKSHOP_DIR / "packages"
 _LOCK = RLock()
 
 UNTRUSTED = "请在「创意工坊」的已安装列表中查看源码并信任此版本。"
+CHANGED = "作品文件已更改，请重新查看源码后再确认信任。"
 REVOKED = "此版本已被撤销，请在「创意工坊」中更换版本。"
 BUSY = "作品正在使用，请结束运行后重试。"
-CHANGED = "作品文件已更改，请重新查看源码后再确认信任。"
-MODIFIED = "存在本地修改，请先确认保留备份。"
+MODIFIED = "作品文件已更改，请刷新后重试。"
 IMPORT = "请通过「创意工坊」导入此作品包后再使用。"
 UNINSTALL = "请在「创意工坊」中卸载此路线。"
 
@@ -48,7 +48,7 @@ def destination(kind: str, key: str) -> Path:
 
 
 def managed(folder: Path) -> bool:
-    # A missing marker must never turn a damaged installation into implicitly trusted local code.
+    # A missing marker must not let a damaged installation bypass registration and revocation checks.
     if re.fullmatch(r"workshop-[0-9a-f-]{36}", folder.name, re.I) or (folder / MARKER).exists():
         return True
     try:
@@ -149,7 +149,7 @@ def editing(folder: Path):
 
 @contextmanager
 def execution_path(path: Path):
-    """Hold a reader lease and import only the bytes the user reviewed, including relative imports."""
+    """Hold a reader lease and load all imports from the same reviewed snapshot."""
     folder = path.parent
     if not managed(folder):
         yield path
@@ -161,16 +161,19 @@ def execution_path(path: Path):
             raise error(IMPORT)
         if revoked(state, item):
             raise error(REVOKED)
-        if not item.get("trusted_digest"):
+        trusted = item.get("trusted_digest")
+        if not trusted:
             raise error(UNTRUSTED)
         files = snapshot(key, item)
-        if digest(files) != item["trusted_digest"]:
+        if digest(files) != trusted:
             raise error(CHANGED)
         lease = _lock(WORKSHOP_DIR / f"{key}-{uuid4()}.lock")
         if not lease.tryLock(0):
             raise error(BUSY)
     try:
-        # Never import a stale .pyc or re-open a helper that changed after the trust check.
+        # Local edits have not gone through the installer's package checks yet.
+        if trusted != item["digest"]:
+            inspect_files(files, expected_type=item["type"])
         with TemporaryDirectory(prefix="ok-ap-") as temp:
             copy = Path(temp) / folder.name
             write_files(copy, files)

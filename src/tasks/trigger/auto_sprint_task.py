@@ -19,6 +19,7 @@ from src.icons import Icons
 from src.interaction.game_interaction import keyboard_key
 from src.interaction.key_mapping import key_mapping
 from src.patches.native_background import native_background_paused
+from src.super_queue.shiny import background_blocked
 from src.tasks.trigger.combat_disable_link import disable_combat_on_sprint, set_sprint_suppression
 
 logger = Logger.get_logger(__name__)
@@ -260,6 +261,8 @@ class AutoSprintTask(BaseGameTask, TriggerTask):
             and not executor.paused
             and not executor.exit_event.is_set()
             and executor.exclusive_owner is None
+            and getattr(getattr(executor, "current_task", None), "owns_game", False) is not True
+            and not background_blocked(self)
             and executor.interaction is not None
             and hwnd
             and win32gui.GetForegroundWindow() == hwnd

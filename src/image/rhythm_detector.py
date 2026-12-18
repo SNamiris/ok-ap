@@ -211,6 +211,15 @@ class RhythmDetector:
             }[color]
         )
 
+    @staticmethod
+    def _dim_blue_body(strip):
+        # 深色背景会让半透明蓝条的上半部低于 V=180。条身仍连续，且从上到下由蓝变青。
+        blue = _in_range(strip, (95, 120, 150), COLORS["blue"][1])
+        if np.count_nonzero(blue) < 0.90 * blue.size:
+            return False
+        top, bottom = strip[:10], strip[-10:]
+        return np.mean((top[:, :, 2] < 180) & (top[:, :, 0] >= bottom[:, :, 0] + 3)) >= 0.30
+
     def _colored_hold(self, hsv, high, color, circle, circles):
         """按头部高度隔离身体，避免任一种颜色的背景粘连到音符。"""
         x, y, w, h = circle
@@ -222,8 +231,10 @@ class RhythmDetector:
         lower, upper = COLORS[color]
         mask = _in_range(hsv, (lower[0], 25, 180), upper)
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-        support = mask[max(0, center - 20) : center + 20, start:stop]
-        if np.count_nonzero(support) / support.size < 0.50:
+        band = np.s_[max(0, center - 20) : center + 20, start:stop]
+        support = mask[band]
+        dim_blue = color == "blue" and self._dim_blue_body(hsv[band])
+        if np.count_nonzero(support) / support.size < 0.50 and not dim_blue:
             return None
         top, bottom = max(0, y - 5), min(hsv.shape[0], y + h + 5)
         _, labels, stats, _ = cv2.connectedComponentsWithStats(mask[top:bottom])
@@ -233,7 +244,7 @@ class RhythmDetector:
             return None
         label = int(np.argmax(counts[1:]) + 1)
         bx, _, bw, bh, area = stats[label]
-        if bx > x or bx + bw < stop or area / (bw * bh) < 0.50:
+        if bx > x or bx + bw < stop or (area / (bw * bh) < 0.50 and not dim_blue):
             return None
         tail = float(515 + bx + bw - 33.5)
         cap = self._tail_cap(hsv, high, color, max(515 + x + w / 2 + 85, tail - 180), tail + 180)

@@ -44,6 +44,12 @@ class TestUINavigateTask(BaseGameTask):
             },
         }
 
+    def load_config(self):
+        super().load_config()
+        # 页面从拓扑移除后，调试任务可能仍保存着已失效的下拉选项。
+        if self.config.get("目标界面") not in self.config_type["目标界面"]["options"]:
+            self.config["目标界面"] = self.default_config["目标界面"]
+
     def run(self):
         destination = self.config_str("目标界面", "page_home")
         time_out = self.config_float("超时时间(秒)", 30.0)

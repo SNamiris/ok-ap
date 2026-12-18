@@ -7,18 +7,12 @@ import numpy as np
 from ok import Box
 
 from src.data.feature_list import FeatureList
-from src.data.page import page_home_building
-from src.tasks.home_orders.interface import (
-    OrderReadError,
-    clean,
-    is_detail,
-    item_name,
-    material_choice_info,
-    parse_stock,
-    ratio,
-)
+from src.home.buildings import BuildingNavigator
+from src.home.reading import HomeReadError, clean, item_name
+from src.image.home_recipes import material_choice_info
 from src.tasks.home_production.handlers import BaseProductionHandler
 from src.tasks.home_production.navigator import BUILDING_ICON, MATCH_HEIGHT
+from src.tasks.home_production.reading import is_detail, parse_stock, ratio
 
 _RECIPE_GRID = (0.24, 0.14, 0.63, 0.82)
 # 与家园订单共用的生产界面。只读标题行，排除上方类别和下方库存。
@@ -153,7 +147,7 @@ class MillHandler(BaseProductionHandler):
         frame = self._require_material_recipe(key)
         try:
             return self._choose_material(key, entry.quality, frame)
-        except OrderReadError:
+        except HomeReadError:
             # A failed selection must not leave a dialog over the next recipe.
             self._close_picker()
             raise
@@ -242,7 +236,7 @@ class MillHandler(BaseProductionHandler):
             frame=frame,
             target_height=MATCH_HEIGHT,
         )
-        return icon is not None and not self.ui._ui_page_appear_in_frame(page_home_building, frame)
+        return icon is not None and not BuildingNavigator(self.ui).list_visible(frame)
 
     def _in_picker(self, frame) -> bool:
         if frame is None:
@@ -266,10 +260,10 @@ class MillHandler(BaseProductionHandler):
     def _tap(self, *args):
         # ok-script 相对坐标点击不返回值，显式 False 表示没有发送。
         if self.ui.click(*args) is False:
-            raise OrderReadError(self.ui.tr("磨坊操作未确认，请检查游戏画面和生产队列。"))
+            raise HomeReadError(self.ui.tr("磨坊操作未确认，请检查游戏画面和生产队列。"))
 
     def _recipe_error(self, key):
-        return OrderReadError(
+        return HomeReadError(
             self.ui.tr("无法确认磨坊配方或原料品质（{product}）。").format(product=self.ui.tr(PRODUCT_LABELS[key]))
         )
 
@@ -348,15 +342,20 @@ class MillHandler(BaseProductionHandler):
 
     def _open_material_picker(self, key):
         self._tap(*_INGREDIENT)
-        for frame in self.ui.loop(2, raise_if_time_out=False):
-            if frame is not None and self._in_picker(frame):
+        closing_detail = False
+        for frame in self.ui.loop(4, raise_if_time_out=False):
+            if frame is None:
+                continue
+            if self._in_picker(frame):
                 choices = _material_choices(frame)
                 selected = [i for i, point in enumerate(choices) if self._slot_selected(frame, *point)]
                 if len(selected) == 1:
                     return frame, choices, selected[0]
             # 盐等固定原料打开物品详情。未识别到任何弹窗时不能默认选料成功。
-            elif frame is not None and is_detail(frame):
+            elif is_detail(frame):
+                closing_detail = True
                 self.ui.send_key("esc", after_sleep=0.4)
+            elif closing_detail and self._in_mill(frame) and self._detail_matches(frame, key):
                 return None
             self.ui.sleep(0.15)
         raise self._recipe_error(key)
@@ -426,4 +425,4 @@ class MillHandler(BaseProductionHandler):
             if frame is not None and not self._in_picker(frame):
                 return
             self.ui.sleep(0.15)
-        raise OrderReadError(self.ui.tr("磨坊操作未确认，请检查游戏画面和生产队列。"))
+        raise HomeReadError(self.ui.tr("磨坊操作未确认，请检查游戏画面和生产队列。"))

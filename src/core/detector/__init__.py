@@ -1,8 +1,4 @@
-"""识别层：把四类识别源归一成统一判据，供 Action 生命周期编排使用。
-
-用法与设计见 ``docs/dev/action_lifecycle.md``：
-识别源与生命周期是两个正交维度，本包只负责「识别源 → 统一判据」的归一化，
-不参与「何时执行动作」的编排。
+"""识别器读取当前帧，返回统一的 Hit 或 None。
 
 四类识别源与对应适配器：
 
@@ -17,13 +13,8 @@
 ``FirstHitDetector``、``BlindPointDetector``。
 
 Example:
-    >>> from src.core.detector import TemplateDetector
-    >>> self.wait_action_result(
-    ...     condition=TemplateDetector(FeatureList.treasure_icon),
-    ...     action=lambda hit: self.click(hit.box),
-    ...     expect=TemplateDetector(FeatureList.unlock_ui),
-    ...     time_out=5,
-    ... )
+    >>> detector = TemplateDetector(FeatureList.treasure_icon).attach(self)
+    >>> hit = detector.detect(frame)
 """
 
 from src.core.detector.base import Detector, InvertedDetector, PredicateDetector

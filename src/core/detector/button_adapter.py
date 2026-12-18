@@ -51,7 +51,7 @@ class ButtonDetectorAdapter:
         if self._task is None:
             raise RuntimeError(
                 f"{self.__class__.__name__} 未绑定任务宿主，"
-                "请先调用 attach(task) 或通过任务辅助方法（如 wait_action_result / detect_with_scroll）调用"
+                "请先调用 attach(task) 或通过任务辅助方法（如 detect_with_scroll）调用"
             )
         result = self._task.find_button(
             self._box,

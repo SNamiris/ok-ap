@@ -1,63 +1,27 @@
 #!/usr/bin/env python3
-"""从《蓝色星原：旅谣》游戏数据提取定位用灰度底图与传送点坐标。
-
-支持国服（默认 ``D:\\AzurPromilia``）与日服（默认 ``D:\\YostarGames``），
-按 ``world_area.id``（``area_id``）输出至 ``assets/map/<area_id>/``（含灰度 ``reference.jpg`` 与原图坐标系的 ``map.json``）。
-
-用法示例::
-
-    # 自动检测国服/日服游戏目录，一键提取到 assets/map/<area_id>/
-    uv run python tools/extract_maps.py
-
-    # 指定国服或日服目录
-    uv run python tools/extract_maps.py --game-dir "D:\\AzurPromilia"
-    uv run python tools/extract_maps.py --game-dir "D:\\YostarGames"
-    uv run python tools/extract_maps.py --server jp
-"""
+"""从更新 CDN 提取灰度定位地图与传送点。用法见 --help。"""
 
 from __future__ import annotations
 
 import argparse
 import json
 import math
-import re
-import struct
 import sys
 import time
-import warnings
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import NotRequired, Protocol, TypedDict, cast
+from typing import NotRequired, TypedDict
 
-import numpy as np
-from cryptography.hazmat.primitives import padding as crypto_padding
-from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from PIL import Image, ImageDraw, ImageFont
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.data.game_map import MapProjection
+from tools.game_assets import LrgbRow, PackageAsset, TableArchive, UnityPyModule, configure_unitypy, decode_texture2d
+from tools.game_cdn import GameResources, add_cdn_arguments, package_language
 
 REFERENCE_MAX_SIDE = 1536
-
-# ---------------------------------------------------------------------------
-# Game format constants (verified on CN & JP builds)
-# ---------------------------------------------------------------------------
-
-UNITY_FALLBACK_VERSION = "2022.3.62f3"
-UNITYCN_SIGNATURE = b"#$manjuuunity*!@"
-UNITYCN_DECRYPT_KEY = b"z4l23bh5#35h&321"
-
-MMAP_XOR_AES_KEY = bytes.fromhex("c622794f63860f3c6e18132e2f08892aff235ae89110595c1f1e3092c81cf297")
-MMAP_XOR_AES_IV = bytes.fromhex("9774562a1898c9f71b4a3a0af29edfeb")
-
-YOO_MANIFEST_MAGIC = 0x00594F4F
-BASE38_ALPHABET = " 0123456789abcdefghijklmnopqrstuvwxyz."
-
-LRGB_MAGIC = b"LRGB1001"
-TABLE_DATA_ASSET_PATH = "Assets/ResourcesAssets/Config/NewTableMMap/table_data.bytes"
 MINIMAP_ASSET_PREFIX = "Assets/ResourcesAssets/"
 PLACEHOLDER_MINIMAP_BASENAME = "tex_miniMap_General.png"
 
@@ -95,452 +59,8 @@ CATEGORY_SORT_ORDER: dict[str, int] = {
     "boss_dungeon": 9,
 }
 
-DEFAULT_CN_SEARCH_ROOTS = (
-    Path(r"D:\AzurPromilia"),
-    Path(r"C:\AzurPromilia"),
-    Path(r"C:\Program Files\AzurPromilia"),
-)
-DEFAULT_JP_SEARCH_ROOTS = (
-    Path(r"D:\YostarGames"),
-    Path(r"C:\YostarGames"),
-    Path(r"C:\Program Files\YostarGames"),
-)
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "assets" / "map"
-_MANIFEST_VER_RE = re.compile(r"_(\d+)\.bytes$")
-
-
-# ---------------------------------------------------------------------------
-# Game data directory discovery
-# ---------------------------------------------------------------------------
-
-
-def _is_game_data_dir(path: Path) -> bool:
-    """Return True if *path* looks like an Azur Promilia ``*_Data`` directory."""
-    if not path.is_dir():
-        return False
-    return (path / ".res" / "raw_base_package").is_dir() or (
-        path / "StreamingAssets" / ".res" / "raw_base_package"
-    ).is_dir()
-
-
-def _find_data_dir_under(root: Path, max_depth: int = 3) -> Path | None:
-    """Locate ``*_Data`` containing YooAsset packages under *root*."""
-    if not root.exists():
-        return None
-    if _is_game_data_dir(root):
-        return root
-
-    queue: list[tuple[Path, int]] = [(root, 0)]
-    candidates: list[Path] = []
-    while queue:
-        cur, depth = queue.pop(0)
-        if depth >= max_depth:
-            continue
-        try:
-            children = sorted(cur.iterdir())
-        except OSError:
-            continue
-        for child in children:
-            if not child.is_dir() or child.name.startswith("."):
-                continue
-            if _is_game_data_dir(child):
-                candidates.append(child)
-            else:
-                queue.append((child, depth + 1))
-
-    if not candidates:
-        return None
-    # Prefer standard AzurPromilia*_Data directory names
-    candidates.sort(key=lambda p: (0 if p.name.endswith("_Data") else 1, len(p.parts), p.name.lower()))
-    return candidates[0]
-
-
-def resolve_game_data_dir(game_dir: Path | str | None = None, server: str = "auto") -> Path:
-    """Resolve the game ``*_Data`` directory from an explicit path or default roots.
-
-    Accepts launcher roots (``D:\\AzurPromilia``, ``D:\\YostarGames``),
-    game directories (``AzurPromilia_Game``, ``AZUPRO_JP``), or data directories
-    (``AzurPromilia_Data``, ``AzurPromiliaJP_Data``).
-    """
-    if game_dir is not None:
-        p = Path(game_dir).expanduser().resolve()
-        found = _find_data_dir_under(p, max_depth=3)
-        if found is None:
-            raise FileNotFoundError(
-                f"未在 {p} 下找到游戏数据目录（需要包含 .res/raw_base_package 或 StreamingAssets/.res/raw_base_package）"
-            )
-        return found
-
-    if server == "cn":
-        roots = DEFAULT_CN_SEARCH_ROOTS
-    elif server == "jp":
-        roots = DEFAULT_JP_SEARCH_ROOTS
-    elif server == "auto":
-        roots = (*DEFAULT_CN_SEARCH_ROOTS, *DEFAULT_JP_SEARCH_ROOTS)
-    else:
-        raise ValueError(f"不支持的 server 参数: {server!r}（可选: auto, cn, jp）")
-
-    for root in roots:
-        found = _find_data_dir_under(root, max_depth=3)
-        if found is not None:
-            return found
-
-    searched = ", ".join(str(r) for r in roots)
-    raise FileNotFoundError(f"未能自动找到游戏目录（已搜索: {searched}），请通过 --game-dir 指定路径")
-
-
-# ---------------------------------------------------------------------------
-# MMapXorWR decryption & VStringPool
-# ---------------------------------------------------------------------------
-
-
-def aes_cbc_decrypt_pkcs7(ciphertext: bytes, key: bytes = MMAP_XOR_AES_KEY, iv: bytes = MMAP_XOR_AES_IV) -> bytes:
-    """Decrypt AES-256-CBC ciphertext with PKCS7 padding."""
-    decryptor = Cipher(algorithms.AES(key), modes.CBC(iv)).decryptor()
-    padded = decryptor.update(ciphertext) + decryptor.finalize()
-    unpadder = crypto_padding.PKCS7(128).unpadder()
-    return unpadder.update(padded) + unpadder.finalize()
-
-
-def xor_transform_mmap(raw: bytes, file_pos: int, xor_key_table: np.ndarray) -> bytes:
-    """Apply Azur.Core.MMap.MMapXorWR byte-wise XOR cipher at absolute offset *file_pos*."""
-    arr = np.frombuffer(raw, dtype=np.uint8)
-    if arr.size == 0:
-        return b""
-    positions = np.arange(file_pos, file_pos + arr.size, dtype=np.int64)
-    pages = (positions >> 12) & 0xFF
-    shifts = xor_key_table[pages].astype(np.int64)
-    key_idx = (shifts + (positions & 0xFFF)) & 0xFFF
-    return np.bitwise_xor(arr, xor_key_table[key_idx]).tobytes()
-
-
-class MMapXorReader:
-    """Random-access reader for MMapXorWR-encrypted game files (vstring/table_data)."""
-
-    def __init__(self, path: Path) -> None:
-        self.path = path
-        self._fp = path.open("rb")
-        header = self._fp.read(8)
-        if len(header) != 8:
-            self._fp.close()
-            raise ValueError(f"MMapXor 文件头过短: {path}")
-        version, key_enc_len = struct.unpack("<II", header)
-        if version != 1:
-            self._fp.close()
-            raise ValueError(f"不支持的 MMapXor 版本 {version}: {path}")
-        key_enc = self._fp.read(key_enc_len)
-        xk_bytes = aes_cbc_decrypt_pkcs7(key_enc)
-        if len(xk_bytes) != 4096:
-            self._fp.close()
-            raise ValueError(f"MMapXor 密钥表长度异常 ({len(xk_bytes)} != 4096): {path}")
-        self.xk = np.frombuffer(xk_bytes, dtype=np.uint8)
-        self.data_start = 8 + key_enc_len
-        self.file_size = path.stat().st_size
-
-    def read_at(self, file_pos: int, length: int) -> bytes:
-        self._fp.seek(file_pos)
-        raw = self._fp.read(length)
-        return xor_transform_mmap(raw, file_pos, self.xk)
-
-    def read_all_payload(self) -> bytes:
-        return self.read_at(self.data_start, self.file_size - self.data_start)
-
-    def close(self) -> None:
-        self._fp.close()
-
-    def __enter__(self) -> MMapXorReader:
-        return self
-
-    def __exit__(self, *_: object) -> None:
-        self.close()
-
-
-class VStringPool:
-    """Reader for ``Assets/ResourcesAssets/Config/VString/vstring.bytes``."""
-
-    def __init__(self, path: Path) -> None:
-        with MMapXorReader(path) as reader:
-            hdr1 = struct.unpack("<6I", reader.read_at(reader.data_start, 24))
-            sec2_pos = reader.data_start + hdr1[0]
-            hdr2 = struct.unpack("<5I", reader.read_at(sec2_pos, 20))
-            self.total_bytes, self.start_pos, self.offset_start, self.strings_start, self.strings_count = hdr2
-            raw_offsets = reader.read_at(self.offset_start, self.strings_count * 4)
-            self._offsets = np.frombuffer(raw_offsets, dtype=np.uint32).copy()
-            blob_len = self.start_pos + self.total_bytes - self.strings_start
-            self._blob = reader.read_at(self.strings_start, blob_len)
-
-    def get(self, idx: int) -> str:
-        if idx <= 0 or idx >= self.strings_count:
-            return ""
-        rel = int(self._offsets[idx]) - self.strings_start
-        if rel < 0 or rel + 4 > len(self._blob):
-            return ""
-        slen = struct.unpack_from("<i", self._blob, rel)[0]
-        if slen <= 0:
-            return ""
-        return self._blob[rel + 4 : rel + 4 + slen].decode("utf-8", errors="replace")
-
-
-# ---------------------------------------------------------------------------
-# YooAsset 2.3.1 Binary Manifest
-# ---------------------------------------------------------------------------
-
-
-def decode_base38_u64(value: int) -> str:
-    """Decode one 64-bit half of YooAsset's Base38 ``Hash128Key`` string."""
-    if value == 0:
-        return ""
-    chars: list[str] = []
-    while value:
-        chars.append(BASE38_ALPHABET[value % 38])
-        value //= 38
-    return "".join(reversed(chars))
-
-
-def decode_hash128_str(lo: int, hi: int) -> str:
-    """Decode a 128-bit ``Hash128Key`` (``lo``, ``hi``) to a filename/hash string."""
-    return (decode_base38_u64(lo) + decode_base38_u64(hi)).strip()
-
-
-@dataclass(frozen=True, slots=True)
-class PackageAsset:
-    bundle_id: int
-    asset_path_vs: int
-    depend_start: int
-    depend_count: int
-    asset_tags: int
-    asset_index: int
-
-
-@dataclass(frozen=True, slots=True)
-class PackageBundle:
-    file_size: int
-    file_crc: int
-    file_name_index: int
-    depend_count: int
-    ref_offset: int
-    ref_count: int
-    include_main_asset_num: int
-    pack_res_id: int
-    file_offset: int
-    tags: int
-    bundle_index: int
-    encrypted: int
-    asset_ref_count: int
-
-
-@dataclass(frozen=True, slots=True)
-class PackRes:
-    pack_res_name: str
-    file_hash: str
-    file_size: int
-    pack_res_uid: int
-    file_crc: int
-
-
-class YooManifest:
-    """Parser for YooAsset 2.3.1 binary package manifests."""
-
-    def __init__(self, path: Path) -> None:
-        self.path = path
-        data = path.read_bytes()
-        pos = 0
-
-        def read_u32() -> int:
-            nonlocal pos
-            v = struct.unpack_from("<I", data, pos)[0]
-            pos += 4
-            return v
-
-        def read_i32() -> int:
-            nonlocal pos
-            v = struct.unpack_from("<i", data, pos)[0]
-            pos += 4
-            return v
-
-        def read_bool() -> bool:
-            nonlocal pos
-            v = data[pos] != 0
-            pos += 1
-            return v
-
-        def read_utf8() -> str:
-            nonlocal pos
-            n = struct.unpack_from("<H", data, pos)[0]
-            pos += 2
-            s = data[pos : pos + n].decode("utf-8", errors="replace")
-            pos += n
-            return s
-
-        magic = read_u32()
-        if magic != YOO_MANIFEST_MAGIC:
-            raise ValueError(f"无效的 YooAsset manifest 魔数 {magic:#x}: {path}")
-
-        self.file_version = read_utf8()
-        self.enable_addressable = read_bool()
-        self.location_to_lower = read_bool()
-        self.include_asset_guid = read_bool()
-        self.output_name_style = read_i32()
-        self.build_bundle_type = read_i32()
-        self.build_pipeline = read_utf8()
-        self.package_name = read_utf8()
-        self.package_version = read_utf8()
-        self.package_note = read_utf8()
-
-        asset_count = read_i32()
-        self.assets: list[PackageAsset] = []
-        for _ in range(asset_count):
-            bid, vs, ds, dc, tags, aidx = struct.unpack_from("<iiiiIi", data, pos)
-            pos += 24
-            self.assets.append(PackageAsset(bid, vs, ds, dc, tags, aidx))
-
-        dep_count = read_i32()
-        pos += dep_count * 4
-
-        bundle_count = read_i32()
-        self.bundles: list[PackageBundle] = []
-        for _ in range(bundle_count):
-            (
-                fsz,
-                fcrc,
-                fnidx,
-                dcnt,
-                roff,
-                rcnt,
-                imn,
-                prid,
-                foff,
-                tags,
-                bidx,
-                enc,
-                arc,
-                _r1,
-                _r2,
-            ) = struct.unpack_from("<qIiiiiiIqIiBBBB", data, pos)
-            pos += 56
-            self.bundles.append(
-                PackageBundle(fsz, fcrc, fnidx, dcnt, roff, rcnt, imn, prid, foff, tags, bidx, enc, arc)
-            )
-
-        ref_count = read_i32()
-        pos += ref_count * 4
-
-        hash_count = read_i32()
-        self.file_hashes: list[str] = []
-        for _ in range(hash_count):
-            lo, hi = struct.unpack_from("<QQ", data, pos)
-            pos += 16
-            self.file_hashes.append(decode_hash128_str(lo, hi))
-
-        pr_count = read_i32()
-        self.pack_res_list: list[PackRes] = []
-        for _ in range(pr_count):
-            n_lo, n_hi, h_lo, h_hi, fsz, uid, fcrc = struct.unpack_from("<QQQQqII", data, pos)
-            pos += 48
-            self.pack_res_list.append(
-                PackRes(
-                    pack_res_name=decode_hash128_str(n_lo, n_hi),
-                    file_hash=decode_hash128_str(h_lo, h_hi),
-                    file_size=fsz,
-                    pack_res_uid=uid,
-                    file_crc=fcrc,
-                )
-            )
-
-        if pos != len(data):
-            raise ValueError(f"YooAsset manifest 尾部存在未解析字节 ({pos} != {len(data)}): {path}")
-
-    def bundle_pack_filename(self, bundle: PackageBundle) -> str:
-        if 0 <= bundle.pack_res_id < len(self.pack_res_list):
-            return self.pack_res_list[bundle.pack_res_id].pack_res_name
-        return self.file_hashes[bundle.file_name_index]
-
-
-def _manifest_sort_key(path: Path) -> tuple[int, str]:
-    m = _MANIFEST_VER_RE.search(path.name)
-    return (int(m.group(1)) if m else -1, path.name)
-
-
-def find_latest_manifest(data_dir: Path, pkg_name: str) -> Path:
-    """Find the newest YooAsset manifest for *pkg_name* (hotfix ``.res`` first, then ``StreamingAssets``)."""
-    cache_dir = data_dir / ".res" / pkg_name / "ManifestFiles"
-    if cache_dir.is_dir():
-        cands = sorted(cache_dir.glob(f"*{pkg_name}_*.bytes"), key=_manifest_sort_key)
-        if cands:
-            return cands[-1]
-    sa_dir = data_dir / "StreamingAssets" / ".res" / pkg_name
-    if sa_dir.is_dir():
-        cands = sorted(sa_dir.glob(f"*{pkg_name}_*.bytes"), key=_manifest_sort_key)
-        if cands:
-            return cands[-1]
-    raise FileNotFoundError(f"找不到 YooAsset manifest: {pkg_name} (data_dir={data_dir})")
-
-
-def resolve_pack_file(data_dir: Path, pkg_name: str, filename: str) -> Path:
-    """Locate a ``.r`` bundle pack file (hotfix ``.res`` first, then ``StreamingAssets``)."""
-    p1 = data_dir / ".res" / pkg_name / "BundleFiles" / filename
-    if p1.is_file():
-        return p1
-    p2 = data_dir / "StreamingAssets" / ".res" / pkg_name / filename
-    if p2.is_file():
-        return p2
-    raise FileNotFoundError(f"找不到资源包文件: {pkg_name}/{filename} (data_dir={data_dir})")
-
-
-def read_bundle_bytes(data_dir: Path, pkg_name: str, manifest: YooManifest, asset: PackageAsset) -> bytes:
-    """Read the exact slice of a ``.r`` file belonging to *asset*'s bundle."""
-    bundle = manifest.bundles[asset.bundle_id]
-    pack_path = resolve_pack_file(data_dir, pkg_name, manifest.bundle_pack_filename(bundle))
-    with pack_path.open("rb") as fp:
-        fp.seek(bundle.file_offset)
-        raw = fp.read(bundle.file_size)
-    if len(raw) != bundle.file_size:
-        raise OSError(f"读取资源切片不完整: {pack_path} ({len(raw)} != {bundle.file_size})")
-    return raw
-
-
-# ---------------------------------------------------------------------------
-# NewTableMMap & LRGB1001 table parser
-# ---------------------------------------------------------------------------
-
-
-def _read_lrgb_string_list(buf: bytes, start: int, length: int) -> list[str]:
-    """Parse an LRGB tagged string list section (supports 0/1/2/4-byte length tags)."""
-    out: list[str] = []
-    pos = start
-    end = start + length
-    while pos < end:
-        tag = buf[pos]
-        pos += 1
-        if (tag & 0x0F) != 0x06:
-            raise ValueError(f"未知的 LRGB 字符串标签 {tag:#x} (offset={pos - 1})")
-        len_bytes = tag >> 4
-        if len_bytes == 0:
-            slen = 0
-        elif len_bytes == 1:
-            slen = buf[pos]
-            pos += 1
-        elif len_bytes == 2:
-            slen = struct.unpack_from(">H", buf, pos)[0]
-            pos += 2
-        elif len_bytes == 4:
-            slen = struct.unpack_from(">I", buf, pos)[0]
-            pos += 4
-        else:
-            raise ValueError(f"不支持的 LRGB 字符串长度字节数 {len_bytes} (tag={tag:#x})")
-        out.append(buf[pos : pos + slen].decode("utf-8", errors="replace"))
-        pos += slen
-    return out
-
-
-type LrgbCellValue = int | float | bool | str
-type LrgbRow = dict[str, LrgbCellValue]
-
-
-class StringPool(Protocol):
-    def get(self, index: int, /) -> str: ...
 
 
 class TeleportEntry(TypedDict):
@@ -573,214 +93,6 @@ class MapSummary(TypedDict):
     teleport_count: int
 
 
-class _UnityTextureObject(Protocol):
-    @property
-    def image(self) -> Image.Image: ...
-
-
-class _UnityObjectType(Protocol):
-    @property
-    def name(self) -> str: ...
-
-
-class _UnityEnvObject(Protocol):
-    @property
-    def type(self) -> _UnityObjectType: ...
-    def read(self) -> _UnityTextureObject: ...
-
-
-class _UnityEnvironment(Protocol):
-    @property
-    def objects(self) -> Sequence[_UnityEnvObject]: ...
-
-
-class _UnityPyModule(Protocol):
-    def load(self, *args: bytes) -> _UnityEnvironment: ...
-
-
-class _UnityPyConfig(Protocol):
-    FALLBACK_UNITY_VERSION: str
-
-
-class _UnityAsmModule(Protocol):
-    UNITY3D_SIGNATURE: bytes
-
-
-@dataclass(slots=True)
-class ParsedTable:
-    names: list[str]
-    types: list[str]
-    comments: list[str]
-    rows: list[LrgbRow]
-
-
-def parse_lrgb_table(raw: bytes, vsp: StringPool) -> ParsedTable:
-    """Parse one ``LRGB1001`` binary config table."""
-    if raw[:8] != LRGB_MAGIC:
-        raise ValueError(f"无效的 LRGB 表头: {raw[:8]!r}")
-    col_cnt, _row_cnt_hdr, fp_len, cmt_len, typ_len, nam_len = struct.unpack_from(">6I", raw, 8)
-    data_sec_len = struct.unpack_from("<I", raw, 32)[0]
-    pos = 36 + fp_len
-
-    comments = _read_lrgb_string_list(raw, pos, cmt_len)
-    pos += cmt_len
-    types = _read_lrgb_string_list(raw, pos, typ_len)
-    pos += typ_len
-    names = _read_lrgb_string_list(raw, pos, nam_len)
-    pos += nam_len
-    if len(names) != col_cnt or len(types) != col_cnt:
-        raise ValueError(f"LRGB 列数不匹配: header={col_cnt}, names={len(names)}, types={len(types)}")
-
-    row_width, keys_sec_len = struct.unpack_from("<II", raw, pos)
-    pos += 8 + keys_sec_len
-    rows_raw = raw[pos : pos + data_sec_len]
-    actual_rows = data_sec_len // row_width if row_width else 0
-
-    # Pre-resolve column decoders for speed
-    col_specs = list(zip(names, types, strict=True))
-    rows: list[LrgbRow] = []
-    for ri in range(actual_rows):
-        rp = ri * row_width
-        row: LrgbRow = {}
-        for nm, t in col_specs:
-            val: LrgbCellValue
-            if t in ("int", "int32"):
-                val = struct.unpack_from("<i", rows_raw, rp)[0]
-                rp += 4
-            elif t in ("uint", "uint32"):
-                val = struct.unpack_from("<I", rows_raw, rp)[0]
-                rp += 4
-            elif t == "float":
-                val = struct.unpack_from("<f", rows_raw, rp)[0]
-                rp += 4
-            elif t == "bool":
-                val = bool(struct.unpack_from("<I", rows_raw, rp)[0])
-                rp += 4
-            elif t in ("int64", "long"):
-                val = struct.unpack_from("<q", rows_raw, rp)[0]
-                rp += 8
-            elif t in ("uint64", "ulong"):
-                val = struct.unpack_from("<Q", rows_raw, rp)[0]
-                rp += 8
-            elif t == "double":
-                val = struct.unpack_from("<d", rows_raw, rp)[0]
-                rp += 8
-            else:
-                idx = struct.unpack_from("<I", rows_raw, rp)[0]
-                val = vsp.get(idx) if idx else ""
-                rp += 4
-            row[nm] = val
-        rows.append(row)
-    return ParsedTable(names=names, types=types, comments=comments, rows=rows)
-
-
-class TableArchive:
-    """In-memory accessor for ``table_data.bytes`` (main tables + localization tables)."""
-
-    def __init__(self, path: Path, vsp: VStringPool) -> None:
-        self._vsp = vsp
-        with MMapXorReader(path) as reader:
-            self._data_start = reader.data_start
-            self._data = reader.read_all_payload()
-
-        pos = 0
-        main_cnt = struct.unpack_from("<I", self._data, pos)[0]
-        pos += 4
-        self.main_index: dict[str, int] = {}
-        for _ in range(main_cnt):
-            nlen = struct.unpack_from("<I", self._data, pos)[0]
-            pos += 4
-            nm = self._data[pos : pos + nlen].decode("utf-8")
-            pos += nlen
-            off = struct.unpack_from("<I", self._data, pos)[0]
-            pos += 4
-            self.main_index[nm] = off
-
-        lang_cnt = struct.unpack_from("<I", self._data, pos)[0]
-        pos += 4
-        self.lang_index: dict[str, dict[str, int]] = {}
-        for _ in range(lang_cnt):
-            llen = struct.unpack_from("<I", self._data, pos)[0]
-            pos += 4
-            lang = self._data[pos : pos + llen].decode("utf-8")
-            pos += llen
-            tcnt = struct.unpack_from("<I", self._data, pos)[0]
-            pos += 4
-            tmap: dict[str, int] = {}
-            for _ in range(tcnt):
-                nlen = struct.unpack_from("<I", self._data, pos)[0]
-                pos += 4
-                nm = self._data[pos : pos + nlen].decode("utf-8")
-                pos += nlen
-                off = struct.unpack_from("<I", self._data, pos)[0]
-                pos += 4
-                tmap[nm] = off
-            self.lang_index[lang] = tmap
-
-        self._table_cache: dict[tuple[str | None, str], ParsedTable] = {}
-        self._lang_map_cache: dict[tuple[str, str], dict[int, dict[int, str]]] = {}
-
-    @property
-    def languages(self) -> list[str]:
-        return list(self.lang_index.keys())
-
-    def has_table(self, name: str) -> bool:
-        return name in self.main_index
-
-    def get_table(self, name: str, lang: str | None = None) -> ParsedTable:
-        key = (lang, name)
-        cached = self._table_cache.get(key)
-        if cached is not None:
-            return cached
-        off = self.lang_index[lang][name] if lang is not None else self.main_index[name]
-        rel = off - self._data_start
-        sz = struct.unpack_from("<I", self._data, rel)[0]
-        parsed = parse_lrgb_table(self._data[rel + 4 : rel + 4 + sz], self._vsp)
-        self._table_cache[key] = parsed
-        return parsed
-
-    def get_lang_map(self, table_name: str, lang: str) -> dict[int, dict[int, str]]:
-        """Return ``{row_id: {col_idx: localized_text}}`` for *table_name* in *lang*."""
-        key = (lang, table_name)
-        cached = self._lang_map_cache.get(key)
-        if cached is not None:
-            return cached
-        if lang not in self.lang_index or table_name not in self.lang_index[lang]:
-            self._lang_map_cache[key] = {}
-            return {}
-        tbl = self.get_table(table_name, lang=lang)
-        out: dict[int, dict[int, str]] = {}
-        id_col, val_col = tbl.names[0], tbl.names[1]
-        for row in tbl.rows:
-            packed = int(row[id_col])
-            rid = (packed >> 32) & 0xFFFFFFFF
-            col_idx = (packed & 0xFFFFFFFF) >> 8
-            out.setdefault(rid, {})[col_idx] = str(row[val_col])
-        self._lang_map_cache[key] = out
-        return out
-
-    def get_localized_field(
-        self,
-        table: ParsedTable,
-        lang_map: dict[int, dict[int, str]],
-        row: LrgbRow,
-        field_name: str,
-        id_field: str = "id",
-    ) -> str:
-        if field_name not in table.names:
-            return ""
-        col_idx = table.names.index(field_name)
-        rid = int(row[id_field])
-        localized = lang_map.get(rid, {}).get(col_idx)
-        if localized is not None:
-            return localized
-        raw_val = str(row.get(field_name, ""))
-        # Unresolved lang fields store a packed 64-bit integer string when absent from lang table
-        if raw_val.isdigit() and len(raw_val) >= 10:
-            return ""
-        return raw_val
-
-
 def parse_pipe_floats(value: str) -> list[float]:
     return [float(part.strip()) for part in value.split("|") if part.strip()]
 
@@ -792,28 +104,6 @@ def parse_pipe_ints(value: str) -> list[int]:
 # ---------------------------------------------------------------------------
 # Texture decoding & tile stitching
 # ---------------------------------------------------------------------------
-
-
-def _configure_unitypy() -> _UnityPyModule:
-    import UnityPy
-    import UnityPy.config
-    import UnityPy.helpers.ArchiveStorageManager as asm
-
-    cast(_UnityPyConfig, UnityPy.config).FALLBACK_UNITY_VERSION = UNITY_FALLBACK_VERSION
-    cast(_UnityAsmModule, asm).UNITY3D_SIGNATURE = UNITYCN_SIGNATURE
-    UnityPy.set_assetbundle_decrypt_key(UNITYCN_DECRYPT_KEY)
-    return cast(_UnityPyModule, UnityPy)
-
-
-def decode_texture2d(unitypy: _UnityPyModule, bundle_bytes: bytes, label: str) -> Image.Image:
-    """Decode the Texture2D inside a decrypted UnityCN AssetBundle."""
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        env = unitypy.load(bundle_bytes)
-        for obj in env.objects:
-            if obj.type.name == "Texture2D":
-                return obj.read().image
-    raise RuntimeError(f"AssetBundle 中未找到 Texture2D: {label}")
 
 
 def grayscale_reference(image: Image.Image, size: tuple[int, int]) -> Image.Image:
@@ -832,9 +122,8 @@ def reference_size(width: int, height: int) -> tuple[int, int]:
 
 
 def extract_map_reference(
-    unitypy: _UnityPyModule,
-    data_dir: Path,
-    default_mf: YooManifest,
+    unitypy: UnityPyModule,
+    resources: GameResources,
     minimap_assets: dict[str, PackageAsset],
     area_id: int,
     area_map_rel: str,
@@ -846,7 +135,7 @@ def extract_map_reference(
         asset = minimap_assets.get(path)
         if asset is None:
             raise FileNotFoundError(f"找不到地图纹理资源: {path}")
-        raw = read_bundle_bytes(data_dir, "default_package", default_mf, asset)
+        raw = resources.read_bundle(asset)
         return decode_texture2d(unitypy, raw, path)
 
     if not cell_info.strip():
@@ -1220,7 +509,7 @@ def render_verification_overlay(
 
 
 def extract_maps(
-    data_dir: Path,
+    resources: GameResources,
     output_dir: Path,
     *,
     lang: str | None = None,
@@ -1229,43 +518,13 @@ def extract_maps(
     area_ids: set[int] | None = None,
     verify_overlay_dir: Path | None = None,
 ) -> list[MapSummary]:
-    """Extract compact grayscale references and native teleport coordinates from *data_dir* into *output_dir*."""
+    """Extract compact grayscale references and native teleport coordinates from the CDN into *output_dir*."""
     t0 = time.perf_counter()
-    unitypy = _configure_unitypy()
+    unitypy = configure_unitypy()
+    archive = resources.archive
+    chosen_lang = package_language(resources.server, archive, lang)
 
-    # 1. Load VStringPool from raw_base_package (asset_path_vs == 1)
-    rb_mf = YooManifest(find_latest_manifest(data_dir, "raw_base_package"))
-    vstr_assets = [a for a in rb_mf.assets if a.asset_path_vs == 1]
-    if not vstr_assets:
-        raise RuntimeError("未在 raw_base_package 中找到 vstring.bytes (asset_path_vs == 1)")
-    vstr_bundle = rb_mf.bundles[vstr_assets[0].bundle_id]
-    vstr_path = resolve_pack_file(data_dir, "raw_base_package", rb_mf.bundle_pack_filename(vstr_bundle))
-    vsp = VStringPool(vstr_path)
-
-    # 2. Load table_data.bytes from raw_streaming_package
-    rs_mf = YooManifest(find_latest_manifest(data_dir, "raw_streaming_package"))
-    td_asset = next((a for a in rs_mf.assets if vsp.get(a.asset_path_vs) == TABLE_DATA_ASSET_PATH), None)
-    if td_asset is None:
-        raise RuntimeError(f"未在 raw_streaming_package 中找到 {TABLE_DATA_ASSET_PATH}")
-    td_bundle = rs_mf.bundles[td_asset.bundle_id]
-    td_path = resolve_pack_file(data_dir, "raw_streaming_package", rs_mf.bundle_pack_filename(td_bundle))
-    archive = TableArchive(td_path, vsp)
-
-    if not archive.languages:
-        raise RuntimeError("table_data.bytes 中未找到任何本地化语言表")
-    chosen_lang = lang if lang is not None else archive.languages[0]
-    if chosen_lang not in archive.lang_index:
-        raise ValueError(f"语言 {chosen_lang!r} 不存在（可用: {', '.join(archive.languages)}）")
-
-    # 3. Index MiniMap texture assets from default_package
-    def_mf = YooManifest(find_latest_manifest(data_dir, "default_package"))
-    minimap_assets: dict[str, PackageAsset] = {}
-    for asset in def_mf.assets:
-        ap = vsp.get(asset.asset_path_vs)
-        if ap.startswith(f"{MINIMAP_ASSET_PREFIX}UI/Texture/MiniMap/"):
-            minimap_assets[ap] = asset
-
-    # 4. Discover areas and extract grayscale reference + teleport JSON
+    minimap_assets = resources.assets_by_prefix(f"{MINIMAP_ASSET_PREFIX}UI/Texture/MiniMap/")
     candidates = collect_target_areas(
         archive,
         chosen_lang,
@@ -1280,7 +539,7 @@ def extract_maps(
     output_dir.mkdir(parents=True, exist_ok=True)
     summaries: list[MapSummary] = []
 
-    print(f"数据源: {data_dir} (lang={chosen_lang}, default_package v{def_mf.package_version})")
+    print(f"数据源: {resources.source} (lang={chosen_lang})")
     print(f"目标目录: {output_dir}")
     print(f"待提取地图数: {len(candidates)}")
 
@@ -1292,8 +551,7 @@ def extract_maps(
 
         image, original, tile_grid = extract_map_reference(
             unitypy,
-            data_dir,
-            def_mf,
+            resources,
             minimap_assets,
             cand.area_id,
             cand.area_map,
@@ -1370,29 +628,17 @@ def extract_maps(
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="从《蓝色星原：旅谣》游戏文件提取定位用灰度底图与传送点坐标。")
-    parser.add_argument(
-        "--game-dir",
-        type=Path,
-        default=None,
-        help="游戏根目录、游戏本体目录或 *_Data 目录（如 D:\\AzurPromilia 或 D:\\YostarGames）；省略时自动检测",
-    )
-    parser.add_argument(
-        "--server",
-        choices=("auto", "cn", "jp"),
-        default="auto",
-        help="未指定 --game-dir 时自动检测的服务器（默认 auto：优先国服，其次日服）",
-    )
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_cdn_arguments(parser)
     parser.add_argument(
         "--output",
         type=Path,
-        default=DEFAULT_OUTPUT_DIR,
-        help=f"输出根目录，每张地图保存至 <output>/<area_id>/（默认: {DEFAULT_OUTPUT_DIR}）",
+        help="地图根目录，台服默认在对应版本的缓存目录下，国服和日服沿用 assets/map",
     )
     parser.add_argument(
         "--lang",
         default=None,
-        help="覆盖表数据本地化语言代码（如 chs / jp），默认自动使用客户端内置语言",
+        help="覆盖表数据本地化语言代码（如 chs / jp / cht），默认使用对应区服的语言",
     )
     parser.add_argument(
         "--include-all-areas",
@@ -1423,10 +669,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
-    data_dir = resolve_game_data_dir(args.game_dir, server=args.server)
+    resources = GameResources.from_args(args)
+    output = args.output or (resources.directory / "map" if resources.server == "tw" else DEFAULT_OUTPUT_DIR)
     extract_maps(
-        data_dir,
-        args.output,
+        resources,
+        output,
         lang=args.lang,
         include_all_areas=args.include_all_areas,
         include_hidden=args.include_hidden,

@@ -11,7 +11,7 @@ from enum import StrEnum
 import cv2
 import numpy as np
 
-from src.yolo.shiny_detector import ShinyBadge
+from src.image.shiny_detector import ShinyBadge
 
 # HUD_SCREEN_WIDTH/HEIGHT_RANGE_RATIO = 0.65，归一化后椭圆半轴相同。
 HUD_RADIUS = 0.325

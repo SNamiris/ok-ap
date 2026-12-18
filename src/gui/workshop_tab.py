@@ -1,13 +1,14 @@
 """Browse community works and manage local installations without loading any shared code."""
 
 from pathlib import Path
+from time import monotonic
 
 from ok.ui.qt.kit.cards import Card
 from ok.ui.qt.kit.inputs import ComboBox
 from ok.ui.qt.widget.CustomTab import CustomTab
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLineEdit, QVBoxLayout
+from PySide6.QtWidgets import QBoxLayout, QFileDialog, QHBoxLayout, QLineEdit, QVBoxLayout
 from shiboken6 import isValid
 
 from src.gui.workshop_detail import DetailDialog, thumbnail
@@ -37,7 +38,20 @@ def _sync(client):
     items = client.updates(installer.tracked_versions(origin=client.origin))
     if items:
         installer.apply_updates(items, origin=client.origin)
-    return {item["work_id"]: item["latest"] for item in items}
+    updates = {(item["work_id"], item["version_id"]): item["latest"] for item in items}
+    count = sum(_has_update(row, updates, client.origin) for row in installer.installed_versions(client.origin))
+    return updates, count
+
+
+def _version_key(row):
+    return row["work_id"], row["version_id"]
+
+
+def _has_update(row, updates, origin):
+    latest = updates.get(_version_key(row))
+    if row["origin"] != origin or not latest or latest["id"] == row["version_id"]:
+        return False
+    return row["revoked"] or tuple(map(int, latest["version"].split("."))) > tuple(map(int, row["version"].split(".")))
 
 
 class InstalledDialog(WorkshopDialog):
@@ -57,17 +71,8 @@ class InstalledDialog(WorkshopDialog):
         elif not row["revoked"]:
             actions.addWidget(button(self.tr("查看并信任"), self._review, primary=True))
         self.body.addLayout(actions)
-        if row["work_id"] and row["origin"] == page.client.origin:
-            latest = page.updates.get(row["work_id"])
+        if row["work_id"] and page.client is not None and row["origin"] == page.client.origin:
             self.body.addWidget(button(self.tr("作品详情"), self._online))
-            if page.has_update(row):
-                self.body.addWidget(
-                    button(
-                        self.tr("更新") + "  " + latest["version"],
-                        lambda: page.download(row["work_id"], latest["id"], self),
-                        primary=True,
-                    )
-                )
         self.body.addStretch()
         actions = QHBoxLayout()
         if row["can_rollback"]:
@@ -102,11 +107,17 @@ class InstalledDialog(WorkshopDialog):
         self._change(lambda: installer.set_trust(self.uid, digest))
 
     def _rollback(self):
-        if self.page.confirm_change(self, self.tr("回退版本"), self.row):
-            self._change(lambda: installer.rollback(self.uid, preserve=self.row["modified"]))
+        self._change(lambda: installer.rollback(self.uid, preserve=True))
 
     def _uninstall(self):
-        if self.page.confirm_change(self, self.tr("卸载"), self.row, remove=True):
+        message = f"{self.row['name']}   {self.row['version']}\n"
+        if self.row["type"] == "combat":
+            message += self.tr("将删除本地文件。若正在使用此战斗方案，将恢复内置方案。")
+        else:
+            message += self.tr("将删除本地文件。")
+        if self.row["modified"]:
+            message += "\n" + self.tr("本地修改将备份到 user_data/workshop/backups。")
+        if confirm(self, self.tr("卸载"), message):
             self._change(lambda: installer.uninstall(self.uid, preserve=self.row["modified"]))
 
     def _change(self, action):
@@ -118,10 +129,13 @@ class InstalledDialog(WorkshopDialog):
             self.setEnabled(True)
             self.error(error)
 
-    def _changed(self, _):
+    def _changed(self, restored):
         if isValid(self):
             self.accept()
-            self.page.refresh()
+            self.page.refresh_catalog()
+            if restored:
+                self.page.message(self.tr("安装完成。请在管理中查看源码，确认可信后再运行。"))
+            self.page._installed_changed()
 
 
 class WorkshopTab(CustomTab):
@@ -129,12 +143,16 @@ class WorkshopTab(CustomTab):
     icon = "grid"
     add_after_default_tabs = False
     page_size = 12
+    update_cache_seconds = 60
 
     def __init__(self, client=None):
         super().__init__()
         self.user = None
         self.updates = {}
         self.checking = False
+        self.check_again = False
+        self.last_sync = None
+        self.managing_installed = False
         self.pending_covers = []
         self.generation = 0
         self.page_number = 1
@@ -155,19 +173,32 @@ class WorkshopTab(CustomTab):
             self.add_widget(self.notice)
             self.error(str(exc))
             return
-        header = QHBoxLayout()
-        header.addWidget(plain(self.tr("创意工坊"), "subtitle"))
-        header.addStretch()
+        self.header = QHBoxLayout()
+        self.header_title = QHBoxLayout()
+        self.header.addLayout(self.header_title)
+        self.header_title.addWidget(plain(self.tr("创意工坊"), "subtitle"))
+        self.header_title.addStretch()
+        import_zip = button(self.tr("导入 ZIP"), self._import, icon="download")
+        import_zip.setToolTip(self.tr("离线包将独立安装，无法同步更新和撤销状态。"))
+        self.header_title.addWidget(import_zip)
+        self.header_title.addWidget(
+            button(self.tr("分享作品"), lambda: PublishDialog(self).open(), primary=True, icon="plus")
+        )
+        self.header_actions = QHBoxLayout()
+        self.header_actions.addStretch()
+        self.manage_installed = button(self.tr("管理已安装"), lambda: self.show_scope("installed"))
+        self.header_actions.addWidget(self.manage_installed)
         self.login = button(self.tr("使用 GitHub 登录"), self._login)
-        header.addWidget(self.login)
-        header.addWidget(button(self.tr("导入 ZIP"), self._import, icon="download"))
-        header.addWidget(button(self.tr("分享作品"), lambda: PublishDialog(self).open(), primary=True, icon="plus"))
-        self.addLayout(header)
+        self.header_actions.addWidget(self.login)
+        self.header.addLayout(self.header_actions)
+        self.addLayout(self.header)
         filters = QHBoxLayout()
+        self.back_to_browse = button(self.tr("返回浏览"), lambda: self.show_scope(self.scope.currentData()))
+        self.back_to_browse.hide()
+        filters.addWidget(self.back_to_browse)
         self.scope = ComboBox()
         for key, label in (
             ("all", self.tr("浏览作品")),
-            ("installed", self.tr("已安装")),
             ("mine", self.tr("我的投稿")),
             ("favorites", self.tr("我的收藏")),
             ("subscriptions", self.tr("我的订阅")),
@@ -243,10 +274,23 @@ class WorkshopTab(CustomTab):
         if not self.client:
             return
         self._load()
+        if self.last_sync is None or monotonic() - self.last_sync >= self.update_cache_seconds:
+            self._check_updates()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        self._layout_header()
         self._schedule_covers()
+
+    def _layout_header(self):
+        viewport = self.viewport()
+        if viewport is None or not hasattr(self, "header"):
+            return
+        margins = self.vBoxLayout.contentsMargins()
+        available = viewport.width() - margins.left() - margins.right()
+        required = self.header_title.sizeHint().width() + self.header.spacing() + self.header_actions.sizeHint().width()
+        direction = QBoxLayout.Direction
+        self.header.setDirection(direction.TopToBottom if required > available else direction.LeftToRight)
 
     def _schedule_covers(self):
         if getattr(self, "pending_covers", None):
@@ -282,6 +326,7 @@ class WorkshopTab(CustomTab):
         self.login.setText(
             self.tr("退出登录") + "  @" + self.user["login"] if self.user else self.tr("使用 GitHub 登录")
         )
+        self._layout_header()
 
     def _login(self):
         if not self.user:
@@ -318,23 +363,59 @@ class WorkshopTab(CustomTab):
         if self.checking:
             return
         self.checking = True
+        if self.last_sync is None:
+            self.sync_status.setText(self.tr("正在检查更新…"))
+            self.sync_status.show()
         self.jobs.run(lambda: _sync(self.client), self._synced, self._sync_failed)
 
-    def _synced(self, updates):
+    def _installed_changed(self):
+        self.last_sync = None
+        self._set_update_count(0)
+        self.check_again = self.checking
+        self._check_updates()
+
+    def _finish_update_check(self):
         self.checking = False
-        self.updates = updates
+        if self.check_again:
+            self.check_again = False
+            self._check_updates()
+            return False
+        return True
+
+    def _set_update_count(self, count):
+        label = self.tr("管理已安装")
+        if count:
+            label += f" ({count})"
+        self.manage_installed.setText(label)
+        self.manage_installed.setToolTip(self.tr("{count} 项可更新").format(count=count) if count else "")
+        self._layout_header()
+
+    def _synced(self, result):
+        if not self._finish_update_check():
+            return
+        self.updates, count = result
+        self.last_sync = monotonic()
+        self._set_update_count(count)
         self.sync_status.hide()
-        if self.scope.currentData() == "installed":
+        if self.managing_installed:
             self._load(clear_message=False)
 
     def _sync_failed(self, error):
-        self.checking = False
+        if not self._finish_update_check():
+            return
+        self.last_sync = None
+        self.updates = {}
+        self._set_update_count(0)
         self.sync_status.setText(self.tr("未能同步更新和撤销状态。{error}").format(error=error))
         self.sync_status.show()
+        if self.managing_installed:
+            self._load(clear_message=False)
 
     def show_scope(self, scope):
+        self.managing_installed = scope == "installed"
         with QSignalBlocker(self.scope), QSignalBlocker(self.kind):
-            self.scope.setCurrentIndex(self.scope.findData(scope))
+            if not self.managing_installed:
+                self.scope.setCurrentIndex(self.scope.findData(scope))
             self.kind.setCurrentIndex(0)
         self.query.clear()
         self.tag.clear()
@@ -351,7 +432,9 @@ class WorkshopTab(CustomTab):
     def _load(self, *, clear_message=True):
         self.generation += 1
         generation = self.generation
-        local = self.scope.currentData() == "installed"
+        local = self.managing_installed
+        self.scope.setVisible(not local)
+        self.back_to_browse.setVisible(local)
         self.sort.setVisible(not local)
         self.next.setEnabled(False)
         self.previous.setEnabled(self.page_number > 1)
@@ -380,6 +463,8 @@ class WorkshopTab(CustomTab):
             "limit": page_limit,
         }
         client = self.client
+        origin = client.origin if client is not None else None
+        updates = self.updates
 
         def load():
             if not local:
@@ -397,6 +482,7 @@ class WorkshopTab(CustomTab):
                     (row["name"], row["directory"], f"AP-{row['work_id']}", *row["manifest"].get("tags", []))
                 ).casefold()
             ]
+            rows.sort(key=lambda row: not _has_update(row, updates, origin))
             start = (page_num - 1) * page_limit
             return {"items": rows[start : start + page_limit], "total": len(rows)}
 
@@ -424,17 +510,7 @@ class WorkshopTab(CustomTab):
         self.jobs.run(load, render, failed)
 
     def has_update(self, row):
-        latest = self.updates.get(row["work_id"])
-        if (
-            self.client is None
-            or row["origin"] != self.client.origin
-            or not latest
-            or latest["id"] == row["version_id"]
-        ):
-            return False
-        return row["revoked"] or tuple(map(int, latest["version"].split("."))) > tuple(
-            map(int, row["version"].split("."))
-        )
+        return self.client is not None and _has_update(row, self.updates, self.client.origin)
 
     def local_status(self, row):
         state = self.tr("已信任") if row["trusted"] else self.tr("未信任")
@@ -443,7 +519,8 @@ class WorkshopTab(CustomTab):
         if row["modified"]:
             state += "  ·  " + self.tr("本地已修改")
         if self.has_update(row):
-            state += "  ·  " + self.tr("可更新") + "  " + self.updates[row["work_id"]]["version"]
+            latest = self.updates[_version_key(row)]["version"]
+            state += "  ·  " + self.tr("可更新") + f"  {row['version']} → {latest}"
         return state
 
     def _card(self, item, local):
@@ -459,10 +536,16 @@ class WorkshopTab(CustomTab):
         text = QVBoxLayout()
         text.addWidget(plain(f"{item['name']}   {item['version']}", "strong"))
         category = self.kind_name(item["type"])
+        row.addLayout(text, 1)
         if local:
             text.addWidget(plain(category + "  ·  " + self.local_status(item), "secondary"))
             source = f"{item['origin']}  ·  AP-{item['work_id']}" if item["work_id"] else item["directory"]
             text.addWidget(plain(source, "secondary"))
+            if self.has_update(item):
+                latest = self.updates[_version_key(item)]
+                row.addWidget(
+                    button(self.tr("更新"), lambda: self.download(item["work_id"], latest["id"], self), primary=True)
+                )
             action = button(self.tr("管理"), lambda: InstalledDialog(self, item).open())
         else:
             status = self.status_names.get(item["status"], item["status"])
@@ -476,55 +559,24 @@ class WorkshopTab(CustomTab):
                 )
             )
             action = button(self.tr("作品详情"), lambda: DetailDialog(self, item).open())
-        row.addLayout(text, 1)
         row.addWidget(action)
         self.cards.addWidget(card)
 
-    def confirm_change(self, parent, title, row, *, remove=False):
-        message = f"{row['name']}   {row['version']}\n"
-        if remove:
-            if row.get("type") == "combat":
-                message += self.tr("将删除本地文件。若正在使用此战斗方案，将恢复内置方案。")
-            else:
-                message += self.tr("将删除本地文件。")
-        else:
-            message += self.tr("将替换当前文件。安装后需重新查看源码并信任。")
-        if row["modified"]:
-            message += "\n" + self.tr("本地修改将备份到 user_data/workshop/backups。")
-        return confirm(parent, title, message)
-
     def _import(self):
         path, _ = QFileDialog.getOpenFileName(self, self.tr("导入 ZIP"), "", "ZIP (*.zip)")
-        if not path:
-            return
-
-        def ready(result):
-            data, info = result
-            manifest = info["manifest"]
-            message = f"{manifest['name']}   {manifest['version']}\nSHA-256   {info['sha256']}\n"
-            if confirm(self, self.tr("导入 ZIP"), message + self.tr("离线包将独立安装，无法同步更新和撤销状态。")):
-                self._install(lambda: installer.install(data), self)
-
-        self.jobs.run(lambda: read_archive(path), ready)
+        if path:
+            self._install(lambda: installer.install(read_archive(path)), self)
 
     def download(self, work_id, version_id, parent):
         client = self.client
-        if client is None:
+        if client is None or not parent.isEnabled():
             return
-        origin = client.origin
 
-        def ready(rows):
-            row = next((r for r in rows if r["work_id"] == work_id and r["origin"] == origin), None)
-            if row and not self.confirm_change(parent, self.tr("安装"), row):
-                return
+        def install():
+            data, release = client.download(work_id, version_id)
+            return installer.install(data, release, preserve=True)
 
-            def install():
-                data, release = client.download(work_id, version_id)
-                return installer.install(data, release, preserve=bool(row and row["modified"]))
-
-            self._install(install, parent)
-
-        parent.jobs.run(installer.installed, ready)
+        self._install(install, parent)
 
     def _install(self, operation, parent):
         parent.setEnabled(False)
@@ -545,8 +597,8 @@ class WorkshopTab(CustomTab):
                 if parent is not self:
                     parent.accept()
             self.show_scope("installed")
-            self.message(self.tr("安装完成。请在管理中查看源码，确认可信后再运行。"))
-            self._check_updates()
-            InstalledDialog(self, row).open()
+            message = self.tr("安装完成。请在管理中查看源码，确认可信后再运行。")
+            self.message(f"{row['name']}   {row['version']}   {message}")
+            self._installed_changed()
 
         self.jobs.run(operation, installed, failed)

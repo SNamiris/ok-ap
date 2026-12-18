@@ -1,4 +1,4 @@
-"""在 ok-script 3.0.23 的应用设置之后插入按键映射，沿用原页面的导航和延迟加载。"""
+"""在 ok-script 3.0.27 的应用设置之后插入按键映射，沿用原页面的导航和延迟加载。"""
 
 from collections.abc import Callable
 from functools import wraps

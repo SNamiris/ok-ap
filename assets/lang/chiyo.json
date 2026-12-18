@@ -1,0 +1,74 @@
+{
+    "event": {
+        "zh_CN": {"pattern": "刃鸣|狩猎盛典"},
+        "zh_TW": {"pattern": "刃鳴|狩獵盛典"},
+        "en_US": {"pattern": "(?i)blade.*hunt|hunting festival"},
+        "ja_JP": {"pattern": "刃鳴|狩[猟獵]の祭典"},
+        "ko_KR": {"pattern": "사냥 축제|치요"},
+        "es_ES": {"pattern": "(?i)festival de caza"}
+    },
+    "quest_prompt": {
+        "zh_CN": {"pattern": "解锁活动|完成任务|立即前往"},
+        "zh_TW": {"pattern": "解鎖活動|完成任務|立即前往"},
+        "en_US": {"pattern": "(?i)unlock|complete.*quest|go now"},
+        "ja_JP": {"pattern": "解放する|クエスト|今すぐ向か"},
+        "ko_KR": {"pattern": "해금|퀘스트|지금 이동"},
+        "es_ES": {"pattern": "(?i)desbloque|completar.*misi|ir ahora"}
+    },
+    "opening": {
+        "zh_CN": {"pattern": "开幕.{0,3}狩猎|狩猎盛典"},
+        "zh_TW": {"pattern": "開幕.{0,3}狩獵|狩獵盛典"},
+        "en_US": {"pattern": "(?i)hunting festival"},
+        "ja_JP": {"pattern": "開幕|狩[猟獵]の祭典"},
+        "ko_KR": {"pattern": "사냥 축제"},
+        "es_ES": {"pattern": "(?i)festival de caza"}
+    },
+    "activity_menu": {
+        "zh_CN": {"pattern": "活动"},
+        "zh_TW": {"pattern": "活動"},
+        "en_US": {"pattern": "(?i)events?"},
+        "ja_JP": {"pattern": "イベント"},
+        "ko_KR": {"pattern": "이벤트"},
+        "es_ES": {"pattern": "(?i)eventos?"}
+    },
+    "skip_scene": {
+        "zh_CN": {"pattern": "跳过|略过"},
+        "zh_TW": {"pattern": "跳過|略過"},
+        "en_US": {"pattern": "(?i)skip"},
+        "ja_JP": {"pattern": "スキップ"},
+        "ko_KR": {"pattern": "건너뛰|스킵"},
+        "es_ES": {"pattern": "(?i)omitir|saltar"}
+    },
+    "leave_map": {
+        "zh_CN": {"pattern": "行动力|游历"},
+        "zh_TW": {"pattern": "行動力|遊歷"},
+        "en_US": {"pattern": "(?i)action points|travel"},
+        "ja_JP": {"pattern": "行動力|遊歴"},
+        "ko_KR": {"pattern": "행동력|여행"},
+        "es_ES": {"pattern": "(?i)puntos de acci"}
+    },
+    "claim": {
+        "zh_CN": {"pattern": "^\\s*领[取収]\\s*$"},
+        "zh_TW": {"pattern": "^\\s*領[取収]\\s*$"},
+        "en_US": {"pattern": "(?i)^\\s*(?:claim|collect)\\s*$"},
+        "ja_JP": {"pattern": "^\\s*受け?取る\\s*$"},
+        "ko_KR": {"pattern": "^\\s*(?:받기|수령)\\s*$"},
+        "es_ES": {"pattern": "(?i)^\\s*(?:reclamar|recoger)\\s*$"}
+    },
+    "milestone_complete": {
+        "zh_CN": {"pattern": "已完成|已领取"},
+        "zh_TW": {"pattern": "已完成|已領取"},
+        "en_US": {"pattern": "(?i)^(?:completed?|claimed|collected|done)$"},
+        "ja_JP": {"pattern": "完了|受取済|受け取り済"},
+        "ko_KR": {"pattern": "완료|받음"},
+        "es_ES": {"pattern": "(?i)completad|reclamad|recogid"}
+    },
+    "claimed": {
+        "zh_CN": {"pattern": "已领取"},
+        "zh_TW": {"pattern": "已領取"},
+        "en_US": {"pattern": "(?i)claimed|collected"},
+        "ja_JP": {"pattern": "受取済|受け取り済"},
+        "ko_KR": {"pattern": "수령 완료|받음"},
+        "es_ES": {"pattern": "(?i)reclamad|recogid"}
+    }
+}

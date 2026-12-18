@@ -456,6 +456,9 @@ class AreaTargetTracker:
         """会话重建/重登时把 HUD 活跃态降级为历史候选，绝不丢弃已定位坐标。"""
         for target in self.targets:
             target.activity = HudActivity.HISTORICAL
+            # A rim bearing is relative to the last player position. Even a fast
+            # teleport can invalidate it before the usual four-second timeout.
+            target.last_bearing_deg = None
 
     def age_hud(self, now: float) -> None:
         for target in self.targets:

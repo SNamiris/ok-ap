@@ -36,6 +36,27 @@ class WorkshopUnavailable(WorkshopError):
 _TRANSIENT = (requests.RequestException, WorkshopUnavailable)
 
 
+def _send(method, url, *, params, body, headers) -> requests.Response:
+    retries_left = 2
+    while True:
+        try:
+            return requests.request(
+                method,
+                url,
+                params=params,
+                data=body,
+                headers=headers,
+                stream=True,
+                timeout=(15, 45),
+                allow_redirects=False,
+            )
+        except requests.ConnectTimeout:
+            # Only retry before sending the request. A lost response can mean a POST already succeeded.
+            if not retries_left:
+                raise
+            retries_left -= 1
+
+
 def _origin(url: str, *, local: bool) -> str:
     parts = urlsplit(url)
     loopback = local and parts.hostname in {"127.0.0.1", "localhost", "::1"}
@@ -172,16 +193,7 @@ class WorkshopClient:
             origin = _origin(url, local=self.local)
             if origin != self.origin:
                 headers.pop("Authorization", None)
-            with requests.request(
-                method,
-                url,
-                params=params,
-                data=body,
-                headers=headers,
-                stream=True,
-                timeout=(5, 45),
-                allow_redirects=False,
-            ) as response:
+            with _send(method, url, params=params, body=body, headers=headers) as response:
                 if response.is_redirect and method == "GET" and binary:
                     url = urljoin(url, response.headers["Location"])
                     params = None

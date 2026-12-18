@@ -19,6 +19,15 @@ _TITLES = [
 ]
 
 
+class DifficultyUnavailable(TaskDisabledException):
+    """Unwind the route before attempting to leave a failed difficulty selector."""
+
+    def __init__(self, reason, area_id, level):
+        super().__init__(reason)
+        self.area_id = area_id
+        self.level = level
+
+
 def _find(task, frame, feature, threshold=0.78):
     return task.find_one(feature, frame=frame, use_gray_scale=True, threshold=threshold)
 
@@ -46,9 +55,24 @@ def _confirmation(task, frame):
 
 def _stop(task, area, target, message):
     reason = task.tr(message).format(map=task.tr(MAP_DIFFICULTY_KEYS[area.id]), level=task.tr(DIFFICULTIES[target]))
-    task.log_error(reason, notify=True, screenshot=True)
+    if vars(task).get("queue_context") is None:
+        task.log_error(reason, notify=True, screenshot=True)
     # Bypass both the shiny scheduler's restart and the queue's unlimited recovery.
-    raise TaskDisabledException(reason)
+    raise DifficultyUnavailable(reason, area.id, target)
+
+
+def leave_difficulty(task):
+    """Only dismiss known difficulty pages. Hand off to the map flow once its entry returns."""
+    for frame in task.loop(time_out=6, raise_if_time_out=False):
+        if frame is None or task.is_loading_screen(frame):
+            continue
+        if _find(task, frame, F.map_difficulty_entry):
+            return task._return_map_hud()
+        if _panel(task, frame) or _confirmation(task, frame):
+            task.send_key("esc", down_time=0.08, after_sleep=0.45)
+        elif task._map_hud(frame):
+            return
+    raise MapUnavailableError("Could not return to the HUD after a failed difficulty check")
 
 
 def _wait_screen(task, last, *, submitted, closing):
@@ -87,7 +111,7 @@ def ensure_difficulty(task, area, target, *, reopen=False):
         try:
             if reopen:
                 task._open_player_map()
-                task._await_view(area)
+                task._region_view(area)
                 reopen = False
             level, state, button, frame = _wait_screen(task, last, submitted=submitted, closing=closing)
             last = level, state

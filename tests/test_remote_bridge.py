@@ -21,7 +21,7 @@ from PIL import Image
 from PySide6.QtWidgets import QApplication
 
 from src.config import config
-from src.remote.events import SHINY_MESSAGE, jpeg
+from src.remote.events import SHINY_MESSAGE, jpeg, shiny_notice
 from src.remote.local_bridge import TASKS, LocalBridge
 
 
@@ -131,10 +131,14 @@ class RemoteTests(unittest.TestCase):
                 "seed",
                 "route",
                 "patrol",
+                "home_incubate",
+                "home_inventory",
+                "chiyo",
                 "future_daily",
             ],
         )
-        self.assertEqual(self.request("/start", {"task": "TestScreenshotTask"})[0], 400)
+        for key in ("TestScreenshotTask", "SuperQueueTask", "HomeProductionTask"):
+            self.assertEqual(self.request("/start", {"task": key})[0], 400)
         for item in items:
             for selector in ("alias", "id", "name"):
                 with self.subTest(key=item[selector]):
@@ -155,6 +159,78 @@ class RemoteTests(unittest.TestCase):
         self.controller.start.assert_called_once_with(self.route)
         self.assertIsNone(self.route.single_route_key)
         self.assertEqual(self.route.config, before)
+
+    def test_remote_start_reports_denied_launch_and_exclusive_ownership(self):
+        self.executor.exclusive_owner = "mcp:operation"
+        self.assertEqual(self.request("/start", {"task": "daily"})[0], 409)
+        self.controller.start.assert_not_called()
+        self.executor.exclusive_owner = None
+        self.controller.start.side_effect = lambda task: False
+        self.assertEqual(self.request("/start", {"task": "daily"})[0], 409)
+        self.assertEqual(self.request("/status")[1]["tasks"], [])
+
+    def test_only_top_level_queue_is_visible_and_cancelled(self):
+        host = next(t for t in self.tasks if type(t).__name__ == "SuperQueueTask")
+        child = self.tasks[1]
+        host.info = {"轮次": 3, "路线": "A"}
+        host.queue_context = child.queue_context = SimpleNamespace(
+            host=host, member=SimpleNamespace(target="HomeDailyTask", label="收菜")
+        )
+        for owner in (self.route, host):
+            with self.subTest(owner=owner.name):
+                host.preset_owner = self.route if owner is self.route else None
+                self.executor.current_task = owner
+                host.running = child.running = owner.running = True
+                host.enabled = child.enabled = owner.enabled = True
+                self.bus.task.emit(child)
+                status = self.request("/status")[1]
+                self.assertEqual([row["id"] for row in status["tasks"]], [type(owner).__name__])
+                self.assertEqual(status["last_task"]["name"], owner.name)
+                self.assertEqual(status["current_task"]["info"]["当前成员"], "收菜")
+                self.assertEqual(status["current_task"]["info"]["轮次"], "3")
+                self.assertEqual(self.request("/stop", {})[1]["stopped"], [owner.name])
+                child.disable.assert_not_called()
+                child.unpause.assert_not_called()
+                owner.disable.assert_called_once_with()
+                if owner is self.route:
+                    host.disable.assert_not_called()
+                owner.running = False
+
+    def test_member_error_and_local_freeze_are_not_queue_stops(self):
+        host = next(t for t in self.tasks if type(t).__name__ == "SuperQueueTask")
+        host.running = True
+        host.queue_context = SimpleNamespace(host=host, member=SimpleNamespace(target="shiny", label="闪光路线 A"))
+        self.executor.current_task = host
+        frame = np.zeros((120, 240, 3), np.uint8)
+        self.bus.notification.emit("临时失败", "家园每日", True)
+        self.bus.notification.emit("发现闪光，已冻结相关任务。", None, False, True, None, None, [frame])
+        self.assertEqual(self.request("/events")[1]["events"], [])
+        self.bus.notification.emit(SHINY_MESSAGE, None, False, True, None, None, [frame])
+        (event,) = self.request("/events")[1]["events"]
+        self.assertEqual((event["kind"], event["task"]), ("shiny", host.name))
+        self.assertEqual(event["info"]["当前成员"], "闪光路线 A")
+        self.assertTrue(event["has_image"])
+
+    def test_late_shiny_notification_retains_the_preset_and_original_member(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        dispatcher = QtEventDispatcher()
+        host = next(t for t in self.tasks if type(t).__name__ == "SuperQueueTask")
+        host.preset_owner = self.route
+        host.queue_context = SimpleNamespace(member=SimpleNamespace(target="shiny", label="路线 A"))
+        host.info = {"轮次": 5, "路线": "A"}
+        notice = shiny_notice(host, "Shiny found")
+        frame = np.zeros((120, 240, 3), np.uint8)
+        with patch.object(events, "_dispatcher", dispatcher.dispatch), ThreadPoolExecutor(1) as pool:
+            pool.submit(self.bus.notification.emit, notice, None, False, True, None, None, [frame]).result(timeout=2)
+            self.assertIsNone(self.bridge.events.latest())
+            host.preset_owner = None
+            host.queue_context = None
+            host.info.clear()
+            self.route.info = {"轮次": 1, "路线": "B"}
+            app.processEvents()
+        (event,) = self.request("/events")[1]["events"]
+        self.assertEqual((event["kind"], event["task"], event["summary"]), ("shiny", self.route.name, notice))
+        self.assertEqual(event["info"], {"轮次": "5", "路线": "A", "当前成员": "路线 A"})
 
     def test_status_and_stop_do_not_touch_triggers(self):
         running, paused, queued, pending = self.tasks[:4]

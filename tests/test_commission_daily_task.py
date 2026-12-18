@@ -46,7 +46,7 @@ def _imread(path: Path) -> np.ndarray:
 class TestCommissionButtons(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.27 FeatureSet.__init__ 漏标 str | None
         cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         cls.auto_off = _imread(SCREENSHOTS / "screenshot_20260924_233956.png")
         cls.battle = _imread(SCREENSHOTS / "screenshot_20260924_235313.png")
@@ -120,7 +120,8 @@ class TestCommissionCombat(unittest.TestCase):
         task.config = {}
         task.ui_ensure = Mock()
         task.sleep = Mock()
-        task.ui_page_appear = lambda page: task.frame == "board"
+        task._ui_page_appear_in_frame = lambda page, frame=None: frame == "board"
+        task.is_loading_screen = Mock(return_value=False)
         task.find_button = Mock(side_effect=lambda box, *, frame, thresholds: "return" if frame == "result" else None)
         states = {
             "entry": initially_on,
@@ -209,7 +210,7 @@ class TestCommissionOcr(unittest.TestCase):
         for size in ((1920, 1080), (2560, 1440)):
             with self.subTest(size=size):
                 clicks = self.replay_chest(size)
-                expected = [(1227, 409), (1252, 457), (1399, 749), (1281, 943)]
+                expected = [(1227, 409), (1252, 457), (1399, 749), (1399, 749), (1281, 943)]
                 for (x, y), (ex, ey) in zip(clicks, expected, strict=True):
                     self.assertAlmostEqual(x * 1920 / size[0], ex, delta=10)
                     self.assertAlmostEqual(y * 1080 / size[1], ey, delta=10)
@@ -226,14 +227,14 @@ class TestCommissionOcr(unittest.TestCase):
         self.assertEqual(task._read_power(default, CHEST_POWER_BOX), 46)
 
         def frames():
-            # 确认后弹窗多停留一帧，不能重复提交。
+            # 第一次领取被吞，同一倍数和体力仍清晰可见时补发。
             for frame in (default, options, selected, selected, result, board):
                 task.executor.frame = frame
                 yield frame
 
         task.executor.next_frame.side_effect = frames()
         task._game_auto_combat_enabled = Mock(return_value=None)
-        task.ui_page_appear = lambda page: task.frame is board
+        task._ui_page_appear_in_frame = lambda page, frame: frame is board
         task.sleep = Mock()
         task.click = Mock()
         task._finish_commission(True, COMMISSION_COSTS["daily_material"])
@@ -249,6 +250,25 @@ class TestCommissionOcr(unittest.TestCase):
                 task = self.make_task(*size)
                 self.assertEqual(task._read_power(cv2.resize(board, size), BOARD_POWER_BOX), 179)
                 self.assertEqual(task._read_power(cv2.resize(chest, size), CHEST_POWER_BOX), 69)
+
+    def test_changed_power_stops_resending_even_if_old_frame_reappears(self):
+        task = self.make_task()
+        task.loop = Mock(return_value=["chest", "chest", "chest", "board"])
+        task.is_loading_screen = Mock(return_value=False)
+        task._game_auto_combat_enabled = Mock(return_value=None)
+        task._ui_page_appear_in_frame = Mock(side_effect=lambda _, frame: frame == "board")
+        claim = Mock()
+        task.find_button = Mock(
+            side_effect=lambda *a, frame, thresholds: (
+                claim if frame == "chest" and thresholds is CHEST_CLAIM_BUTTON else None
+            )
+        )
+        task._read_power = Mock(side_effect=[180, 90, 180])
+        task._chest_action = Mock(return_value=claim)
+        task.sleep = Mock()
+        task.click = Mock()
+        task._finish_commission(True, 30)
+        task.click.assert_called_once_with(claim)
 
     def test_chest_uses_actual_power_when_ocr_reads_slash_as_one(self):
         task = self.make_task()
@@ -334,13 +354,34 @@ class TestCommissionOcr(unittest.TestCase):
         stages = task.sub_task_config_type["选择委托"]["options"]
         self.assertEqual(len(stages), 20)
         labels = [Box(0, 0, 1, 1, name=translations.gettext(stage)) for stage in stages]
+        jp = get_lang_accessor("ja_JP").commission
         for stage, label in zip(stages, labels, strict=True):
             with self.subTest(stage=stage):
                 self.assertNotEqual(label.name, stage)
                 key = COMMISSION_NAME_KEYS[task.commission_types[stage]][stage]
                 names = task.lang.commission.matchers_for_all_locales(key)
                 self.assertIn(stage, names)
+                self.assertEqual(find_boxes_by_name(labels, [getattr(jp, key)]), [label])
                 self.assertEqual(find_boxes_by_name([*labels, Box(0, 0, 1, 1, name="")], names), [label])
+
+    def test_japanese_equipment_stages_accept_whole_names_from_both_versions(self):
+        jp = get_lang_accessor("ja_JP").commission
+        menu = gettext.translation("ok", localedir=SCREENSHOTS.parent / "i18n", languages=["ja_JP"])
+        for stage, current, previous in (
+            ("苍雷之卫", "蒼雷の防護", "蒼雷の護り"),
+            ("烈炎之佑", "烈炎の加護", "烈炎の護り"),
+            ("湍流之守", "急流の守護", "急流の護り"),
+            ("丘薮之陲", "丘陵の境界", "丘陵の辺境"),
+            ("长风之护", "大気の抱擁", "大気の護り"),
+            ("严寒之屏", "厳寒の防壁", "厳寒の壁"),
+            ("日月之捍", "陽月の防衛", "日月の守り"),
+            ("急炽之御", "急熾の障壁", "急熾の守り"),
+        ):
+            with self.subTest(stage=stage):
+                self.assertEqual(menu.gettext(stage), current)
+                matcher = getattr(jp, COMMISSION_NAME_KEYS["daily_equipment"][stage])
+                labels = [Box(0, 0, 1, 1, name=s) for s in (current, previous, f"{current} IV", f"依頼・{previous}")]
+                self.assertEqual(find_boxes_by_name(labels, [matcher]), labels[:2])
 
     def test_traditional_chinese_matches_only_the_requested_stage(self):
         # 台服 3384957 的关卡名。「無懼的戰砧」等名称与简体逐字转换的结果不同。
@@ -369,11 +410,15 @@ class TestCommissionOcr(unittest.TestCase):
         task = self.make_task()
         self.assertEqual(set(expected), set(task.commission_types))
         tw = get_lang_accessor("zh_TW").commission
+        menu = gettext.translation("ok", localedir=SCREENSHOTS.parent / "i18n", languages=["zh_TW"])
+        self.assertEqual(menu.gettext("选择委托"), "選擇委託")
+        self.assertEqual(menu.gettext("每日委托-武备获取"), "每日委託-武備獲得")
         labels = {stage: Box(0, 0, 1, 1, name=name) for stage, name in expected.items()}
         candidates = [*labels.values(), Box(0, 0, 1, 1, name="")]
         for stage, label in labels.items():
             with self.subTest(stage=stage):
                 key = COMMISSION_NAME_KEYS[task.commission_types[stage]][stage]
+                self.assertEqual(menu.gettext(stage), label.name)
                 # 即使简繁同名也要检查繁体词条，避免其他语言的匹配规则掩盖漏填。
                 self.assertEqual(find_boxes_by_name(candidates, [getattr(tw, key)]), [label])
                 names = task.lang.commission.matchers_for_all_locales(key)
@@ -433,7 +478,7 @@ class TestCommissionOcr(unittest.TestCase):
                 task.executor.frame = frame
                 task.executor.next_frame.return_value = frame
                 task.ui_ensure = Mock()
-                task.ui_page_appear = Mock(return_value=True)
+                task._ui_page_appear_in_frame = Mock(return_value=True)
                 task._game_auto_combat_enabled = Mock(side_effect=[None, True])
                 task._finish_commission = Mock()
                 task.sleep = Mock()
@@ -449,12 +494,13 @@ class TestCommissionOcr(unittest.TestCase):
     def test_each_run_uses_the_current_account_stage_in_both_regions(self):
         task = self.make_task()
         task.ui_ensure = Mock()
-        task.ui_page_appear = Mock(return_value=True)
+        task._ui_page_appear_in_frame = Mock(return_value=True)
         task.sleep = Mock()
         task.click = Mock()
         task.find_button = Mock(return_value=None)
         task._single_challenge_button = Mock(return_value=Box(100, 100, 15, 10))
         task.find_one = lambda feature, frame: frame == "combat" and feature == FeatureList.auto_combat_setting
+        task.is_loading_screen = Mock(return_value=False)
         task.loop = lambda timeout: iter(("list", "detail", "combat") if timeout == 120 else ("done",))
         task.detect_with_scroll = lambda detector, **_: task._resolve_detector(detector).detect("cards")
         task.ocr = lambda match, frame, **_: find_boxes_by_name(labels_by_frame[frame], match)

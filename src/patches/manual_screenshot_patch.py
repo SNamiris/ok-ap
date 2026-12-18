@@ -1,4 +1,4 @@
-"""ok-script 3.0.23 的手动截图入口。保留框架的保存格式、截图处理器和完成通知。"""
+"""ok-script 3.0.27 的手动截图入口。保留框架的保存格式、截图处理器和完成通知。"""
 
 from collections.abc import Callable
 from functools import partial

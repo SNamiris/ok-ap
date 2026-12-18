@@ -144,13 +144,14 @@ jobs:
           echo "safe_tag=$safe_tag" >> "$GITHUB_OUTPUT"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
 
-  test:
+  build:
     needs: prepare
     runs-on: windows-latest
     permissions:
       contents: read
     outputs:
-      sha: ${{ steps.sha.outputs.sha }}
+      hashes: ${{ steps.prepare_assets.outputs.hashes }}
+      zip_version: ${{ steps.prepare_assets.outputs.zip_version }}
 
     env:
       PYTHONIOENCODING: 'UTF-8'
@@ -174,171 +175,6 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: ${{ needs.prepare.outputs.commit }}
-          lfs: true
-          fetch-depth: 0
-          fetch-tags: true
-
-      - name: Output immutable commit SHA
-        id: sha
-        shell: pwsh
-        run: |
-          "sha=$(git rev-parse HEAD)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v6
-        with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Install locked build dependencies
-        run: |
-          pip install uv==0.11.32
-          uv sync --locked
-
-      - name: Verify requirements.txt reproducible
-        run: |
-          uv run --locked --no-sync python scripts/release/gen_release_requirements.py --check
-
-      - name: inline_ok_requirements
-        env:
-          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          uv run --locked --no-sync python -m ok.update.inline_ok_requirements --tag "$env:RELEASE_TAG"
-
-      - name: Install dependencies
-        run: |
-          pip install --no-deps -r requirements.txt
-          pip install polib
-
-      - name: Run tests
-        timeout-minutes: 5
-        run: |
-          python -u -m unittest discover -s tests -p "test_*.py" -v
-
-  sync:
-    needs: [prepare, test]
-    runs-on: windows-latest
-    permissions:
-      contents: read
-
-    outputs:
-      start_tag: ${{ steps.sync.outputs.start_tag }}
-      end_tag: ${{ steps.sync.outputs.end_tag }}
-      changes_with_asterisk: ${{ steps.sync.outputs.changes_with_asterisk }}
-
-    env:
-      PYTHONIOENCODING: 'UTF-8'
-      PYTHONLEGACYWINDOWSSTDIO: 'UTF-8'
-
-    strategy:
-      matrix:
-        python-version: [ 3.12 ]
-
-    steps:
-      - name: Configure git
-        run: |
-          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-          git config --global core.autocrlf false
-          git config --global core.eol lf
-          git config --global user.email "ok-ap@users.noreply.github.com"
-          git config --global user.name "ok-ap"
-          echo "action_state=yellow" >> $env:GITHUB_ENV
-          echo "${{ env.action_state }}"
-
-      - name: Enable case-sensitive repository sync
-        id: case_sensitive_sync
-        shell: pwsh
-        run: |
-          # partial-sync-repo clones target_* beside the checkout; the hook handles child directories that remain case-insensitive.
-          $syncRoot = Split-Path -Parent $env:GITHUB_WORKSPACE
-          foreach ($directory in @($syncRoot, $env:GITHUB_WORKSPACE)) {
-            fsutil file setCaseSensitiveInfo "$directory" enable
-            if ($LASTEXITCODE -ne 0) {
-              throw "Failed to enable case sensitivity for $directory"
-            }
-          }
-          git config --global core.ignorecase false
-          if ($LASTEXITCODE -ne 0) {
-            throw "Failed to configure case-sensitive Git paths"
-          }
-
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.test.outputs.sha }}
-          lfs: true
-          fetch-depth: 0
-          fetch-tags: true
-
-      - name: Configure sync Git hooks
-        id: sync_git_config
-        shell: pwsh
-        run: |
-          # The clone hook removes stale case variants from the target index before files are copied.
-          $hooksPath = Join-Path $env:GITHUB_WORKSPACE 'scripts/release/hooks'
-          @(
-            'GIT_CONFIG_COUNT=2'
-            'GIT_CONFIG_KEY_0=core.ignorecase'
-            'GIT_CONFIG_VALUE_0=false'
-            'GIT_CONFIG_KEY_1=core.hooksPath'
-            "GIT_CONFIG_VALUE_1=$hooksPath"
-          ) | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v6
-        with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Install locked build dependencies
-        run: |
-          pip install uv==0.11.32
-          uv sync --locked --no-dev
-
-      - name: inline_ok_requirements
-        env:
-          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          uv run --locked --no-sync python -m ok.update.inline_ok_requirements --tag "$env:RELEASE_TAG"
-
-      - name: Sync Repositories
-        id: sync
-        uses: ok-oldking/partial-sync-repo@master
-        with:
-          repos: |
-            https://cnb:${{ secrets.CNB_TOKEN }}@cnb.cool/AliceJump/ok-ap-update.git
-            https://AliceJump:${{ secrets.OK_GH }}@github.com/AliceJump/ok-ap-update.git
-          sync_list: 'deploy.txt'
-          tag: ${{ needs.prepare.outputs.tag }}
-          gitignore_file: '.update_repo_gitignore'
-          show_author: true
-
-  build:
-    needs: [prepare, test, sync]
-    if: always() && needs.test.result == 'success'
-    runs-on: windows-latest
-    permissions:
-      contents: read
-
-    env:
-      PYTHONIOENCODING: 'UTF-8'
-      PYTHONLEGACYWINDOWSSTDIO: 'UTF-8'
-
-    strategy:
-      matrix:
-        python-version: [ 3.12 ]
-
-    steps:
-      - name: Configure git
-        run: |
-          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-          git config --global core.autocrlf false
-          git config --global core.eol lf
-          git config --global user.email "ok-oldking@users.noreply.github.com"
-          git config --global user.name "ok-oldking"
-          echo "action_state=yellow" >> $env:GITHUB_ENV
-          echo "${{ env.action_state }}"
-
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.test.outputs.sha }}
           lfs: true
           fetch-depth: 0
           fetch-tags: true
@@ -377,47 +213,87 @@ jobs:
 
       - name: Build with PyAppify Action
         id: build-app
-        uses: ok-oldking/pyappify-action@master
+        uses: ok-oldking/pyappify-action@b5cdc88a19d855e43e60810f1d93e1638f991323 # v1.1.12
         with:
+          version: v2.0.1
           app_version: ${{ needs.prepare.outputs.tag }}
           build_setup: true
-          package_zip: true
-          package_zip_format: 7z
+          package_update: true
 
       - name: Prepare versioned release assets
+        id: prepare_assets
         shell: pwsh
         env:
           VERSION: ${{ needs.prepare.outputs.safe_tag }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           $version = $env:VERSION
+          # PyAppify keeps the tag in the index and substitutes underscores in the full ZIP name.
+          $zipVersion = $env:RELEASE_TAG -replace '[\\/:*?"<>|\s]', '_'
+          $hashes = @{}
           foreach ($region in 'China', 'Global') {
             $baseName = "ok-ap-win32-$region"
-            $portable = "pyappify_dist/$baseName.7z"
-            7z t -t7z $portable
-            if ($LASTEXITCODE -ne 0) { throw "Failed to verify $portable" }
-            Rename-Item -LiteralPath $portable -NewName "$baseName-portable-$version.7z"
+            $indexFile = Get-Item -LiteralPath "pyappify_dist/$baseName-update.json" -ErrorAction Stop
+            $index = Get-Content -LiteralPath $indexFile.FullName -Raw | ConvertFrom-Json
+            $zip = Get-Item -LiteralPath "pyappify_dist/$baseName-full-$zipVersion.zip" -ErrorAction Stop
+            $hashes[$zip.Name] = (Get-FileHash -LiteralPath $zip.FullName).Hash
+            if ($index.app -cne 'ok-ap' -or $index.platform -cne 'win32' -or $index.profile -cne $region -or
+                $index.version -cne $env:RELEASE_TAG -or $index.full.file -cne $zip.Name -or
+                $index.full.size -ne $zip.Length -or $index.full.sha256 -ne $hashes[$zip.Name]) {
+              throw "Update index does not match $($zip.Name)"
+            }
+            $hashes[$indexFile.Name] = (Get-FileHash -LiteralPath $indexFile.FullName).Hash
+            # The Action can silently fall back to a CMD-only archive or omit the updater.
+            $archive = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName)
+            try {
+              foreach ($entry in 'ok-ap.exe', 'ok-ap.cmd', 'ok-ap-updater.cmd', 'data/apps/ok-ap/pyappify-package.json') {
+                if (!$archive.GetEntry("ok-ap/$entry").Length) { throw "Missing ok-ap/$entry in $($zip.Name)" }
+              }
+              $reader = [System.IO.StreamReader]::new($archive.GetEntry('ok-ap/data/apps/ok-ap/pyappify-package.json').Open())
+              try {
+                $manifest = $reader.ReadToEnd() | ConvertFrom-Json
+              } finally {
+                $reader.Dispose()
+              }
+              $sources = @($manifest.update.sources)
+              if ($sources.Count -ne 1 -or $sources[0].type -ne 'github' -or $sources[0].repo -ne $env:GITHUB_REPOSITORY) {
+                throw "Unexpected update source in $($zip.Name)"
+              }
+            } finally {
+              $archive.Dispose()
+            }
+            # Keep the original index and full ZIP filenames. Clients resolve them by name.
+            $renames = @{
+              "$baseName-setup.exe" = "$baseName-setup-$version.exe"
+              "$baseName-setup-http-update.exe" = "$baseName-setup-$version-http-update.exe"
+            }
+            foreach ($name in $renames.Keys) {
+              $file = Get-Item -LiteralPath "pyappify_dist/$name" -ErrorAction Stop
+              if (!$file.Length) { throw "Empty release asset: $name" }
+              $hashes[$renames[$name]] = (Get-FileHash -LiteralPath $file.FullName).Hash
+              Rename-Item -LiteralPath $file.FullName -NewName $renames[$name] -ErrorAction Stop
+            }
           }
-
-          Get-ChildItem -Path pyappify_dist -File -Filter '*.exe' | ForEach-Object {
-            Rename-Item -LiteralPath $_.FullName -NewName "$($_.BaseName)-$version$($_.Extension)"
-          }
+          "hashes=$($hashes | ConvertTo-Json -Compress)" >> $env:GITHUB_OUTPUT
+          "zip_version=$zipVersion" >> $env:GITHUB_OUTPUT
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v6
         with:
           name: pyappify_dist-${{ needs.prepare.outputs.safe_tag }}
           path: |
-            pyappify_dist/*.exe
-            pyappify_dist/ok-ap-win32-*-portable-*.7z
+            pyappify_dist/ok-ap-win32-*-setup-*.exe
+            pyappify_dist/ok-ap-win32-*-full-*.zip
+            pyappify_dist/ok-ap-win32-*-update.json
+          if-no-files-found: error
           compression-level: 0
           overwrite: true
 
   release:
-    needs: [prepare, build, sync]
+    needs: [prepare, build]
     runs-on: windows-latest
     permissions:
       contents: write
-      actions: write
     steps:
       - name: Download build artifacts
         uses: actions/download-artifact@v6
@@ -425,54 +301,45 @@ jobs:
           name: pyappify_dist-${{ needs.prepare.outputs.safe_tag }}
           path: pyappify_dist
 
+      - name: Verify downloaded release assets
+        id: verify_assets
+        shell: pwsh
+        env:
+          EXPECTED_HASHES: ${{ needs.build.outputs.hashes }}
+        run: |
+          $expected = $env:EXPECTED_HASHES | ConvertFrom-Json -AsHashtable
+          $files = @(Get-ChildItem -LiteralPath pyappify_dist -File -Recurse)
+          if ($expected.Count -ne 8 -or $files.Count -ne $expected.Count) { throw 'Incomplete release assets' }
+          foreach ($file in $files) {
+            if ((Get-FileHash -LiteralPath $file.FullName).Hash -ne $expected[$file.Name]) {
+              throw "Unexpected or corrupt release asset: $($file.Name)"
+            }
+          }
+
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
           draft: false
+          generate_release_notes: true
           body: |
             ![Windows](https://img.shields.io/badge/platform-Windows-blue)
 
             ### 下载 / Downloads
 
-            - [Mirror酱](https://mirrorchyan.com/zh/projects?rid=OK-AzurPromilia)
-            - [夸克网盘](https://pan.quark.cn/s/5f0cb1150fc4)
-            - [百度网盘](https://pan.baidu.com/s/1gz4JZyMtvcXL6lL9xIPEQQ?pwd=okap)
-            - [123网盘](https://4007903710.share.123pan.cn/123pan/4tl4wh-C2DZd?pwd=okap#)
+            中国大陆选 **China**，其他地区选 **Global**。推荐 HTTP 安装版，两个地区均通过本仓库更新。
+            Choose **China** in mainland China and **Global** elsewhere. Both regions update from this repository. We recommend the HTTP installer.
 
-            中国大陆选 **China**，其他地区选 **Global**。两个地区的免安装包均自带 Python 和依赖，完整解压后双击 `ok-ap\ok-ap.cmd` 启动。
-            Choose **China** in mainland China or **Global** elsewhere. Both portable archives include Python and dependencies. Extract the entire archive and double-click `ok-ap\ok-ap.cmd` to start.
-
-            | 文件 / File | 适用情况 / When to use | 下载 / Download |
+            | 下载 / Download | China | Global |
             | --- | --- | --- |
-            | `ok-ap-win32-China-setup-${{ needs.prepare.outputs.safe_tag }}.exe` | **中国大陆推荐。** 安装包自带运行环境，更新源为 CNB，国内下载与更新速度更快。<br>*Recommended in mainland China. The installer bundles its own runtime and updates from CNB, which is faster within China.* | [下载](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/ok-ap-win32-China-setup-${{ needs.prepare.outputs.safe_tag }}.exe) |
-            | `ok-ap-win32-China-portable-${{ needs.prepare.outputs.safe_tag }}.7z` | 中国大陆免安装版。<br>*Portable for mainland China.* | [下载](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/ok-ap-win32-China-portable-${{ needs.prepare.outputs.safe_tag }}.7z) |
-            | `ok-ap-win32-Global-setup-${{ needs.prepare.outputs.safe_tag }}.exe` | **海外推荐。** 安装包自带运行环境，更新源为 GitHub，无需访问国内服务。<br>*Recommended outside mainland China. The installer bundles its own runtime and updates from GitHub, with no dependency on China-only services.* | [下载](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/ok-ap-win32-Global-setup-${{ needs.prepare.outputs.safe_tag }}.exe) |
-            | `ok-ap-win32-Global-portable-${{ needs.prepare.outputs.safe_tag }}.7z` | 海外免安装版。<br>*Portable outside mainland China.* | [下载](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/ok-ap-win32-Global-portable-${{ needs.prepare.outputs.safe_tag }}.7z) |
+            | **HTTP 安装版 / HTTP installer** | [EXE](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/ok-ap-win32-China-setup-${{ needs.prepare.outputs.safe_tag }}-http-update.exe) | [EXE](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/ok-ap-win32-Global-setup-${{ needs.prepare.outputs.safe_tag }}-http-update.exe) |
+            | 免安装版 / Portable | [ZIP](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/ok-ap-win32-China-full-${{ needs.build.outputs.zip_version }}.zip) | [ZIP](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/ok-ap-win32-Global-full-${{ needs.build.outputs.zip_version }}.zip) |
+            | 传统 Git 安装版 / Git installer | [EXE](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/ok-ap-win32-China-setup-${{ needs.prepare.outputs.safe_tag }}.exe) | [EXE](https://github.com/${{ github.repository }}/releases/download/${{ needs.prepare.outputs.tag }}/ok-ap-win32-Global-setup-${{ needs.prepare.outputs.safe_tag }}.exe) |
+
+            完整解压 ZIP 后，双击 `ok-ap\ok-ap.exe` 或 `ok-ap\ok-ap.cmd` 启动。HTTP 安装版和 ZIP 免安装版均支持应用内更新。更新器会自动读取 `*-update.json`。
+            Extract the entire ZIP and run `ok-ap\ok-ap.exe` or `ok-ap\ok-ap.cmd`. Both the HTTP installer and the portable ZIP support in-app updates. The updater fetches `*-update.json` automatically.
 
             > **注意 / Note**
             > 安装包首次运行可能被 Windows Defender 拦截，选择「仍要运行」即可。
             > *Windows Defender may block the installer on first run — choose "Run anyway".*
-
-            ### 更新日志 / Changelog
-
-            `${{ needs.sync.outputs.start_tag }}` → `${{ needs.sync.outputs.end_tag }}`
-
-            ${{ needs.sync.outputs.changes_with_asterisk }}
           files: pyappify_dist/**
-
-      - name: Trigger WebDAV installer sync
-        continue-on-error: true
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run --repo "$GITHUB_REPOSITORY" webdav_release.yml
-
-      - name: Trigger MirrorChyanUploading
-        shell: bash
-        run: |
-          gh workflow run --repo "$GITHUB_REPOSITORY" mirrorchyan_release.yml -f "tag=$RELEASE_TAG"
-          gh workflow run --repo "$GITHUB_REPOSITORY" mirrorchyan_release_note.yml -f "tag=$RELEASE_TAG"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}

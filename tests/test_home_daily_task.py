@@ -4,13 +4,19 @@ from unittest.mock import Mock, call, patch
 
 import cv2
 import numpy as np
+from ok import TaskDisabledException, WaitFailedException
 from ok.feature.FeatureSet import FeatureSet
 
 from src.config import config
 from src.data.feature_list import FeatureList
-from src.data.page import page_home
-from src.tasks.onetime.home_daily_task import HomeDailyTask, _seed_counts_changed
+from src.data.page import Page, page_home, page_home_farm_hut, page_home_seed_storage, page_main
+from src.home.harvest import claim_home
+from src.home.hatch import HatchClaimFailed
+from src.tasks.onetime.daily_task import DailyTask
+from src.tasks.onetime.home_daily_task import HomeDailyTask
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
+from src.tasks.onetime.home_incubate_task import HomeIncubateTask
+from src.tasks.onetime.seed_shop_task import SeedShopTask
 
 SCREENSHOTS = Path(__file__).resolve().parents[1] / "ok_templates"
 MEDAL = np.s_[160:281, 900:1021]
@@ -22,165 +28,228 @@ def _imread(path: Path) -> np.ndarray:
     return frame
 
 
-class TestHomeDailyHatch(unittest.TestCase):
-    @staticmethod
-    def _task():
-        task = HomeDailyTask(Mock(), Mock())
-        task.config = {}
-        task.claim = Mock()
-        task.add_seeds = Mock()
-        task.ui_ensure = Mock()
-        return task
+class TestHomeDailyFlow(unittest.TestCase):
+    def setUp(self):
+        self.executor = Mock()
+        self.app = Mock(tr=lambda message: message)
+        self.home = HomeDailyTask(self.executor, self.app)
+        hatch = HomeHatchTask(self.executor, self.app)
+        self.incubate = HomeIncubateTask(self.executor, self.app)
+        self.shop = SeedShopTask(self.executor, self.app)
+        self.executor.onetime_tasks = [self.home, hatch, self.incubate, self.shop]
+        self.home.config = dict(self.home.default_config)
+        self.incubate.config = dict(self.incubate.default_config)
+        self.shop.config = dict(self.shop.default_config)
+        self.steps = Mock()
+        self.enterContext(patch("src.tasks.onetime.home_daily_task.claim_home", self.steps.claim))
+        hatch.run = self.steps.hatch
+        self.incubate.run = self.steps.incubate
+        self.home.ui_ensure = self.steps.ui_ensure
+        self.steps.ui_ensure.return_value = True
 
-    def test_home_daily_runs_hatch_after_harvest(self):
-        task = self._task()
-        order = []
-        task.claim.side_effect = lambda: order.append("harvest")
-        task.ui_ensure.side_effect = lambda _: order.append("return")
-        with patch("src.tasks.onetime.home_daily_task.DailyFeature") as feature:
-            feature.return_value.run.side_effect = lambda: order.append("collect")
-            task.run_home_daily()
-        self.assertFalse(task.default_config["自动添加种子"])
-        task.add_seeds.assert_not_called()
-        self.assertTrue(task.default_config["自动孵化桩"])
-        self.assertFalse(task.default_config["孵蛋"])
-        self.assertEqual(task.config_type["自动孵化桩"]["sub_configs"], {True: ["孵蛋"]})
-        feature.assert_called_once_with(task, HomeHatchTask, switch_key="自动孵化桩", run_method="run")
-        task.claim.assert_called_once_with()
-        feature.return_value.run.assert_called_once_with()
-        self.assertEqual(order, ["harvest", "collect", "return"])
+    def test_default_only_harvests_and_hatches_even_with_seeds_selected(self):
+        self.shop.config["红茄种子"] = True
+        self.shop.run = self.steps.buy
+        self.assertIs(self.home.config["自动买种子"], False)
+        self.assertIs(self.home.config["自动孵蛋"], False)
+        self.home.run()
+        self.assertEqual(self.steps.mock_calls, [call.claim(self.home), call.hatch(), call.ui_ensure(page_main)])
 
-    def test_seeds_between_harvest_and_hatching(self):
-        task = self._task()
-        task.config.update({"自动添加种子": True, "孵蛋": True})
-        order = Mock()
-        order.attach_mock(task.claim, "claim")
-        order.attach_mock(task.add_seeds, "seeds")
-        with patch("src.tasks.onetime.home_daily_task.DailyFeature") as feature:
-            order.attach_mock(feature.return_value.run, "hatch")
-            task.run()
-        self.assertEqual(order.mock_calls, [call.claim(), call.seeds(), call.hatch()])
-        feature.assert_called_once_with(
-            task, HomeHatchTask, switch_key="自动孵化桩", run_method="run_with_egg_hatching"
-        )
-
-    def test_seed_override_independent_of_hatching(self):
-        for enabled in (False, True):
-            with self.subTest(enabled=enabled):
-                task = self._task()
-                task.config.update({"自动添加种子": not enabled, "自动孵化桩": False})
-                task._account_override_provider = Mock(return_value={"自动添加种子": str(enabled)})
-                with patch("src.tasks.onetime.home_daily_task.DailyFeature") as feature:
-                    task.run_home_daily()
-                self.assertEqual(task.add_seeds.call_count, int(enabled))
-                feature.assert_not_called()
-                task._account_override_provider.assert_called_with("HomeDailyTask")
-
-    def test_home_daily_hatch_settings_honor_account_overrides(self):
-        for station_enabled in (False, True):
-            with self.subTest(station_enabled=station_enabled):
-                task = self._task()
-                task.config.update({"自动孵化桩": not station_enabled, "孵蛋": False})
-                provider = Mock(return_value={"自动孵化桩": str(station_enabled), "孵蛋": "开启"})
-                task._account_override_provider = provider
-                with patch("src.tasks.onetime.home_daily_task.DailyFeature") as feature:
-                    task.run_home_daily()
-                if station_enabled:
-                    feature.assert_called_once_with(
-                        task, HomeHatchTask, switch_key="自动孵化桩", run_method="run_with_egg_hatching"
-                    )
-                    feature.return_value.run.assert_called_once_with()
-                else:
-                    feature.assert_not_called()
-                self.assertEqual(provider.call_args_list, [call("HomeDailyTask")] * (3 if station_enabled else 2))
-
-
-class TestHomeSeeds(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
-        cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
-        cls.hub = _imread(SCREENSHOTS / "screenshot_20261127_220754.png")
-        cls.hut = _imread(SCREENSHOTS / "home_farm_hut.png")
-        cls.storage = _imread(SCREENSHOTS / "home_seed_storage.png")
-
-    def _task(self, frame):
-        executor = Mock(frame=frame, feature_set=self.templates, pause_start=None)
-        executor.method.height, executor.method.width = frame.shape[:2]
-        executor.device_manager.supported_ratio = 16 / 9
-        task = HomeDailyTask(executor, Mock())
-        task.sleep = Mock()
-        task.next_frame = lambda: executor.frame
-        task.active_time = Mock(side_effect=(i / 10 for i in range(300)))
-        return task
-
-    def test_detects_seed_controls_at_different_resolutions(self):
-        for width in (1280, 1920, 2560, 3840):
-            with self.subTest(width=width):
-                size = width, width * 9 // 16
-                hub, hut, storage = (cv2.resize(image, size) for image in (self.hub, self.hut, self.storage))
-                task = self._task(hub)
-                self.assertIsNotNone(task.find_one(FeatureList.home_farm_hut, frame=hub, threshold=0.85))
-                self.assertIsNotNone(task.find_one(FeatureList.home_seed_manage, frame=hut, threshold=0.85))
-                self.assertIsNone(task._seed_add_button(hut))
-                button = task._seed_add_button(storage)
-                self.assertIsNotNone(button)
-                np.testing.assert_allclose(button.center(), (3394 * width / 3840, 1936 * width / 3840), atol=2)
-                # 点击后黑猫向下浮动，仍需识别仓库以便返回。
-                self.assertTrue(task._seed_storage_visible(np.roll(storage, round(0.006 * size[1]), axis=0)))
-
-    def test_seed_counts_ignore_brightness_but_detect_real_transfer(self):
-        before = self.storage[2000:2064, 568:3250]
-        # 4K 实机存入最后一格的 5 颗金麦种子后，背包首格变成玉米。
-        updated = _imread(Path(__file__).parent / "fixtures/home/seed_bag_after_add.png")
-        self.assertTrue(_seed_counts_changed(before, updated))
-        self.assertFalse(_seed_counts_changed(before, cv2.convertScaleAbs(before, beta=6)))
-
-    def test_one_press_then_return_even_if_storage_stays_full(self):
-        hub = cv2.resize(self.hub, (3840, 2160))
-        task = self._task(hub)
-        task.ui_ensure = Mock()
-        task.wait_until = Mock(side_effect=lambda detect, **kw: detect())
-        pages = iter([self.hut, self.storage, self.hut, hub])
-
-        def navigate(*args, **kwargs):
-            task.executor.frame = next(pages)
-            return True
-
-        task.click_box = Mock(side_effect=navigate)
-        task.click = Mock(return_value=True)
-        task.send_key = Mock(side_effect=navigate)
-        task.add_seeds()
-        task.ui_ensure.assert_called_once_with(page_home)
+    def test_local_flow_adds_seeds_before_hatch_without_buying(self):
+        self.home.config["自动添加种子"] = True
+        self.home._add_seeds = self.steps.add_seeds
+        self.home.run()
         self.assertEqual(
-            [c.args[0].name for c in task.click_box.call_args_list],
-            [FeatureList.home_farm_hut, FeatureList.home_seed_manage],
+            self.steps.mock_calls,
+            [
+                call.claim(self.home),
+                call.add_seeds(),
+                call.ui_ensure(page_home),
+                call.hatch(),
+                call.ui_ensure(page_main),
+            ],
         )
-        task.click.assert_called_once()
-        self.assertEqual(task.click.call_args.args[0].center(), (3394, 1936))
-        self.assertEqual([c.args[0] for c in task.send_key.call_args_list], ["esc", "esc"])
-        self.assertTrue(task._ui_page_appear_in_frame(page_home, task.next_frame()))
 
-    def test_missing_storage_disabled_button_or_transition_prevents_click(self):
-        missing = self.storage.copy()
-        missing[1234:1465, 2988:3148] = 0
-        disabled = self.storage.copy()
-        button = disabled[1856:2016, 3314:3474]
-        button[:] = cv2.cvtColor(button, cv2.COLOR_BGR2GRAY)[:, :, None]
-        for state, frame in (("missing", missing), ("disabled", disabled), ("transition", self.storage)):
-            with self.subTest(state=state):
-                task = self._task(frame)
-                task.click = Mock()
-                if state == "transition":
-                    task.wait_ui_stable = Mock(return_value=False)
-                task._add_from_seed_bag()
-                task.click.assert_not_called()
+    def test_disabled_station_overrides_both_incubation_options(self):
+        self.home.config.update({"自动孵化桩": False, "孵蛋": True, "自动孵蛋": True})
+        self.home.run()
+        self.assertEqual(self.steps.mock_calls, [call.claim(self.home), call.ui_ensure(page_main)])
+
+    def test_local_station_settings_and_account_overrides(self):
+        self.assertTrue(self.home.default_config["自动孵化桩"])
+        self.assertFalse(self.home.default_config["孵蛋"])
+        self.assertIn("孵蛋", self.home.config_type["自动孵化桩"]["sub_configs"][True])
+        hatch = next(t for t in self.executor.onetime_tasks if isinstance(t, HomeHatchTask))
+        hatch.run_with_egg_hatching = self.steps.filtered
+        self.home._account_override_provider = lambda key: {"自动孵化桩": "开启", "孵蛋": "开启"}
+        self.home.run_home_daily(shared_visit=True)
+        self.assertEqual(self.steps.mock_calls, [call.claim(self.home), call.filtered(shared_visit=True)])
+
+    def test_seed_storage_timeout_never_clicks_add(self):
+        self.home.config["自动添加种子"] = True
+        self.home.loop = Mock(side_effect=WaitFailedException("storage"))
+        self.home.click = Mock()
+        with self.assertRaises(WaitFailedException):
+            self.home.run()
+        self.home.click.assert_not_called()
+
+    def test_incubation_replaces_claim_only_visit_before_shop(self):
+        self.shop.run = self.steps.buy
+        self.home._add_seeds = self.steps.add_seeds
+        self.home.config.update({"自动孵蛋": True, "自动买种子": True, "自动添加种子": True})
+        self.home.run()
+        self.assertEqual(
+            self.steps.mock_calls,
+            [call.claim(self.home), call.incubate(), call.ui_ensure(page_main), call.buy(), call.add_seeds()],
+        )
+
+    def test_missing_incubator_does_not_silently_fall_back_to_collection(self):
+        self.home.config["自动孵蛋"] = True
+        self.home.log_info = Mock()
+        self.executor.onetime_tasks.remove(self.incubate)
+        with self.assertRaisesRegex(RuntimeError, "自动孵蛋"):
+            self.home.run()
+        self.steps.hatch.assert_not_called()
+
+    def test_daily_applies_both_incubation_options_per_account(self):
+        daily = DailyTask(self.executor, self.app)
+        daily.running = True
+        daily.config = {"多账户独立配置": True}
+        selections = []
+        task = self.incubate
+        task.run = lambda *, shared_visit=False: selections.append((task.current_user, task._include_special()))
+        overrides = {
+            ("first", "HomeDailyTask"): {"自动孵蛋": "true"},
+            ("first", "HomeIncubateTask"): {"孵化带特殊标志的蛋": "true"},
+            ("second", "HomeDailyTask"): {"自动孵蛋": True},
+        }
+        with patch("src.account.override_mixin.get_account_task_overrides") as lookup:
+            lookup.side_effect = lambda account, name, **kwargs: overrides.get((account, name))
+            for daily.current_user in ("first", "second", "third"):
+                daily.home_daily.run()
+        self.assertEqual(selections, [("first", True), ("second", False)])
+        self.steps.hatch.assert_called_once_with()
+        self.assertIsNone(task._account_override_provider)
+        self.assertFalse(task._include_special())
+
+    def test_buy_after_returning_to_main_skips_shop_when_selection_is_empty(self):
+        self.home.config["自动买种子"] = True
+        self.shop._open_shop = Mock()
+        self.shop.log_info = Mock()
+        self.steps.buy.side_effect = self.shop.run
+        self.shop.run = self.steps.buy
+        self.home.run()
+        self.assertEqual(
+            self.steps.mock_calls, [call.claim(self.home), call.hatch(), call.ui_ensure(page_main), call.buy()]
+        )
+        self.shop._open_shop.assert_not_called()
+
+    def test_cancelled_navigation_does_not_start_purchase(self):
+        self.home.config["自动买种子"] = True
+        self.steps.ui_ensure.return_value = False
+        self.shop.run = Mock()
+        with self.assertRaises(TaskDisabledException):
+            self.home.run()
+        self.shop.run.assert_not_called()
+
+    def test_missing_enabled_shop_fails_home_daily(self):
+        self.home.config["自动买种子"] = True
+        self.home.log_info = Mock()
+        self.executor.onetime_tasks.remove(self.shop)
+        with self.assertRaisesRegex(RuntimeError, "自动买种子"):
+            self.home.run()
+
+    def test_daily_forwards_account_switch_and_seed_selection_without_leaking(self):
+        daily = DailyTask(self.executor, self.app)
+        daily.running = True
+        daily.config = {"多账户独立配置": True}
+        self.shop.config["红茄种子"] = True
+        purchases = []
+        self.shop.run = lambda: purchases.append((self.shop.current_user, self.shop._requested()))
+        overrides = {
+            ("first", "HomeDailyTask"): {"自动买种子": "true"},
+            ("first", "SeedShopTask"): {"红茄种子": "false", "派派种子": True},
+            ("second", "HomeDailyTask"): {"自动买种子": True},
+        }
+        with patch("src.account.override_mixin.get_account_task_overrides") as lookup:
+            lookup.side_effect = lambda account, name, **kwargs: overrides.get((account, name))
+            for user in ("first", "second", "third"):
+                daily.current_user = user
+                daily.home_daily.run()
+        self.assertEqual(purchases, [("first", ["派派种子"]), ("second", ["红茄种子"])])
+        self.assertIsNone(self.shop._account_override_provider)
+        self.assertEqual(self.shop._requested(), ["红茄种子"])
+
+    def test_purchase_error_propagates_to_scheduler_without_internal_replay(self):
+        self.home.config["自动买种子"] = True
+        self.shop.run = Mock(side_effect=WaitFailedException("未确认到账"))
+        with self.assertRaisesRegex(WaitFailedException, "未确认到账"):
+            self.home.run()
+        self.shop.run.assert_called_once_with()
+
+    def _daily_with_followup(self):
+        class Config(dict):
+            """与框架配置一致，允许账号覆盖绑定 get。"""
+
+        daily = DailyTask(self.executor, self.app)
+        daily.config = Config({"家园每日": True, "每日收菜": True, "生成汇总文件": False})
+        daily.ensure_main = self.steps.ensure_main
+        daily.claim_daily.run = self.steps.followup
+        daily.screenshot = self.steps.screenshot
+        daily.log_info = Mock()
+        self.home.config["自动买种子"] = True
+        self.shop.run = self.steps.buy
+        return daily
+
+    def test_hatch_failure_records_screenshot_then_recovers_and_continues_daily(self):
+        daily = self._daily_with_followup()
+        self.steps.hatch.side_effect = HatchClaimFailed("孵化未确认")
+        daily.run()
+        self.assertEqual(
+            self.steps.mock_calls,
+            [
+                call.ensure_main(time_out=90),
+                call.claim(self.home),
+                call.hatch(),
+                call.screenshot("DailyTask_HatchClaimFailed"),
+                call.ensure_main(time_out=30),
+                call.ensure_main(time_out=90),
+                call.followup(),
+            ],
+        )
+        summary = daily.daily_runner.final_summary
+        self.assertEqual(summary["status"], "部分失败")
+        self.assertEqual(summary["failure_details"][""]["家园每日"], "孵化未确认")
+        self.assertEqual(summary["per_round"][0]["success"], ["每日收菜"])
+
+    def test_failed_return_to_main_stops_daily(self):
+        daily = self._daily_with_followup()
+        self.steps.hatch.side_effect = HatchClaimFailed()
+        self.steps.ensure_main.side_effect = [None, WaitFailedException("归位失败")]
+        with self.assertRaisesRegex(WaitFailedException, "归位失败"):
+            daily.run()
+        self.steps.followup.assert_not_called()
+        self.steps.buy.assert_not_called()
+
+    def test_cancellation_and_unrelated_errors_are_not_recovered_as_hatch_failures(self):
+        daily = self._daily_with_followup()
+        for error in (TaskDisabledException(), WaitFailedException("进入建筑超时")):
+            with self.subTest(error=type(error)):
+                self.steps.reset_mock()
+                self.steps.hatch.side_effect = error
+                with self.assertRaises(type(error)):
+                    daily.run()
+                self.steps.ensure_main.assert_called_once_with(time_out=90)
+                self.steps.followup.assert_not_called()
+        self.steps.hatch.side_effect = HatchClaimFailed()
+        with self.assertRaises(HatchClaimFailed):
+            self.home.run()
 
 
 class TestHomeHarvest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.27 FeatureSet.__init__ 漏标 str | None
         cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         cls.popup = _imread(SCREENSHOTS / "screenshot_20261127_225433.png")
         cls.harvest = _imread(SCREENSHOTS / "screenshot_20260920_180007.png")
@@ -202,12 +271,99 @@ class TestHomeHarvest(unittest.TestCase):
                 yield frame
 
         task.active_time = lambda: elapsed
-        task.ui_ensure = Mock()
+        task.ui_goto = Mock(return_value=True)
         task.loop = Mock(return_value=replay())
         task.click = Mock()
+        task.send_key = Mock()
         task.sleep = Mock()
-        task.claim()
+        claim_home(task)
         return task
+
+    def test_add_seeds_retries_each_entry_until_the_next_page_appears(self):
+        hut = _imread(SCREENSHOTS / "home_seed_manage.png")
+        storage = _imread(SCREENSHOTS / "home_seed_storage.png")
+        executor = Mock(feature_set=self.templates, pause_start=None)
+        executor.method.height, executor.method.width = self.home.shape[:2]
+        executor.device_manager.supported_ratio = 16 / 9
+        executor.exit_event.is_set.return_value = False
+        executor.frame = self.home
+        frames = iter([self.home, self.home, hut, hut] + [storage] * 8)
+
+        def next_frame():
+            executor.frame = next(frames)
+            return executor.frame
+
+        executor.next_frame.side_effect = next_frame
+        task = HomeDailyTask(executor, Mock())
+        task.ui_ensure = Mock(return_value=True)
+        task.click_box = Mock()
+        actions = Mock()
+        task.click = actions.click
+        task.sleep = actions.sleep
+        task.active_time = lambda: executor.next_frame.call_count * 0.6
+        task._add_seeds()
+        self.assertGreater(task.click.call_count, 1)
+        self.assertTrue(all(c == call(0.884, 0.896, after_sleep=0.6) for c in task.click.call_args_list))
+        self.assertEqual(
+            [c.args[0].name for c in task.click_box.call_args_list],
+            [FeatureList.home_farm_hut] * 2 + [FeatureList.home_seed_manage] * 2,
+        )
+        task.ui_ensure.assert_called_once_with(page_home)
+
+    def test_seed_storage_keeps_retrying_while_space_and_backpack_seeds_are_visible(self):
+        from src.image.seed_shop import storage_state
+
+        storage = _imread(SCREENSHOTS / "home_seed_storage.png")
+        partial = storage.copy()
+        partial[661:688, 1310:1384] = 235
+        empty = partial.copy()
+        empty[1004:1030, 299:413] = 235
+        empty[928:1008, 1656:1736] = 155
+        for size in ((1920, 1080), (1280, 720), (2560, 1440)):
+            self.assertEqual(storage_state(cv2.resize(storage, size)), (True, True, True))
+            self.assertEqual(storage_state(cv2.resize(partial, size)), (True, False, True))
+            self.assertEqual(storage_state(cv2.resize(empty, size)), (False, False, False))
+        task = Mock()
+        task.is_loading_screen.return_value = False
+        task.loop.return_value = [partial] * 9 + [None, empty, empty, partial]
+        task.active_time.side_effect = range(0, 30, 2)
+        HomeDailyTask._add_seeds(task)
+        self.assertEqual(task.click.call_count, 9)
+
+    def test_seed_storage_returns_through_farm_hut(self):
+        Page.init_connection(page_main)
+        self.assertIs(page_home_seed_storage.parent, page_home_farm_hut)
+        self.assertIs(page_home_farm_hut.parent, page_home)
+
+    def test_local_4k_storage_survives_bob_and_reports_reserve(self):
+        from src.image.seed_shop import storage_state
+
+        storage = _imread(SCREENSHOTS / "home_seed_storage_4k.png")
+        for width in (1280, 1920, 2560, 3840):
+            with self.subTest(width=width):
+                size = width, width * 9 // 16
+                frame = cv2.resize(storage, size)
+                executor = Mock(feature_set=self.templates, pause_start=None, frame=frame)
+                executor.method.width, executor.method.height = size
+                executor.device_manager.supported_ratio = 16 / 9
+                task = HomeDailyTask(executor, Mock())
+                self.assertIsNotNone(
+                    task.find_one(
+                        FeatureList.home_seed_storage,
+                        frame=np.roll(frame, round(0.006 * size[1]), axis=0),
+                        vertical_variance=0.012,
+                    )
+                )
+                enabled, _, reserve = storage_state(frame)
+                self.assertTrue(enabled)
+                self.assertTrue(reserve)
+
+    def test_claim_retries_escape_before_opening_home(self):
+        grid = _imread(SCREENSHOTS / "home_buildings_idle.png")
+        task = self.claim_frames(grid, grid, self.home)
+        self.assertEqual(task.send_key.call_args_list, [call("esc", after_sleep=0.6)] * 2)
+        task.ui_goto.assert_called_once_with(page_home, interval=1.5)
+        self.claim_frames(self.home).send_key.assert_not_called()
 
     def test_levelup_closes_across_medal_colors(self):
         medal = self.popup[MEDAL]
@@ -257,14 +413,18 @@ class TestHomeHarvest(unittest.TestCase):
         region = np.s_[cross.y : cross.y + cross.height, cross.x : cross.x + cross.width]
         frame[region] = self.harvest[region]
         task = self.claim_frames(frame, self.harvest)
-        task.ui_ensure.assert_not_called()
+        task.ui_goto.assert_not_called()
         dismiss, close = [call.args[0] for call in task.click.call_args_list]
         self.assertEqual(dismiss, task.safe_box)
         self.assertEqual(close.name, FeatureList.home_claim_cross)
 
     def test_levelup_after_a_harvest_transition(self):
         transition = np.zeros_like(self.home)
-        task = self.claim_frames(self.home, transition, transition, transition, self.popup, self.harvest)
+        # Brief glimpses of home during the transition and after dismissing the
+        # level-up must not release the next claim before the harvest result.
+        task = self.claim_frames(
+            self.home, transition, transition, transition, self.home, self.popup, self.home, self.harvest
+        )
         claim, dismiss, close = [call.args[0] for call in task.click.call_args_list]
         self.assertEqual(claim.name, FeatureList.home_building_claim)
         self.assertEqual(dismiss, task.safe_box)
@@ -304,13 +464,12 @@ class TestHomeHarvest(unittest.TestCase):
         )
 
     def test_pending_claim_waits_for_harvest_before_claiming_other_spot(self):
-        # One delayed home frame after clicking building claim should not immediately
-        # consume the ranch claim before the building harvest screen opens.
+        # Both badges remain visible for 2.4 s after each click. The first wait
+        # must block the ranch click, and the second must block the idle exit.
         task = self.claim_frames(
-            self.home,
-            self.home,
+            *([self.home] * 5),
             self.harvest,
-            self.home,
+            *([self.home] * 5),
             self.harvest,
             self.home,
             self.home,
@@ -320,20 +479,17 @@ class TestHomeHarvest(unittest.TestCase):
         self.assertEqual(
             clicked,
             [
-                FeatureList.home_building_claim,
+                *[FeatureList.home_building_claim] * 3,
                 FeatureList.home_claim_cross,
-                FeatureList.home_ranch_claim,
+                *[FeatureList.home_ranch_claim] * 3,
                 FeatureList.home_claim_cross,
             ],
         )
 
-    def test_unresponsive_claim_spot_is_ignored_after_one_attempt(self):
-        # If clicking building claim never leaves the home page, ignore it after settling
-        # and still claim the ranch once before finishing cleanly.
+    def test_unresponsive_claim_spot_is_retried_before_the_next(self):
+        # Only a sustained lack of response should allow the next claim.
         task = self.claim_frames(
-            self.home,
-            self.home,
-            self.home,
+            *([self.home] * 11),
             self.harvest,
             self.home,
             self.home,
@@ -344,7 +500,7 @@ class TestHomeHarvest(unittest.TestCase):
         self.assertEqual(
             clicked,
             [
-                FeatureList.home_building_claim,
+                *[FeatureList.home_building_claim] * 5,
                 FeatureList.home_ranch_claim,
                 FeatureList.home_claim_cross,
             ],

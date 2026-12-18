@@ -53,7 +53,7 @@ class TestTemplateSources(unittest.TestCase):
         export_dir = ROOT / matching["template_folder"]
         self.assertEqual(export_dir, ROOT / "assets" / "templates")
         self.assertFalse((export_dir.parent / "coco_annotations.json").exists(), "插件会自动发现旧运行时图集")
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.27 FeatureSet.__init__ 漏标 str | None
         features = FeatureSet(debug=False, coco_json=None, **matching)
         expected_files = set()
         for annotation in annotations:

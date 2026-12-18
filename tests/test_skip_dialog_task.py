@@ -17,7 +17,8 @@ from src.tasks.trigger.skip_dialog_task import SkipDialogTask
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CN_SKIP_STORY_SCREENSHOT = REPO_ROOT / "ok_templates" / "screenshot_20260917_105823.png"
-JP_SKIP_STORY_SCREENSHOT = REPO_ROOT / "ok_templates" / "screenshot_20261126_192226.png"
+CN_STORY_UNCHECKED = REPO_ROOT / "ok_templates" / "screenshot_20261217_230959.png"
+JP_SKIP_STORY_SCREENSHOT = REPO_ROOT / "ok_templates" / "screenshot_20261217_231321.png"
 JP_CONFIRM_POPUP_SCREENSHOT = REPO_ROOT / "ok_templates" / "screenshot_20261126_191643.png"
 
 
@@ -146,13 +147,18 @@ class TestSkipDialogTaskSkipStoryIntegration(unittest.TestCase):
 class TestSkipConfirmation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.27 FeatureSet.__init__ 漏标 str | None
         cls.features = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         unchecked = cv2.imread(str(REPO_ROOT / "ok_templates/screenshot_20261126_123546.png"))
         checked = cv2.imread(str(REPO_ROOT / "ok_templates/screenshot_20261126_123650.png"))
         assert unchecked is not None and checked is not None
         cls.unchecked = unchecked
         cls.checked = checked
+        story_unchecked = cv2.imread(str(CN_STORY_UNCHECKED))
+        story_checked = cv2.imread(str(JP_SKIP_STORY_SCREENSHOT))
+        assert story_unchecked is not None and story_checked is not None
+        cls.story_unchecked = story_unchecked
+        cls.story_checked = story_checked
 
     def make_task(self, *frames):
         task = _build_skip_dialog_task(frames[0])
@@ -211,18 +217,71 @@ class TestSkipConfirmation(unittest.TestCase):
         task.click.assert_called_once()
         self.assertAlmostEqual(task.click.call_args.args[0].center()[0], 779 * 4 / 3, delta=2)
 
+    def test_resumes_summary_and_retries_only_the_visible_step(self):
+        # 日文文案较长，把空框移到日服的实际位置，模拟同一页的勾选反馈。
+        unchecked = self.story_checked.copy()
+        unchecked[705:735, 1097:1127] = self.story_unchecked[705:735, 1164:1194]
+        checked = self.story_checked
+        task = self.make_task(unchecked, unchecked, unchecked, unchecked, checked, checked, checked)
+        task.active_time = mock.Mock(side_effect=[0, 0, 0.1, 0.6, 1.2, 1.3, 1.4, 1.9])
+        task.run()
+
+        clicks = [call.args[0] for call in task.click.call_args_list]
+        self.assertEqual([b.name for b in clicks], [FeatureList.story_remember_uncheck] * 3 + ["skip_story"] * 2)
+        self.assertEqual(clicks[0].center(), (1112, 720))
+        task.ocr.assert_not_called()
+
+    def test_checked_summary_skips_without_toggling(self):
+        task = self.make_task(self.story_checked)
+        task.run()
+        task.click.assert_called_once()
+        self.assertEqual(task.click.call_args.args[0].name, "skip_story")
+
+    def test_summary_after_dialog_ignores_missing_or_obscured_controls(self):
+        story = cv2.imread(str(REPO_ROOT / "ok_templates/screenshot_20261126_100552.png"))
+        obscured = self.story_unchecked.copy()
+        obscured[705:735, 1164:1194] = 50
+        no_button = self.story_checked.copy()
+        no_button[760:840] = 50
+        legacy = cv2.imread(str(CN_SKIP_STORY_SCREENSHOT))
+        task = self.make_task(story, obscured, self.story_unchecked, None, no_button, legacy, self.checked)
+        task.run()
+
+        clicks = [call.args[0] for call in task.click.call_args_list]
+        self.assertEqual([b.name for b in clicks], [FeatureList.skip_dialog, FeatureList.story_remember_uncheck])
+        self.assertEqual(clicks[1].center(), (1179, 720))
+
+    def test_summary_requires_both_controls_to_trigger(self):
+        no_button = self.story_unchecked.copy()
+        no_button[760:840] = 50
+        for frame in (no_button, cv2.imread(str(CN_SKIP_STORY_SCREENSHOT))):
+            task = self.make_task(frame)
+            task.run()
+            task.click.assert_not_called()
+
+    def test_summary_timeout_does_not_skip_without_a_check(self):
+        frame = cv2.resize(self.story_unchecked, (2560, 1440))
+        task = self.make_task(frame)
+        task.loop = SkipDialogTask.loop.__get__(task)
+        task.active_time = mock.Mock(side_effect=(i * 0.1 for i in range(100)))
+        task.run()
+
+        self.assertGreater(task.click.call_count, 1)
+        for call in task.click.call_args_list:
+            self.assertEqual(call.args[0].name, FeatureList.story_remember_uncheck)
+            self.assertEqual(call.args[0].center(), (1572, 960))
+
 
 class TestSkipStoryRealScreenshots(unittest.TestCase):
     """使用仓库本地截图回归验证日服与国服跳过剧情按钮。"""
 
-    @unittest.skipUnless(JP_SKIP_STORY_SCREENSHOT.exists(), "本地缺少日服截图样本")
     def test_jp_skip_story_screenshot_is_detected(self):
         frame = cv2.imread(str(JP_SKIP_STORY_SCREENSHOT))
         task = _build_skip_dialog_task(frame)
 
         result = task.find_skip_story_button(frame=frame)
 
-        self.assertIsNotNone(result, "日服 screenshot_20261126_192226.png 跳过剧情按钮应被识别")
+        self.assertIsNotNone(result, "日服剧情梗概的跳过剧情按钮应被识别")
         self.assertEqual(result.name, "skip_story")
         cx, cy = result.center()
         self.assertTrue(1150 <= cx <= 1448 and 770 <= cy <= 826, f"点击中心 {(cx, cy)} 应落在按钮内")

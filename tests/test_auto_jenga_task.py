@@ -1859,38 +1859,52 @@ class TestJengaTask(unittest.TestCase):
                 self.assertTrue(task.enabled)
         task.executor.interaction.send_key_down.assert_not_called()
 
-    @patch("src.tasks.trigger.auto_jenga_task.JengaPlayer")
-    def test_miss_and_unknown_result_can_drop_again_on_the_unchanged_receiver(self, player_type):
+    def play_judgment(self, frames, results, times, *, timestamps=None):
+        task = task_harness()
+        task._can_input = MagicMock(return_value=True)
+        task._jenga_detector = MagicMock()
+        task._jenga_detector.is_active.return_value = True
+        task._jenga_detector.detect.return_value = observation()
+        task._jenga_detector.placement_result.side_effect = results
+        task._drop = MagicMock(return_value=True)
+        task.executor.method.frame_timestamp = None
+        task.next_frame = MagicMock(side_effect=[frames[0], *frames])
+        now = 0.0
+
+        def ticks(**kwargs):
+            nonlocal now
+            for i, tick in enumerate(times):
+                now = tick
+                if timestamps:
+                    task.executor.method.frame_timestamp = timestamps[i]
+                yield
+
+        task.loop = ticks
+        with (
+            patch("src.tasks.trigger.auto_jenga_task.time.perf_counter", side_effect=lambda: now),
+            patch("src.tasks.trigger.auto_jenga_task.JengaPlayer") as players,
+        ):
+            player = players.return_value
+            player.horizontal_geometry = None
+            player.release_delay = 0
+            player.update.return_value = True
+            task.run()
+        return task, player
+
+    def test_miss_and_unknown_result_can_drop_again_on_the_unchanged_receiver(self):
         for result in ("miss", None):
             with self.subTest(result=result):
-                player_type.reset_mock()
-                player = player_type.return_value
-                player.horizontal_geometry = None
-                player.release_delay = 0
-                player.update.side_effect = lambda found, *args: found is not None
-                task = task_harness()
-                task._can_input = MagicMock(return_value=True)
-                task.executor.method.frame_timestamp = None
-                task.loop = MagicMock(return_value=range(2))
-                original = _imread(str(FIXTURES / "start.png"))
-                frames = [original.copy() for _ in range(3)]
-                for index, frame in enumerate(frames):
-                    frame[0, 0] = index
-                task.next_frame = MagicMock(side_effect=frames)
-                task._drop = MagicMock(return_value=True)
-                task._wait_placement = MagicMock(return_value=result)
-                task.run()
+                frames = [np.full((20, 20, 3), i, np.uint8) for i in range(4)]
+                task, player = self.play_judgment(frames, [result, result], [0, 0.5, 2.6, 3])
                 self.assertEqual(task._drop.call_count, 2)
-                self.assertEqual(task._wait_placement.call_count, 2)
-                for call in player.update.call_args_list:
-                    self.assertEqual(call.args[0].tower.kind, "monkey")
+                self.assertEqual(player.update.call_count, 2)
+                player.confirm_placement.assert_not_called()
                 self.assertTrue(task.enabled)
 
     def test_missing_capture_during_judgment_is_recoverable(self):
-        task = task_harness()
-        task._can_input = MagicMock(return_value=True)
-        task.loop = MagicMock(return_value=[None])
-        self.assertIsNone(task._wait_placement(42))
+        task, player = self.play_judgment([np.zeros((20, 20, 3), np.uint8), None], [], [0, 0.1])
+        player.confirm_placement.assert_not_called()
+        task._drop.assert_called_once()
         self.assertTrue(task.enabled)
 
     @patch("src.tasks.trigger.auto_jenga_task.JengaPlayer")
@@ -1928,7 +1942,6 @@ class TestJengaTask(unittest.TestCase):
                 player.update.return_value = True
                 player.release_delay = 0
                 task._drop = MagicMock(return_value=True)
-                task._wait_placement = MagicMock(return_value="good")
 
                 def interrupted_frame(reason=reason, task=task, frame=frame):
                     if reason == "complete":
@@ -2039,16 +2052,19 @@ class TestJengaTask(unittest.TestCase):
                     releases.append(state["time"])
                     return True
 
-                def judgment(hwnd, state=state, releases=releases, advance=advance):
-                    result = "miss" if len(releases) % 2 else None
-                    advance(0.9 if result else 2.5)
+                def judgment(frame, state=state, releases=releases):
+                    if len(releases) % 2 and state["time"] - releases[-1] >= 0.9:
+                        return "miss"
+                    return None
+
+                def learn(*args, state=state, **kwargs):
                     state["birth"] = state["time"] - 0.1
-                    return result
 
                 task.next_frame = MagicMock(side_effect=capture)
                 task._jenga_detector.detect.side_effect = detect
                 task._drop = MagicMock(side_effect=drop)
-                task._wait_placement = MagicMock(side_effect=judgment)
+                task._jenga_detector.placement_result.side_effect = judgment
+                task._jenga_detector.learn.side_effect = learn
                 task.run()
                 self.assertGreaterEqual(len(releases), 3)
                 # Each failed/unread placement requires a fresh first-piece
@@ -2089,17 +2105,27 @@ class TestJengaTask(unittest.TestCase):
         replacement.send_key_up.assert_not_called()
         self.assertIsNone(task._held_key)
 
-    @patch("src.tasks.trigger.auto_jenga_task.time.perf_counter", return_value=10)
-    def test_judgment_rejects_repeated_stale_or_invalid_capture_timestamps(self, clock):
+    @patch("win32gui.GetForegroundWindow", return_value=42)
+    @patch("src.tasks.trigger.auto_jenga_task.time.sleep")
+    def test_refused_release_is_retried_without_a_second_drop(self, sleep, foreground):
+        task = task_harness()
+        device = task.executor.interaction
+        device.send_key_up.side_effect = [False, True]
+        self.assertTrue(task._drop(42))
+        device.send_key_down.assert_called_once_with("f", activate=False)
+        self.assertEqual(device.send_key_up.call_count, 2)
+        self.assertIsNone(task._held_key)
+
+    def test_judgment_rejects_repeated_stale_or_invalid_capture_timestamps(self):
         for timestamp in (10, 9, math.nan, math.inf):
             with self.subTest(timestamp=timestamp):
-                task = task_harness()
-                task._can_input = MagicMock(return_value=True)
-                task._jenga_detector = MagicMock()
-                task._jenga_detector.placement_result.return_value = "perfect"
-                task.executor.method.frame_timestamp = timestamp
-                task.loop = MagicMock(return_value=[np.full((20, 20, 3), i, np.uint8) for i in range(4)])
-                self.assertIsNone(task._wait_placement(42))
+                frames = [np.full((20, 20, 3), i, np.uint8) for i in range(3)]
+                task, player = self.play_judgment(
+                    frames, ["perfect"] * 2, [10, 10.1, 10.2], timestamps=[10, timestamp, timestamp]
+                )
+                task._drop.assert_called_once()
+                player.confirm_placement.assert_not_called()
+                task._jenga_detector.placement_result.assert_not_called()
 
     @patch("src.tasks.trigger.auto_jenga_task.time.perf_counter")
     @patch("src.tasks.trigger.auto_jenga_task.JengaPlayer")
@@ -2169,46 +2195,25 @@ class TestJengaTask(unittest.TestCase):
 
     def test_placement_requires_two_changing_frames_and_preserves_miss(self):
         for result in ("perfect", "good", "miss", None):
-            task = task_harness()
-            task._can_input = MagicMock(return_value=True)
-            task.loop = MagicMock(return_value=[np.full((20, 20, 3), i, np.uint8) for i in range(5)])
-            task._jenga_detector = MagicMock()
-            task._jenga_detector.placement_result.side_effect = [None, result, result, None, None]
-            self.assertEqual(task._wait_placement(42), result)
-        task.loop = MagicMock(return_value=[np.zeros((20, 20, 3), np.uint8)] * 5)
-        task._jenga_detector.placement_result = MagicMock(return_value="perfect")
-        self.assertIsNone(task._wait_placement(42))
-
-    @patch("src.tasks.trigger.auto_jenga_task.JengaPlayer")
-    @patch("src.tasks.trigger.auto_jenga_task.time.perf_counter")
-    def test_all_judgments_keep_placement_wait_and_only_success_confirms_new_top(self, clock, player_type):
-        for result in ("perfect", "good", "miss", None):
             with self.subTest(result=result):
-                clock.side_effect = (i * 0.001 for i in range(100))
-                player_type.reset_mock()
-                player = player_type.return_value
-                player.release_delay = 0
-                player.horizontal_geometry = None
-                player.update.return_value = True
-                task = task_harness()
-                task._can_input = MagicMock(return_value=True)
-                task.executor.method.frame_timestamp = None
-                task.loop = MagicMock(return_value=range(2))
-                task.next_frame = MagicMock(side_effect=[np.full((20, 20, 3), i, np.uint8) for i in range(3)])
-                task._jenga_detector = MagicMock()
-                task._jenga_detector.is_active.return_value = True
-                task._jenga_detector.detect.return_value = observation()
-                task._drop = MagicMock(return_value=True)
-                task._wait_placement = MagicMock(return_value=result)
-                task.run()
-                self.assertEqual(task._drop.call_count, 2)
-                self.assertEqual(task._wait_placement.call_count, 2)
-                self.assertEqual(player.confirm_placement.call_count, 2 * int(result in ("perfect", "good")))
-                self.assertEqual(
-                    [call.kwargs["placement_confirmed"] for call in task._jenga_detector.learn.call_args_list],
-                    [result in ("perfect", "good")] * 2,
-                )
-                self.assertTrue(task.enabled)
+                frames = [np.full((20, 20, 3), i, np.uint8) for i in (0, 1, 2, 2, 3)]
+                task, player = self.play_judgment(frames, [None, result, result], [0, 0.1, 0.2, 0.3, 0.4])
+                task._drop.assert_called_once()
+                self.assertEqual(task._jenga_detector.placement_result.call_count, 3)
+                confirmed = result in ("perfect", "good")
+                self.assertEqual(player.confirm_placement.call_count, int(confirmed))
+                if result:
+                    task._jenga_detector.learn.assert_called_once()
+                    self.assertEqual(task._jenga_detector.learn.call_args.kwargs["placement_confirmed"], confirmed)
+                else:
+                    task._jenga_detector.learn.assert_not_called()
+
+    def test_frozen_judgment_does_not_confirm_or_drop_again(self):
+        frames = [np.full((20, 20, 3), i, np.uint8) for i in (0, 1, 1, 1)]
+        task, player = self.play_judgment(frames, ["perfect"], [0, 0.1, 0.2, 0.3])
+        task._drop.assert_called_once()
+        player.confirm_placement.assert_not_called()
+        task._jenga_detector.learn.assert_not_called()
 
     @patch("src.tasks.trigger.auto_jenga_task.JengaPlayer")
     @patch("src.tasks.trigger.auto_jenga_task.time.perf_counter")

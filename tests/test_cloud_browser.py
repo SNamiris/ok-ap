@@ -7,13 +7,16 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, Mock, call, patch
 
+import numpy as np
 import win32gui
+from ok.util.config import Config
 
 from cloud import browser, launcher
-from cloud.route import RunRouteTask
+from cloud.route import SuperQueueTask
 from main_cloud import main
+from src.image.kibo_hunt import ShinyBadge, ShinyConfirmation
 from src.interaction import mouse
 from src.interaction.cloud_game import CloudCapture, CloudInteraction
 from src.interaction.key_mapping import key_mapping
@@ -54,6 +57,69 @@ class BrowserTests(unittest.TestCase):
     def setUp(self):
         self.bindings = self.enterContext(patch.object(key_mapping, "_bindings", {}))
 
+    def test_playwright_stops_after_context_close_and_only_once(self):
+        session = browser.BrowserSession(".")
+        self.addCleanup(session.close)
+        driver = AsyncMock()
+        session.playwright = driver
+        session.browser = driver.context
+        self.assertTrue(session._loop_ready.wait(1))
+        session.close()
+        session.close()
+        driver.context.close.assert_awaited_once_with()
+        driver.stop.assert_awaited_once_with()
+        self.assertEqual(driver.method_calls, [call.context.close(), call.stop()])
+        self.assertIsNone(session.playwright)
+        self.assertTrue(session.loop.is_closed())
+
+    def test_failed_browser_launch_stops_playwright_before_retry(self):
+        session = browser.BrowserSession(".")
+        self.addCleanup(session.close)
+        driver = AsyncMock()
+        driver.chromium.launch_persistent_context.side_effect = RuntimeError("launch failed")
+        with patch.object(browser, "async_playwright") as factory:
+            factory.return_value.start = AsyncMock(return_value=driver)
+            with self.assertRaisesRegex(RuntimeError, "launch failed"):
+                session.start_browser()
+        driver.stop.assert_awaited_once_with()
+        self.assertIsNone(session.playwright)
+        session.close()
+        driver.stop.assert_awaited_once_with()
+
+    def test_shiny_confirmation_counts_each_decoded_frame_once_per_stream(self):
+        session = browser.BrowserSession(".")
+        self.addCleanup(session.close)
+        session.hwnd = 1
+        capture = CloudCapture(SimpleNamespace(hwnd=1), None, session)
+        field = ShinyBadge(320, 200, 19, 21, 0.99, False)
+        pin = ShinyBadge(66, 45, 12.5, 13.5, 0.9, True)
+        confirmation = ShinyConfirmation()
+        page = Mock()
+        # Stream state before/after each reply. The first two replies clone the same VideoFrame.
+        states = [
+            [5, generation, 0, 0, 64, 36, stamp, 20]
+            for generation, stamp in [(1, None), (1, 100), (1, 100), (1, 100), (1, 100), (1, 200), (2, None), (2, 200)]
+        ]
+        with (
+            patch.object(browser, "SIZE", (64, 36)),
+            patch.object(session, "page", page),
+            patch.object(session, "connected", return_value=True),
+            patch.object(session, "_run_quietly", side_effect=[*states, None]),
+            patch.object(session, "_webrtc_frame", side_effect=lambda: np.zeros((36, 64, 3), np.uint8)),
+            patch("src.image.kibo_hunt.special_kibo_badges", return_value=[pin, field]),
+            patch("src.image.kibo_hunt.time.perf_counter", side_effect=[1, 1.1, 1.2, 1.3]),
+        ):
+            page.is_closed.return_value = False
+            for expected in ((), (), (pin, field), ()):
+                frame = capture.get_frame()
+                self.assertIsNotNone(frame)
+                self.assertEqual(confirmation.scan(frame, capture), expected)
+            with ThreadPoolExecutor(1) as pool:
+                self.assertIsNone(pool.submit(lambda: capture.stream_frame_id).result())
+            self.assertIsNotNone(capture.stream_frame_id)
+            self.assertIsNone(capture.get_frame())
+            self.assertIsNone(capture.stream_frame_id)
+
     @unittest.skipUnless(os.environ.get("OK_AP_CLOUD_TEST") == "1", "requires Windows with Microsoft Edge")
     def test_official_exit_overlay_and_queue_control(self):
         from playwright.sync_api import sync_playwright
@@ -78,7 +144,7 @@ class BrowserTests(unittest.TestCase):
             edge.close()
 
     def test_check_opens_and_closes_the_requested_browser_profile(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, patch.object(launcher, "CLOUD_CONFIG_FOLDER", tmp):
             for args, expected in [
                 ([], browser.PROFILE),
                 (["--backend", "browser", "--profile", tmp], Path(tmp).resolve()),
@@ -92,10 +158,72 @@ class BrowserTests(unittest.TestCase):
                     patch("cloud.launcher.check") as check,
                 ):
                     main()
-                    create.assert_called_once_with(expected)
+                    create.assert_called_once_with(expected, None)
                     create.return_value.start_browser.assert_called_once_with()
                     check.assert_called_once_with(create.return_value, 120, False)
                     create.return_value.close.assert_called_once_with()
+
+    def test_check_uses_the_saved_cloud_browser_unless_overridden(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(launcher, "CLOUD_CONFIG_FOLDER", tmp),
+            patch("main_cloud.os.chdir"),
+            patch("main_cloud.ctypes.windll.user32.SetProcessDpiAwarenessContext"),
+            patch("cloud.launcher.check"),
+        ):
+            option = launcher.cloud_options
+            config = Config(option.name, option.default_config, folder=tmp)
+            saved = str(Path(tmp) / "My Browser" / "chrome.exe")
+            config[launcher.CLOUD_BROWSER_KEY] = saved
+            override = Path("other/msedge.exe")
+            for args, expected in [([], saved), (["--browser", str(override)], override.resolve())]:
+                with (
+                    self.subTest(args=args),
+                    patch("sys.argv", ["main_cloud.py", "--check", *args]),
+                    patch.object(browser, "BrowserSession") as create,
+                ):
+                    main()
+                    create.assert_called_once_with(browser.PROFILE, expected)
+            self.assertEqual(Config(option.name, option.default_config, folder=tmp)[launcher.CLOUD_BROWSER_KEY], saved)
+
+    def test_custom_browser_replaces_the_edge_channel(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, channel, is_edge in (
+                (None, "msedge", True),
+                ("chrome.exe", None, False),
+                ("MsEdge.exe", None, True),
+            ):
+                executable = Path(tmp) / name if name else None
+                if executable:
+                    executable.touch()
+                with (
+                    self.subTest(executable=executable),
+                    patch.object(browser, "async_playwright") as playwright,
+                ):
+                    launch = AsyncMock()
+                    launch.return_value.browser = None  # Stops right after the launch call.
+                    driver = SimpleNamespace(
+                        chromium=SimpleNamespace(launch_persistent_context=launch), stop=AsyncMock()
+                    )
+                    playwright.return_value.start = AsyncMock(return_value=driver)
+                    session = browser.BrowserSession(tmp, executable)
+                    self.addCleanup(session.close)
+                    with self.assertRaises(ConnectionError):
+                        session.start_browser()
+                    kwargs = launch.call_args.kwargs
+                    self.assertEqual(kwargs["channel"], channel)
+                    self.assertEqual(kwargs["executable_path"], str(executable.resolve()) if executable else None)
+                    self.assertEqual("--edge-skip-compat-layer-relaunch" in kwargs["args"], is_edge)
+
+    def test_missing_browser_path_fails_before_launching(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(browser, "async_playwright") as playwright:
+            missing = Path(tmp) / "chrome.exe"
+            session = browser.BrowserSession(tmp, missing)
+            self.addCleanup(session.close)
+            with self.assertRaises(FileNotFoundError) as error:
+                session.start_browser()
+            self.assertIn(str(missing.resolve()), str(error.exception))
+            playwright.assert_not_called()
 
     def test_unknown_backend_is_rejected_before_launch(self):
         with (
@@ -107,6 +235,22 @@ class BrowserTests(unittest.TestCase):
             main()
         self.assertEqual(error.exception.code, 2)
         create.assert_not_called()
+
+    def test_browser_waits_for_the_new_window_to_minimize_and_release_focus(self):
+        with (
+            patch.object(browser, "win32gui") as windows,
+            patch.object(browser.win32process, "GetWindowThreadProcessId", return_value=(1, 123)),
+            patch("cloud.browser.asyncio.sleep") as wait,
+        ):
+            windows.EnumWindows.side_effect = lambda callback, found: callback(77, found)
+            windows.GetClassName.return_value = "Chrome_WidgetWin_1"
+            windows.IsWindowVisible.return_value = True
+            windows.IsIconic.side_effect = [False, True, True]
+            windows.GetForegroundWindow.side_effect = [77, 55]
+            self.assertEqual(asyncio.run(browser.BrowserSession._window_for(123)), 77)
+            self.assertEqual(wait.await_count, 2)
+            windows.ShowWindow.assert_not_called()
+            windows.SetForegroundWindow.assert_not_called()
 
     @unittest.skipUnless(os.environ.get("OK_AP_CLOUD_TEST") == "1", "requires Windows with Microsoft Edge")
     def test_minimized_upstream_stream_and_route_input_offline(self):
@@ -150,7 +294,7 @@ class BrowserTests(unittest.TestCase):
                 self.assertIsNotNone(capture.get_frame())
                 self.assertFalse(device.send_key_down("a", max_hold=0))
                 self.assertFalse(session._run(session.page.evaluate("events.some(e => e.code === 'KeyA')")))
-                task = object.__new__(RunRouteTask)
+                task = object.__new__(SuperQueueTask)
                 task._control = None
                 task._executor = SimpleNamespace(
                     device_manager=SimpleNamespace(hwnd_window=window),
@@ -316,6 +460,22 @@ class BrowserTests(unittest.TestCase):
         return session, capture, CloudInteraction(capture, window)
 
     @unittest.skipUnless(os.environ.get("OK_AP_CLOUD_TEST") == "1", "requires Windows with Microsoft Edge")
+    def test_repeated_webrtc_requests_keep_the_decoded_frame_id(self):
+        session, capture, _ = self.open_offline_game()
+        session._run(session.page.wait_for_function("__okApStream()?.at(-1) != null", polling=30))
+        session.evaluate("clearInterval(ticks)")
+        time.sleep(0.1)
+        self.assertIsNotNone(capture.get_frame())
+        first = capture.stream_frame_id
+        self.assertIsNotNone(first)
+        self.assertIsNotNone(capture.get_frame())
+        self.assertEqual(capture.stream_frame_id, first)
+        session.evaluate("() => { window.frozen = __okWebRtcTap.latest; return draw(); }")
+        session._run(session.page.wait_for_function("__okWebRtcTap.latest !== frozen", polling=20))
+        self.assertIsNotNone(capture.get_frame())
+        self.assertNotEqual(capture.stream_frame_id, first)
+
+    @unittest.skipUnless(os.environ.get("OK_AP_CLOUD_TEST") == "1", "requires Windows with Microsoft Edge")
     def test_mapped_keyboard_events_reach_the_offline_game(self):
         session, _, device = self.open_offline_game()
         self.bindings.update({"shift": "ctrl", "f": "g", "g": "f"})
@@ -468,12 +628,13 @@ class BrowserTests(unittest.TestCase):
                       el.style='position:fixed;inset:0'; document.body.append(el); }""")
                 return await dispatch(method, fields)
 
+            before = device.position
             with patch.object(session.inputs.cdp, "send", side_effect=covered), self.assertRaises(RuntimeError):
                 if kind == "mouseMoved":
                     device.move(700, 550)
                 else:
                     device.scroll(300, 400, 1)
-            self.assertEqual(device.position, (300, 400))
+            self.assertEqual(device.position, before if kind == "mouseMoved" else (300, 400))
             evaluate("document.querySelector('#cover').remove()")
         device.scroll(450, 550, 1)
         self.assertEqual(evaluate("events.filter(e => e.kind === 'wheel').length"), 1)

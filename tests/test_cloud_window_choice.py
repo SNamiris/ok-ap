@@ -16,14 +16,14 @@ from ok.ui.qt.shell.connection import ConnectionPopover
 from PySide6.QtWidgets import QApplication, QWidget
 
 from cloud import browser
-from cloud.launcher import WindowDevices
-from cloud.window_route import RunRouteTask
+from cloud.launcher import CLOUD_BROWSER_KEY, WindowChoiceApp, WindowDevices
+from cloud.window_route import SuperQueueTask
 from src.core.game_window import ManualCaptureError, capture_manual_frame
 from src.interaction import mouse
 from src.interaction.child_session import GameChildSessionInteraction
 from src.interaction.cloud_game import CloudCapture, CloudInteraction
-from src.route.base_scheduler import RoutePause
 from src.route.navigation import RouteKeys
+from src.route.queue_adapter import route_plan
 from src.route.recovery import RouteRetriesExhausted
 from tests.test_cloud_browser import FIXTURE_ORIGIN, OfflineBrowser
 
@@ -140,19 +140,36 @@ class WindowChoiceTests(unittest.TestCase):
             self.assertIsInstance(manager.interaction, GameChildSessionInteraction)
             logoff.assert_not_called()
 
+    def test_browser_executable_prefers_the_cli_then_the_setting(self):
+        settings = SimpleNamespace(get_config=lambda name: {CLOUD_BROWSER_KEY: "from-setting.exe"})
+        self.assertIsNone(self.manager._browser_executable())
+        self.manager.global_config = settings
+        self.assertEqual(self.manager._browser_executable(), "from-setting.exe")
+        self.manager.cloud_browser = "from-cli.exe"
+        self.assertEqual(self.manager._browser_executable(), "from-cli.exe")
+
+    def test_empty_setting_keeps_the_default_edge(self):
+        self.manager.global_config = SimpleNamespace(get_config=lambda name: {CLOUD_BROWSER_KEY: ""})
+        self.assertIsNone(self.manager._browser_executable())
+
     def test_legacy_launcher_preselects_cloud_in_the_normal_app(self):
         from main_cloud import main
 
         with (
             tempfile.TemporaryDirectory() as tmp,
-            patch("sys.argv", ["main_cloud.py", "--profile", tmp]),
             patch("main_cloud.ctypes.windll.user32.SetProcessDpiAwarenessContext"),
             patch("main_cloud.os.chdir"),
-            patch("main.main") as open_app,
             patch.object(browser, "BrowserSession") as create,
         ):
-            main()
-            open_app.assert_called_once_with(cloud_profile=Path(tmp).resolve())
+            override = Path("My Browser/chrome.exe")
+            for args, expected in [([], None), (["--browser", str(override)], override.resolve())]:
+                with (
+                    self.subTest(args=args),
+                    patch("sys.argv", ["main_cloud.py", "--profile", tmp, *args]),
+                    patch("main.main") as open_app,
+                ):
+                    main()
+                    open_app.assert_called_once_with(cloud_profile=Path(tmp).resolve(), cloud_browser=expected)
             create.assert_not_called()
 
     def test_release_sync_includes_normal_entry_and_cloud_runtime(self):
@@ -162,7 +179,7 @@ class WindowChoiceTests(unittest.TestCase):
             self.assertIn(entry, exported)
 
     def test_route_uses_cloud_hud_only_on_the_selected_backend(self):
-        task = object.__new__(RunRouteTask)
+        task = object.__new__(SuperQueueTask)
         task._executor = self.manager
         task.find_feature = Mock(return_value=None)
         with patch("cloud.route.party_and_minimap_visible", return_value=True) as cloud_hud:
@@ -174,26 +191,43 @@ class WindowChoiceTests(unittest.TestCase):
             cloud_hud.assert_called_once()
 
     def test_native_queue_defers_exhausted_route_and_revisits_it_next_cycle(self):
-        executor = Mock(interaction=NativeInteraction(None, None), exit_event=threading.Event())
+        executor = Mock(interaction=NativeInteraction(None, None), exit_event=threading.Event(), pause_start=None)
         executor.device_manager.hwnd_window.exists = True
-        task = RunRouteTask(executor, self.app)
+        task = SuperQueueTask(executor, self.app)
         queue = ["a", "b", "c", "d", "e"]
-        task.config = {task.route_config_key: queue, task.repeat_config_key: True}
-        task._can_drive = Mock(return_value=True)
-        blocked = RouteRetriesExhausted("blocked")
-        found = RoutePause("found", None)
-        task._run_entry = Mock(side_effect=[None, None, blocked, None, None, None, None, found])
+        plan = route_plan({"路线队列": queue, "循环运行": True})
+        task._load(plan)
+        task.ensure_main = Mock()
+        task.run_route = Mock(side_effect=[None, None, RouteRetriesExhausted("blocked"), None, None, None, None, None])
+        task._recover_bond_level_up = Mock()
+        with patch("src.tasks.onetime.super_queue_task.route_store.load") as load:
+            load.side_effect = lambda key: SimpleNamespace(name=key, runnable=True)
+            for index in range(8):
+                now = time.time() + index * 60
+                key = task.queue.select(now)
+                self.assertEqual(key, plan.members[0].id)
+                task._run_member(task.queue.acquire(key, now))
+        self.assertEqual([entry.args[0].name for entry in task.run_route.call_args_list], queue + queue[:3])
+        self.assertEqual(task.queue.state.cycle, 2)
 
-        task.run()
+    def test_cli_legacy_indices_and_qualified_class_names_resolve_to_the_same_entry(self):
+        from src.config import config
 
-        self.assertEqual([entry.args[0] for entry in task._run_entry.call_args_list], queue + queue[:3])
-        executor.sleep.assert_called_once_with(1)
+        app = object.__new__(WindowChoiceApp)
+        tasks = [type(key, (), {"__module__": module, "name": key})() for module, key in config["onetime_tasks"]]
+        app.task_executor = Mock(onetime_tasks=tasks)
+        for number, key in ((7, "HomeProductionQueueTask"), (9, "RunRouteTask"), (10, "RunPatrolTask")):
+            with self.subTest(key=key):
+                task = app.get_onetime_task(number)
+                self.assertEqual(type(task).__name__, key)
+                self.assertIs(app.get_onetime_task(key), task)
+                self.assertIs(app.get_onetime_task(f"{type(task).__module__}.{key}"), task)
 
     def test_route_window_check_follows_device_switch_and_native_shutdown(self):
         window = SimpleNamespace(hwnd=101, exists=True)
         executor = Mock(interaction=NativeInteraction(None, window), exit_event=threading.Event())
         executor.device_manager.hwnd_window = window
-        task = RunRouteTask(executor, self.app)
+        task = SuperQueueTask(executor, self.app)
         self.assertTrue(task._window_open())
         executor.interaction = CloudInteraction(Mock(session=window), window)
         self.assertFalse(task._window_open())
@@ -240,9 +274,15 @@ class WindowChoiceTests(unittest.TestCase):
         picker.refresh()
         self.assertIn("官方云游戏", picker.window_combo.itemText(1))
         guard = browser.GUARD.replace(browser.ORIGIN, FIXTURE_ORIGIN)
+        # 仅还原传给 Edge 的变量。Windows 上清空并重写整个环境会丢失值为空的 Git 配置。
+        previous_layer = os.environ.get("__COMPAT_LAYER")
+        if previous_layer is None:
+            self.addCleanup(os.environ.pop, "__COMPAT_LAYER", None)
+        else:
+            self.addCleanup(os.environ.__setitem__, "__COMPAT_LAYER", previous_layer)
+        os.environ["__COMPAT_LAYER"] = "RunAsInvoker"
         with (
             tempfile.TemporaryDirectory() as tmp,
-            patch.dict(os.environ, {"__COMPAT_LAYER": "RunAsInvoker"}),
             patch.object(browser, "PROFILE", Path(tmp)),
             patch.object(browser, "ORIGIN", FIXTURE_ORIGIN),
             patch.object(browser, "GUARD", guard),
@@ -276,7 +316,7 @@ class WindowChoiceTests(unittest.TestCase):
                 with patch.object(mouse, "user32") as system_input:
                     interaction = self.manager.interaction
                     assert isinstance(interaction, CloudInteraction)
-                    task = object.__new__(RunRouteTask)
+                    task = object.__new__(SuperQueueTask)
                     task._control = None
                     task._executor = SimpleNamespace(
                         device_manager=self.manager,

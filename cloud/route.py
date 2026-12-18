@@ -3,20 +3,13 @@
 import math
 
 from cloud.route_recovery import CloudRouteRecovery
-from src.data.page import page_menu
 from src.image.route_navigation import minimap_heading
 from src.route.navigation import DIRECTIONS, RoutePathBlocked, party_and_minimap_visible
 
 
-class RunRouteTask(CloudRouteRecovery):
+class SuperQueueTask(CloudRouteRecovery):
     def _map_hud(self, frame):
         return super()._map_hud(frame) or party_and_minimap_visible(frame)
-
-    def _return_map_hud(self):
-        frame = self.next_frame()
-        if not self._map_hud(frame) and self.ui_page_appear(page_menu):
-            self.send_key("esc", down_time=0.08, after_sleep=0.7)
-        return super()._return_map_hud()
 
     def _set_mounted(self, mounted):
         confirmed = super()._set_mounted(mounted)
@@ -75,7 +68,9 @@ class RunRouteTask(CloudRouteRecovery):
         speed = 9.0 if flight else 4.0
         rotation = locator.area.projection.rotation_deg
         here = self._resting_position(locator)
-        for _ in range(8):
+        for frame in self.loop(time_out=18, raise_if_time_out=False):
+            if frame is None:
+                continue
             distance = math.dist(here, pose.xz)
             if distance <= radius:
                 return True
@@ -83,7 +78,6 @@ class RunRouteTask(CloudRouteRecovery):
                 return False
             dx, dz = pose.xz[0] - here[0], pose.xz[1] - here[1]
             bearing = math.degrees(math.atan2(dx, dz))
-            frame = self.next_frame()
             camera = minimap_heading(frame, camera=True)
             if camera is None:
                 if not self._face_departure(locator, direction=bearing):

@@ -94,16 +94,16 @@ msgid "状态"
 msgstr "状態"
 
 msgid "跳剧情"
-msgstr "ダイアログをスキップ"
+msgstr "ストーリーをスキップ"
 
 msgid "跳过剧情触发式任务：自动点击跳过对话框和确认按钮。"
-msgstr "ダイアログスキップトリガータスク：スキップダイアログと確認ボタンを自動でクリックします。"
+msgstr "ストーリーのスキップボタンと確認ボタンを自動でクリックします。"
 
 msgid "辅助星结"
-msgstr "星結アシスト"
+msgstr "スターリンク補助"
 
 msgid "星结辅助触发式任务：缔结星结时，光标指向目标出现可射击光圈，自动点击屏幕准心完成射击。"
-msgstr "星結アシストトリガータスク：星結を結ぶ際、カーソルがターゲットを捉えて射撃可能リングが表示されたら、画面中央のクロスヘアを自動クリックして射撃します。"
+msgstr "スターリンク中にカーソルを対象に合わせ、射撃可能なリングが表示されると、画面中央の照準を自動でクリックして射撃します。"
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "宝箱开锁"
@@ -114,40 +114,52 @@ msgid "画调试框"
 msgstr "デバッグ枠を表示"
 
 msgid "家园每日"
-msgstr "ホームデイリー"
+msgstr "農園デイリー"
 
 msgid "完成家园每日任务"
-msgstr "ホームデイリータスクを完了"
+msgstr "農園のデイリータスクを完了します。"
 
-msgid "自动添加种子"
-msgstr "種を自動で追加"
+msgid "收菜并领取已孵化的奇波。可在「家园每日」中开启自动孵蛋、自动买种子和自动添加种子。"
+msgstr "収穫して孵化したキボを受け取ります。「農園デイリー」で卵の自動孵化、種の自動購入と自動追加を有効にできます。"
 
-msgid "收菜后、处理孵化桩前，在耕作小屋的种子管理中点击「一键添加」。"
-msgstr "収穫後、孵化器の処理前に、畑小屋の種管理で「一括追加」を押します。"
+msgid "自动孵蛋"
+msgstr "卵の自動孵化"
 
-msgid "自动孵化桩"
-msgstr "孵化器の自動処理"
+msgid "逐桩领取已孵化的奇波，按列表顺序用星结卡孵蛋，跳过已在孵化或排队的蛋。"
+msgstr "各孵化台で孵化したキボを受け取り、ステラカードを使って一覧の先頭から順に卵を孵化させます。孵化中や待機中の卵は飛ばします。"
 
-msgid "孵蛋"
-msgstr "卵を孵化させる"
+msgid "孵化带特殊标志的蛋"
+msgstr "特殊なマークの付いた卵も孵化させる"
 
-msgid "进入孵化桩并领取已孵化的奇波。"
-msgstr "孵化器を開いて、孵化したキボを受け取ります。"
+msgid "关闭时跳过右上角带特殊标志的奇波蛋。开启后按列表顺序一起孵化。"
+msgstr "オフの場合、右上に特殊なマークが付いたキボの卵を飛ばします。オンにすると、これらの卵も一覧の順に孵化させます。"
 
-msgid "领取后孵化符合条件的奇波蛋。"
-msgstr "受け取り後、条件を満たすキボの卵を孵化させます。"
+msgid "领取奇波后消耗星结卡孵蛋。是否孵化带特殊标志的蛋可在「自动孵蛋」任务中设置。"
+msgstr "キボを受け取った後、ステラカードを消費して卵を孵化させます。特殊なマーク付きの卵を含めるかどうかは「卵の自動孵化」で設定できます。"
 
-msgid "收菜后按「磨坊生产」设置补满空位，只执行一轮，不等待下一轮。"
-msgstr "収穫後、製粉所の生産設定に従って空き枠を埋めます。次の生産を待たずに1回で終了します。"
+msgid "未找到自动孵蛋任务"
+msgstr "「卵の自動孵化」タスクが見つかりません。"
 
-msgid "收菜后按「商品生产」的队列在工作室补产一次。"
-msgstr "収穫後、商品の生産キューに従って工房の空き枠を1回補充します。"
+msgid "本次放入的奇波蛋"
+msgstr "今回入れたキボの卵"
 
-msgid "收菜后按「料理生产」的队列和食材品质补产一次。"
-msgstr "収穫後、料理の生産キューと各料理の食材品質設定に従って空き枠を1回補充します。"
+msgid "无法确认孵化桩的空位。"
+msgstr "孵化台の空き枠を確認できませんでした。"
 
-msgid "收菜后按「家园每日」设置依次添加种子、处理孵化桩。"
-msgstr "収穫後、「ホームデイリー」の設定に従って種の追加、孵化器の処理を順に行います。"
+msgid "未能确认选中的奇波蛋可以孵化。"
+msgstr "選択したキボの卵を孵化できるか確認できませんでした。"
+
+msgid "未能确认孵化已开始，已停止放入奇波蛋。"
+msgstr "孵化の開始を確認できなかったため、キボの卵の追加を停止しました。"
+
+msgid "在「自动买种子」任务中勾选种子。每种买到当日上限，未勾选时跳过。"
+msgstr "「種の自動購入」タスクで種を選んでください。選んだ種をそれぞれ本日の上限まで購入します。未選択の場合はお店に行きません。"
+
+msgid "未能确认孵化领取结果。"
+msgstr "孵化したキボを受け取れたか確認できませんでした。"
+
+msgid "未找到自动买种子任务"
+msgstr "「種の自動購入」タスクが見つかりません。"
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "自动小游戏"
@@ -155,7 +167,7 @@ msgstr "ミニゲーム自動プレイ"
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "祖赞卡之梯"
-msgstr "ズザンカの梯子"
+msgstr "ソザンカのはしご"
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "音游"
@@ -163,7 +175,7 @@ msgstr "リズムゲーム"
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "检测到已启用的小游戏时，自动完成祖赞卡之梯、音游或宝箱开锁。"
-msgstr "有効にしたミニゲームを検出すると、ズザンカの梯子、リズムゲーム、宝箱の解錠を自動で進めます。"
+msgstr "有効にしたミニゲームを検出すると、ソザンカのはしご、リズムゲーム、宝箱の解錠を自動で進めます。"
 
 #: src/tasks/trigger/auto_jenga_task.py
 msgid "正在对准图腾"
@@ -171,7 +183,7 @@ msgstr "トーテムの位置を合わせています"
 
 #: src/tasks/trigger/auto_jenga_task.py
 msgid "祖赞卡之梯辅助已停止"
-msgstr "ズザンカの梯子の補助を停止しました"
+msgstr "ソザンカのはしごの補助を停止しました"
 
 msgid "每日收菜"
 msgstr "デイリー報酬受け取り"
@@ -180,10 +192,10 @@ msgid "执行每日收菜：邮件、惊喜盒子、日常/周常活跃、大月
 msgstr "デイリー報酬受け取りを実行：メール、サプライズボックス、デイリー/ウィークリー活躍度、月間カード"
 
 msgid "委托每日"
-msgstr "依頼デイリー"
+msgstr "デイリー依頼"
 
 msgid "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）"
-msgstr "依頼デイリーを実行：体力を消費して選択したデイリー依頼を周回（先にオートバトルの解放が必要）"
+msgstr "体力を消費して選択したデイリー依頼を周回します（オートバトルの解放が必要です）。"
 
 #: src/tasks/trigger/auto_rhythm_task.py
 msgid "输入延迟 (ms)"
@@ -239,7 +251,8 @@ msgstr "回収ブラックリスト"
 
 #: src/tasks/trigger/auto_pickup_task.py
 msgid "用换行、逗号或顿号分隔正则表达式。名称匹配任一规则时跳过。规则无效或名称识别不清时跳过当前目标。"
-msgstr "正規表現を改行、カンマ、または読点で区切ります。名前がいずれかの式に一致した場合、式が無効な場合、または名前を読み取れない場合は、対象をスキップします。"
+msgstr ""
+"正規表現を改行、カンマ、または読点で区切ります。名前がいずれかの式に一致した場合、式が無効な場合、または名前を読み取れない場合は、対象をスキップします。"
 
 #: src/gui/combat_tab.py
 msgid "战斗方案"
@@ -259,7 +272,7 @@ msgstr "プランフォルダーを開く"
 
 #: src/gui/combat_tab.py
 msgid "自动战斗、委托每日和刷闪共用此方案，切换后从下一场战斗生效。"
-msgstr "自動戦闘、依頼デイリー、色違い周回で共通のプランを使用します。変更は次の戦闘から反映されます。"
+msgstr "自動戦闘、デイリー依頼、輝くキボ周回で共通のプランを使用します。変更は次の戦闘から反映されます。"
 
 #: src/gui/combat_tab.py
 msgid "查看所选方案和入战时会执行其 meta.py，请只选择可信方案。"
@@ -295,7 +308,8 @@ msgstr "戦闘プランを読み込めませんでした。{error}"
 
 #: src/combat/combat.py
 msgid "队伍中的三名角色均为「默认」，任务已停止。请在「角色管理」中截图并绑定至少一名角色后重试。"
-msgstr "チームの3人全員が「デフォルト」のため、タスクを停止しました。「キャラクター管理」でスクリーンショットを撮り、少なくとも1人のキャラクターをアイコンに割り当ててから、もう一度お試しください。"
+msgstr ""
+"チームの3人全員が「デフォルト」のため、タスクを停止しました。「キャラクター管理」でスクリーンショットを撮り、少なくとも1人のキャラクターをアイコンに割り当ててから、もう一度お試しください。"
 
 #: src/gui/combat_tab.py
 msgid "切换战斗方案失败。{error}"
@@ -559,11 +573,11 @@ msgstr "灼熱の領域"
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "苍雷之卫"
-msgstr "蒼雷の護り"
+msgstr "蒼雷の防護"
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "烈炎之佑"
-msgstr "烈炎の護り"
+msgstr "烈炎の加護"
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "常青之庇"
@@ -571,15 +585,15 @@ msgstr "常青の庇護"
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "湍流之守"
-msgstr "急流の護り"
+msgstr "急流の守護"
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "丘薮之陲"
-msgstr "丘陵の辺境"
+msgstr "丘陵の境界"
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "长风之护"
-msgstr "大気の護り"
+msgstr "大気の抱擁"
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "厚岩之盾"
@@ -587,15 +601,15 @@ msgstr "厚岩の重盾"
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "严寒之屏"
-msgstr "厳寒の壁"
+msgstr "厳寒の防壁"
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "日月之捍"
-msgstr "日月の守り"
+msgstr "陽月の防衛"
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "急炽之御"
-msgstr "急熾の守り"
+msgstr "急熾の障壁"
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "请先解锁该关的自动战斗。出现开箱弹窗时，按当前体力选择可领取的最高倍数，最多 3 倍。"
@@ -617,6 +631,9 @@ msgstr "農園の注文を納品します。素材がそろっていれば、複
 
 msgid "已提交订单"
 msgstr "納品した注文"
+
+msgid "使用元素石炉转换"
+msgstr "元素石炉で変換する"
 
 msgid "提交普通订单"
 msgstr "普通の注文を納品する"
@@ -655,7 +672,8 @@ msgstr "「{point}」への到着を確認できませんでした。"
 
 #: src/tasks/test/test_teleport_task.py
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
-msgstr "「{point}」に到着しました。現在のマップは{area}、X={x:.2f}、Z={z:.2f}、向きは{heading:.0f}°です。"
+msgstr ""
+"「{point}」に到着しました。現在のマップは{area}、X={x:.2f}、Z={z:.2f}、向きは{heading:.0f}°です。"
 
 msgid "按队列顺序运行已录制的路线，同一条路线可以多次添加。"
 msgstr "記録したルートを上から順に実行します。同じルートを複数回追加できます。"
@@ -668,15 +686,6 @@ msgstr "繰り返し実行"
 
 msgid "全部路线完成后，从第一条重新开始。"
 msgstr "すべてのルートが完了したら、最初のルートから再開します。"
-
-msgid "最短循环时间 (ms)"
-msgstr "最短サイクル時間 (ms)"
-
-msgid "从本轮开始计时。跑完整个队列后，等满设定时间再开始下一轮。0 表示不等待。"
-msgstr "各サイクルの開始時点から計測します。キュー内のすべてのルートが完了した後、設定した時間に達してから次のサイクルを開始します。0 の場合は待機しません。"
-
-msgid "等待下一轮"
-msgstr "次のサイクルまで待機中"
 
 msgid "新增"
 msgstr "追加"
@@ -693,47 +702,8 @@ msgstr "プラン名"
 msgid "输入新方案名称，或选择要覆盖的方案。"
 msgstr "新しいプラン名を入力するか、上書きするプランを選択してください。"
 
-msgid "读取后将替换当前路线队列、地图难度和循环设置。"
-msgstr "読み込むと、現在のルートの実行順、マップ難易度、繰り返し設定が置き換わります。"
-
-msgid "新芽山谷难度"
-msgstr "芽吹の谷の難易度"
-
-msgid "弗利斯城邦难度"
-msgstr "都市国家フリスの難易度"
-
-msgid "每次任务首次到达时检查。保持当前则跳过检查。"
-msgstr "タスクごとに初回到着時のみ確認します。「現在のまま」を選ぶと確認を省略します。"
-
-msgid "保持当前"
-msgstr "現在のまま"
-
-msgid "{map}「{level}」尚未解锁，已停止路线。"
-msgstr "{map}「{level}」が未解放のため、ルートを停止しました。"
-
-msgid "无法确认{map}「{level}」，已停止路线。"
-msgstr "{map}「{level}」を確認できなかったため、ルートを停止しました。"
-
-msgid "I · 初之星溯"
-msgstr "難易度 I"
-
-msgid "II · 启之星泉"
-msgstr "難易度 II"
-
-msgid "III · 跃之星涌"
-msgstr "難易度 III"
-
-msgid "IV · 莹之星洄"
-msgstr "難易度 IV"
-
-msgid "V · 灵之星流"
-msgstr "難易度 V"
-
-msgid "VI · 幽之星洋"
-msgstr "難易度 VI"
-
-msgid "VII · 恒之星渊"
-msgstr "難易度 VII"
+msgid "读取后将替换当前路线队列和循环设置。"
+msgstr "読み込むと、現在のルートの実行順と繰り返し設定が置き換わります。"
 
 msgid "尚未保存路线方案。"
 msgstr "保存済みのルートプランはありません。"
@@ -792,8 +762,17 @@ msgstr "ルート"
 msgid "路线类型"
 msgstr "ルートの種類"
 
+msgid "收集"
+msgstr "採集"
+
+msgid "缺少收集所需的 F 键提示模板。"
+msgstr "採集に必要な F キー表示のテンプレートがありません。"
+
+msgid "收集超时。请检查当前途径点的 F 提示和游戏画面。"
+msgstr "採集がタイムアウトしました。現在の経由地点で F キーの表示とゲーム画面を確認してください。"
+
 msgid "刷闪"
-msgstr "色違い周回"
+msgstr "輝くキボ周回"
 
 msgid "运行路线"
 msgstr "ルートを実行"
@@ -870,12 +849,6 @@ msgstr "騎乗状態を確認できませんでした。"
 msgid "无法确认本途径点已清空。"
 msgstr "この経由地の敵をすべて倒したか確認できませんでした。"
 
-msgid "未能完成复苏，请检查游戏画面。"
-msgstr "復活できませんでした。ゲーム画面を確認してください。"
-
-msgid "复苏重跑后再次挑战失败，已停止路线。"
-msgstr "復活後にルートをやり直しましたが、再び挑戦に失敗したため、ルートの実行を停止しました。"
-
 msgid "请先录制至少一个途径点。"
 msgstr "先に経由地を1つ以上記録してください。"
 
@@ -898,7 +871,8 @@ msgid "小地图定位中断超过 3 秒，已停止移动。"
 msgstr "ミニマップで3秒以上位置を確認できなかったため、移動を停止しました。"
 
 msgid "连续 6 秒未能沿路线前进。当前位置（{x:.1f}, {z:.1f}），下一路点（{tx:.1f}, {tz:.1f}）。"
-msgstr "6秒間ルートに沿って進めませんでした。現在地は（{x:.1f}, {z:.1f}）、次の通過点は（{tx:.1f}, {tz:.1f}）です。"
+msgstr ""
+"6秒間ルートに沿って進めませんでした。現在地は（{x:.1f}, {z:.1f}）、次の通過点は（{tx:.1f}, {tz:.1f}）です。"
 
 msgid "回放超时，未能到达路点（{x:.1f}, {z:.1f}）。"
 msgstr "再生がタイムアウトし、通過点（{x:.1f}, {z:.1f}）に到達できませんでした。"
@@ -913,7 +887,7 @@ msgid "飞行高度或视角无法复核，已停止回放。"
 msgstr "飛行高度または視点を確認できないため再生を停止しました。"
 
 msgid "发现闪光奇波！已停止操作，请前往捕捉。"
-msgstr "色違いキボを発見！操作を停止しました。捕獲してください。"
+msgstr "輝くキボを発見！操作を停止しました。捕獲してください。"
 
 msgid "请先在游戏中站到起始传送点旁。"
 msgstr "ゲーム内で出発地点のワープポイントのそばに立ってください。"
@@ -1128,11 +1102,14 @@ msgstr "パッケージには meta.py と関連ファイルが含まれます。
 msgid "操作失败。{error}"
 msgstr "操作に失敗しました。{error}"
 
-msgid "此作品会在本机执行 Python 代码。请检查源码，仅在信任作者和当前内容时授权。"
-msgstr "この作品はお使いの PC で Python コードを実行します。ソースを確認し、作者と現在の内容を信頼できる場合のみ許可してください。"
+msgid "多次连接创意工坊超时。请检查网络或代理设置后重试。"
+msgstr "ワークショップへの接続が何度もタイムアウトしました。ネットワークまたはプロキシの設定を確認してから、もう一度お試しください。"
 
-msgid "信任此版本"
-msgstr "このバージョンを信頼"
+msgid "等待创意工坊响应超时。请先确认操作结果，避免重复提交。"
+msgstr "ワークショップからの応答がタイムアウトしました。重複送信を避けるため、先に操作結果を確認してください。"
+
+msgid "与创意工坊的连接异常。请检查网络或代理设置。"
+msgstr "ワークショップへの接続に問題が発生しました。ネットワークまたはプロキシの設定を確認してください。"
 
 msgid "关闭"
 msgstr "閉じる"
@@ -1185,9 +1162,6 @@ msgstr "タグの完全一致"
 msgid "将删除本地文件。若正在使用此战斗方案，将恢复内置方案。"
 msgstr "ローカルファイルを削除します。この戦闘プランを選択中の場合は内蔵プランに戻ります。"
 
-msgid "将替换当前文件。安装后需重新查看源码并信任。"
-msgstr "現在のファイルを置き換えます。インストール後にもう一度ソースを確認し、信頼を許可してください。"
-
 msgid "导入 ZIP"
 msgstr "ZIP を読み込む"
 
@@ -1227,12 +1201,6 @@ msgstr "検索"
 msgid "退出登录"
 msgstr "ログアウト"
 
-msgid "已信任"
-msgstr "信頼済み"
-
-msgid "未信任"
-msgstr "未承認"
-
 msgid "本地已修改"
 msgstr "ローカルで変更済み"
 
@@ -1242,20 +1210,23 @@ msgstr "管理"
 msgid "本地修改将备份到 user_data/workshop/backups。"
 msgstr "ローカルの変更を user_data/workshop/backups にバックアップします。"
 
-msgid "安装完成。请在管理中查看源码，确认可信后再运行。"
-msgstr "インストールしました。管理画面でソースを確認し、信頼できる場合のみ実行してください。"
+msgid "管理已安装"
+msgstr "インストール済みを管理"
 
-msgid "取消信任"
-msgstr "信頼を取り消す"
+msgid "返回浏览"
+msgstr "閲覧に戻る"
+
+msgid "正在检查更新…"
+msgstr "更新を確認中…"
+
+msgid "{count} 项可更新"
+msgstr "{count} 件の更新あり"
 
 msgid "未能同步更新和撤销状态。{error}"
 msgstr "更新と取り消し状況を同期できませんでした。{error}"
 
 msgid "离线包将独立安装，无法同步更新和撤销状态。"
 msgstr "オフラインパッケージは個別にインストールされ、更新と取り消し状況を同期できません。"
-
-msgid "查看并信任"
-msgstr "確認して信頼"
 
 msgid "第 {page} 页，共 {total} 项"
 msgstr "{page} ページ · 全 {total} 件"
@@ -1266,20 +1237,14 @@ msgstr "更新あり"
 msgid "更新"
 msgstr "更新"
 
-msgid "请在「创意工坊」的已安装列表中查看源码并信任此版本。"
-msgstr "ワークショップのインストール済み一覧でソースを確認し、このバージョンを信頼してください。"
-
 msgid "此版本已被撤销，请在「创意工坊」中更换版本。"
 msgstr "このバージョンは取り消されました。ワークショップで別のバージョンを選んでください。"
 
 msgid "作品正在使用，请结束运行后重试。"
 msgstr "作品を使用中です。実行を終了してから再試行してください。"
 
-msgid "作品文件已更改，请重新查看源码后再确认信任。"
-msgstr "作品のファイルが変更されました。再度ソースを確認してから信頼を許可してください。"
-
-msgid "存在本地修改，请先确认保留备份。"
-msgstr "ローカルに変更があります。先にバックアップの保存を確認してください。"
+msgid "作品文件已更改，请刷新后重试。"
+msgstr "作品のファイルが変更されました。一覧を更新してからもう一度お試しください。"
 
 msgid "请通过「创意工坊」导入此作品包后再使用。"
 msgstr "ワークショップでこのパッケージを読み込んでから使用してください。"
@@ -1324,7 +1289,9 @@ msgstr "黄閃光パリィキー"
 
 #: src/tasks/trigger/auto_combat_task.py
 msgid "游戏改键时填写对应键名。鼠标键用 mouse_left、mouse_right 或 mouse_middle。"
-msgstr "キー設定を変更している場合は対応するキー名を入力してください。マウスボタンは mouse_left、mouse_right、mouse_middle を使用します。"
+msgstr ""
+"キー設定を変更している場合は対応するキー名を入力してください。マウスボタンは mouse_left、mouse_right、mouse_middle "
+"を使用します。"
 
 #: src/tasks/daily/daily_task_runner.py
 msgid "已中止"
@@ -1343,8 +1310,12 @@ msgid "中断时的任务:"
 msgstr "中断時のタスク:"
 
 #: src/tasks/daily/daily_summary.py
-msgid "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}"
-msgstr "予定タスク数: {total} | 成功: {success} | 失敗: {failed} | 中止: {aborted} | スキップ: {skipped} | 未処理: {pending}"
+msgid ""
+"清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: "
+"{skipped} | 未处理: {pending}"
+msgstr ""
+"予定タスク数: {total} | 成功: {success} | 失敗: {failed} | 中止: {aborted} | スキップ: "
+"{skipped} | 未処理: {pending}"
 
 #: src/tasks/daily/daily_summary.py
 msgid "已中止任务:"
@@ -1359,8 +1330,12 @@ msgid "按键映射"
 msgstr "キー割り当て"
 
 #: src/gui/key_mapping_settings.py
-msgid "添加映射后，依次按下程序默认键和游戏中的实际键。例如将 F 改为 G，就先按 F，再按 G。点击已有按键可重新录入，修改自动保存。请避开启动和停止等全局快捷键。"
-msgstr "割り当てを追加し、プログラムの既定のキー、ゲームで使うキーの順に押します。例えば F を G に変更するには、F、G の順に押します。登録済みのキーはクリックして変更できます。変更は自動保存されます。開始・停止などのグローバルショートカットは避けてください。"
+msgid ""
+"添加映射后，依次按下程序默认键和游戏中的实际键。例如将 F 改为 G，就先按 F，再按 "
+"G。点击已有按键可重新录入，修改自动保存。请避开启动和停止等全局快捷键。"
+msgstr ""
+"割り当てを追加し、プログラムの既定のキー、ゲームで使うキーの順に押します。例えば F を G に変更するには、F、G "
+"の順に押します。登録済みのキーはクリックして変更できます。変更は自動保存されます。開始・停止などのグローバルショートカットは避けてください。"
 
 #: src/gui/key_mapping_settings.py
 msgid "程序按键"
@@ -1504,7 +1479,7 @@ msgstr "地図とワープ地点を選んで巡回を作成します。緑の点
 
 #: src/gui/patrol_tab.py src/patrol/scheduler.py
 msgid "特殊奇波"
-msgstr "特殊キボ"
+msgstr "レアなキボ"
 
 #: src/gui/patrol_tab.py
 msgid "第 {number} 段"
@@ -1543,24 +1518,24 @@ msgid "将删除本地文件。"
 msgstr "ローカルファイルを削除します。"
 
 #: src/gui/workshop_dialogs.py
+msgid "沿用原封面（含 ZIP 投稿）"
+msgstr "ZIP 投稿時も元のカバーを使用する"
+
+#: src/gui/workshop_dialogs.py
+msgid "沿用原封面"
+msgstr "元のカバーを使用"
+
+#: src/gui/workshop_dialogs.py
+msgid "无法读取原封面。请重试、选择新封面或清除封面。"
+msgstr "元のカバーを読み込めません。再試行するか、新しいカバーを選択するか、カバーをクリアしてください。"
+
+#: src/gui/workshop_dialogs.py
 msgid "可选。路线和巡游默认生成地图预览。"
 msgstr "任意。ルートと巡回には地図プレビューが自動生成されます。"
 
 #: src/tasks/onetime/run_patrol_task.py
 msgid "巡游队列"
 msgstr "巡回キュー"
-
-#: src/tasks/onetime/run_patrol_task.py
-msgid "超视距定位"
-msgstr "遠距離の位置推定"
-
-#: src/tasks/onetime/run_patrol_task.py
-msgid "停稳后转动视角测距，同一队列共享特殊奇波坐标。长航段中目标即将消失时会短暂停留。"
-msgstr "停止時にカメラを回して距離を測り、同じキュー内で特殊キボの座標を共有します。長い区間ではマーカーが消える前に一時停止します。"
-
-#: src/gui/patrol_tab.py
-msgid "青星为画面测距定位"
-msgstr "青緑の星は画面の距離表示から推定した位置"
 
 #: src/tasks/onetime/run_patrol_task.py
 msgid "按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。"
@@ -1726,14 +1701,4210 @@ msgstr "サブルート一覧"
 msgid "请先为每条子路线录制至少一个途径点。"
 msgstr "各サブルートに少なくとも1つの経由地を録画してください。"
 
+msgid "已排产"
+msgstr "生産予約"
+
+msgid "自动添加种子"
+msgstr "種を自動追加"
+
+msgid "进入耕作小屋，在种子仓库点击一键添加。"
+msgstr "耕作小屋の種子倉庫で一括追加を押します。"
+
+msgid "自动买种子"
+msgstr "種の自動購入"
+
+msgid "自动进家园，按每日剩余限额批量购买勾选的种子。已在家园时会先退出再进入。"
+msgstr "農園に入り、選択した種を本日の残り購入上限までまとめて購入します。すでに農園にいる場合は一度出て入り直します。"
+
+msgid "金麦种子"
+msgstr "金麦の種"
+
+msgid "新月薯种子"
+msgstr "シンゲツイモの種"
+
+msgid "丰盈玉米种子"
+msgstr "まんぷくコーンの種"
+
+msgid "脆心红萝种子"
+msgstr "紅あまダイコンの種"
+
+msgid "红茄种子"
+msgstr "潤いトマトの種"
+
+msgid "糖心包菜种子"
+msgstr "あまキャベツの種"
+
+msgid "狼椒种子"
+msgstr "レッチルフの種"
+
+msgid "水灵瓜种子"
+msgstr "スイミツカの種"
+
+msgid "金沙南瓜种子"
+msgstr "キンサカボチャの種"
+
+msgid "派派种子"
+msgstr "ペペの種"
+
+msgid "月麻种子"
+msgstr "月光麻の種"
+
+msgid "云棉种子"
+msgstr "クモノワタの種"
+
+msgid "点击失败，已停止购买。"
+msgstr "クリックに失敗したため、購入を停止しました。"
+
+msgid "无法确认进出家园的提示。"
+msgstr "農園への出入りを確認する画面を認識できません。"
+
+msgid "未找到栗栗花小铺的交互图标。"
+msgstr "種屋の会話アイコンが見つかりません。"
+
+msgid "未能打开小铺或开启批量购买。"
+msgstr "店を開くか、まとめ買いを有効にすることができませんでした。"
+
+msgid "小铺已有待购买商品，请清空后重试。"
+msgstr "すでに選択された商品があります。選択を解除してからやり直してください。"
+
+msgid "无法核对商品或最大数量，已停止购买。"
+msgstr "商品または最大数量を確認できなかったため、購入を停止しました。"
+
+msgid "结算前商品或数量发生变化，已取消付款。"
+msgstr "会計前に商品または数量が変わったため、支払いを中止しました。"
+
+msgid "已点击购买但未确认到账，请检查背包后再运行。"
+msgstr "購入を押しましたが、入手を確認できませんでした。再実行の前にバッグを確認してください。"
+
+msgid "已购买种子"
+msgstr "購入した種"
+
+msgid "请先勾选要购买的种子。"
+msgstr "購入する種を選択してください。"
+
+msgid "未找到可购买的种子"
+msgstr "未検出または購入できない種"
+
+msgid "进出家园后未检测到加载画面，已停止移动。"
+msgstr "農園の移動時にロード画面を確認できなかったため、移動を停止しました。"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "独立检测敌人红光/黄光招式提示并自动闪避或弹反，无需开启自动战斗。"
+msgstr "自動戦闘を有効にせず、敵の赤/黄の攻撃サインを単独で検知して回避またはパリィします。"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用红光闪避"
+msgstr "赤サイン回避を有効にする"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "启用黄光弹反"
+msgstr "黄サインパリィを有効にする"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到红光招式提示时自动按下闪避键。"
+msgstr "赤の攻撃サインを検知すると自動で回避キーを押します。"
+
+#: src/tasks/trigger/auto_flash_defense_task.py
+msgid "检测到黄光招式提示时自动按下弹反键。"
+msgstr "黄の攻撃サインを検知すると自動でパリィキーを押します。"
+
+#: cloud/launcher.py
+msgid "官方云游戏"
+msgstr "公式クラウドゲーム"
+
+msgid "生产数量"
+msgstr "生産数"
+
+msgid "灵角摆饰"
+msgstr "霊角の置物"
+
+msgid "建筑忙碌"
+msgstr "施設は稼働中"
+
+msgid "批次待核对"
+msgstr "生産分の確認が必要"
+
+msgid "原材料不足以再制作 1 件"
+msgstr "追加で 1 個を作るための素材が不足しています"
+
+msgid "软木板"
+msgstr "軟らかい木板"
+
+msgid "苗鸡木雕"
+msgstr "キャベッコの木彫り"
+
+msgid "迷你狼神石俑"
+msgstr "小さな大狼石像"
+
+msgid "皮制加多利摆件"
+msgstr "革製のガドリの置物"
+
+msgid "森镜木鼓"
+msgstr "森鏡の木鼓"
+
+msgid "浮音风铃"
+msgstr "浮音の風鈴"
+
+msgid "雕花首饰盒"
+msgstr "彫刻の宝石箱"
+
+msgid "轻羽冠"
+msgstr "軽羽の冠"
+
+msgid "密文环饰"
+msgstr "秘文の環飾り"
+
+msgid "凝质晶球"
+msgstr "凝質の晶球"
+
+msgid "软绒围巾"
+msgstr "綿毛のマフラー"
+
+msgid "斑斓羽冠"
+msgstr "まだらの羽冠"
+
+msgid "硬木板"
+msgstr "硬い木板"
+
+msgid "旋转小马音乐盒"
+msgstr "回転木馬のオルゴール"
+
+msgid "拼色皮革风景画"
+msgstr "皮革の風景画"
+
+msgid "铁艺花园雕塑"
+msgstr "鉄製の花園の彫像"
+
+msgid "古力炉"
+msgstr "チョノコ炉"
+
+msgid "公正之仪摆件"
+msgstr "公正の儀の置物"
+
+msgid "木关节岩蹄玩具"
+msgstr "木製のポニーロの玩具"
+
+msgid "彩窗装饰"
+msgstr "ステンドグラス装飾"
+
+msgid "凝辉吊坠"
+msgstr "凝輝のペンダント"
+
+msgid "新芽塔香"
+msgstr "芽吹の香"
+
+msgid "锋喙契印"
+msgstr "鋭いくちばしの契印"
+
+msgid "工作台"
+msgstr "作業台"
+
+msgid "工作室"
+msgstr "工作工房"
+
+msgid "待生产"
+msgstr "製作待ち"
+
+msgid "未找到建筑"
+msgstr "施設が見つかりません"
+
+msgid "无法读取建筑队列"
+msgstr "施設のキューを読み取れません"
+
+msgid "未找到配方"
+msgstr "レシピが見つかりません"
+
+msgid "熔炉"
+msgstr "溶鉱炉"
+
+msgid "熔炼铺"
+msgstr "精錬所"
+
+msgid "制革台"
+msgstr "製革台"
+
+msgid "制革铺"
+msgstr "製革所"
+
+msgid "纺车"
+msgstr "紡ぎ車"
+
+msgid "纺织铺"
+msgstr "織物工房"
+
+msgid "炼金台"
+msgstr "錬金台"
+
+msgid "共鸣石台"
+msgstr "共鳴の石台"
+
+msgid "寻识图腾（大）"
+msgstr "探索のトーテム（大）"
+
+msgid "寻识图腾（小）"
+msgstr "探索のトーテム（小）"
+
+msgid "感应行灯（大）"
+msgstr "感応のランタン（大）"
+
+msgid "感应行灯（小）"
+msgstr "感応のランタン（小）"
+
+msgid "恩赞星律罗盘"
+msgstr "恩恵の星律コンパス"
+
+msgid "丰壤星律罗盘"
+msgstr "豊穣の星律コンパス"
+
+msgid "木炭"
+msgstr "木炭"
+
+msgid "风铜锭"
+msgstr "風銅インゴット"
+
+msgid "青铜锭"
+msgstr "青銅のインゴット"
+
+msgid "尘石砖"
+msgstr "片塵石のブロック"
+
+msgid "镜铁锭"
+msgstr "鏡鉄のインゴット"
+
+msgid "空铁锭"
+msgstr "空鉄のインゴット"
+
+msgid "坚岩砖"
+msgstr "堅岩石のブロック"
+
+msgid "粗糙皮革"
+msgstr "荒い革"
+
+msgid "精鞣皮革"
+msgstr "なめし革"
+
+msgid "月麻布"
+msgstr "月光麻の布地"
+
+msgid "云棉布"
+msgstr "クモノワタの布地"
+
+msgid "祖灵水滴"
+msgstr "御霊の雫"
+
+msgid "祖灵之雨"
+msgstr "御霊の雨"
+
+msgid "珍贵的星结卡"
+msgstr "希少なステラカード"
+
+msgid "出众的星结卡"
+msgstr "上質なステラカード"
+
+msgid "闪耀的星结卡"
+msgstr "閃耀のステラカード"
+
+msgid "卓然的星结卡"
+msgstr "奇跡のステラカード"
+
+msgid "鎏光的星结卡"
+msgstr "流光のステラカード"
+
+msgid "无瑕的星结卡"
+msgstr "無垢なステラカード"
+
+msgid "未开封的平凡记忆"
+msgstr "未開封のありふれた記憶"
+
+msgid "未开封的特别记忆"
+msgstr "未開封の特別な記憶"
+
+msgid "未开封的珍贵记忆"
+msgstr "未開封の貴重な記憶"
+
+msgid "磨坊"
+msgstr "製粉所"
+
+msgid "烹饪锅"
+msgstr "調理鍋"
+
+msgid "料理铺"
+msgstr "調理場"
+
+msgid "盐"
+msgstr "塩"
+
+msgid "金麦面粉"
+msgstr "金麦粉"
+
+msgid "新月薯泥"
+msgstr "イモペースト"
+
+msgid "狼椒粉"
+msgstr "レッチルフの粉"
+
+msgid "红茄酱"
+msgstr "潤いトマトソース"
+
+msgid "玉米粉"
+msgstr "コーンミール"
+
+msgid "派派粉"
+msgstr "ペペパウダー"
+
+msgid "金麦面包"
+msgstr "金麦パン"
+
+msgid "玉米煎饼"
+msgstr "コーンクラッカー"
+
+msgid "惊奇爆谷"
+msgstr "弾けるどっきりコーン"
+
+msgid "禽肉卷饼"
+msgstr "若鳥のブリトー"
+
+msgid "大块头炭烤肉"
+msgstr "がっつり炭火炙り肉"
+
+msgid "卷卷蛋饼"
+msgstr "卵くるくる巻き"
+
+msgid "奶香薯泥"
+msgstr "クリーミーポテト"
+
+msgid "红茄汁"
+msgstr "潤いトマトジュース"
+
+msgid "茄红肉丸"
+msgstr "トマトミートボール"
+
+msgid "暖洋洋炖菜"
+msgstr "ポカポカポトフ"
+
+msgid "红烩肉排"
+msgstr "トマトと肉のシチュー"
+
+msgid "新月炖肉"
+msgstr "シンゲツイモの煮込み"
+
+msgid "狼牙月薯"
+msgstr "ウルフリット"
+
+msgid "夏露露风味烤串"
+msgstr "シャルル流串焼き"
+
+msgid "甘味酱菜"
+msgstr "蜜漬けピクルス"
+
+msgid "浓郁茄汁烩面"
+msgstr "濃厚トマトパスタ"
+
+msgid "红萝排骨汤"
+msgstr "紅あまコンソメスープ"
+
+msgid "金麦腿扒千层"
+msgstr "金麦とハムのサンド"
+
+msgid "蛋烧满味"
+msgstr "たっぷり卵トースト"
+
+msgid "小份波波饼"
+msgstr "ポポクッキー（小）"
+
+msgid "璐璐卡爱心药膳(改)"
+msgstr "ルルカの真心薬膳（改）"
+
+msgid "璐璐卡营养餐"
+msgstr "ルルカの特製料理"
+
+msgid "星临者素肉丸"
+msgstr "星臨者の野菜肉団子"
+
+msgid "清爽沙拉"
+msgstr "さっぱりリーフサラダ"
+
+msgid "风拂麦田"
+msgstr "ウィンドフィールパイ"
+
+msgid "丰获恩典"
+msgstr "ハーベストグリル"
+
+msgid "南瓜杰克蛋糕"
+msgstr "カボチャ霊のケーキ"
+
+msgid "浮浮云朵糖"
+msgstr "クロディキャンディ"
+
+msgid "秋日田园派"
+msgstr "ハニーハーベスト"
+
+msgid "圆滚滚南瓜包"
+msgstr "うっとりカボチャパン"
+
+msgid "双色派派糖"
+msgstr "二色のペペアメ"
+
+msgid "友爱团子"
+msgstr "友愛団子"
+
+msgid "幸运甜糕"
+msgstr "幸運の蒸しパン"
+
+msgid "红茄蜜"
+msgstr "蜜焼き潤いトマト"
+
+msgid "金红蜜语"
+msgstr "金紅のスウィーティ"
+
+msgid "汁汁炖肉"
+msgstr "ホロホロ肉煮込み"
+
+msgid "飞燕舒芙蕾"
+msgstr "スイフトスフレ"
+
+msgid "派派酥"
+msgstr "ペペパイ"
+
+msgid "珍珠薯泥"
+msgstr "真珠ポテトピュレ"
+
+msgid "跑得快"
+msgstr "俊足焼き"
+
+msgid "蜜汁新月薯"
+msgstr "蜜がけシンゲツイモ"
+
+msgid "三花露"
+msgstr "スリーフラワーデュー"
+
+msgid "火辣辣辣红果"
+msgstr "超激辛エイプル"
+
+msgid "谷仓满溢"
+msgstr "豊作の悦び"
+
+msgid "滋滋盐焗肉"
+msgstr "ジュージュー塩焼き肉"
+
+msgid "隔夜金麦"
+msgstr "宵越しの金麦"
+
+msgid "蜂蜜松饼"
+msgstr "ハチミツパンケーキ"
+
+msgid "金麦奶早餐"
+msgstr "金麦ミルクの朝食"
+
+msgid "家园终端"
+msgstr "農園端末"
+
+msgid "终端"
+msgstr "端末"
+
+msgid "制作详情"
+msgstr "製作状況"
+
+msgid "请求管理"
+msgstr "リクエスト管理"
+
+msgid "新增请求"
+msgstr "リクエストを追加"
+
+msgid "编辑请求"
+msgstr "リクエストを編集"
+
+msgid "继续生产"
+msgstr "製作を再開"
+
+msgid "取消待办"
+msgstr "未完了分を取り消す"
+
+msgid "更新背包库存"
+msgstr "バッグを更新"
+
+msgid "一键收集家园并扫描背包，按补货规则下单，继续制作未完成的请求。"
+msgstr "農園で一括回収してバッグをスキャンし、補充ルールに従って発注して未完了の製作依頼を再開します。"
+
+msgid "停止"
+msgstr "停止"
+
+msgid "物品"
+msgstr "アイテム"
+
+msgid "库存"
+msgstr "在庫"
+
+msgid "制作中"
+msgstr "製作中"
+
+msgid "排队中"
+msgstr "待機中"
+
+msgid "来源"
+msgstr "依頼元"
+
+msgid "已入包 / 请求"
+msgstr "入手済み / 依頼数"
+
+msgid "低于"
+msgstr "未満"
+
+msgid "下单数量"
+msgstr "依頼数"
+
+msgid "没有匹配的物品"
+msgstr "該当するアイテムがありません"
+
+msgid "请先更新背包库存。"
+msgstr "先にバッグの在庫を更新してください。"
+
+msgid "元素微粒"
+msgstr "元素の微粒子"
+
+msgid "手动"
+msgstr "手動"
+
+msgid "家园订单"
+msgstr "農園の注文"
+
+msgid "自动补货"
+msgstr "自動補充"
+
+msgid "启用"
+msgstr "有効"
+
+msgid "停用"
+msgstr "無効"
+
+msgid "库存低于"
+msgstr "在庫がこの数未満"
+
+msgid "上一步"
+msgstr "戻る"
+
+msgid "使用库存"
+msgstr "在庫使用数"
+
+msgid "需制作"
+msgstr "製作数"
+
+msgid "缺少"
+msgstr "不足数"
+
+msgid "清除所有未完成请求和待核对记录？游戏内已开工的批次会继续生产。"
+msgstr "未完了の依頼と未確認の記録をすべて削除しますか？ゲーム内で開始した製作は続きます。"
+
+msgid "全部物品"
+msgstr "すべて"
+
+msgid "可制作"
+msgstr "製作可能"
+
+msgid "有库存"
+msgstr "在庫あり"
+
+msgid "制作请求"
+msgstr "製作リクエスト"
+
+msgid "搜索物品、全拼或首字母"
+msgstr "名前、ピンイン、頭文字で検索"
+
+msgid "搜索物品"
+msgstr "アイテムを検索"
+
+msgid "已备齐"
+msgstr "準備完了"
+
+msgid "选择数量"
+msgstr "数量を選択"
+
+msgid "制作数量"
+msgstr "製作数量"
+
+msgid "开始生产"
+msgstr "製作開始"
+
+msgid "确认"
+msgstr "確認"
+
+msgid "请先连接游戏窗口。"
+msgstr "先にゲーム画面に接続してください。"
+
+msgid "更新库存时，低于阈值就按设定数量下单。同一物品有待办时不重复下单。"
+msgstr "在庫更新時に基準を下回ったアイテムを指定数だけ依頼します。未完了の依頼があるアイテムは対象外です。"
+
+msgid "共 {count} 种物品"
+msgstr "{count} 種類"
+
+msgid "上次更新 {time}"
+msgstr "最終更新 {time}"
+
+msgid "此物品没有家园制作配方。"
+msgstr "このアイテムには農園で使える製作レシピがありません。"
+
+msgid "正在收集并扫描背包…"
+msgstr "一括回収してバッグを確認中…"
+
+msgid "正在执行生产计划…"
+msgstr "製作計画を実行中…"
+
+msgid "原料不足，已保留请求。"
+msgstr "素材が不足しています。依頼は保留中です。"
+
+msgid "已停止。再次生产前请更新库存。"
+msgstr "停止しました。再開前に在庫を更新してください。"
+
+msgid "有批次尚未核实入包，请检查游戏后更新库存。"
+msgstr "入手を確認できない製作があります。ゲーム内で確認してから在庫を更新してください。"
+
+msgid "原料不足，无法开始生产。"
+msgstr "素材不足のため製作を開始できません。"
+
+msgid "库存或请求已变化，请重新确认计划。"
+msgstr "在庫または依頼が変わりました。計画を再確認してください。"
+
+msgid "无法读取家园终端数据。{error}"
+msgstr "農園端末のデータを読み込めません。{error}"
+
+msgid "入包数量按相邻两次背包库存的净增量确认。"
+msgstr "連続する2回のバッグ確認での純増分を入手数とします。"
+
+msgid "还没有制作请求。请在终端选择物品。"
+msgstr "製作依頼がありません。端末でアイテムを選択してください。"
+
+msgid "元素微粒将在开工前核对。"
+msgstr "製作前に元素の微粒子の数を確認します。"
+
+msgid "缺少 {count}"
+msgstr "{count} 不足"
+
+msgid "开工前核对"
+msgstr "開始前に確認"
+
+msgid "没有可用的建筑、空位或原料，已保留请求。"
+msgstr "建物、空き枠、素材のいずれかが不足しています。依頼は保留中です。"
+
+msgid "生产计划"
+msgstr "製作計画"
+
+msgid "软木"
+msgstr "軟らかい木"
+
+msgid "硬木"
+msgstr "硬い木"
+
+msgid "尘石"
+msgstr "片塵石"
+
+msgid "坚岩"
+msgstr "堅岩石"
+
+msgid "破损的兽皮"
+msgstr "ぼろぼろの獣の皮"
+
+msgid "完整的兽皮"
+msgstr "綺麗な獣の皮"
+
+msgid "星质原液"
+msgstr "星の霊液"
+
+msgid "细密软绒"
+msgstr "ふわふわの綿毛"
+
+msgid "斑斓飞羽"
+msgstr "まだらの風切り羽"
+
+msgid "幽光鳞片"
+msgstr "幽光の鱗"
+
+msgid "移形软壳"
+msgstr "転変の軟殻"
+
+msgid "苔覆土壤"
+msgstr "苔むした土"
+
+msgid "磨损部件"
+msgstr "摩耗したパーツ"
+
+msgid "顺滑凝脂"
+msgstr "滑らかな油脂"
+
+msgid "兽灵之角"
+msgstr "獣霊の角"
+
+msgid "锋锐利喙"
+msgstr "鋭いくちばし"
+
+msgid "鳞光薄膜"
+msgstr "鱗光の薄膜"
+
+msgid "遗落旧蜕"
+msgstr "在りし日の抜け殻"
+
+msgid "本质之砂"
+msgstr "元素の砂"
+
+msgid "凝形晶核"
+msgstr "凝結した晶核"
+
+msgid "密文轮盘"
+msgstr "秘文の円盤"
+
+msgid "元素凝质"
+msgstr "元素の塊"
+
+msgid "空脉叶片"
+msgstr "空脈の葉"
+
+msgid "恒定核心"
+msgstr "不動のコア"
+
+msgid "风铜矿"
+msgstr "風銅鉱"
+
+msgid "闪锡矿"
+msgstr "閃錫鉱"
+
+msgid "镜铁矿"
+msgstr "鏡鉄鉱"
+
+msgid "苍火黄矿"
+msgstr "蒼火黄鉱"
+
+msgid "空铁矿"
+msgstr "空鉄鉱"
+
+msgid "闪硝矿"
+msgstr "閃硝鉱"
+
+msgid "焰光石原石"
+msgstr "焔光の原石"
+
+msgid "白银"
+msgstr "白銀"
+
+msgid "月麻"
+msgstr "月光麻"
+
+msgid "云棉"
+msgstr "クモノワタ"
+
+msgid "红果"
+msgstr "エイプル"
+
+msgid "清月果"
+msgstr "ムーンベリー"
+
+msgid "苦阳果"
+msgstr "ユースベリー"
+
+msgid "桃荔子"
+msgstr "リッチモモ"
+
+msgid "汁石"
+msgstr "チシキ"
+
+msgid "斑红菇"
+msgstr "マダラキノコ"
+
+msgid "鹰咬豆"
+msgstr "タカ豆"
+
+msgid "曼德龙草"
+msgstr "マンドラゴン"
+
+msgid "水霖花"
+msgstr "シーリリィ"
+
+msgid "余烬菇"
+msgstr "フラムール"
+
+msgid "空之莲"
+msgstr "アエルータ"
+
+msgid "霜狼茅"
+msgstr "フロストカヤ"
+
+msgid "震雷果"
+msgstr "スタンシア"
+
+msgid "喵须草"
+msgstr "ネコヒゲ草"
+
+msgid "夜明菇"
+msgstr "アルブタケ"
+
+msgid "薰影草"
+msgstr "ダロマグラス"
+
+msgid "新鲜的兽肉"
+msgstr "新鮮な獣肉"
+
+msgid "新鲜的禽肉"
+msgstr "新鮮な鳥肉"
+
+msgid "新鲜的蛋"
+msgstr "新鮮な卵"
+
+msgid "醇厚的奶"
+msgstr "芳醇なミルク"
+
+msgid "因子果树种子"
+msgstr "因子の果樹の種"
+
+msgid "星语果树种子"
+msgstr "星満の果樹の種"
+
+msgid "源脉果树种子"
+msgstr "源脈の果樹の種"
+
+msgid "细碎的星结之辉"
+msgstr "砕けた星輝鉱"
+
+msgid "金露花"
+msgstr "ゴールドロップ"
+
+msgid "岚灵花"
+msgstr "ウィンディール"
+
+msgid "飞燕花"
+msgstr "スウィフティー"
+
+msgid "加杜莲"
+msgstr "カドゥリア"
+
+msgid "纤维"
+msgstr "繊維"
+
+msgid "黄玉"
+msgstr "黄玉"
+
+msgid "蓝晶"
+msgstr "藍晶"
+
+msgid "白糖"
+msgstr "砂糖"
+
+msgid "蜜汁"
+msgstr "ハチミツ"
+
+msgid "金麦"
+msgstr "金麦"
+
+msgid "新月薯"
+msgstr "シンゲツイモ"
+
+msgid "丰盈玉米"
+msgstr "まんぷくコーン"
+
+msgid "脆心红萝"
+msgstr "紅あまダイコン"
+
+msgid "红茄"
+msgstr "潤いトマト"
+
+msgid "糖心包菜"
+msgstr "あまキャベツ"
+
+msgid "狼椒"
+msgstr "レッチルフ"
+
+msgid "水灵瓜"
+msgstr "スイミツカ"
+
+msgid "金沙南瓜"
+msgstr "キンサカボチャ"
+
+msgid "派派"
+msgstr "ペペ"
+
+msgid "雾荧蕈"
+msgstr "ミッシュルーム"
+
+msgid "赤化汁石"
+msgstr "赤チシキ"
+
+msgid "晶幽莓"
+msgstr "アウラルベリー"
+
+msgid "皮质藏宝图"
+msgstr "皮革の宝の地図"
+
+msgid "水生仙人掌"
+msgstr "水生サボテン"
+
+msgid "鱼尾拖鞋"
+msgstr "尾ビレのサンダル"
+
+msgid "手工陶俑"
+msgstr "手作りの泥人形"
+
+msgid "半个汁石壳"
+msgstr "チシキの殻の片割れ"
+
+msgid "普通的星结卡"
+msgstr "普通のステラカード"
+
+msgid "奇特的星结卡"
+msgstr "特殊なステラカード"
+
+msgid "精美的星结卡"
+msgstr "精緻なステラカード"
+
+msgid "追忆的丝绪"
+msgstr "追憶の糸緒"
+
+msgid "玻璃镜片"
+msgstr "ガラスのレンズ"
+
+msgid "「孢子快跑解毒瓶」"
+msgstr "『胞子解毒剤』"
+
+msgid "黏黏球弹"
+msgstr "ベタベタ弾"
+
+msgid "夏露露村祭祀武器"
+msgstr "シャルル村の祭祀武器"
+
+msgid "夏露露村仪式篝火"
+msgstr "シャルル村の儀式用のかがり火"
+
+msgid "世界树圣楔"
+msgstr "聖樹の楔"
+
+msgid "玛姆浆果"
+msgstr "マムベリー"
+
+msgid "星引树木材"
+msgstr "エトワリーの木材"
+
+msgid "焰羽树树叶"
+msgstr "フレイザーの葉"
+
+msgid "纯净水晶"
+msgstr "純粋な水晶"
+
+msgid "红茄烘蛋"
+msgstr "潤いトマトのオムレツ"
+
+msgid "强效的曼德龙草"
+msgstr "強力なマンドラゴン"
+
+msgid "强效的水霖花"
+msgstr "強力なシーリリィ"
+
+msgid "强效的余烬菇"
+msgstr "強力なフラムール"
+
+msgid "强效的空之莲"
+msgstr "強力なアエルータ"
+
+msgid "强效的霜狼茅"
+msgstr "強力なフロストカヤ"
+
+msgid "强效的震雷果"
+msgstr "強力なスタンシア"
+
+msgid "强效的喵须草"
+msgstr "強力なネコヒゲ草"
+
+msgid "强效的夜明菇"
+msgstr "強力なアルブタケ"
+
+msgid "强效的薰影草"
+msgstr "強力なダロマグラス"
+
+msgid "耀目的金麦"
+msgstr "輝く金麦"
+
+msgid "耀目的新月薯"
+msgstr "輝くシンゲツイモ"
+
+msgid "耀目的丰盈玉米"
+msgstr "輝くまんぷくコーン"
+
+msgid "耀目的脆心红萝"
+msgstr "輝く紅あまダイコン"
+
+msgid "耀目的红茄"
+msgstr "輝く潤いトマト"
+
+msgid "耀目的糖心包菜"
+msgstr "輝くあまキャベツ"
+
+msgid "耀目的狼椒"
+msgstr "輝くレッチルフ"
+
+msgid "耀目的水灵瓜"
+msgstr "輝くスイミツカ"
+
+msgid "耀目的金沙南瓜"
+msgstr "輝くキンサカボチャ"
+
+msgid "耀目的派派"
+msgstr "輝くペペ"
+
+msgid "UTC 偏移（分钟）"
+msgstr "UTC オフセット（分）"
+
+msgid "一次"
+msgstr "1 回"
+
+msgid "一次性任务"
+msgstr "単発タスク"
+
+msgid "一键收集家园并扫描背包，按补货规则下单。"
+msgstr "農園で一括回収し、バッグを確認して補充ルールに従い発注します。"
+
+msgid "下次运行"
+msgstr "次回実行"
+
+msgid "串流恢复次数已耗尽。"
+msgstr "配信の復旧回数が上限に達しました。"
+
+msgid "仅运行所选路线一次。多路线和循环请在「超级队列」中设置。"
+msgstr "選択したルートを1回だけ実行します。複数ルートや繰り返しは「スーパーキュー」で設定します。"
+
+msgid "从开始起算"
+msgstr "開始時から"
+
+msgid "从结束起算"
+msgstr "終了時から"
+
+msgid "任务参数已变化，请重新配置。"
+msgstr "タスクの設定項目が変わりました。再設定してください。"
+
+msgid "任务执行失败"
+msgstr "タスク失敗"
+
+msgid "允许迟到（秒）"
+msgstr "遅延許容時間（秒）"
+
+msgid "冷却中"
+msgstr "クールダウン中"
+
+msgid "冷却起点"
+msgstr "起算点"
+
+msgid "冷却（秒）"
+msgstr "クールダウン（秒）"
+
+msgid "制作"
+msgstr "製作"
+
+msgid "参数覆盖（JSON）"
+msgstr "個別設定（JSON）"
+
+msgid "只写需要覆盖的参数。"
+msgstr "変更する項目だけを入力してください。"
+
+msgid "只读导入，原配置不会更改。"
+msgstr "読み取り専用で取り込みます。元の設定は変更されません。"
+
+msgid "启动"
+msgstr "開始"
+
+msgid "固定间隔"
+msgstr "一定間隔"
+
+msgid "备注"
+msgstr "メモ"
+
+msgid "复制"
+msgstr "複製"
+
+msgid "定时队列"
+msgstr "定時キュー"
+
+msgid "导入旧方案"
+msgstr "旧プラン取込"
+
+msgid "已下单，待制作后再次交付。"
+msgstr "発注しました。製作後に再度納品してください。"
+
+msgid "已合并"
+msgstr "統合済み"
+
+msgid "已导入草稿。试跑只执行一轮，启动后持续循环。"
+msgstr "下書きを取り込みました。試運転は1周、開始後は繰り返し実行します。"
+
+msgid "已暂停"
+msgstr "一時停止中"
+
+msgid "已有待办"
+msgstr "依頼済み"
+
+msgid "已禁用"
+msgstr "無効"
+
+msgid "已让位"
+msgstr "割り込み待機中"
+
+msgid "已请求跳过，等待安全位置。"
+msgstr "スキップを要求しました。安全に中断できるまで待ちます。"
+
+msgid "已跳过"
+msgstr "スキップ済み"
+
+msgid "已过期"
+msgstr "期限切れ"
+
+msgid "开始日期"
+msgstr "開始日"
+
+msgid "当前成员"
+msgstr "実行中の項目"
+
+msgid "当前账号"
+msgstr "現在のアカウント"
+
+msgid "待核对"
+msgstr "要確認"
+
+msgid "循环"
+msgstr "ループ"
+
+msgid "循环队列"
+msgstr "ループキュー"
+
+msgid "成员"
+msgstr "項目"
+
+msgid "成员长时间没有进展。"
+msgstr "この項目は長時間進んでいません。"
+
+msgid "执行策略"
+msgstr "実行条件"
+
+msgid "提交可交付的家园订单，缺少的物品加入家园终端。"
+msgstr "納品できる農園の注文を提出し、不足分を農園端末に追加します。"
+
+msgid "新建"
+msgstr "新規"
+
+msgid "新方案"
+msgstr "新規プラン"
+
+msgid "无进展超时（秒，0 关闭）"
+msgstr "進行停止の制限（秒、0 で無効）"
+
+msgid "时刻"
+msgstr "時刻"
+
+msgid "时间"
+msgstr "日時"
+
+msgid "星期（周一为 1）"
+msgstr "曜日（月曜が 1）"
+
+msgid "暂停"
+msgstr "一時停止"
+
+msgid "暂无方案。"
+msgstr "保存されたプランはありません。"
+
+msgid "最近记录"
+msgstr "最近の履歴"
+
+msgid "正在复核"
+msgstr "再確認中"
+
+msgid "每周"
+msgstr "毎週"
+
+msgid "每日"
+msgstr "毎日"
+
+msgid "没有可用目标，请检查配置。"
+msgstr "利用可能な対象がありません。設定を確認してください。"
+
+msgid "添加成员"
+msgstr "項目を追加"
+
+msgid "目标"
+msgstr "対象"
+
+msgid "确认下单"
+msgstr "発注を確定"
+
+msgid "等待唤醒"
+msgstr "再開時刻待ち"
+
+msgid "等待超过此秒数就挂起"
+msgstr "この秒数を超える待機で中断"
+
+msgid "等待重试"
+msgstr "再試行待ち"
+
+msgid "类型"
+msgstr "種類"
+
+msgid "终端下单"
+msgstr "端末発注"
+
+msgid "继续"
+msgstr "再開"
+
+msgid "编辑成员"
+msgstr "項目を編集"
+
+msgid "触发方式"
+msgstr "実行条件"
+
+msgid "试跑一轮"
+msgstr "1周試運転"
+
+msgid "详情"
+msgstr "詳細"
+
+msgid "请从超级队列或家园终端启动。"
+msgstr "スーパーキューまたは農園端末から開始してください。"
+
+msgid "请先添加并启用成员。"
+msgstr "項目を追加して有効にしてください。"
+
+msgid "请核对账号与家园终端的归属。"
+msgstr "アカウントと農園端末の所有者を確認してください。"
+
+msgid "账号标识"
+msgstr "アカウント識別子"
+
+msgid "超级队列"
+msgstr "スーパーキュー"
+
+msgid "跟随系统时区"
+msgstr "システムの時間帯を使う"
+
+msgid "跳过当前"
+msgstr "現在の項目をスキップ"
+
+msgid "运行状态"
+msgstr "実行状況"
+
+msgid "运行中"
+msgstr "実行中"
+
+msgid "重新启动会保留定时记录和冷却时间。运行中编辑的方案下次启动时生效。"
+msgstr "再起動してもスケジュールの実行記録とクールダウンは保持されます。実行中に変更したプランは次回の開始時に反映されます。"
+
+msgid "上次开始 {time}"
+msgstr "前回の開始 {time}"
+
+msgid "当前方案已修改，下次启动时生效。"
+msgstr "プランの変更は次回の開始時に反映されます。"
+
+msgid "运行记录已变化，请重新核对。"
+msgstr "実行記録が変わりました。再確認してください。"
+
+msgid "连续失败次数"
+msgstr "連続失敗回数"
+
+msgid "重试次数"
+msgstr "再試行回数"
+
+msgid "重试耗尽后暂停队列"
+msgstr "再試行の上限に達したらキューを一時停止"
+
+msgid "间隔（秒）"
+msgstr "間隔（秒）"
+
+msgid "队列设置"
+msgstr "キュー設定"
+
+msgid "队列运行中"
+msgstr "キュー実行中"
+
+msgid "随队制作"
+msgstr "キューと一緒に製作"
+
+msgid "隔离时长（秒）"
+msgstr "隔離期間（秒）"
+
+msgid "预计核对背包时间 {time}"
+msgstr "バッグ確認予定 {time}"
+
+msgid "已到期，等待安全位置。"
+msgstr "再開時刻です。安全に中断できるまで待ちます。"
+
+msgid "已跳过无效的旧配置或空行：{items}"
+msgstr "無効な旧設定または空行をスキップしました：{items}"
+
+msgid "订单未全部确认交付，请核对看板和终端预留。"
+msgstr "一部の納品を確認できません。掲示板と農園端末の確保分を確認してください。"
+
+msgid "同时重新绑定家园终端"
+msgstr "農園端末の連携先も変更する"
+
+msgid "重新绑定家园终端"
+msgstr "農園端末の連携先を変更"
+
+msgid "请确认游戏账号。家园终端将从「{old}」切换到「{new}」。各账号使用独立补货规则，切换后请重新盘点。"
+msgstr ""
+"ゲームアカウントを確認してください。農園端末を「{old}」から「{new}」に切り替えます。補充ルールはアカウントごとに管理されます。切り替え後に在庫を再確認してください。"
+
+msgid "请先完成或取消家园待办再重新绑定。"
+msgstr "農園の保留中の依頼を完了またはキャンセルしてから連携先を変更してください。"
+
+msgid "账号格式错误，已跳过: {line}"
+msgstr "形式が正しくないためアカウントをスキップしました：{line}"
+
+msgid "开始第 {idx}/{total} 个账号({suffix}){log_suffix}"
+msgstr "アカウント {idx}/{total}（{suffix}）を開始します{log_suffix}"
+
+msgid "第 {idx}/{total} 个账号为空，已跳过"
+msgstr "アカウント {idx}/{total} は空のためスキップしました"
+
+msgid "订单预留 {count}"
+msgstr "注文用に確保：{count}"
+
+msgid "优先高品质食材"
+msgstr "高品質食材を優先"
+
+msgid "优先低品质食材"
+msgstr "低品質食材を優先"
+
+msgid "由游戏按优先级选料，成品不限星级，各星级合计入包。"
+msgstr "ゲーム内の優先設定で食材を選びます。完成品は星の数にかかわらず合算します。"
+
+msgid "优先使用同星食材，必要时精确混星。仅在预览星级符合要求且无升星概率时开工。"
+msgstr ""
+"同じ星の数の食材を優先し、必要に応じて異なる星の食材を組み合わせます。プレビューが指定の星の数と一致し、ランクアップ確率が「無」の場合のみ生産を開始します。"
+
+msgid "锻造铺"
+msgstr "武器工房"
+
+msgid "装备制作"
+msgstr "装備製作"
+
+msgid "在家园锻造铺制作指定套装与数量的装备，自动收取并记录产物。"
+msgstr "農園の武器工房で指定したセットと個数の装備を製作し、自動で受け取って成果物を記録します。"
+
+msgid "目标套装"
+msgstr "対象セット"
+
+msgid "选择要制作的装备套装与难度，仅使用常规原料，不消耗织造图谱。"
+msgstr "製作する装備セットと難易度を選択します。通常素材のみを使用し、織造図譜は消費しません。"
+
+msgid "本次计划新制作的装备件数；超过空闲槽位时自动分批排产并收取。"
+msgstr "今回新しく製作する装備の個数です。空きスロット数を超える場合は自動で複数回に分けて生産と受け取りを行います。"
+
+msgid "请选择有效的目标套装。"
+msgstr "有効な対象セットを選択してください。"
+
+msgid "制作数量无效，请输入 {min_qty} 至 {max_qty} 之间的整数。"
+msgstr "製作個数が無効です。{min_qty} から {max_qty} までの整数を入力してください。"
+
+msgid "已收取"
+msgstr "受取済"
+
+msgid "总收取"
+msgstr "総受取"
+
+msgid "制作进度"
+msgstr "製作進捗"
+
+msgid "产物记录"
+msgstr "成果物記録"
+
+msgid "原材料不足"
+msgstr "素材不足"
+
+msgid "该套装或难度尚未解锁"
+msgstr "このセットまたは難易度は未解放です"
+
+msgid "队列被占用"
+msgstr "キューが使用中です"
+
+msgid "无法读取锻造铺界面"
+msgstr "武器工房の画面を読み取れません"
+
+msgid "苍雷之卫 I"
+msgstr "蒼雷の防護 I"
+
+msgid "苍雷之卫 II"
+msgstr "蒼雷の防護 II"
+
+msgid "苍雷之卫 III"
+msgstr "蒼雷の防護 III"
+
+msgid "苍雷之卫 IV"
+msgstr "蒼雷の防護 IV"
+
+msgid "烈炎之佑 I"
+msgstr "烈炎の加護 I"
+
+msgid "烈炎之佑 II"
+msgstr "烈炎の加護 II"
+
+msgid "烈炎之佑 III"
+msgstr "烈炎の加護 III"
+
+msgid "烈炎之佑 IV"
+msgstr "烈炎の加護 IV"
+
+msgid "长风之护 IV"
+msgstr "大気の抱擁 IV"
+
+msgid "厚岩之盾 IV"
+msgstr "厚岩の重盾 IV"
+
+msgid "常青之庇 II"
+msgstr "常青の庇護 II"
+
+msgid "常青之庇 III"
+msgstr "常青の庇護 III"
+
+msgid "常青之庇 IV"
+msgstr "常青の庇護 IV"
+
+msgid "湍流之守 II"
+msgstr "急流の守護 II"
+
+msgid "湍流之守 III"
+msgstr "急流の守護 III"
+
+msgid "湍流之守 IV"
+msgstr "急流の守護 IV"
+
+msgid "严寒之屏 IV"
+msgstr "厳寒の防壁 IV"
+
+msgid "日月之捍 IV"
+msgstr "陽月の防衛 IV"
+
+msgid "急炽之御 IV"
+msgstr "急熾の障壁 IV"
+
+msgid "丘薮之陲 II"
+msgstr "丘陵の境界 II"
+
+msgid "丘薮之陲 III"
+msgstr "丘陵の境界 III"
+
+msgid "丘薮之陲 IV"
+msgstr "丘陵の境界 IV"
+
+msgid "历战勇士之铠"
+msgstr "歴戦の勇士の鎧"
+
+msgid "历战勇士之裳"
+msgstr "歴戦の勇士の脚甲"
+
+msgid "历战勇士耳饰"
+msgstr "歴戦の勇士の耳飾り"
+
+msgid "历战勇士之戒"
+msgstr "歴戦の勇士の指輪"
+
+msgid "历战勇士之剑"
+msgstr "歴戦の勇士の剣"
+
+msgid "出征者的决意"
+msgstr "遠征者の決意"
+
+msgid "夜幕终曲"
+msgstr "夕暮れの終曲"
+
+msgid "断空印记"
+msgstr "雷棘の髪飾り"
+
+msgid "断河劲"
+msgstr "渡河の勁"
+
+msgid "裂空之击"
+msgstr "裂空の双刃"
+
+msgid "逐风惊岚"
+msgstr "嵐追"
+
+msgid "勇者的锐意"
+msgstr "勇者の決意"
+
+msgid "破风之锋"
+msgstr "風破る鋒"
+
+msgid "乘风巡空"
+msgstr "風の祝福"
+
+msgid "冥夜碎魂"
+msgstr "冥夜の魂砕き"
+
+msgid "落雷的裁决"
+msgstr "落雷の判決"
+
+msgid "晨星将升"
+msgstr "明けの明星"
+
+msgid "散月之华"
+msgstr "散りゆく月華"
+
+msgid "灼热的长路"
+msgstr "灼ける長い道"
+
+msgid "雷殛"
+msgstr "雷極"
+
+msgid "旷野烈阳"
+msgstr "烈陽"
+
+msgid "卓行先锋之披"
+msgstr "斥候のマント"
+
+msgid "卓行先锋之裳"
+msgstr "斥候の下衣"
+
+msgid "卓行先锋耳饰"
+msgstr "斥候の耳飾り"
+
+msgid "卓行先锋之戒"
+msgstr "斥候の指輪"
+
+msgid "卓行先锋之匕"
+msgstr "斥候のダガー"
+
+msgid "先驱之旗"
+msgstr "先駆けの旗"
+
+msgid "流光和鸣"
+msgstr "流光の響き"
+
+msgid "望月之芳"
+msgstr "望月の香り"
+
+msgid "云霞涌"
+msgstr "沸き立つ雲霞"
+
+msgid "深庭箴言"
+msgstr "庭の箴言"
+
+msgid "洪流之怒"
+msgstr "激流の怒り"
+
+msgid "树海之荫"
+msgstr "樹海の影"
+
+msgid "心之回响"
+msgstr "心の共鳴"
+
+msgid "赤焰融星"
+msgstr "紅金の耳飾り"
+
+msgid "翠华响"
+msgstr "翡翠の羽"
+
+msgid "涟漪不息"
+msgstr "止まぬ漣"
+
+msgid "青藤礼赞"
+msgstr "青の礼讃"
+
+msgid "圣辉恩祝"
+msgstr "聖輝の恩寵"
+
+msgid "潮汐圣典"
+msgstr "潮汐の聖典"
+
+msgid "辉光裂痕"
+msgstr "輝光の亀裂"
+
+msgid "扬戈之意"
+msgstr "斜紋のマント"
+
+msgid "青霄奏鸣"
+msgstr "蒼穹の戦靴"
+
+msgid "深葬之渊"
+msgstr "深く沈む淵"
+
+msgid "幽月印"
+msgstr "幽月の耳飾り"
+
+msgid "日灼荒路"
+msgstr "陽に灼ける道"
+
+msgid "山骨"
+msgstr "山骨"
+
+msgid "宵时见月"
+msgstr "宵の三日月"
+
+msgid "震霆击日"
+msgstr "撃日の指輪"
+
+msgid "云啸风吟"
+msgstr "雲嘯風吟"
+
+msgid "流光之音"
+msgstr "流光の音色"
+
+msgid "决战之心"
+msgstr "決戦に挑む意志"
+
+msgid "朝雾蒸"
+msgstr "立ちのぼる朝霧"
+
+msgid "青流华"
+msgstr "青流の華"
+
+msgid "承启黎明"
+msgstr "黎明の啓"
+
+msgid "燃铁之响"
+msgstr "鉄火の響き"
+
+msgid "星云同声"
+msgstr "星雲の共鳴"
+
+msgid "朝露之嬉"
+msgstr "戯れる朝露"
+
+msgid "涌泉之礼"
+msgstr "泉の祝福"
+
+msgid "树海同契"
+msgstr "樹海が結ぶ誓い"
+
+msgid "圣辉回响"
+msgstr "聖輝の残響"
+
+msgid "火华之绽"
+msgstr "炎華の指輪"
+
+msgid "琉璃卷云"
+msgstr "流雲の指輪"
+
+msgid "无瑕重刃"
+msgstr "無瑕の重刃"
+
+msgid "迅霆断岳"
+msgstr "迅霆断岳"
+
+msgid "破晓序曲"
+msgstr "夜明けの序曲"
+
+msgid "出征者的战歌"
+msgstr "遠征者の戦歌"
+
+msgid "截岳力"
+msgstr "山岳の威"
+
+msgid "鸣霆余烬"
+msgstr "雷鳴の残り火"
+
+msgid "破阻长歌"
+msgstr "破砕の調べ"
+
+msgid "勇者的篇章"
+msgstr "勇者の物語"
+
+msgid "曙光坠临"
+msgstr "曙光の降臨"
+
+msgid "彼岸之影"
+msgstr "残影の彼岸花"
+
+msgid "耀阳的征途"
+msgstr "日輪の誓い"
+
+msgid "乘风长行"
+msgstr "翼風の腕輪"
+
+msgid "惊霆的判罚"
+msgstr "雷鳴の断罪"
+
+msgid "冥夜摧心"
+msgstr "冥夜の心砕き"
+
+msgid "古木之谕"
+msgstr "古木のお告げ"
+
+msgid "凌空"
+msgstr "翔舞"
+
+msgid "未尽的荒路"
+msgstr "未完の荒路"
+
+msgid "激流"
+msgstr "激流"
+
+msgid "巡星之风"
+msgstr "夜空のマント"
+
+msgid "星息之光"
+msgstr "星息の光"
+
+msgid "翠之息"
+msgstr "翠の息吹"
+
+msgid "日月轮转"
+msgstr "日月の輪転"
+
+msgid "雷羽疾歌"
+msgstr "雷切りの羽"
+
+msgid "冰河骤断"
+msgstr "氷河の断絶"
+
+msgid "绿野风吟"
+msgstr "緑野の風吟"
+
+msgid "峰折川断"
+msgstr "山折川断"
+
+msgid "未竟的征途"
+msgstr "未完の征途"
+
+msgid "汹潮"
+msgstr "渦巻く潮"
+
+msgid "星息流转"
+msgstr "星息の流転"
+
+msgid "齐律之履"
+msgstr "調和の靴"
+
+msgid "逐霆猎响"
+msgstr "迅雷の狩人"
+
+msgid "寒月坠枝"
+msgstr "寒月のかんざし"
+
+msgid "静聆森音"
+msgstr "森の音珠"
+
+msgid "青之生"
+msgstr "青き生命"
+
+msgid "星河回澜"
+msgstr "星河の波"
+
+msgid "霜雪万年"
+msgstr "霜雪万朔"
+
+msgid "不熄的炎光"
+msgstr "不滅の炎光"
+
+msgid "青霄决意"
+msgstr "蒼穹の鎧"
+
+msgid "凯行之声"
+msgstr "凱旋の響き"
+
+msgid "石心"
+msgstr "石心"
+
+msgid "宵时见花"
+msgstr "宵咲きの花"
+
+msgid "雷唳九霄"
+msgstr "天に鳴く雷"
+
+msgid "沉溺之崖"
+msgstr "奈落の崖"
+
+msgid "寒日照"
+msgstr "寒日の陽光"
+
+msgid "赤痕余烬"
+msgstr "赤焔の余燼"
+
+msgid "无光低语"
+msgstr "無光の囁き"
+
+msgid "归律之诗"
+msgstr "律の帰する詩"
+
+msgid "战意征痕"
+msgstr "戦意の刻み"
+
+msgid "惊涛拍壁"
+msgstr "波濤の壁"
+
+msgid "负岳之印"
+msgstr "山を負う印"
+
+msgid "裂隙"
+msgstr "閃光の空隙"
+
+msgid "锐利之心"
+msgstr "鋭利な心魂"
+
+msgid "碎雪之晶"
+msgstr "砕け雪の結晶"
+
+msgid "炽天穹"
+msgstr "燃ゆる天穹"
+
+msgid "光之祷告"
+msgstr "光にじむ祈り"
+
+msgid "林间祈语"
+msgstr "森わたる祈り"
+
+msgid "暗华缭乱"
+msgstr "暗華繚乱"
+
+msgid "破晓之光"
+msgstr "暁光"
+
+msgid "战风盈身"
+msgstr "旅風を肩に"
+
+msgid "归律之音"
+msgstr "律の帰する音"
+
+msgid "陨霜之花"
+msgstr "霜降りの花"
+
+msgid "灼长空"
+msgstr "空を灼く花"
+
+msgid "光之颂歌"
+msgstr "光を讃える歌"
+
+msgid "森与风的盟约"
+msgstr "森と風の誓い"
+
+msgid "巨浪击天"
+msgstr "天激の波浪"
+
+msgid "磐途遗痕"
+msgstr "磐途の遺痕"
+
+msgid "碎星"
+msgstr "星降る腕輪"
+
+msgid "英勇守望"
+msgstr "英傑の守護"
+
+msgid "潮鸣之声"
+msgstr "潮鳴の声"
+
+msgid "目标装备"
+msgstr "対象装備"
+
+msgid "目标数量"
+msgstr "目標個数"
+
+msgid "扫描背包装备页的目标部位，未达目标数量时在家园锻造铺自动排产并收取。"
+msgstr "バッグの装備タブで対象部位の所持数を確認し、目標個数に達するまで農園の武器工房で生産と受け取りを繰り返します。"
+
+msgid "按部位与套装或品质选择目标装备，自动按优先级选用常规原料配方，不消耗织造图谱。"
+msgstr "部位およびセット・レア度から対象装備を選択します。優先順で通常素材のレシピを自動選択し、織造図譜は消費しません。"
+
+msgid "背包中该目标装备需达到的总件数；已有数量达标即停，不足时按波次排产、收取并重数。"
+msgstr "バッグ内で達成したい対象装備の合計所持数です。すでに達成している場合は即座に完了し、不足時は生産・受け取り・再確認を繰り返します。"
+
+msgid "请选择有效的目标装备。"
+msgstr "有効な対象装備を選択してください。"
+
+msgid "目标数量无效，请输入 {min_qty} 至 {max_qty} 之间的整数。"
+msgstr "目標個数が無効です。{min_qty} から {max_qty} までの整数を入力してください。"
+
+msgid "当前数量"
+msgstr "現在所持"
+
+msgid "本次已排产"
+msgstr "今回生産予約"
+
+msgid "当前配方"
+msgstr "使用レシピ"
+
+msgid "武器"
+msgstr "武器"
+
+msgid "上装"
+msgstr "トップス"
+
+msgid "下装"
+msgstr "ボトムス"
+
+msgid "头饰"
+msgstr "ヘッドアクセサリー"
+
+msgid "手饰"
+msgstr "腕飾り"
+
+msgid "蓝色装备"
+msgstr "青装備"
+
+msgid "紫色武器"
+msgstr "紫武器"
+
+msgid "金色武器"
+msgstr "金武器"
+
+msgid "长空协奏"
+msgstr "大空の調べ"
+
+msgid "星月齐音"
+msgstr "星月の和音"
+
+msgid "藏锋破势"
+msgstr "秘刃の破勢"
+
+msgid "昂扬巡礼"
+msgstr "反復の楽章"
+
+msgid "行旅磨锋"
+msgstr "旅路の錬磨"
+
+msgid "陷阵勇志"
+msgstr "破陣の勇志"
+
+msgid "摧锋"
+msgstr "鋒砕き"
+
+msgid "隙间锐影"
+msgstr "隙をつく影"
+
+msgid "愈伤的慈悲"
+msgstr "慈悲の光"
+
+msgid "复奏之章"
+msgstr "反復の奏で"
+
+msgid "道具"
+msgstr "アイテム"
+
+msgid "装备"
+msgstr "装備"
+
+msgid "全部部位"
+msgstr "すべての部位"
+
+msgid "全部套装"
+msgstr "すべてのセット"
+
+msgid "搜索装备、套装、全拼或首字母"
+msgstr "装備・セット・ピンイン・頭文字で検索"
+
+msgid "搜索装备或套装"
+msgstr "装備またはセットを検索"
+
+msgid "共 {count} 件装备"
+msgstr "装備 {count} 種"
+
+msgid "没有匹配的装备"
+msgstr "該当する装備がありません"
+
+msgid "制作时按目标部位自动盘点"
+msgstr "製作時に対象部位を自動で確認します"
+
+msgid "上次盘点"
+msgstr "前回確認数"
+
+msgid "上次盘点 {count}"
+msgstr "前回確認数 {count}"
+
+msgid "首选配方"
+msgstr "優先レシピ"
+
+msgid "编辑装备请求"
+msgstr "装備依頼を編集"
+
+msgid "已入包 {done} / {quantity}"
+msgstr "入手済み {done} / {quantity}"
+
+msgid "在开工盘点的起始件数基础上新增制作，新入包满设定件数即停，不消耗织造图谱。"
+msgstr "開始時に確認した所持数を基準に追加製作し、指定数の新規入手で停止します（織造図譜は消費しません）。"
+
+msgid "配方"
+msgstr "レシピ"
+
+msgid "掉率"
+msgstr "排出率"
+
+msgid "微粒消耗"
+msgstr "微粒子消費"
+
+msgid "装备锻造"
+msgstr "装備鍛造"
+
+msgid "正在盘点并锻造目标装备…"
+msgstr "対象装備を確認して鍛造中…"
+
+msgid "正在锻造目标装备…"
+msgstr "対象装備を鍛造中…"
+
+msgid "已停止。未完成的装备请求已保留。"
+msgstr "停止しました。未完了の装備依頼は保留されています。"
+
+msgid "{status}，已保留装备请求。"
+msgstr "{status}。装備依頼は保留中です。"
+
+msgid "部分装备未能完成，已保留请求。"
+msgstr "一部の装備依頼を完了できなかったため、保留しました。"
+
+msgid "部分请求原料不足或未解锁，已保留请求。"
+msgstr "一部の依頼で素材不足または未解放レシピがあるため、保留しました。"
+
+msgid "道具按背包净增量确认；装备在开工盘点的起始件数基础上按新增入包件数核销。"
+msgstr "アイテムはバッグの純増分で確認し、装備は開始時の所持数を基準に新規入手数で確認します。"
+
+msgid "装备在开工盘点的起始件数基础上按新增入包件数核销。双击装备行可修改数量或删除。"
+msgstr "装備は開始時に確認した所持数を基準に新規入手数で確認します。装備行をダブルクリックすると数量変更・削除ができます。"
+
+msgid "还没有制作请求。请在道具或装备页选择目标。"
+msgstr "製作依頼がありません。アイテムまたは装備タブで対象を選択してください。"
+
+msgid "请先在游戏中核对锻造队列，再点击「制作」确认。"
+msgstr "ゲーム内の鍛造キューを確認してから「製作」をクリックしてください。"
+
+msgid "上次锻造未能确认开工。请核对游戏中的锻造队列，确认后将收取并重新盘点装备。"
+msgstr "前回の鍛造が開始されたか確認できませんでした。ゲーム内の鍛造キューを確認してください。確認後、装備を受け取り、所持数を再集計します。"
+
+msgid "已核对"
+msgstr "確認済み"
+
+msgid "未能确认切换账号，已停止日常任务。"
+msgstr "アカウントの切り替えを確認できなかったため、デイリータスクを停止しました。"
+
+msgid "请返回游戏登录页，等待切换账号。"
+msgstr "ゲームのログイン画面に戻り、アカウントの切り替えをお待ちください。"
+
+msgid "保存当前账号的完整任务配置快照。任务默认值变化不会影响已保存账号。"
+msgstr "現在のアカウントのタスク設定をすべて保存します。初期設定が変わっても、保存済みの設定には影響しません。"
+
+#: cloud/launcher.py
+msgid "云游戏"
+msgstr "クラウドゲーム"
+
+#: cloud/launcher.py
+msgid "所选程序将以 ok-ap 的权限运行。请只选择可信的 Chromium 内核浏览器。"
+msgstr "選択したプログラムは ok-ap と同じ権限で実行されます。信頼できる Chromium ベースのブラウザーのみを選択してください。"
+
+#: cloud/browser.py
+msgid "浏览器路径不存在：{path}"
+msgstr "ブラウザーが指定のパスに見つかりません：{path}"
+
+#: cloud/launcher.py
+msgid "浏览器路径"
+msgstr "ブラウザーのパス"
+
+#: cloud/launcher.py
+msgid "留空则使用 Microsoft Edge"
+msgstr "空欄の場合は Microsoft Edge を使用します"
+
+msgid "普通金麦种子"
+msgstr "普通の金麦の種"
+
+msgid "优质金麦种子"
+msgstr "上質な金麦の種"
+
+msgid "卓越金麦种子"
+msgstr "極上の金麦の種"
+
+msgid "完美金麦种子"
+msgstr "逸品の金麦の種"
+
+msgid "臻品金麦种子"
+msgstr "至高の金麦の種"
+
+msgid "普通丰盈玉米种子"
+msgstr "普通のまんぷくコーンの種"
+
+msgid "优质丰盈玉米种子"
+msgstr "上質なまんぷくコーンの種"
+
+msgid "卓越丰盈玉米种子"
+msgstr "極上のまんぷくコーンの種"
+
+msgid "完美丰盈玉米种子"
+msgstr "逸品のまんぷくコーンの種"
+
+msgid "臻品丰盈玉米种子"
+msgstr "至高のまんぷくコーンの種"
+
+msgid "普通脆心红萝种子"
+msgstr "普通の紅あまダイコンの種"
+
+msgid "优质脆心红萝种子"
+msgstr "上質な紅あまダイコンの種"
+
+msgid "卓越脆心红萝种子"
+msgstr "極上の紅あまダイコンの種"
+
+msgid "完美脆心红萝种子"
+msgstr "逸品の紅あまダイコンの種"
+
+msgid "臻品脆心红萝种子"
+msgstr "至高の紅あまダイコンの種"
+
+msgid "普通新月薯种子"
+msgstr "普通のシンゲツイモの種"
+
+msgid "优质新月薯种子"
+msgstr "上質なシンゲツイモの種"
+
+msgid "卓越新月薯种子"
+msgstr "極上のシンゲツイモの種"
+
+msgid "完美新月薯种子"
+msgstr "逸品のシンゲツイモの種"
+
+msgid "臻品新月薯种子"
+msgstr "至高のシンゲツイモの種"
+
+msgid "普通狼椒种子"
+msgstr "普通のレッチルフの種"
+
+msgid "优质狼椒种子"
+msgstr "上質なレッチルフの種"
+
+msgid "卓越狼椒种子"
+msgstr "極上のレッチルフの種"
+
+msgid "完美狼椒种子"
+msgstr "逸品のレッチルフの種"
+
+msgid "臻品狼椒种子"
+msgstr "至高のレッチルフの種"
+
+msgid "普通红茄种子"
+msgstr "普通の潤いトマトの種"
+
+msgid "优质红茄种子"
+msgstr "上質な潤いトマトの種"
+
+msgid "卓越红茄种子"
+msgstr "極上の潤いトマトの種"
+
+msgid "完美红茄种子"
+msgstr "逸品の潤いトマトの種"
+
+msgid "臻品红茄种子"
+msgstr "至高の潤いトマトの種"
+
+msgid "普通水灵瓜种子"
+msgstr "普通のスイミツカの種"
+
+msgid "优质水灵瓜种子"
+msgstr "上質なスイミツカの種"
+
+msgid "卓越水灵瓜种子"
+msgstr "極上のスイミツカの種"
+
+msgid "完美水灵瓜种子"
+msgstr "逸品のスイミツカの種"
+
+msgid "臻品水灵瓜种子"
+msgstr "至高のスイミツカの種"
+
+msgid "普通糖心包菜种子"
+msgstr "普通のあまキャベツの種"
+
+msgid "优质糖心包菜种子"
+msgstr "上質なあまキャベツの種"
+
+msgid "卓越糖心包菜种子"
+msgstr "極上のあまキャベツの種"
+
+msgid "完美糖心包菜种子"
+msgstr "逸品のあまキャベツの種"
+
+msgid "臻品糖心包菜种子"
+msgstr "至高のあまキャベツの種"
+
+msgid "普通金沙南瓜种子"
+msgstr "普通のキンサカボチャの種"
+
+msgid "优质金沙南瓜种子"
+msgstr "上質なキンサカボチャの種"
+
+msgid "卓越金沙南瓜种子"
+msgstr "極上のキンサカボチャの種"
+
+msgid "完美金沙南瓜种子"
+msgstr "逸品のキンサカボチャの種"
+
+msgid "臻品金沙南瓜种子"
+msgstr "至高のキンサカボチャの種"
+
+msgid "普通派派种子"
+msgstr "普通のペペの種"
+
+msgid "优质派派种子"
+msgstr "上質なペペの種"
+
+msgid "卓越派派种子"
+msgstr "極上のペペの種"
+
+msgid "完美派派种子"
+msgstr "逸品のペペの種"
+
+msgid "臻品派派种子"
+msgstr "至高のペペの種"
+
+msgid "普通金麦"
+msgstr "普通の金麦"
+
+msgid "优质金麦"
+msgstr "上質な金麦"
+
+msgid "卓越金麦"
+msgstr "極上の金麦"
+
+msgid "完美金麦"
+msgstr "逸品の金麦"
+
+msgid "臻品金麦"
+msgstr "至高の金麦"
+
+msgid "普通新月薯"
+msgstr "普通のシンゲツイモ"
+
+msgid "优质新月薯"
+msgstr "上質なシンゲツイモ"
+
+msgid "卓越新月薯"
+msgstr "極上のシンゲツイモ"
+
+msgid "完美新月薯"
+msgstr "逸品のシンゲツイモ"
+
+msgid "臻品新月薯"
+msgstr "至高のシンゲツイモ"
+
+msgid "普通丰盈玉米"
+msgstr "普通のまんぷくコーン"
+
+msgid "优质丰盈玉米"
+msgstr "上質なまんぷくコーン"
+
+msgid "卓越丰盈玉米"
+msgstr "極上のまんぷくコーン"
+
+msgid "完美丰盈玉米"
+msgstr "逸品のまんぷくコーン"
+
+msgid "臻品丰盈玉米"
+msgstr "至高のまんぷくコーン"
+
+msgid "普通脆心红萝"
+msgstr "普通の紅あまダイコン"
+
+msgid "优质脆心红萝"
+msgstr "上質な紅あまダイコン"
+
+msgid "卓越脆心红萝"
+msgstr "極上の紅あまダイコン"
+
+msgid "完美脆心红萝"
+msgstr "逸品の紅あまダイコン"
+
+msgid "臻品脆心红萝"
+msgstr "至高の紅あまダイコン"
+
+msgid "普通红茄"
+msgstr "普通の潤いトマト"
+
+msgid "优质红茄"
+msgstr "上質な潤いトマト"
+
+msgid "卓越红茄"
+msgstr "極上の潤いトマト"
+
+msgid "完美红茄"
+msgstr "逸品の潤いトマト"
+
+msgid "臻品红茄"
+msgstr "至高の潤いトマト"
+
+msgid "普通糖心包菜"
+msgstr "普通のあまキャベツ"
+
+msgid "优质糖心包菜"
+msgstr "上質なあまキャベツ"
+
+msgid "卓越糖心包菜"
+msgstr "極上のあまキャベツ"
+
+msgid "完美糖心包菜"
+msgstr "逸品のあまキャベツ"
+
+msgid "臻品糖心包菜"
+msgstr "至高のあまキャベツ"
+
+msgid "普通狼椒"
+msgstr "普通のレッチルフ"
+
+msgid "优质狼椒"
+msgstr "上質なレッチルフ"
+
+msgid "卓越狼椒"
+msgstr "極上のレッチルフ"
+
+msgid "完美狼椒"
+msgstr "逸品のレッチルフ"
+
+msgid "臻品狼椒"
+msgstr "至高のレッチルフ"
+
+msgid "普通水灵瓜"
+msgstr "普通のスイミツカ"
+
+msgid "优质水灵瓜"
+msgstr "上質なスイミツカ"
+
+msgid "卓越水灵瓜"
+msgstr "極上のスイミツカ"
+
+msgid "完美水灵瓜"
+msgstr "逸品のスイミツカ"
+
+msgid "臻品水灵瓜"
+msgstr "至高のスイミツカ"
+
+msgid "普通金沙南瓜"
+msgstr "普通のキンサカボチャ"
+
+msgid "优质金沙南瓜"
+msgstr "上質なキンサカボチャ"
+
+msgid "卓越金沙南瓜"
+msgstr "極上のキンサカボチャ"
+
+msgid "完美金沙南瓜"
+msgstr "逸品のキンサカボチャ"
+
+msgid "臻品金沙南瓜"
+msgstr "至高のキンサカボチャ"
+
+msgid "普通派派"
+msgstr "普通のペペ"
+
+msgid "优质派派"
+msgstr "上質なペペ"
+
+msgid "卓越派派"
+msgstr "極上のペペ"
+
+msgid "完美派派"
+msgstr "逸品のペペ"
+
+msgid "臻品派派"
+msgstr "至高のペペ"
+
+msgid "织造图谱"
+msgstr "織物のレシピ"
+
+msgid "普通金麦面粉"
+msgstr "普通の金麦粉"
+
+msgid "优质金麦面粉"
+msgstr "上質な金麦粉"
+
+msgid "卓越金麦面粉"
+msgstr "極上の金麦粉"
+
+msgid "完美金麦面粉"
+msgstr "逸品の金麦粉"
+
+msgid "臻品金麦面粉"
+msgstr "至高の金麦粉"
+
+msgid "普通新月薯泥"
+msgstr "普通のイモペースト"
+
+msgid "优质新月薯泥"
+msgstr "上質なイモペースト"
+
+msgid "卓越新月薯泥"
+msgstr "極上のイモペースト"
+
+msgid "完美新月薯泥"
+msgstr "逸品のイモペースト"
+
+msgid "臻品新月薯泥"
+msgstr "至高のイモペースト"
+
+msgid "普通狼椒粉"
+msgstr "普通のレッチルフの粉"
+
+msgid "优质狼椒粉"
+msgstr "上質なレッチルフの粉"
+
+msgid "卓越狼椒粉"
+msgstr "極上のレッチルフの粉"
+
+msgid "完美狼椒粉"
+msgstr "逸品のレッチルフの粉"
+
+msgid "臻品狼椒粉"
+msgstr "至高のレッチルフの粉"
+
+msgid "普通红茄酱"
+msgstr "普通の潤いトマトソース"
+
+msgid "优质红茄酱"
+msgstr "上質な潤いトマトソース"
+
+msgid "卓越红茄酱"
+msgstr "極上の潤いトマトソース"
+
+msgid "完美红茄酱"
+msgstr "逸品の潤いトマトソース"
+
+msgid "臻品红茄酱"
+msgstr "至高の潤いトマトソース"
+
+msgid "普通玉米粉"
+msgstr "普通のコーンミール"
+
+msgid "优质玉米粉"
+msgstr "上質なコーンミール"
+
+msgid "卓越玉米粉"
+msgstr "極上のコーンミール"
+
+msgid "完美玉米粉"
+msgstr "逸品のコーンミール"
+
+msgid "臻品玉米粉"
+msgstr "至高のコーンミール"
+
+msgid "普通派派粉"
+msgstr "普通のペペパウダー"
+
+msgid "优质派派粉"
+msgstr "上質なペペパウダー"
+
+msgid "卓越派派粉"
+msgstr "極上のペペパウダー"
+
+msgid "完美派派粉"
+msgstr "逸品のペペパウダー"
+
+msgid "臻品派派粉"
+msgstr "至高のペペパウダー"
+
+msgid "普通金麦面包"
+msgstr "普通の金麦パン"
+
+msgid "优质金麦面包"
+msgstr "上質な金麦パン"
+
+msgid "卓越金麦面包"
+msgstr "極上の金麦パン"
+
+msgid "完美金麦面包"
+msgstr "逸品の金麦パン"
+
+msgid "臻品金麦面包"
+msgstr "至高の金麦パン"
+
+msgid "普通玉米煎饼"
+msgstr "普通のコーンクラッカー"
+
+msgid "优质玉米煎饼"
+msgstr "上質なコーンクラッカー"
+
+msgid "卓越玉米煎饼"
+msgstr "極上のコーンクラッカー"
+
+msgid "完美玉米煎饼"
+msgstr "逸品のコーンクラッカー"
+
+msgid "臻品玉米煎饼"
+msgstr "至高のコーンクラッカー"
+
+msgid "普通惊奇爆谷"
+msgstr "普通の弾けるどっきりコーン"
+
+msgid "优质惊奇爆谷"
+msgstr "上質な弾けるどっきりコーン"
+
+msgid "卓越惊奇爆谷"
+msgstr "極上の弾けるどっきりコーン"
+
+msgid "完美惊奇爆谷"
+msgstr "逸品の弾けるどっきりコーン"
+
+msgid "臻品惊奇爆谷"
+msgstr "至高の弾けるどっきりコーン"
+
+msgid "普通禽肉卷饼"
+msgstr "普通の若鳥のブリトー"
+
+msgid "优质禽肉卷饼"
+msgstr "上質な若鳥のブリトー"
+
+msgid "卓越禽肉卷饼"
+msgstr "極上の若鳥のブリトー"
+
+msgid "完美禽肉卷饼"
+msgstr "逸品の若鳥のブリトー"
+
+msgid "臻品禽肉卷饼"
+msgstr "至高の若鳥のブリトー"
+
+msgid "普通大块头炭烤肉"
+msgstr "普通のがっつり炭火炙り肉"
+
+msgid "优质大块头炭烤肉"
+msgstr "上質ながっつり炭火炙り肉"
+
+msgid "卓越大块头炭烤肉"
+msgstr "極上のがっつり炭火炙り肉"
+
+msgid "完美大块头炭烤肉"
+msgstr "逸品のがっつり炭火炙り肉"
+
+msgid "臻品大块头炭烤肉"
+msgstr "至高のがっつり炭火炙り肉"
+
+msgid "普通卷卷蛋饼"
+msgstr "普通の卵くるくる巻き"
+
+msgid "优质卷卷蛋饼"
+msgstr "上質な卵くるくる巻き"
+
+msgid "卓越卷卷蛋饼"
+msgstr "極上の卵くるくる巻き"
+
+msgid "完美卷卷蛋饼"
+msgstr "逸品の卵くるくる巻き"
+
+msgid "臻品卷卷蛋饼"
+msgstr "至高の卵くるくる巻き"
+
+msgid "普通奶香薯泥"
+msgstr "普通のクリーミーポテト"
+
+msgid "优质奶香薯泥"
+msgstr "上質なクリーミーポテト"
+
+msgid "卓越奶香薯泥"
+msgstr "極上のクリーミーポテト"
+
+msgid "完美奶香薯泥"
+msgstr "逸品のクリーミーポテト"
+
+msgid "臻品奶香薯泥"
+msgstr "至高のクリーミーポテト"
+
+msgid "普通红茄汁"
+msgstr "普通の潤いトマトジュース"
+
+msgid "优质红茄汁"
+msgstr "上質な潤いトマトジュース"
+
+msgid "卓越红茄汁"
+msgstr "極上の潤いトマトジュース"
+
+msgid "完美红茄汁"
+msgstr "逸品の潤いトマトジュース"
+
+msgid "臻品红茄汁"
+msgstr "至高の潤いトマトジュース"
+
+msgid "普通茄红肉丸"
+msgstr "普通のトマトミートボール"
+
+msgid "优质茄红肉丸"
+msgstr "上質なトマトミートボール"
+
+msgid "卓越茄红肉丸"
+msgstr "極上のトマトミートボール"
+
+msgid "完美茄红肉丸"
+msgstr "逸品のトマトミートボール"
+
+msgid "臻品茄红肉丸"
+msgstr "至高のトマトミートボール"
+
+msgid "普通暖洋洋炖菜"
+msgstr "普通のポカポカポトフ"
+
+msgid "优质暖洋洋炖菜"
+msgstr "上質なポカポカポトフ"
+
+msgid "卓越暖洋洋炖菜"
+msgstr "極上のポカポカポトフ"
+
+msgid "完美暖洋洋炖菜"
+msgstr "逸品のポカポカポトフ"
+
+msgid "臻品暖洋洋炖菜"
+msgstr "至高のポカポカポトフ"
+
+msgid "普通红烩肉排"
+msgstr "普通のトマトと肉のシチュー"
+
+msgid "优质红烩肉排"
+msgstr "上質なトマトと肉のシチュー"
+
+msgid "卓越红烩肉排"
+msgstr "極上のトマトと肉のシチュー"
+
+msgid "完美红烩肉排"
+msgstr "逸品のトマトと肉のシチュー"
+
+msgid "臻品红烩肉排"
+msgstr "至高のトマトと肉のシチュー"
+
+msgid "普通新月炖肉"
+msgstr "普通のシンゲツイモの煮込み"
+
+msgid "优质新月炖肉"
+msgstr "上質なシンゲツイモの煮込み"
+
+msgid "卓越新月炖肉"
+msgstr "極上のシンゲツイモの煮込み"
+
+msgid "完美新月炖肉"
+msgstr "逸品のシンゲツイモの煮込み"
+
+msgid "臻品新月炖肉"
+msgstr "至高のシンゲツイモの煮込み"
+
+msgid "普通狼牙月薯"
+msgstr "普通のウルフリット"
+
+msgid "优质狼牙月薯"
+msgstr "上質なウルフリット"
+
+msgid "卓越狼牙月薯"
+msgstr "極上のウルフリット"
+
+msgid "完美狼牙月薯"
+msgstr "逸品のウルフリット"
+
+msgid "臻品狼牙月薯"
+msgstr "至高のウルフリット"
+
+msgid "普通夏露露风味烤串"
+msgstr "普通のシャルル流串焼き"
+
+msgid "优质夏露露风味烤串"
+msgstr "上質なシャルル流串焼き"
+
+msgid "卓越夏露露风味烤串"
+msgstr "極上のシャルル流串焼き"
+
+msgid "完美夏露露风味烤串"
+msgstr "逸品のシャルル流串焼き"
+
+msgid "臻品夏露露风味烤串"
+msgstr "至高のシャルル流串焼き"
+
+msgid "普通甘味酱菜"
+msgstr "普通の蜜漬けピクルス"
+
+msgid "优质甘味酱菜"
+msgstr "上質な蜜漬けピクルス"
+
+msgid "卓越甘味酱菜"
+msgstr "極上の蜜漬けピクルス"
+
+msgid "完美甘味酱菜"
+msgstr "逸品の蜜漬けピクルス"
+
+msgid "臻品甘味酱菜"
+msgstr "至高の蜜漬けピクルス"
+
+msgid "普通浓郁茄汁烩面"
+msgstr "普通の濃厚トマトパスタ"
+
+msgid "优质浓郁茄汁烩面"
+msgstr "上質な濃厚トマトパスタ"
+
+msgid "卓越浓郁茄汁烩面"
+msgstr "極上の濃厚トマトパスタ"
+
+msgid "完美浓郁茄汁烩面"
+msgstr "逸品の濃厚トマトパスタ"
+
+msgid "臻品浓郁茄汁烩面"
+msgstr "至高の濃厚トマトパスタ"
+
+msgid "普通红萝排骨汤"
+msgstr "普通の紅あまコンソメスープ"
+
+msgid "优质红萝排骨汤"
+msgstr "上質な紅あまコンソメスープ"
+
+msgid "卓越红萝排骨汤"
+msgstr "極上の紅あまコンソメスープ"
+
+msgid "完美红萝排骨汤"
+msgstr "逸品の紅あまコンソメスープ"
+
+msgid "臻品红萝排骨汤"
+msgstr "至高の紅あまコンソメスープ"
+
+msgid "普通金麦腿扒千层"
+msgstr "普通の金麦とハムのサンド"
+
+msgid "优质金麦腿扒千层"
+msgstr "上質な金麦とハムのサンド"
+
+msgid "卓越金麦腿扒千层"
+msgstr "極上の金麦とハムのサンド"
+
+msgid "完美金麦腿扒千层"
+msgstr "逸品の金麦とハムのサンド"
+
+msgid "臻品金麦腿扒千层"
+msgstr "至高の金麦とハムのサンド"
+
+msgid "普通蛋烧满味"
+msgstr "普通のたっぷり卵トースト"
+
+msgid "优质蛋烧满味"
+msgstr "上質なたっぷり卵トースト"
+
+msgid "卓越蛋烧满味"
+msgstr "極上のたっぷり卵トースト"
+
+msgid "完美蛋烧满味"
+msgstr "逸品のたっぷり卵トースト"
+
+msgid "臻品蛋烧满味"
+msgstr "至高のたっぷり卵トースト"
+
+msgid "普通小份波波饼"
+msgstr "普通のポポクッキー（小）"
+
+msgid "优质小份波波饼"
+msgstr "上質なポポクッキー（小）"
+
+msgid "卓越小份波波饼"
+msgstr "極上のポポクッキー（小）"
+
+msgid "完美小份波波饼"
+msgstr "逸品のポポクッキー（小）"
+
+msgid "臻品小份波波饼"
+msgstr "至高のポポクッキー（小）"
+
+msgid "普通清爽沙拉"
+msgstr "普通のさっぱりリーフサラダ"
+
+msgid "优质清爽沙拉"
+msgstr "上質なさっぱりリーフサラダ"
+
+msgid "卓越清爽沙拉"
+msgstr "極上のさっぱりリーフサラダ"
+
+msgid "完美清爽沙拉"
+msgstr "逸品のさっぱりリーフサラダ"
+
+msgid "臻品清爽沙拉"
+msgstr "至高のさっぱりリーフサラダ"
+
+msgid "普通风拂麦田"
+msgstr "普通のウィンドフィールパイ"
+
+msgid "优质风拂麦田"
+msgstr "上質なウィンドフィールパイ"
+
+msgid "卓越风拂麦田"
+msgstr "極上のウィンドフィールパイ"
+
+msgid "完美风拂麦田"
+msgstr "逸品のウィンドフィールパイ"
+
+msgid "臻品风拂麦田"
+msgstr "至高のウィンドフィールパイ"
+
+msgid "普通丰获恩典"
+msgstr "普通のハーベストグリル"
+
+msgid "优质丰获恩典"
+msgstr "上質なハーベストグリル"
+
+msgid "卓越丰获恩典"
+msgstr "極上のハーベストグリル"
+
+msgid "完美丰获恩典"
+msgstr "逸品のハーベストグリル"
+
+msgid "臻品丰获恩典"
+msgstr "至高のハーベストグリル"
+
+msgid "普通南瓜杰克蛋糕"
+msgstr "普通のカボチャ霊のケーキ"
+
+msgid "优质南瓜杰克蛋糕"
+msgstr "上質なカボチャ霊のケーキ"
+
+msgid "卓越南瓜杰克蛋糕"
+msgstr "極上のカボチャ霊のケーキ"
+
+msgid "完美南瓜杰克蛋糕"
+msgstr "逸品のカボチャ霊のケーキ"
+
+msgid "臻品南瓜杰克蛋糕"
+msgstr "至高のカボチャ霊のケーキ"
+
+msgid "普通浮浮云朵糖"
+msgstr "普通のクロディキャンディ"
+
+msgid "优质浮浮云朵糖"
+msgstr "上質なクロディキャンディ"
+
+msgid "卓越浮浮云朵糖"
+msgstr "極上のクロディキャンディ"
+
+msgid "完美浮浮云朵糖"
+msgstr "逸品のクロディキャンディ"
+
+msgid "臻品浮浮云朵糖"
+msgstr "至高のクロディキャンディ"
+
+msgid "普通秋日田园派"
+msgstr "普通のハニーハーベスト"
+
+msgid "优质秋日田园派"
+msgstr "上質なハニーハーベスト"
+
+msgid "卓越秋日田园派"
+msgstr "極上のハニーハーベスト"
+
+msgid "完美秋日田园派"
+msgstr "逸品のハニーハーベスト"
+
+msgid "臻品秋日田园派"
+msgstr "至高のハニーハーベスト"
+
+msgid "普通圆滚滚南瓜包"
+msgstr "普通のうっとりカボチャパン"
+
+msgid "优质圆滚滚南瓜包"
+msgstr "上質なうっとりカボチャパン"
+
+msgid "卓越圆滚滚南瓜包"
+msgstr "極上のうっとりカボチャパン"
+
+msgid "完美圆滚滚南瓜包"
+msgstr "逸品のうっとりカボチャパン"
+
+msgid "臻品圆滚滚南瓜包"
+msgstr "至高のうっとりカボチャパン"
+
+msgid "普通双色派派糖"
+msgstr "普通の二色のペペアメ"
+
+msgid "优质双色派派糖"
+msgstr "上質な二色のペペアメ"
+
+msgid "卓越双色派派糖"
+msgstr "極上の二色のペペアメ"
+
+msgid "完美双色派派糖"
+msgstr "逸品の二色のペペアメ"
+
+msgid "臻品双色派派糖"
+msgstr "至高の二色のペペアメ"
+
+msgid "普通璐璐卡营养餐"
+msgstr "普通のルルカの特製料理"
+
+msgid "优质璐璐卡营养餐"
+msgstr "上質なルルカの特製料理"
+
+msgid "卓越璐璐卡营养餐"
+msgstr "極上のルルカの特製料理"
+
+msgid "完美璐璐卡营养餐"
+msgstr "逸品のルルカの特製料理"
+
+msgid "臻品璐璐卡营养餐"
+msgstr "至高のルルカの特製料理"
+
+msgid "普通星临者素肉丸"
+msgstr "普通の星臨者の野菜肉団子"
+
+msgid "优质星临者素肉丸"
+msgstr "上質な星臨者の野菜肉団子"
+
+msgid "卓越星临者素肉丸"
+msgstr "極上の星臨者の野菜肉団子"
+
+msgid "完美星临者素肉丸"
+msgstr "逸品の星臨者の野菜肉団子"
+
+msgid "臻品星临者素肉丸"
+msgstr "至高の星臨者の野菜肉団子"
+
+msgid "普通红茄蜜"
+msgstr "普通の蜜焼き潤いトマト"
+
+msgid "优质红茄蜜"
+msgstr "上質な蜜焼き潤いトマト"
+
+msgid "卓越红茄蜜"
+msgstr "極上の蜜焼き潤いトマト"
+
+msgid "完美红茄蜜"
+msgstr "逸品の蜜焼き潤いトマト"
+
+msgid "臻品红茄蜜"
+msgstr "至高の蜜焼き潤いトマト"
+
+msgid "普通汁汁炖肉"
+msgstr "普通のホロホロ肉煮込み"
+
+msgid "优质汁汁炖肉"
+msgstr "上質なホロホロ肉煮込み"
+
+msgid "卓越汁汁炖肉"
+msgstr "極上のホロホロ肉煮込み"
+
+msgid "完美汁汁炖肉"
+msgstr "逸品のホロホロ肉煮込み"
+
+msgid "臻品汁汁炖肉"
+msgstr "至高のホロホロ肉煮込み"
+
+msgid "普通派派酥"
+msgstr "普通のペペパイ"
+
+msgid "优质派派酥"
+msgstr "上質なペペパイ"
+
+msgid "卓越派派酥"
+msgstr "極上のペペパイ"
+
+msgid "完美派派酥"
+msgstr "逸品のペペパイ"
+
+msgid "臻品派派酥"
+msgstr "至高のペペパイ"
+
+msgid "普通珍珠薯泥"
+msgstr "普通の真珠ポテトピュレ"
+
+msgid "优质珍珠薯泥"
+msgstr "上質な真珠ポテトピュレ"
+
+msgid "卓越珍珠薯泥"
+msgstr "極上の真珠ポテトピュレ"
+
+msgid "完美珍珠薯泥"
+msgstr "逸品の真珠ポテトピュレ"
+
+msgid "臻品珍珠薯泥"
+msgstr "至高の真珠ポテトピュレ"
+
+msgid "普通跑得快"
+msgstr "普通の俊足焼き"
+
+msgid "优质跑得快"
+msgstr "上質な俊足焼き"
+
+msgid "卓越跑得快"
+msgstr "極上の俊足焼き"
+
+msgid "完美跑得快"
+msgstr "逸品の俊足焼き"
+
+msgid "臻品跑得快"
+msgstr "至高の俊足焼き"
+
+msgid "普通蜜汁新月薯"
+msgstr "普通の蜜がけシンゲツイモ"
+
+msgid "优质蜜汁新月薯"
+msgstr "上質な蜜がけシンゲツイモ"
+
+msgid "卓越蜜汁新月薯"
+msgstr "極上の蜜がけシンゲツイモ"
+
+msgid "完美蜜汁新月薯"
+msgstr "逸品の蜜がけシンゲツイモ"
+
+msgid "臻品蜜汁新月薯"
+msgstr "至高の蜜がけシンゲツイモ"
+
+msgid "普通隔夜金麦"
+msgstr "普通の宵越しの金麦"
+
+msgid "优质隔夜金麦"
+msgstr "上質な宵越しの金麦"
+
+msgid "卓越隔夜金麦"
+msgstr "極上の宵越しの金麦"
+
+msgid "完美隔夜金麦"
+msgstr "逸品の宵越しの金麦"
+
+msgid "臻品隔夜金麦"
+msgstr "至高の宵越しの金麦"
+
+msgid "普通火辣辣辣红果"
+msgstr "普通の超激辛エイプル"
+
+msgid "优质火辣辣辣红果"
+msgstr "上質な超激辛エイプル"
+
+msgid "卓越火辣辣辣红果"
+msgstr "極上の超激辛エイプル"
+
+msgid "完美火辣辣辣红果"
+msgstr "逸品の超激辛エイプル"
+
+msgid "臻品火辣辣辣红果"
+msgstr "至高の超激辛エイプル"
+
+msgid "普通谷仓满溢"
+msgstr "普通の豊作の悦び"
+
+msgid "优质谷仓满溢"
+msgstr "上質な豊作の悦び"
+
+msgid "卓越谷仓满溢"
+msgstr "極上の豊作の悦び"
+
+msgid "完美谷仓满溢"
+msgstr "逸品の豊作の悦び"
+
+msgid "臻品谷仓满溢"
+msgstr "至高の豊作の悦び"
+
+msgid "普通友爱团子"
+msgstr "普通の友愛団子"
+
+msgid "优质友爱团子"
+msgstr "上質な友愛団子"
+
+msgid "卓越友爱团子"
+msgstr "極上の友愛団子"
+
+msgid "完美友爱团子"
+msgstr "逸品の友愛団子"
+
+msgid "臻品友爱团子"
+msgstr "至高の友愛団子"
+
+msgid "普通幸运甜糕"
+msgstr "普通の幸運の蒸しパン"
+
+msgid "优质幸运甜糕"
+msgstr "上質な幸運の蒸しパン"
+
+msgid "卓越幸运甜糕"
+msgstr "極上の幸運の蒸しパン"
+
+msgid "完美幸运甜糕"
+msgstr "逸品の幸運の蒸しパン"
+
+msgid "臻品幸运甜糕"
+msgstr "至高の幸運の蒸しパン"
+
+msgid "普通红茄烘蛋"
+msgstr "普通の潤いトマトのオムレツ"
+
+msgid "优质红茄烘蛋"
+msgstr "上質な潤いトマトのオムレツ"
+
+msgid "卓越红茄烘蛋"
+msgstr "極上の潤いトマトのオムレツ"
+
+msgid "完美红茄烘蛋"
+msgstr "逸品の潤いトマトのオムレツ"
+
+msgid "臻品红茄烘蛋"
+msgstr "至高の潤いトマトのオムレツ"
+
+msgid "普通蜂蜜松饼"
+msgstr "普通のハチミツパンケーキ"
+
+msgid "优质蜂蜜松饼"
+msgstr "上質なハチミツパンケーキ"
+
+msgid "卓越蜂蜜松饼"
+msgstr "極上のハチミツパンケーキ"
+
+msgid "完美蜂蜜松饼"
+msgstr "逸品のハチミツパンケーキ"
+
+msgid "臻品蜂蜜松饼"
+msgstr "至高のハチミツパンケーキ"
+
+msgid "普通金麦奶早餐"
+msgstr "普通の金麦ミルクの朝食"
+
+msgid "优质金麦奶早餐"
+msgstr "上質な金麦ミルクの朝食"
+
+msgid "卓越金麦奶早餐"
+msgstr "極上の金麦ミルクの朝食"
+
+msgid "完美金麦奶早餐"
+msgstr "逸品の金麦ミルクの朝食"
+
+msgid "臻品金麦奶早餐"
+msgstr "至高の金麦ミルクの朝食"
+
+msgid "元素石炉"
+msgstr "元素石炉"
+
+msgid "孵化桩"
+msgstr "孵化ポスト"
+
+msgid "武器台"
+msgstr "武器製作台"
+
+msgid "防具台"
+msgstr "防具製作台"
+
+msgid "防具铺"
+msgstr "防具工房"
+
+msgid "奇波餐桌"
+msgstr "キボの食堂"
+
+msgid "旱田"
+msgstr "畑"
+
+msgid "耕作小屋"
+msgstr "畑小屋"
+
+msgid "良田"
+msgstr "沃土"
+
+msgid "汁石木船"
+msgstr "チシキの丸木舟"
+
+msgid "篝火柱"
+msgstr "かがり火の柱"
+
+msgid "火盆"
+msgstr "火鉢"
+
+msgid "木板车"
+msgstr "板台車"
+
+msgid "祭灵之鼓"
+msgstr "祭霊の神鼓"
+
+msgid "夏露露特色鱼肉摊"
+msgstr "シャルル村の魚屋台"
+
+msgid "「紫丁花」盆栽"
+msgstr "ライラックの鉢植え"
+
+msgid "「储备粮」"
+msgstr "『備蓄食糧』"
+
+msgid "小木马"
+msgstr "木馬"
+
+msgid "「笔直」的灯柱"
+msgstr "『まっすぐ』な灯柱"
+
+msgid "「木桩开会」"
+msgstr "『切り株会合』"
+
+msgid "鸮面图腾"
+msgstr "梟のトーテム"
+
+msgid "狼神礼赞"
+msgstr "大狼礼賛"
+
+msgid "「蜜粉花」盆栽"
+msgstr "ミーファの鉢植え"
+
+msgid "「野山团」盆栽"
+msgstr "フィルダの鉢植え"
+
+msgid "「倾斜」的灯柱"
+msgstr "『傾いた』灯柱"
+
+msgid "「弯曲」的灯柱"
+msgstr "『曲がった』灯柱"
+
+msgid "蘑菇树桩"
+msgstr "キノコの切り株"
+
+msgid "奇波神龛"
+msgstr "キボの祠"
+
+msgid "野外采集派驻"
+msgstr "フィールド採集派遣"
+
+msgid "夏露露风宿舍"
+msgstr "シャルル風の寮"
+
+msgid "弗利斯风宿舍"
+msgstr "フリス風の寮"
+
+msgid "交易站"
+msgstr "取引所"
+
+msgid "元素星楔"
+msgstr "元素の星楔"
+
+msgid "林果园"
+msgstr "果樹園"
+
+msgid "风铜矿场"
+msgstr "風銅採鉱場"
+
+msgid "星辉矿场"
+msgstr "星輝採鉱場"
+
+msgid "元素祭坛"
+msgstr "元素祭壇"
+
+msgid "投食点"
+msgstr "餌やり場"
+
+msgid "奇波展示台"
+msgstr "キボ展示台"
+
+msgid "闪锡矿场"
+msgstr "閃錫採鉱場"
+
+msgid "镜铁矿场"
+msgstr "鏡鉄採鉱場"
+
+msgid "空铁矿场"
+msgstr "空鉄採鉱場"
+
+msgid "炽烈图腾"
+msgstr "熾烈のトーテム"
+
+msgid "风语图腾"
+msgstr "風語のトーテム"
+
+msgid "磐岩图腾"
+msgstr "常盤のトーテム"
+
+msgid "翠生图腾"
+msgstr "翠生のトーテム"
+
+msgid "霜冻图腾"
+msgstr "霜凍のトーテム"
+
+msgid "浮波图腾"
+msgstr "波紋のトーテム"
+
+msgid "惊霆图腾"
+msgstr "迅雷のトーテム"
+
+msgid "流光图腾"
+msgstr "流光のトーテム"
+
+msgid "幽邃图腾"
+msgstr "深淵のトーテム"
+
+msgid "活力图腾"
+msgstr "生命のトーテム"
+
+msgid "地元素微粒"
+msgstr "地元素の微粒子"
+
+msgid "水元素微粒"
+msgstr "水元素の微粒子"
+
+msgid "火元素微粒"
+msgstr "火元素の微粒子"
+
+msgid "风元素微粒"
+msgstr "風元素の微粒子"
+
+msgid "冰元素微粒"
+msgstr "氷元素の微粒子"
+
+msgid "雷元素微粒"
+msgstr "雷元素の微粒子"
+
+msgid "木元素微粒"
+msgstr "木元素の微粒子"
+
+msgid "光元素微粒"
+msgstr "光元素の微粒子"
+
+msgid "暗元素微粒"
+msgstr "闇元素の微粒子"
+
+msgid "见习猎人短刀"
+msgstr "見習いハンターの短刀"
+
+msgid "见习猎人轻甲"
+msgstr "見習いハンターの軽鎧"
+
+msgid "见习猎人下装"
+msgstr "見習いハンターの脚甲"
+
+msgid "见习猎人耳饰"
+msgstr "見習いハンターの耳飾り"
+
+msgid "见习猎人之戒"
+msgstr "見習いハンターの指輪"
+
+msgid "游历者之剑"
+msgstr "流浪者の剣"
+
+msgid "游历者之铠"
+msgstr "流浪者の鎧"
+
+msgid "游历者之裳"
+msgstr "流浪者の脚甲"
+
+msgid "游历者耳饰"
+msgstr "流浪者の耳飾り"
+
+msgid "游历者之戒"
+msgstr "流浪者の指輪"
+
+msgid "巡林者之刃"
+msgstr "森の守り手の刃"
+
+msgid "巡林者之披"
+msgstr "森の守り手のマント"
+
+msgid "巡林者之裤"
+msgstr "森の守り手のパンツ"
+
+msgid "巡林者耳饰"
+msgstr "森の守り手の耳飾り"
+
+msgid "巡林者之戒"
+msgstr "森の守り手の指輪"
+
+msgid "拉加野猪鞍具"
+msgstr "ボアラーガの鞍"
+
+msgid "炎灼角羊鞍具"
+msgstr "ブレイオスの鞍"
+
+msgid "焰翎龙鞍具"
+msgstr "サラマンドの鞍"
+
+msgid "叶冠驼鞍具"
+msgstr "カメレウスの鞍"
+
+msgid "哈加鞍具"
+msgstr "ハーチャの鞍"
+
+msgid "加杜鞍具"
+msgstr "ガヤックの鞍"
+
+msgid "火烈鹰鞍具"
+msgstr "スカーレックの鞍"
+
+msgid "霜刃狼鞍具"
+msgstr "フィンヴォルフの鞍"
+
+msgid "碧羽灵龙鞍具"
+msgstr "アズドラーンの鞍"
+
+msgid "风剪鹰鞍具"
+msgstr "スカイホークの鞍"
+
+msgid "角斗蜥鞍具"
+msgstr "ギガンシャウラの鞍"
+
+msgid "烈焰角牛鞍具"
+msgstr "タウリックの鞍"
+
+msgid "河狸大师鞍具"
+msgstr "マスティーバの鞍"
+
+msgid "萝冠灵狐鞍具"
+msgstr "クローネックの鞍"
+
+msgid "雾球蛙鞍具"
+msgstr "フォローグの鞍"
+
+msgid "烈豹鞍具"
+msgstr "レオバーンドの鞍"
+
+msgid "水岩卫鞍具"
+msgstr "シーロックの鞍"
+
+msgid "星鳐鞍具"
+msgstr "メテオールの鞍"
+
+msgid "驮驮龙鞍具"
+msgstr "トランゴの鞍"
+
+msgid "帕莫拉鞍具"
+msgstr "パモーラの鞍"
+
+msgid "雷冠牦鞍具"
+msgstr "ライカウモの鞍"
+
+msgid "森彩灵蝶鞍具"
+msgstr "モルフォーレの鞍"
+
+msgid "重岩蹄鞍具"
+msgstr "ヘヴィーロの鞍"
+
+msgid "浮云鞍具"
+msgstr "クロディーメの鞍"
+
+msgid "库库尔克鞍具"
+msgstr "クックルクの鞍"
+
+msgid "夜猫鸮鞍具"
+msgstr "ニィトールの鞍"
+
+msgid "音霸蛙鞍具"
+msgstr "フログレーミの鞍"
+
+msgid "飞信雀鞍具"
+msgstr "ホーミーロウの鞍"
+
+msgid "铁鬃霸主鞍具"
+msgstr "キングラーガの鞍"
+
+msgid "环影猴鞍具"
+msgstr "グルマンクの鞍"
+
+msgid "森境鹿鞍具"
+msgstr "ファウンディの鞍"
+
+msgid "钻山蜥鞍具"
+msgstr "グランザロスの鞍"
+
+msgid "风翼狮鹫鞍具"
+msgstr "ウィングリフの鞍"
+
+msgid "熔岩犰鞍具"
+msgstr "マグマロスの鞍"
+
+msgid "霆羽兽鞍具"
+msgstr "ラディーバの鞍"
+
+msgid "笑面蝠鞍具"
+msgstr "チェシャバットの鞍"
+
+msgid "利牙虎鞍具"
+msgstr "ガルティガーの鞍"
+
+msgid "猎燃狂鲨鞍具"
+msgstr "メイルジャークの鞍"
+
+msgid "洛伊莱鞍具"
+msgstr "ロイレーの鞍"
+
+msgid "绒绒云鞍具"
+msgstr "ホワッポの鞍"
+
+msgid "怯影之翼鞍具"
+msgstr "ナイトフォールの鞍"
+
+msgid "盖娅鞍具"
+msgstr "カエアの鞍"
+
+msgid "燎焰炽龙鞍具"
+msgstr "ドラグブレイズの鞍"
+
+msgid "火岩卫鞍具"
+msgstr "フィーロックの鞍"
+
+msgid "雷雷云鞍具"
+msgstr "ララッポの鞍"
+
+msgid "星语果树"
+msgstr "星満の果樹"
+
+msgid "因子果树"
+msgstr "因子の果樹"
+
+msgid "源脉果树"
+msgstr "源脈の果樹"
+
+msgid "新芽山谷"
+msgstr "芽吹の谷"
+
+msgid "狼嚎平原·星脉节点"
+msgstr "遠吠え平原・星脈ノード"
+
+msgid "倚风林地·星脉节点"
+msgstr "風導の森・星脈ノード"
+
+msgid "雾叶密林·星脉节点"
+msgstr "霧隠れの森・星脈ノード"
+
+msgid "缘岩山地·星脉节点"
+msgstr "鷹の連峰・星脈ノード"
+
+msgid "迹影崖谷·星脉节点"
+msgstr "影蝕の崖・星脈ノード"
+
+msgid "灰石遗迹·简易节点"
+msgstr "灰石遺跡・簡易ノード"
+
+msgid "残迹深涧·简易节点"
+msgstr "遺構の渓流・簡易ノード"
+
+msgid "沐风小径·简易节点"
+msgstr "風浴び小道・簡易ノード"
+
+msgid "风障山坞·简易节点"
+msgstr "風障りの山砦・簡易ノード"
+
+msgid "唤雷遗迹·简易节点"
+msgstr "招雷の遺跡・簡易ノード"
+
+msgid "帝那图姆·简易节点"
+msgstr "ティナトゥム・簡易ノード"
+
+msgid "幽湾白陵·简易节点"
+msgstr "幽湾の白き洞・簡易ノード"
+
+msgid "夏露露村"
+msgstr "シャルル村"
+
+msgid "弗利斯城邦"
+msgstr "都市国家フリス"
+
+msgid "日渡尘影·日渡塔遗迹"
+msgstr "天道の余塵・天道の塔の遺跡"
+
+msgid "巨刺凶鸟"
+msgstr "スパイトホーン"
+
+msgid "铁鬃霸主"
+msgstr "キングラーガ"
+
+msgid "角斗蜥"
+msgstr "ギガンシャウラ"
+
+msgid "森彩灵蝶"
+msgstr "モルフォーレ"
+
+msgid "怯影之翼"
+msgstr "ナイトフォール"
+
+msgid "融冬湖·星脉节点"
+msgstr "メルトレイク・星脈ノード"
+
+msgid "弗利斯城·星脉节点"
+msgstr "フリス市街・星脈ノード"
+
+msgid "迷迹森林·星脉节点"
+msgstr "迷跡の森・星脈ノード"
+
+msgid "终战之痕·星脉节点"
+msgstr "戦禍の痕・星脈ノード"
+
+msgid "贡多洛镇·简易节点"
+msgstr "ゴンドーロ・簡易ノード"
+
+msgid "护林员之家·简易节点"
+msgstr "森の番人の家・簡易ノード"
+
+msgid "缤纷巡游团·简易节点"
+msgstr "カラフルパレード団・簡易ノード"
+
+msgid "花林幽境·简易节点"
+msgstr "花林の幽境・簡易ノード"
+
+msgid "壬阳关·简易节点"
+msgstr "壬陽関・簡易ノード"
+
+msgid "执言者祭坛·简易节点"
+msgstr "託言の祭壇・簡易ノード"
+
+msgid "融冬飞瀑·简易节点"
+msgstr "メルトレイクの瀑布・簡易ノード"
+
+msgid "瀑布湖·简易节点"
+msgstr "カスカード湖・簡易ノード"
+
+msgid "丰饶谷地·简易节点"
+msgstr "ハーベストバレー・簡易ノード"
+
+msgid "委托·弗利斯城邦"
+msgstr "依頼・都市国家フリス"
+
+msgid "雷冠牦"
+msgstr "ライカウモ"
+
+msgid "炎鬃霸主"
+msgstr "フレイムラーガ"
+
+msgid "幻域兽·柯瑞夏"
+msgstr "セレーシャ"
+
+msgid "幻域兽·阿玛尔蒂亚"
+msgstr "幻域獣・アマルテイア"
+
+msgid "夏露露村·星脉节点"
+msgstr "シャルル村・星脈ノード"
+
+msgid "委托·夏露露村"
+msgstr "依頼・シャルル村"
+
+msgid "家园"
+msgstr "農園"
+
+msgid "牧场"
+msgstr "牧場"
+
+msgid "主宅"
+msgstr "母屋"
+
+msgid "景观区"
+msgstr "景観エリア"
+
+msgid "中央广场"
+msgstr "中央広場"
+
+#: src/core/base_mixin/runtime_mixin.py
+msgid "safe_back 超时（{time_out}s），目标未出现"
+msgstr "safe_back がタイムアウトしました（{time_out}秒）。対象が表示されませんでした。"
+
+#: src/gui/account_config_tab.py
+msgid ""
+"按账号和任务配置独立参数。先选账号，再选任务，下面会自动出现该任务的属性控件。账号页只需要填写账号名，无需填写密码。系统兼容旧格式 `账号,密码` "
+"但不会保存密码。"
+msgstr ""
+"アカウントとタスクごとに設定を変更できます。アカウントを選んでからタスクを選ぶと、下に設定項目が表示されます。アカウント欄には名前だけを入力してください。従来の「アカウント,パスワード」形式にも対応していますが、パスワードは保存しません。"
+
+#: src/gui/account_config_tab.py
+msgid ""
+"账号A\n"
+"账号B"
+msgstr ""
+"アカウントA\n"
+"アカウントB"
+
+#: src/gui/account_config_tab.py
+msgid "从账号列表或已有覆盖中选择"
+msgstr "アカウント一覧または設定済みのアカウントから選択"
+
+#: src/tasks/daily/account_mixin.py
+msgid "多账户模式"
+msgstr "複数アカウントモード"
+
+#: src/tasks/daily/account_mixin.py
+msgid "多账户独立配置"
+msgstr "アカウント別設定"
+
+#: src/tasks/daily/account_mixin.py
+msgid "开启后按账号列表逐个切换账号执行"
+msgstr "オンにすると、一覧の順にアカウントを切り替えて実行します。"
+
+#: src/tasks/daily/account_mixin.py
+msgid ""
+"开启后同一任务可为不同账号使用不同参数\n"
+"在「账号配置」页为每个账号设置要覆盖的项"
+msgstr ""
+"同じタスクでもアカウントごとに異なる設定を使えます。\n"
+"「アカウント設定」で各アカウントの設定を上書きしてください。"
+
+#: src/tasks/daily/account_mixin.py
+msgid "每行一个账号，切换顺序即执行顺序"
+msgstr "1行につき1つのアカウントを入力します。上から順に切り替えて実行します。"
+
+#: src/tasks/onetime/claim_daily_task.py
+msgid "按顺序领取邮件、每日惊喜盒子、日常活跃、周常活跃、大月卡任务、大月卡奖励。"
+msgstr "メール、デイリーサプライズボックス、デイリーとウィークリーの活躍度報酬、月間カードのミッション報酬と特典を順に受け取ります。"
+
+#: src/tasks/onetime/daily_task.py
+msgid "一键日常"
+msgstr "デイリー一括実行"
+
+#: src/tasks/onetime/daily_task.py
+msgid "日常任务编排：多账户 + 任务清单 + 汇总报告"
+msgstr "複数のアカウントでデイリータスクを順番に実行し、結果をレポートにまとめます。"
+
+#: src/tasks/onetime/daily_task.py
+msgid "生成汇总文件"
+msgstr "レポートを作成"
+
+#: src/tasks/onetime/daily_task.py
+msgid "自动打开汇总文件"
+msgstr "レポートを自動で開く"
+
+#: src/tasks/onetime/daily_task.py
+msgid "生成汇总后自动用系统默认程序打开它"
+msgstr "レポートを作成したら、既定のアプリで自動的に開きます。"
+
+#: src/tasks/onetime/home_hatch_task.py
+msgid "自动孵化"
+msgstr "自動孵化"
+
+#: src/tasks/onetime/home_hatch_task.py
+msgid "目前仅支持收取"
+msgstr "現在は受け取りのみ対応しています。"
+
+#: src/tasks/test/test_interaction_task.py
+msgid "输入方式测试"
+msgstr "入力方式のテスト"
+
+#: src/tasks/test/test_interaction_task.py
+msgid "测试不同输入方式点击 account_switch"
+msgstr "複数の入力方式で account_switch のクリックをテストします。"
+
+#: src/tasks/test/test_interaction_task.py
+msgid "点击方式"
+msgstr "クリック方式"
+
+#: src/tasks/test/test_screenshot_task.py
+msgid "截取当前画面并记录截图路径，用于调试"
+msgstr "デバッグ用に現在の画面を撮影し、保存先を記録します。"
+
+#: src/tasks/test/test_screenshot_task.py
+msgid "截图延迟(秒)"
+msgstr "撮影までの待ち時間（秒）"
+
+#: src/tasks/test/test_treasure_band_task.py
+msgid "颜色带检测"
+msgstr "カラーバーの検出"
+
+#: src/tasks/test/test_treasure_band_task.py
+msgid "HSV+连通域检测开锁颜色带，实时在覆盖层画红框（绿=检测区，蓝=被过滤）"
+msgstr "HSVと連結成分を使って解錠用のカラーバーを検出し、オーバーレイに赤枠で表示します。緑は検出範囲、青は除外された候補です。"
+
+#: src/tasks/test/test_treasure_band_task.py
+msgid "_运行时长(秒)"
+msgstr "_実行時間（秒）"
+
+#: src/tasks/test/test_treasure_band_task.py
+msgid "V 下限"
+msgstr "Vの下限"
+
+#: src/tasks/test/test_treasure_band_task.py
+msgid "S 上限"
+msgstr "Sの上限"
+
+#: src/tasks/test/test_treasure_band_task.py
+msgid "最小高度"
+msgstr "高さの下限"
+
+#: src/tasks/test/test_treasure_band_task.py
+msgid "最大宽度"
+msgstr "幅の上限"
+
+#: src/tasks/test/test_treasure_band_task.py
+msgid "最小长宽比"
+msgstr "アスペクト比の下限"
+
+#: src/tasks/test/test_treasure_band_task.py
+msgid "显示被过滤候选"
+msgstr "除外した候補を表示"
+
+#: src/tasks/test/test_treasure_band_task.py
+msgid "自动开启覆盖层"
+msgstr "オーバーレイを自動で表示"
+
+#: src/tasks/test/test_treasure_band_task.py
+msgid "结束时保存截图"
+msgstr "終了時にスクリーンショットを保存"
+
+#: src/tasks/test/test_ui_navigate_task.py
+msgid "UI导航测试"
+msgstr "UIナビゲーションテスト"
+
+#: src/tasks/test/test_ui_navigate_task.py
+msgid "测试通过 UI 路由拓扑导航前往指定的 UI 界面"
+msgstr "UIの画面遷移経路を使い、指定した画面に移動できるかテストします。"
+
+#: src/tasks/test/test_ui_navigate_task.py
+msgid "目标界面"
+msgstr "移動先の画面"
+
+#: src/tasks/test/test_ui_navigate_task.py
+msgid "超时时间(秒)"
+msgstr "タイムアウト（秒）"
+
+#: src/tasks/test/test_ui_navigate_task.py
+msgid "防抖等待(秒)"
+msgstr "画面の安定待ち時間（秒）"
+
+#: src/tasks/test/test_ui_navigate_task.py
+msgid "选择需要导航前往的目标 UI 界面"
+msgstr "移動先の画面を選択してください。"
+
+#: src/tasks/test/test_ui_navigate_task.py
+msgid "UI 导航的最大超时时间（秒）"
+msgstr "UIナビゲーションの制限時間（秒）です。"
+
+#: src/tasks/test/test_ui_navigate_task.py
+msgid "每次页面切换动作后的防抖等待时间（秒）"
+msgstr "画面を切り替えるたびに表示が安定するまで待つ時間（秒）です。"
+
+#: src/tasks/trigger/auto_combat_task.py
+msgid "红条检测灵敏度百分比。数值越高，要求红色越纯，可减少场景红色特效造成的误触发；100 为原设定。"
+msgstr ""
+"赤いHPバーを検出する感度（%）です。値を上げると、より純度の高い赤だけを検出し、背景の赤いエフェクトによる誤検出を減らせます。初期値は100です。"
+
+#: src/tasks/trigger/auto_combat_task.py
+msgid "入战判定时血条色带需要横贯的比例百分比。数值越高，越能排除零散红色像素；55 为原设定。"
+msgstr ""
+"戦闘開始と判定するために必要なHPバーの横幅の割合（%）です。値を上げると、点在する赤いピクセルによる誤検出を減らせます。初期値は55です。"
+
+#: src/tasks/trigger/auto_combat_task.py
+msgid "关闭后不再通过战斗倒计时数字进入战斗，可减少倒计时残留画面导致的误触发。"
+msgstr "オフにすると、戦闘のカウントダウンの数字では戦闘開始を判定しません。数字が画面に残ったときの誤検出を減らせます。"
+
+#: src/tasks/trigger/auto_combat_task.py
+msgid ""
+"默认关闭。开启后，按下 E/R 任一技能键会强制进入自动战斗：任务未启用时会先自动启用，并在技能演出遮挡 HUD "
+"期间保持战斗状态。注意这会在你没主动开启任务时也接管按键。"
+msgstr ""
+"初期設定はオフです。オンにすると、EかRを押した時点で自動戦闘が始まります。タスクが無効でも自動的に有効になり、スキル演出でHUDが隠れている間も戦闘状態を維持します。手動でタスクを有効にしていなくてもキー操作が自動化されるのでご注意ください。"
+
+#: src/tasks/trigger/auto_combat_task.py
+msgid "脱战判定时红条检测灵敏度。数值越低越宽松，血条更暗淡也算仍在战斗；70 为默认，调到 100 与入战同样严格。"
+msgstr ""
+"戦闘終了を判定するときの赤いHPバーの検出感度です。値を下げると、バーが暗くても戦闘中と判定します。初期値は70です。100にすると戦闘開始時と同じ厳しさになります。"
+
+#: src/tasks/trigger/auto_combat_task.py
+msgid "脱战判定时血条色带需要横贯的比例百分比。低于 55 可能把角色特效误判成血条，不建议调低；55 为默认。"
+msgstr ""
+"戦闘終了を判定するときに必要なHPバーの横幅の割合（%）です。55未満ではキャラクターのエフェクトをHPバーと誤認することがあるため、初期値の55以上を推奨します。"
+
+#: src/tasks/trigger/auto_combat_task.py
+msgid "红条灵敏度 (%)"
+msgstr "赤いHPバーの検出感度（%）"
+
+#: src/tasks/trigger/auto_combat_task.py
+msgid "红条填充要求 (%)"
+msgstr "赤いHPバーの必要幅（%）"
+
+#: src/tasks/trigger/auto_combat_task.py
+msgid "启用倒计时检测"
+msgstr "カウントダウン検出を有効にする"
+
+#: src/tasks/trigger/auto_combat_task.py
+msgid "按 E/R 强制进入战斗"
+msgstr "EまたはRで自動戦闘を強制開始"
+
+#: src/tasks/trigger/auto_combat_task.py
+msgid "脱战红条灵敏度 (%)"
+msgstr "戦闘終了判定時の赤いHPバーの検出感度（%）"
+
+#: src/tasks/trigger/auto_combat_task.py
+msgid "脱战红条填充要求 (%)"
+msgstr "戦闘終了判定時の赤いHPバーの必要幅（%）"
+
+#: src/tasks/trigger/auto_sprint_task.py
+msgid "连续两次冲刺按键的目标间隔（毫秒）。"
+msgstr "ダッシュキーを連続で押す間隔の目安（ミリ秒）です。"
+
+#: src/tasks/trigger/auto_sprint_task.py
+msgid "连续两次切换角色的目标间隔（毫秒），单人时不生效。"
+msgstr "キャラクターを切り替える間隔の目安（ミリ秒）です。1人のときは適用されません。"
+
+#: src/tasks/trigger/auto_sprint_task.py
+msgid "切换角色后，等待多久再按第一次 Shift（毫秒）；仅多名角色时生效。"
+msgstr "キャラクターを切り替えてから最初にShiftを押すまでの待ち時間（ミリ秒）です。2人以上のときのみ適用されます。"
+
+#: src/tasks/trigger/auto_sprint_task.py
+msgid "开启后，长按 Shift 开始连续闪避的那一刻会彻底关闭自动战斗并清除其状态，避免手动躲技能时自动战斗仍在攻击。关闭则两者互不影响。"
+msgstr ""
+"オンにすると、Shift長押しで連続回避を始めた時点で自動戦闘を無効にし、戦闘状態をリセットします。手動でスキルを避ける間、自動攻撃を防げます。オフの場合、連続回避と自動戦闘は互いに影響しません。"
+
+#: src/tasks/trigger/auto_sprint_task.py
+msgid "Shift 连按间隔 (ms)"
+msgstr "Shiftの連打間隔（ms）"
+
+#: src/tasks/trigger/auto_sprint_task.py
+msgid "切换角色间隔 (ms)"
+msgstr "キャラクターの切り替え間隔（ms）"
+
+#: src/tasks/trigger/auto_sprint_task.py
+msgid "切人后首次冲刺延迟 (ms)"
+msgstr "交代後の初回ダッシュまでの待ち時間（ms）"
+
+#: src/tasks/trigger/auto_sprint_task.py
+msgid "长按 Shift 时关闭自动战斗"
+msgstr "Shift長押しで自動戦闘をオフにする"
+
+#: src/tasks/trigger/skip_dialog_task.py
+msgid "确认提示弹窗"
+msgstr "確認ダイアログで決定する"
+
+#: src/tasks/trigger/skip_dialog_task.py
+msgid "识别到带「取消 / 确认」按钮的系统提示框时自动点击确认；弹窗上有「本次登录不再提示」时一并勾选。"
+msgstr ""
+"「キャンセル」と「確認」のあるシステムダイアログで、自動的に「確認」をクリックします。「今回のログイン中は表示しない」がある場合はチェックを入れます。"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid "检测绿色"
+msgstr "緑を検出"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid "检测黄色"
+msgstr "黄を検出"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid "检测红色"
+msgstr "赤を検出"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid "要求环形"
+msgstr "リング状のエフェクトのみ検出"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid "_最小面积"
+msgstr "_最小面積"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid "_连续命中帧数"
+msgstr "_連続検出フレーム数"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid "_点击冷却(秒)"
+msgstr "_クリックのクールタイム（秒）"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid "_按下时长(秒)"
+msgstr "_ボタンを押す時間（秒）"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid "_点击后等待(秒)"
+msgstr "_クリック後の待ち時間（秒）"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid "记录点击日志"
+msgstr "クリックのログを記録"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid "按 E 开关星结"
+msgstr "Eでスターリンク補助を切り替える"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid ""
+"任务启用后默认待机，需在星结识别状态下按物理 E 键才会真正启动自动点击；已启动时再按 E 会关闭任务的 UI "
+"开关（彻底禁用）。关闭后必须先到任务列表重新启用，E 键无法从禁用状态恢复。关闭本项后只能通过任务列表开关控制。"
+msgstr ""
+"タスクを有効にすると待機状態になります。スターリンクを認識している間にキーボードのEを押すと、自動クリックを開始します。もう一度Eを押すとタスクが無効になります。再開するにはタスク一覧で有効にしてください。無効な状態ではEを押しても再開できません。この設定をオフにすると、タスク一覧からのみ切り替えられます。"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid "只认圆环形 / 弧形的彩色光效（可射击标识）；关掉后退回「最大彩色团块」模式，可匹配实心提示。"
+msgstr ""
+"射撃可能な状態を示すリング状または弧状の光だけを検出します。オフにすると、最も大きな色の塊を検出するため、塗りつぶされた表示にも対応できます。"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid "光效像素数下限，按 1920x1080 为基准，随分辨率自动缩放。"
+msgstr "光のエフェクトに必要な最小ピクセル数です。1920×1080を基準に解像度に合わせて自動調整します。"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid "连续多少帧命中才点击，用于过滤淡入淡出的过渡帧。"
+msgstr "指定したフレーム数だけ連続で検出してからクリックします。フェード中の誤検出を防ぎます。"
+
+#: src/tasks/trigger/star_link_assist_task.py
+msgid "两次点击之间的最短间隔，防止一次提示被点成连击。"
+msgstr "クリック間の最短時間です。1回の表示で連続クリックするのを防ぎます。"
+
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "_检测间隔(秒)"
+msgstr "_検出間隔（秒）"
+
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "_校准稳定帧数"
+msgstr "_キャリブレーションに必要な安定フレーム数"
+
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "_校准位置容差"
+msgstr "_キャリブレーションの位置許容差"
+
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "_校准超时(秒)"
+msgstr "_キャリブレーションのタイムアウト（秒）"
+
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "_消失确认时长(秒)"
+msgstr "_消失の確認時間（秒）"
+
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "_消失确认超时(秒)"
+msgstr "_消失確認のタイムアウト（秒）"
+
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "_条带存在阈值"
+msgstr "_バーの検出しきい値"
+
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "_完成确认时长(秒)"
+msgstr "_完了の確認時間（秒）"
+
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "_点击重试上限"
+msgstr "_クリックの再試行上限"
+
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "_钥匙丢失超时(秒)"
+msgstr "_鍵を見失った場合のタイムアウト（秒）"
+
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "_单次运行时长上限(秒)"
+msgstr "_1回の実行時間の上限（秒）"
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "自动源千代活动"
+msgstr "源千代イベント自動攻略"
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "自动参加狩猎盛典，完成修行、游历和出征，领取结局与任务奖励。"
+msgstr "狩猟の祭典に参加し、修行・遊歴・出撃を自動で進め、エンディングとクエストの報酬を受け取ります。"
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "已解锁结局"
+msgstr "解放済みエンディング"
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "源千代活动奖励已全部领取。"
+msgstr "源千代イベントの報酬をすべて受け取りました。"
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "源千代活动画面未能确认，已停止操作。"
+msgstr "源千代イベントの画面を確認できなかったため、操作を停止しました。"
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "本轮结局评分"
+msgstr "今回のエンディングスコア"
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "心眼开放倒计时"
+msgstr "心眼の解放まで"
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "心眼尚未开放，当前可领取的活动奖励已领完。开放后请再次运行。"
+msgstr "心眼はまだ解放されていません。現在受け取れる報酬はすべて受け取りました。解放後にもう一度実行してください。"
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "试炼结算后仍有未完成的奖励，请核对试炼记录。"
+msgstr "試練の終了後も未達成の報酬があります。試練の記録を確認してください。"
+
+msgid "收菜后、处理孵化桩前，在耕作小屋的种子管理中点击「一键添加」。"
+msgstr "収穫後、孵化器の処理前に、畑小屋の種管理で「一括追加」を押します。"
+
+msgid "自动孵化桩"
+msgstr "孵化器の自動処理"
+
+msgid "孵蛋"
+msgstr "卵を孵化させる"
+
+msgid "进入孵化桩并领取已孵化的奇波。"
+msgstr "孵化器を開いて、孵化したキボを受け取ります。"
+
+msgid "领取后孵化符合条件的奇波蛋。"
+msgstr "受け取り後、条件を満たすキボの卵を孵化させます。"
+
+msgid "收菜后按「磨坊生产」设置补满空位，只执行一轮，不等待下一轮。"
+msgstr "収穫後、製粉所の生産設定に従って空き枠を埋めます。次の生産を待たずに1回で終了します。"
+
+msgid "收菜后按「商品生产」的队列在工作室补产一次。"
+msgstr "収穫後、商品の生産キューに従って工房の空き枠を1回補充します。"
+
+msgid "收菜后按「料理生产」的队列和食材品质补产一次。"
+msgstr "収穫後、料理の生産キューと各料理の食材品質設定に従って空き枠を1回補充します。"
+
+msgid "收菜后按「家园每日」设置依次添加种子、处理孵化桩。"
+msgstr "収穫後、「ホームデイリー」の設定に従って種の追加、孵化器の処理を順に行います。"
+
+msgid "最短循环时间 (ms)"
+msgstr "最短サイクル時間 (ms)"
+
+msgid "从本轮开始计时。跑完整个队列后，等满设定时间再开始下一轮。0 表示不等待。"
+msgstr ""
+"各サイクルの開始時点から計測します。キュー内のすべてのルートが完了した後、設定した時間に達してから次のサイクルを開始します。0 の場合は待機しません。"
+
+msgid "等待下一轮"
+msgstr "次のサイクルまで待機中"
+
+msgid "读取后将替换当前路线队列、地图难度和循环设置。"
+msgstr "読み込むと、現在のルートの実行順、マップ難易度、繰り返し設定が置き換わります。"
+
+msgid "新芽山谷难度"
+msgstr "芽吹の谷の難易度"
+
+msgid "弗利斯城邦难度"
+msgstr "都市国家フリスの難易度"
+
+msgid "每次任务首次到达时检查。保持当前则跳过检查。"
+msgstr "タスクごとに初回到着時のみ確認します。「現在のまま」を選ぶと確認を省略します。"
+
+msgid "保持当前"
+msgstr "現在のまま"
+
+msgid "{map}「{level}」尚未解锁，已停止路线。"
+msgstr "{map}「{level}」が未解放のため、ルートを停止しました。"
+
+msgid "无法确认{map}「{level}」，已停止路线。"
+msgstr "{map}「{level}」を確認できなかったため、ルートを停止しました。"
+
+msgid "I · 初之星溯"
+msgstr "難易度 I"
+
+msgid "II · 启之星泉"
+msgstr "難易度 II"
+
+msgid "III · 跃之星涌"
+msgstr "難易度 III"
+
+msgid "IV · 莹之星洄"
+msgstr "難易度 IV"
+
+msgid "V · 灵之星流"
+msgstr "難易度 V"
+
+msgid "VI · 幽之星洋"
+msgstr "難易度 VI"
+
+msgid "VII · 恒之星渊"
+msgstr "難易度 VII"
+
+msgid "未能完成复苏，请检查游戏画面。"
+msgstr "復活できませんでした。ゲーム画面を確認してください。"
+
+msgid "复苏重跑后再次挑战失败，已停止路线。"
+msgstr "復活後にルートをやり直しましたが、再び挑戦に失敗したため、ルートの実行を停止しました。"
+
+msgid "此作品会在本机执行 Python 代码。请检查源码，仅在信任作者和当前内容时授权。"
+msgstr "この作品はお使いの PC で Python コードを実行します。ソースを確認し、作者と現在の内容を信頼できる場合のみ許可してください。"
+
+msgid "信任此版本"
+msgstr "このバージョンを信頼"
+
+msgid "将替换当前文件。安装后需重新查看源码并信任。"
+msgstr "現在のファイルを置き換えます。インストール後にもう一度ソースを確認し、信頼を許可してください。"
+
+msgid "已信任"
+msgstr "信頼済み"
+
+msgid "未信任"
+msgstr "未承認"
+
+msgid "安装完成。请在管理中查看源码，确认可信后再运行。"
+msgstr "インストールしました。管理画面でソースを確認し、信頼できる場合のみ実行してください。"
+
+msgid "取消信任"
+msgstr "信頼を取り消す"
+
+msgid "查看并信任"
+msgstr "確認して信頼"
+
+msgid "请在「创意工坊」的已安装列表中查看源码并信任此版本。"
+msgstr "ワークショップのインストール済み一覧でソースを確認し、このバージョンを信頼してください。"
+
+msgid "作品文件已更改，请重新查看源码后再确认信任。"
+msgstr "作品のファイルが変更されました。再度ソースを確認してから信頼を許可してください。"
+
+msgid "存在本地修改，请先确认保留备份。"
+msgstr "ローカルに変更があります。先にバックアップの保存を確認してください。"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "超视距定位"
+msgstr "遠距離の位置推定"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "停稳后转动视角测距，同一队列共享特殊奇波坐标。长航段中目标即将消失时会短暂停留。"
+msgstr "停止時にカメラを回して距離を測り、同じキュー内で特殊キボの座標を共有します。長い区間ではマーカーが消える前に一時停止します。"
+
+#: src/gui/patrol_tab.py
+msgid "青星为画面测距定位"
+msgstr "青緑の星は画面の距離表示から推定した位置"
+
 msgid "磨坊生产"
 msgstr "製粉所生産"
 
 msgid "在家园中枢的磨坊里按优先级自动生产。"
 msgstr "農園本部の製粉所で優先度順に自動生産します。"
-
-msgid "优先高品质食材"
-msgstr "高品質食材を優先"
 
 msgid "当前品质无法开工时，换料重试优先挑高品质。关闭时优先挑低品质。"
 msgstr "現在の品質で生産を開始できない場合は、高品質の素材を優先して再試行します。オフのときは低品質の素材を優先します。"
@@ -1746,9 +5917,6 @@ msgstr "生産前にホームデイリーの収穫を実行し、素材を確保
 
 msgid "生产数量取最大"
 msgstr "生産数を最大にする"
-
-msgid "已排产"
-msgstr "生産予約"
 
 msgid "生产·盐"
 msgstr "生産・塩"
@@ -1786,11 +5954,17 @@ msgstr "グレーカードは相対輝度で判定"
 msgid "点「MAX」按现有原料尽量排满；关闭时每次只排 1 个（同一种产物可能占多格），方便把多种产物都排上去。"
 msgstr "「MAX」で素材の許す限り生産します。オフなら1回1個（同じ産物が複数枠を使うこともあります）。"
 
-msgid "排满 4 个队列后不结束，等队列空出位置再排下一轮（每轮从下一个产物开始试，顺序会轮转）；没有可排产物且队列已空时自动结束，其余情况一直运行到手动停止。"
-msgstr "4つの生産枠が埋まっても終了せず、空きが出るたびに次の生産を入れます（各ラウンドは次の産物から開始し、順番は回ります）。作れるものが無く、枠も空のときだけ自動終了します。"
+msgid ""
+"排满 4 个队列后不结束，等队列空出位置再排下一轮（每轮从下一个产物开始试，顺序会轮转）；没有可排产物且队列已空时自动结束，其余情况一直运行到手动停止。"
+msgstr ""
+"4つの生産枠が埋まっても終了せず、空きが出るたびに次の生産を入れます（各ラウンドは次の産物から開始し、順番は回ります）。作れるものが無く、枠も空のときだけ自動終了します。"
 
-msgid "默认按绝对亮度判灰卡（1080p SDR 实测）。开 HDR 或显卡色彩增强时勾上，改成与同帧其它卡片比亮度：只有明显更暗才算灰卡；同帧其它产物卡片不足 2 张时不判灰卡。"
-msgstr "オフなら絶対輝度で判定します（1080p SDR 実測）。HDR や GPU の色強調を使う場合はオンにすると同じフレーム内の他のカードと比較し、明確に暗いときだけグレーと判定します。他の産物カードが2枚未満のときは判定しません。"
+msgid ""
+"默认按绝对亮度判灰卡（1080p SDR 实测）。开 HDR 或显卡色彩增强时勾上，改成与同帧其它卡片比亮度：只有明显更暗才算灰卡；同帧其它产物卡片不足"
+" 2 张时不判灰卡。"
+msgstr ""
+"オフなら絶対輝度で判定します（1080p SDR 実測）。HDR や GPU "
+"の色強調を使う場合はオンにすると同じフレーム内の他のカードと比較し、明確に暗いときだけグレーと判定します。他の産物カードが2枚未満のときは判定しません。"
 
 msgid "两轮之间等多久；0 表示自动等队列空出位置（推荐），填正数就固定等这么多秒。"
 msgstr "ラウンド間の待ち時間。0 は空き枠を自動で待ちます（推奨）。正の値ならその秒数だけ固定で待ちます。"
@@ -1804,87 +5978,9 @@ msgstr "製粉所の操作を確認できませんでした。ゲーム画面と
 msgid "无法确认磨坊配方或原料品质（{product}）。"
 msgstr "製粉所のレシピまたは素材の品質を確認できませんでした（{product}）。"
 
-msgid "自动买种子"
-msgstr "種の自動購入"
-
 #: src/tasks/onetime/daily_task.py
 msgid "购买在「自动买种子」任务中勾选的种子。"
 msgstr "「種の自動購入」タスクで選択した種を購入します。"
-
-msgid "自动进家园，按每日剩余限额批量购买勾选的种子。已在家园时会先退出再进入。"
-msgstr "農園に入り、選択した種を本日の残り購入上限までまとめて購入します。すでに農園にいる場合は一度出て入り直します。"
-
-msgid "金麦种子"
-msgstr "金麦の種"
-
-msgid "新月薯种子"
-msgstr "三日月イモの種"
-
-msgid "丰盈玉米种子"
-msgstr "豊穣コーンの種"
-
-msgid "脆心红萝种子"
-msgstr "シャキシャキニンジンの種"
-
-msgid "红茄种子"
-msgstr "潤いトマトの種"
-
-msgid "糖心包菜种子"
-msgstr "甘いキャベツの種"
-
-msgid "狼椒种子"
-msgstr "レッチルフの種"
-
-msgid "水灵瓜种子"
-msgstr "みずみずしいスイカの種"
-
-msgid "金沙南瓜种子"
-msgstr "金砂カボチャの種"
-
-msgid "派派种子"
-msgstr "ペペの種"
-
-msgid "月麻种子"
-msgstr "月麻の種"
-
-msgid "云棉种子"
-msgstr "雲綿の種"
-
-msgid "点击失败，已停止购买。"
-msgstr "クリックに失敗したため、購入を停止しました。"
-
-msgid "无法确认进出家园的提示。"
-msgstr "農園への出入りを確認する画面を認識できません。"
-
-msgid "未找到栗栗花小铺的交互图标。"
-msgstr "種屋の会話アイコンが見つかりません。"
-
-msgid "未能打开小铺或开启批量购买。"
-msgstr "店を開くか、まとめ買いを有効にすることができませんでした。"
-
-msgid "小铺已有待购买商品，请清空后重试。"
-msgstr "すでに選択された商品があります。選択を解除してからやり直してください。"
-
-msgid "无法核对商品或最大数量，已停止购买。"
-msgstr "商品または最大数量を確認できなかったため、購入を停止しました。"
-
-msgid "结算前商品或数量发生变化，已取消付款。"
-msgstr "会計前に商品または数量が変わったため、支払いを中止しました。"
-
-msgid "已点击购买但未确认到账，请检查背包后再运行。"
-msgstr "購入を押しましたが、入手を確認できませんでした。再実行の前にバッグを確認してください。"
-
-msgid "已购买种子"
-msgstr "購入した種"
-
-msgid "请先勾选要购买的种子。"
-msgstr "購入する種を選択してください。"
-
-msgid "未找到可购买的种子"
-msgstr "未検出または購入できない種"
-
-msgid "进出家园后未检测到加载画面，已停止移动。"
-msgstr "農園の移動時にロード画面を確認できなかったため、移動を停止しました。"
 
 msgid "料理生产"
 msgstr "料理生産"
@@ -2054,35 +6150,8 @@ msgstr "金 · 鉄製の庭園彫刻"
 msgid "金色 · 彩窗装饰"
 msgstr "金 · ステンドグラス飾り"
 
-msgid "自动孵化"
-msgstr "自動孵化"
-
 msgid "领取已孵化的奇波"
 msgstr "孵化したキボを受け取る"
-
-#: src/tasks/trigger/auto_flash_defense_task.py
-msgid "独立检测敌人红光/黄光招式提示并自动闪避或弹反，无需开启自动战斗。"
-msgstr "自動戦闘を有効にせず、敵の赤/黄の攻撃サインを単独で検知して回避またはパリィします。"
-
-#: src/tasks/trigger/auto_flash_defense_task.py
-msgid "启用红光闪避"
-msgstr "赤サイン回避を有効にする"
-
-#: src/tasks/trigger/auto_flash_defense_task.py
-msgid "启用黄光弹反"
-msgstr "黄サインパリィを有効にする"
-
-#: src/tasks/trigger/auto_flash_defense_task.py
-msgid "检测到红光招式提示时自动按下闪避键。"
-msgstr "赤の攻撃サインを検知すると自動で回避キーを押します。"
-
-#: src/tasks/trigger/auto_flash_defense_task.py
-msgid "检测到黄光招式提示时自动按下弹反键。"
-msgstr "黄の攻撃サインを検知すると自動でパリィキーを押します。"
-
-#: cloud/launcher.py
-msgid "官方云游戏"
-msgstr "公式クラウドゲーム"
 
 msgid "生产队列"
 msgstr "生産キュー"
@@ -2093,101 +6162,11 @@ msgstr "農園の生産キュー"
 msgid "在家园建筑中为指定产品安排生产。"
 msgstr "農園の施設で指定したアイテムの生産を手配します。"
 
-msgid "生产数量"
-msgstr "生産数"
-
-msgid "灵角摆饰"
-msgstr "霊角の置物"
-
 msgid "请先添加家园产品和数量。"
 msgstr "先に農園製品と数量を追加してください。"
 
 msgid "生产队列含有无效的产品或数量。"
 msgstr "生産キューに無効な製品または数量があります。"
-
-msgid "建筑忙碌"
-msgstr "施設は稼働中"
-
-msgid "批次待核对"
-msgstr "生産分の確認が必要"
-
-msgid "原材料不足以再制作 1 件"
-msgstr "追加で 1 個を作るための素材が不足しています"
-
-msgid "软木板"
-msgstr "軟木の板"
-
-msgid "苗鸡木雕"
-msgstr "苗鶏の木彫り"
-
-msgid "迷你狼神石俑"
-msgstr "小さな狼神の石像"
-
-msgid "皮制加多利摆件"
-msgstr "革製カドリの置物"
-
-msgid "森镜木鼓"
-msgstr "森鏡の木太鼓"
-
-msgid "浮音风铃"
-msgstr "浮音の風鈴"
-
-msgid "雕花首饰盒"
-msgstr "花彫りの宝飾箱"
-
-msgid "轻羽冠"
-msgstr "軽羽のスズ冠"
-
-msgid "密文环饰"
-msgstr "暗号の環飾り"
-
-msgid "凝质晶球"
-msgstr "凝質の水晶球"
-
-msgid "软绒围巾"
-msgstr "やわらかな起毛マフラー"
-
-msgid "斑斓羽冠"
-msgstr "色鮮やかな羽冠"
-
-msgid "硬木板"
-msgstr "硬木の板"
-
-msgid "旋转小马音乐盒"
-msgstr "小馬が回るオルゴール"
-
-msgid "拼色皮革风景画"
-msgstr "色革を組み合わせた風景画"
-
-msgid "铁艺花园雕塑"
-msgstr "庭園の銀製彫像"
-
-msgid "古力炉"
-msgstr "グーリーの炉"
-
-msgid "公正之仪摆件"
-msgstr "公正の儀の置物"
-
-msgid "木关节岩蹄玩具"
-msgstr "関節が動く木製の岩蹄人形"
-
-msgid "彩窗装饰"
-msgstr "色ガラスの窓飾り"
-
-msgid "凝辉吊坠"
-msgstr "凝輝のペンダント"
-
-msgid "新芽塔香"
-msgstr "新芽の円すい香"
-
-msgid "锋喙契印"
-msgstr "鋭いくちばしの契印"
-
-msgid "工作台"
-msgstr "作業台"
-
-msgid "工作室"
-msgstr "工作工房"
 
 msgid "建筑"
 msgstr "施設"
@@ -2222,26 +6201,14 @@ msgstr "「{building}」のレシピをすべて削除しますか？"
 msgid "不可用 · {product}"
 msgstr "利用不可 · {product}"
 
-msgid "待生产"
-msgstr "製作待ち"
-
-msgid "制作中"
-msgstr "製作中"
-
 msgid "请为队列第 {number} 项选择建筑。"
 msgstr "キューの {number} 番目の施設を選択してください。"
 
 msgid "请为队列第 {number} 项选择产品。"
 msgstr "キューの {number} 番目の製品を選択してください。"
 
-msgid "未找到建筑"
-msgstr "施設が見つかりません"
-
 msgid "成品领取未确认"
 msgstr "完成品の受け取りを確認できません"
-
-msgid "无法读取建筑队列"
-msgstr "施設のキューを読み取れません"
 
 msgid "未找到产品"
 msgstr "製品が見つかりません"
@@ -2270,329 +6237,11 @@ msgstr "製作プランの形式が正しくありません。{path} を確認�
 msgid "无法访问生产方案。{error}"
 msgstr "製作プランにアクセスできません。{error}"
 
-msgid "熔炉"
-msgstr "溶鉱炉"
-
-msgid "熔炼铺"
-msgstr "精錬所"
-
-msgid "制革台"
-msgstr "製革台"
-
-msgid "制革铺"
-msgstr "製革所"
-
-msgid "纺车"
-msgstr "紡ぎ車"
-
-msgid "纺织铺"
-msgstr "織物工房"
-
-msgid "元素石炉"
-msgstr "元素石炉"
-
-msgid "炼金台"
-msgstr "錬金台"
-
-msgid "共鸣石台"
-msgstr "共鳴の石台"
-
-msgid "寻识图腾（大）"
-msgstr "探知のトーテム（大）"
-
-msgid "寻识图腾（小）"
-msgstr "探知のトーテム（小）"
-
-msgid "感应行灯（大）"
-msgstr "感応の行灯（大）"
-
-msgid "感应行灯（小）"
-msgstr "感応の行灯（小）"
-
-msgid "恩赞星律罗盘"
-msgstr "恩賛の星律コンパス"
-
-msgid "丰壤星律罗盘"
-msgstr "豊壌の星律コンパス"
-
-msgid "夏露露村祭祀武器"
-msgstr "シャルル村の祭祀武器"
-
-msgid "夏露露村仪式篝火"
-msgstr "シャルル村の儀式の焚き火"
-
-msgid "世界树圣楔"
-msgstr "世界樹の聖楔"
-
-msgid "木炭"
-msgstr "木炭"
-
-msgid "风铜锭"
-msgstr "風銅インゴット"
-
-msgid "青铜锭"
-msgstr "青銅のインゴット"
-
-msgid "尘石砖"
-msgstr "片塵石のブロック"
-
-msgid "镜铁锭"
-msgstr "鏡鉄インゴット"
-
-msgid "空铁锭"
-msgstr "空鉄インゴット"
-
-msgid "坚岩砖"
-msgstr "堅岩のブロック"
-
-msgid "粗糙皮革"
-msgstr "粗い革"
-
-msgid "精鞣皮革"
-msgstr "上質ななめし革"
-
-msgid "月麻布"
-msgstr "月麻布"
-
-msgid "云棉布"
-msgstr "雲綿布"
-
-msgid "硬木"
-msgstr "硬木"
-
-msgid "闪锡矿"
-msgstr "閃錫鉱"
-
-msgid "镜铁矿"
-msgstr "鏡鉄鉱"
-
-msgid "空铁矿"
-msgstr "空鉄鉱"
-
-msgid "细碎的星结之辉"
-msgstr "細かな星絆の輝き"
-
-msgid "坚岩"
-msgstr "堅岩"
-
-msgid "完整的兽皮"
-msgstr "完全な獣皮"
-
-msgid "祖灵水滴"
-msgstr "祖霊の雫"
-
-msgid "祖灵之雨"
-msgstr "祖霊の雨"
-
-msgid "珍贵的星结卡"
-msgstr "貴重な星絆カード"
-
-msgid "出众的星结卡"
-msgstr "秀逸な星絆カード"
-
-msgid "闪耀的星结卡"
-msgstr "輝く星絆カード"
-
-msgid "卓然的星结卡"
-msgstr "卓越した星絆カード"
-
-msgid "鎏光的星结卡"
-msgstr "金色に輝く星絆カード"
-
-msgid "无瑕的星结卡"
-msgstr "無瑕の星絆カード"
-
-msgid "未开封的平凡记忆"
-msgstr "未開封のありふれた記憶"
-
-msgid "未开封的特别记忆"
-msgstr "未開封の特別な記憶"
-
-msgid "未开封的珍贵记忆"
-msgstr "未開封の貴重な記憶"
-
-msgid "磨坊"
-msgstr "製粉所"
-
-msgid "烹饪锅"
-msgstr "調理鍋"
-
-msgid "料理铺"
-msgstr "料理店"
-
-msgid "盐"
-msgstr "塩"
-
-msgid "金麦面粉"
-msgstr "金麦粉"
-
-msgid "新月薯泥"
-msgstr "イモペースト"
-
-msgid "狼椒粉"
-msgstr "レッチルフの粉"
-
-msgid "红茄酱"
-msgstr "潤いトマトソース"
-
-msgid "玉米粉"
-msgstr "コーンミール"
-
-msgid "派派粉"
-msgstr "ペペパウダー"
-
-msgid "金麦面包"
-msgstr "金麦のパン"
-
-msgid "玉米煎饼"
-msgstr "トウモロコシの薄焼き"
-
-msgid "惊奇爆谷"
-msgstr "びっくりポップコーン"
-
-msgid "禽肉卷饼"
-msgstr "鶏肉のラップサンド"
-
-msgid "大块头炭烤肉"
-msgstr "大きな塊肉の炭火焼き"
-
-msgid "卷卷蛋饼"
-msgstr "くるくる卵焼き"
-
-msgid "奶香薯泥"
-msgstr "ミルク香るマッシュポテト"
-
-msgid "红茄汁"
-msgstr "赤トマトジュース"
-
-msgid "茄红肉丸"
-msgstr "赤トマトのミートボール"
-
-msgid "暖洋洋炖菜"
-msgstr "ぽかぽか煮込み"
-
-msgid "红烩肉排"
-msgstr "肉のトマト煮込み"
-
-msgid "新月炖肉"
-msgstr "新月いもと肉の煮込み"
-
-msgid "狼牙月薯"
-msgstr "狼牙風の月いも"
-
-msgid "夏露露风味烤串"
-msgstr "シャルル風の串焼き"
-
-msgid "甘味酱菜"
-msgstr "甘口の漬物"
-
-msgid "浓郁茄汁烩面"
-msgstr "濃厚トマトソースの煮込み麺"
-
-msgid "红萝排骨汤"
-msgstr "ニンジンとスペアリブのスープ"
-
-msgid "金麦腿扒千层"
-msgstr "金麦ともも肉の重ね焼き"
-
-msgid "蛋烧满味"
-msgstr "うまみたっぷりの卵焼き"
-
-msgid "小份波波饼"
-msgstr "ポポ焼き（小）"
-
-msgid "璐璐卡爱心药膳(改)"
-msgstr "ルルカの愛情薬膳（改）"
-
-msgid "璐璐卡营养餐"
-msgstr "ルルカの栄養ごはん"
-
-msgid "星临者素肉丸"
-msgstr "星臨者の植物性ミートボール"
-
-msgid "清爽沙拉"
-msgstr "さっぱりサラダ"
-
-msgid "风拂麦田"
-msgstr "風わたる麦畑"
-
-msgid "丰获恩典"
-msgstr "豊穣の恵み"
-
-msgid "南瓜杰克蛋糕"
-msgstr "ジャックのかぼちゃケーキ"
-
-msgid "浮浮云朵糖"
-msgstr "ふわふわ雲キャンディ"
-
-msgid "秋日田园派"
-msgstr "秋の田園パイ"
-
-msgid "圆滚滚南瓜包"
-msgstr "まんまるかぼちゃパン"
-
-msgid "双色派派糖"
-msgstr "二色のパイパイキャンディ"
-
-msgid "友爱团子"
-msgstr "友情だんご"
-
-msgid "幸运甜糕"
-msgstr "幸運の甘い蒸し菓子"
-
-msgid "红茄蜜"
-msgstr "赤トマトの蜜"
-
-msgid "金红蜜语"
-msgstr "金と紅の蜜のささやき"
-
-msgid "汁汁炖肉"
-msgstr "ジューシーな肉の煮込み"
-
-msgid "飞燕舒芙蕾"
-msgstr "飛燕のスフレ"
-
-msgid "派派酥"
-msgstr "パイパイのサクサク焼き菓子"
-
-msgid "珍珠薯泥"
-msgstr "真珠のマッシュポテト"
-
-msgid "跑得快"
-msgstr "かけっこ一番"
-
-msgid "蜜汁新月薯"
-msgstr "蜜だれの新月いも"
-
-msgid "三花露"
-msgstr "三花のしずく"
-
-msgid "火辣辣辣红果"
-msgstr "激辛の赤い実"
-
-msgid "谷仓满溢"
-msgstr "実りあふれる穀物庫"
-
-msgid "滋滋盐焗肉"
-msgstr "じゅうじゅう塩焼き肉"
-
-msgid "隔夜金麦"
-msgstr "一晩寝かせた金麦"
-
 msgid "中份波波饼"
-msgstr "ポポ焼き（中）"
+msgstr "ポポクッキー（中）"
 
 msgid "大份波波饼"
-msgstr "ポポ焼き（大）"
-
-msgid "红茄烘蛋"
-msgstr "赤トマトの卵焼き"
-
-msgid "蜂蜜松饼"
-msgstr "はちみつパンケーキ"
-
-msgid "金麦奶早餐"
-msgstr "金麦とミルクの朝食"
+msgstr "ポポクッキー（大）"
 
 msgid "自动生产"
 msgstr "自動生産"
@@ -2651,9 +6300,6 @@ msgstr "指定数量の進捗をリセット"
 msgid "确认已核对游戏内的批次？下次将从零排产。"
 msgstr "ゲーム内の生産枠を確認しましたか？次回はゼロから開始します。"
 
-msgid "确认"
-msgstr "確認"
-
 msgid "已重置当前队列的定量进度。"
 msgstr "このキューの進捗をリセットしました。"
 
@@ -2677,3 +6323,240 @@ msgstr "今回の自動生産をスキップしました。次の補充間隔で
 
 msgid "本次路线已暂停自动生产。{error}"
 msgstr "今回のルート実行中は自動生産を停止します。{error}"
+
+msgid "家园-工作台"
+msgstr "農園-作業台"
+
+msgid "采集"
+msgstr "採集"
+
+msgid "普通"
+msgstr "普通"
+
+msgid "中级"
+msgstr "中級"
+
+msgid "高级"
+msgstr "上級"
+
+msgid "空闲中"
+msgstr "待機中"
+
+msgid "任务组名称"
+msgstr "グループ名"
+
+msgid "新建任务组"
+msgstr "グループを作成"
+
+msgid "当前任务组"
+msgstr "現在のグループ"
+
+msgid "地图难度"
+msgstr "マップ難易度"
+
+msgid "自动退避"
+msgstr "再試行間隔を自動延長"
+
+msgid "移到队尾"
+msgstr "末尾に移動"
+
+msgid "停止全部"
+msgstr "すべて停止"
+
+msgid "结束任务组"
+msgstr "グループを終了"
+
+msgid "重试间隔（秒）"
+msgstr "再試行間隔（秒）"
+
+msgid "失败处理"
+msgstr "失敗時の処理"
+
+msgid "到达该地图时检查，作用到组内下一条同图设置或组尾。"
+msgstr "対象マップへの到着時に確認します。グループ内で同じマップを再設定するか、グループが終了するまで有効です。"
+
+msgid "仅检查当前地图。要绑定后续路线，请将它们放在同一任务组。"
+msgstr "現在のマップのみ確認します。以降のルートにも適用するには、設定とルートを同じグループに入れてください。"
+
+msgid "请填写任务组名称并启用至少一个步骤。"
+msgstr "グループ名を入力し、ステップを1つ以上有効にしてください。"
+
+msgid "预设任务组"
+msgstr "プリセットグループ"
+
+msgid "设置地图难度"
+msgstr "マップ難易度を設定"
+
+msgid "日常步骤"
+msgstr "デイリーのステップ"
+
+msgid "全局停机"
+msgstr "すべての自動操作を停止"
+
+msgid "冻结刷闪任务"
+msgstr "輝くキボ周回を保留"
+
+msgid "冻结对应地图"
+msgstr "該当マップの周回を保留"
+
+msgid "闪光保护"
+msgstr "輝くキボの保護"
+
+msgid "步骤完成"
+msgstr "ステップ完了"
+
+msgid "解除闪光保护"
+msgstr "輝くキボの保護を解除"
+
+msgid "保存为预设"
+msgstr "プリセットとして保存"
+
+msgid "家园收菜"
+msgstr "農園で一括回収"
+
+msgid "领取并补蛋"
+msgstr "受け取り後にタマゴを補充"
+
+msgid "一场委托"
+msgstr "依頼を1回実行"
+
+msgid "领取邮件"
+msgstr "メールを受け取る"
+
+msgid "免费惊喜盒"
+msgstr "無料サプライズボックス"
+
+msgid "日周活跃"
+msgstr "デイリー・ウィークリー活躍度"
+
+msgid "大月卡"
+msgstr "月間カード"
+
+msgid "导入预览"
+msgstr "インポートのプレビュー"
+
+msgid "启动时按所选账号读取手动任务设置。请核对购种和删除已读邮件选项。"
+msgstr "開始時に選択したアカウントの手動タスク設定を読み込みます。種の購入と既読メール削除の設定を確認してください。"
+
+msgid "没有后续路线抵达该地图。"
+msgstr "後続のルートはこのマップを通りません。"
+
+msgid "追加到当前方案，每次调度执行一轮"
+msgstr "現在のプランに追加し、呼び出しごとに1周実行"
+
+msgid "没有生效中的闪光保护。"
+msgstr "現在、輝くキボの保護は有効になっていません。"
+
+msgid "未知账号"
+msgstr "不明なアカウント"
+
+msgid "请确认已处理该账号的闪光奇波。解除后，等待中的任务可以继续执行。"
+msgstr "このアカウントの輝くキボへの対応が済んだことを確認してください。保護を解除すると、待機中のタスクを再開できます。"
+
+msgid "已解除闪光保护。"
+msgstr "輝くキボの保護を解除しました。"
+
+msgid "保护状态已变化，请重新确认。"
+msgstr "保護状態が変わりました。もう一度確認してください。"
+
+msgid "请先解除闪光保护。"
+msgstr "先に輝くキボの保護を解除してください。"
+
+msgid "请至少启用一项日常任务。"
+msgstr "デイリータスクを1つ以上有効にしてください。"
+
+msgid "家园每日和一键日常不能同时启用自动买种子。"
+msgstr "「農園デイリー」と「デイリー一括実行」の両方で種の自動購入を有効にすることはできません。"
+
+msgid "多账户任务必须单独运行。"
+msgstr "複数アカウントのタスクは単独で実行してください。"
+
+msgid "发现闪光，已冻结相关任务。"
+msgstr "輝くキボを発見したため、関連タスクを保留しました。"
+
+msgid "游戏正在被其他操作占用"
+msgstr "別の操作がゲームを使用中です"
+
+msgid "启动请求被拒绝，请检查其他任务和闪光保护"
+msgstr "開始要求が拒否されました。他のタスクと輝くキボの保護を確認してください"
+
+msgid "以下任务未完成或失败: {failed}"
+msgstr "未完了または失敗したタスク：{failed}"
+
+msgid "任务 {key} 执行失败"
+msgstr "タスク {key} に失敗しました"
+
+msgid "任务执行"
+msgstr "タスク実行"
+
+msgid "任务返回 False"
+msgstr "タスクが False を返しました"
+
+msgid "多账户模式已开启，但账号列表为空，日常任务结束"
+msgstr "複数アカウントモードの一覧が空のため、デイリーを終了しました。"
+
+msgid "失败任务:"
+msgstr "失敗したタスク："
+
+msgid "失败任务统计:"
+msgstr "失敗したタスクの集計："
+
+msgid "失败消息:"
+msgstr "失敗メッセージ："
+
+msgid "开始任务: {key}"
+msgstr "タスクを開始：{key}"
+
+msgid "开始执行日常任务..."
+msgstr "デイリータスクを開始します…"
+
+msgid "开始第 {idx}/{total} 轮任务执行"
+msgstr "{idx}/{total} 周目を開始します"
+
+msgid "异常: {err}"
+msgstr "エラー：{err}"
+
+msgid "异常信息:"
+msgstr "エラー情報："
+
+msgid "当前正在执行的任务:"
+msgstr "実行中のタスク："
+
+msgid "成功任务:"
+msgstr "成功したタスク："
+
+msgid "所有任务均成功完成!"
+msgstr "すべてのタスクが完了しました！"
+
+msgid "所有任务执行成功！"
+msgstr "すべてのタスクに成功しました！"
+
+msgid "执行完成，失败统计: {failed}"
+msgstr "実行完了。失敗の集計：{failed}"
+
+msgid "执行情况汇总"
+msgstr "実行結果の概要"
+
+msgid "执行状态: {status}"
+msgstr "実行状況：{status}"
+
+msgid "无"
+msgstr "なし"
+
+msgid "日常完成!"
+msgstr "デイリー完了！"
+
+msgid "未设置失败消息"
+msgstr "失敗メッセージがありません"
+
+msgid "--- 第 {round} 轮 (账号: {account}) ---"
+msgstr "--- {round} 周目（アカウント：{account}）---"
+
+msgid "任务失败标记 | {name}: {message}"
+msgstr "タスク失敗記録 | {name}：{message}"
+
+msgid "第 {idx} 轮 | 失败任务: {failed}"
+msgstr "{idx} 周目 | 失敗したタスク：{failed}"
+
+msgid "第 {idx} 轮 | 日常完成!"
+msgstr "{idx} 周目 | デイリー完了！"

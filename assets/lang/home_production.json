@@ -90,7 +90,7 @@
       "string": "Softwood Board"
     },
     "ja_JP": {
-      "string": "軟木の板"
+      "string": "軟らかい木板"
     },
     "ko_KR": {
       "string": "연목 판자"
@@ -110,7 +110,7 @@
       "string": "Chick Woodcarving"
     },
     "ja_JP": {
-      "string": "苗鶏の木彫り"
+      "string": "キャベッコの木彫り"
     },
     "ko_KR": {
       "string": "묘닭 목조각"
@@ -130,7 +130,7 @@
       "string": "Mini Wolf God Figurine"
     },
     "ja_JP": {
-      "string": "小さな狼神の石像"
+      "string": "小さな大狼石像"
     },
     "ko_KR": {
       "string": "작은 늑대신 석상"
@@ -144,13 +144,13 @@
       "string": "皮制加多利摆件"
     },
     "zh_TW": {
-      "string": "皮製加多利擺件"
+      "string": "皮製加多利擺飾"
     },
     "en_US": {
       "string": "Leather Kadori Ornament"
     },
     "ja_JP": {
-      "string": "革製カドリの置物"
+      "string": "革製のガドリの置物"
     },
     "ko_KR": {
       "string": "가죽 카도리 장식"
@@ -170,7 +170,7 @@
       "string": "Forest Mirror Wooden Drum"
     },
     "ja_JP": {
-      "string": "森鏡の木太鼓"
+      "string": "森鏡の木鼓"
     },
     "ko_KR": {
       "string": "숲거울 나무 북"
@@ -210,7 +210,7 @@
       "string": "Carved Jewelry Box"
     },
     "ja_JP": {
-      "string": "花彫りの宝飾箱"
+      "string": "彫刻の宝石箱"
     },
     "ko_KR": {
       "string": "꽃무늬 보석함"
@@ -224,13 +224,13 @@
       "string": "轻羽冠"
     },
     "zh_TW": {
-      "pattern": "(?:轻羽冠|轻羽锡冠)"
+      "pattern": "(?:轻羽冠|轻羽锡冠|輕羽冠)"
     },
     "en_US": {
       "string": "Light Feather Tin Crown"
     },
     "ja_JP": {
-      "string": "軽羽のスズ冠"
+      "string": "軽羽の冠"
     },
     "ko_KR": {
       "string": "가벼운 깃털 주석관"
@@ -250,7 +250,7 @@
       "string": "Cipher Ring Ornament"
     },
     "ja_JP": {
-      "string": "暗号の環飾り"
+      "string": "秘文の環飾り"
     },
     "ko_KR": {
       "string": "암호 고리 장식"
@@ -270,7 +270,7 @@
       "string": "Condensed Crystal Orb"
     },
     "ja_JP": {
-      "string": "凝質の水晶球"
+      "string": "凝質の晶球"
     },
     "ko_KR": {
       "string": "응축 수정구"
@@ -290,7 +290,7 @@
       "string": "Soft Fleece Scarf"
     },
     "ja_JP": {
-      "string": "やわらかな起毛マフラー"
+      "string": "綿毛のマフラー"
     },
     "ko_KR": {
       "string": "부드러운 양털 목도리"
@@ -310,7 +310,7 @@
       "string": "Colorful Feather Crown"
     },
     "ja_JP": {
-      "string": "色鮮やかな羽冠"
+      "string": "まだらの羽冠"
     },
     "ko_KR": {
       "string": "화려한 깃털 왕관"
@@ -330,7 +330,7 @@
       "string": "Hardwood Board"
     },
     "ja_JP": {
-      "string": "硬木の板"
+      "string": "硬い木板"
     },
     "ko_KR": {
       "string": "경목 판자"
@@ -350,7 +350,7 @@
       "string": "Carousel Music Box"
     },
     "ja_JP": {
-      "string": "小馬が回るオルゴール"
+      "string": "回転木馬のオルゴール"
     },
     "ko_KR": {
       "string": "회전목마 오르골"
@@ -370,7 +370,7 @@
       "string": "Patchwork Leather Landscape"
     },
     "ja_JP": {
-      "string": "色革を組み合わせた風景画"
+      "string": "皮革の風景画"
     },
     "ko_KR": {
       "string": "조각 가죽 풍경화"
@@ -384,13 +384,13 @@
       "string": "铁艺花园雕塑"
     },
     "zh_TW": {
-      "pattern": "(?:铁艺花园雕塑|银质花园雕塑)"
+      "pattern": "(?:铁艺花园雕塑|银质花园雕塑|鐵藝花園雕塑)"
     },
     "en_US": {
       "string": "Silver Garden Sculpture"
     },
     "ja_JP": {
-      "string": "庭園の銀製彫像"
+      "string": "鉄製の花園の彫像"
     },
     "ko_KR": {
       "string": "은제 정원 조각상"
@@ -410,7 +410,7 @@
       "string": "Guli Stove"
     },
     "ja_JP": {
-      "string": "グーリーの炉"
+      "string": "チョノコ炉"
     },
     "ko_KR": {
       "string": "굴리 화로"
@@ -424,7 +424,7 @@
       "string": "公正之仪摆件"
     },
     "zh_TW": {
-      "string": "公正之儀擺件"
+      "string": "公正之儀擺飾"
     },
     "en_US": {
       "string": "Rite of Justice Ornament"
@@ -444,13 +444,13 @@
       "string": "木关节岩蹄玩具"
     },
     "zh_TW": {
-      "string": "木關節巖蹄玩具"
+      "string": "木關節岩蹄玩具"
     },
     "en_US": {
       "string": "Jointed Rockhoof Toy"
     },
     "ja_JP": {
-      "string": "関節が動く木製の岩蹄人形"
+      "string": "木製のポニーロの玩具"
     },
     "ko_KR": {
       "string": "관절 달린 나무 바위발굽 장난감"
@@ -464,13 +464,13 @@
       "string": "彩窗装饰"
     },
     "zh_TW": {
-      "string": "彩窗裝飾"
+      "string": "彩色窗戶裝飾"
     },
     "en_US": {
       "string": "Stained Glass Ornament"
     },
     "ja_JP": {
-      "string": "色ガラスの窓飾り"
+      "string": "ステンドグラス装飾"
     },
     "ko_KR": {
       "string": "색유리 창 장식"
@@ -510,7 +510,7 @@
       "string": "New Sprout Incense"
     },
     "ja_JP": {
-      "string": "新芽の円すい香"
+      "string": "芽吹の香"
     },
     "ko_KR": {
       "string": "새싹 원뿔 향"
@@ -584,7 +584,7 @@
       "string": "熔炼铺"
     },
     "zh_TW": {
-      "string": "熔鍊鋪"
+      "string": "熔煉鋪"
     },
     "en_US": {
       "pattern": "(?:smeltery|advancedfurnace)"
@@ -604,7 +604,7 @@
       "string": "制革台"
     },
     "zh_TW": {
-      "string": "製革臺"
+      "string": "製革台"
     },
     "en_US": {
       "string": "Tanning Table"
@@ -630,7 +630,7 @@
       "string": "Tannery"
     },
     "ja_JP": {
-      "pattern": "(?:制革所|制革工房)"
+      "pattern": "(?:制革所|制革工房|製革所)"
     },
     "ko_KR": {
       "string": "가죽 공방"
@@ -704,7 +704,7 @@
       "string": "炼金台"
     },
     "zh_TW": {
-      "string": "鍊金臺"
+      "string": "煉金台"
     },
     "en_US": {
       "string": "Alchemy Table"
@@ -724,13 +724,13 @@
       "string": "共鸣石台"
     },
     "zh_TW": {
-      "string": "共鳴石臺"
+      "string": "共鳴石台"
     },
     "en_US": {
       "string": "Resonance Altar"
     },
     "ja_JP": {
-      "pattern": "(?:共鸣の石台|共鸣石台)"
+      "pattern": "(?:共鸣の石台|共鸣石台|共鳴の石台)"
     },
     "ko_KR": {
       "string": "공명의 석대"
@@ -750,7 +750,7 @@
       "string": "Large Seeking Totem"
     },
     "ja_JP": {
-      "string": "探知のトーテム（大）"
+      "string": "探索のトーテム（大）"
     },
     "ko_KR": {
       "string": "탐지 토템(대)"
@@ -770,7 +770,7 @@
       "string": "Small Seeking Totem"
     },
     "ja_JP": {
-      "string": "探知のトーテム（小）"
+      "string": "探索のトーテム（小）"
     },
     "ko_KR": {
       "string": "탐지 토템(소)"
@@ -790,7 +790,7 @@
       "string": "Large Sensing Lantern"
     },
     "ja_JP": {
-      "string": "感応の行灯（大）"
+      "string": "感応のランタン（大）"
     },
     "ko_KR": {
       "string": "감응 등불(대)"
@@ -810,7 +810,7 @@
       "string": "Small Sensing Lantern"
     },
     "ja_JP": {
-      "string": "感応の行灯（小）"
+      "string": "感応のランタン（小）"
     },
     "ko_KR": {
       "string": "감응 등불(소)"
@@ -830,7 +830,7 @@
       "string": "Enzan Starlaw Compass"
     },
     "ja_JP": {
-      "string": "恩賛の星律コンパス"
+      "string": "恩恵の星律コンパス"
     },
     "ko_KR": {
       "string": "은찬 별율 나침반"
@@ -850,7 +850,7 @@
       "string": "Fengrang Starlaw Compass"
     },
     "ja_JP": {
-      "string": "豊壌の星律コンパス"
+      "string": "豊穣の星律コンパス"
     },
     "ko_KR": {
       "string": "풍양 별율 나침반"
@@ -890,7 +890,7 @@
       "string": "Wind Copper Ingot"
     },
     "ja_JP": {
-      "pattern": "(?:风铜インゴット|风铜のインゴット)"
+      "pattern": "(?:风铜インゴット|风铜のインゴット|風銅インゴット)"
     },
     "ko_KR": {
       "string": "풍동 주괴"
@@ -910,7 +910,7 @@
       "string": "Bronze Ingot"
     },
     "ja_JP": {
-      "pattern": "(?:青铜のインゴット|青铜インゴット)"
+      "pattern": "(?:青铜のインゴット|青铜インゴット|青銅のインゴット)"
     },
     "ko_KR": {
       "string": "청동 주괴"
@@ -950,7 +950,7 @@
       "string": "Mirror Iron Ingot"
     },
     "ja_JP": {
-      "pattern": "(?:镜鉄インゴット|镜鉄のインゴット)"
+      "pattern": "(?:镜鉄インゴット|镜鉄のインゴット|鏡鉄のインゴット)"
     },
     "ko_KR": {
       "string": "경철 주괴"
@@ -984,13 +984,13 @@
       "string": "坚岩砖"
     },
     "zh_TW": {
-      "string": "堅巖磚"
+      "string": "堅岩磚"
     },
     "en_US": {
       "string": "Hardstone Brick"
     },
     "ja_JP": {
-      "string": "堅岩のブロック"
+      "string": "堅岩石のブロック"
     },
     "ko_KR": {
       "string": "단단한 바위 벽돌"
@@ -1010,7 +1010,7 @@
       "string": "Rough Leather"
     },
     "ja_JP": {
-      "pattern": "(?:粗い革|粗い皮革|粗皮革)"
+      "pattern": "(?:粗い革|粗い皮革|粗皮革|荒い革)"
     },
     "ko_KR": {
       "string": "거친 가죽"
@@ -1030,7 +1030,7 @@
       "string": "Fine Tanned Leather"
     },
     "ja_JP": {
-      "pattern": "(?:上质ななめし革|上质な革|精制革)"
+      "pattern": "(?:上质ななめし革|上质な革|精制革|なめし革)"
     },
     "ko_KR": {
       "string": "정제 가죽"
@@ -1050,7 +1050,7 @@
       "string": "Moon Hemp Cloth"
     },
     "ja_JP": {
-      "string": "月麻布"
+      "string": "月光麻の布地"
     },
     "ko_KR": {
       "string": "달삼 베"
@@ -1070,7 +1070,7 @@
       "string": "Cloud Cotton Cloth"
     },
     "ja_JP": {
-      "string": "雲綿布"
+      "string": "クモノワタの布地"
     },
     "ko_KR": {
       "string": "구름솜 천"
@@ -1090,7 +1090,7 @@
       "string": "Hardwood"
     },
     "ja_JP": {
-      "string": "硬木"
+      "string": "硬い木"
     },
     "ko_KR": {
       "string": "단단한 목재"
@@ -1170,7 +1170,7 @@
       "string": "Fine Starbond Shard"
     },
     "ja_JP": {
-      "string": "細かな星絆の輝き"
+      "string": "砕けた星輝鉱"
     },
     "ko_KR": {
       "string": "잘게 부서진 별인연의 빛"
@@ -1184,13 +1184,13 @@
       "string": "坚岩"
     },
     "zh_TW": {
-      "string": "堅巖"
+      "string": "堅岩"
     },
     "en_US": {
       "string": "Hardstone"
     },
     "ja_JP": {
-      "pattern": "(?:坚岩|坚い岩)"
+      "pattern": "(?:坚岩|坚い岩|堅岩石)"
     },
     "ko_KR": {
       "string": "단단한 바위"
@@ -1210,7 +1210,7 @@
       "string": "Intact Beast Hide"
     },
     "ja_JP": {
-      "pattern": "(?:完全な獣皮|伤のない獣皮|完全な獣の皮)"
+      "pattern": "(?:完全な獣皮|伤のない獣皮|完全な獣の皮|綺麗な獣の皮)"
     },
     "ko_KR": {
       "string": "온전한 짐승 가죽"
@@ -1230,7 +1230,7 @@
       "string": "Ancestral Spirit Droplet"
     },
     "ja_JP": {
-      "string": "祖霊の雫"
+      "string": "御霊の雫"
     },
     "ko_KR": {
       "string": "선조령 물방울"
@@ -1250,7 +1250,7 @@
       "string": "Ancestral Spirit Rain"
     },
     "ja_JP": {
-      "string": "祖霊の雨"
+      "string": "御霊の雨"
     },
     "ko_KR": {
       "string": "선조령의 비"
@@ -1270,7 +1270,7 @@
       "string": "Precious Starbond Card"
     },
     "ja_JP": {
-      "string": "貴重な星絆カード"
+      "string": "希少なステラカード"
     },
     "ko_KR": {
       "string": "귀중한 별인연 카드"
@@ -1284,13 +1284,13 @@
       "string": "出众的星结卡"
     },
     "zh_TW": {
-      "string": "出衆的星結卡"
+      "string": "出眾的星結卡"
     },
     "en_US": {
       "string": "Distinguished Starbond Card"
     },
     "ja_JP": {
-      "string": "秀逸な星絆カード"
+      "string": "上質なステラカード"
     },
     "ko_KR": {
       "string": "뛰어난 별인연 카드"
@@ -1310,7 +1310,7 @@
       "string": "Radiant Starbond Card"
     },
     "ja_JP": {
-      "string": "輝く星絆カード"
+      "string": "閃耀のステラカード"
     },
     "ko_KR": {
       "string": "빛나는 별인연 카드"
@@ -1330,7 +1330,7 @@
       "string": "Exceptional Starbond Card"
     },
     "ja_JP": {
-      "string": "卓越した星絆カード"
+      "string": "奇跡のステラカード"
     },
     "ko_KR": {
       "string": "탁월한 별인연 카드"
@@ -1350,7 +1350,7 @@
       "string": "Gilded Starbond Card"
     },
     "ja_JP": {
-      "string": "金色に輝く星絆カード"
+      "string": "流光のステラカード"
     },
     "ko_KR": {
       "string": "금빛 별인연 카드"
@@ -1370,7 +1370,7 @@
       "string": "Flawless Starbond Card"
     },
     "ja_JP": {
-      "pattern": "(?:无瑕の星绊カード|无伤の星绊カード|无欠の星绊カード)"
+      "pattern": "(?:无瑕の星绊カード|无伤の星绊カード|无欠の星绊カード|無垢なステラカード)"
     },
     "ko_KR": {
       "string": "흠 없는 별인연 카드"
@@ -1441,16 +1441,16 @@
   },
   "exploration_tools": {
     "zh_CN": {
-      "pattern": "(?:探索道具|探索工具|探索|冒险道具|工具)"
+      "pattern": "(?:探索道具|探索工具|探索|冒险道具|工具|冒险)"
     },
     "zh_TW": {
-      "pattern": "(?:探索道具|探索工具|探索|冒险道具|工具)"
+      "pattern": "(?:探索道具|探索工具|探索|冒险道具|工具|冒險)"
     },
     "en_US": {
       "pattern": "(?:explorationtools|explorationitems|tools|adventureitems)"
     },
     "ja_JP": {
-      "pattern": "(?:探索道具|探索アイテム|道具)"
+      "pattern": "(?:探索道具|探索アイテム|道具|冒険)"
     },
     "ko_KR": {
       "pattern": "(?:탐험도구|탐험아이템)"
@@ -1461,16 +1461,16 @@
   },
   "other_recipes": {
     "zh_CN": {
-      "pattern": "(?:道具|物品|其他|其它|材料|加工)"
+      "pattern": "(?:道具|物品|其他|其它|材料|加工|生产)"
     },
     "zh_TW": {
-      "pattern": "(?:道具|物品|其他|其它|材料|加工)"
+      "pattern": "(?:道具|物品|其他|其它|材料|加工|生產)"
     },
     "en_US": {
       "pattern": "(?:items|others|other|materials)"
     },
     "ja_JP": {
-      "pattern": "(?:道具|アイテム|その他|素材)"
+      "pattern": "(?:道具|アイテム|その他|素材|生産)"
     },
     "ko_KR": {
       "pattern": "(?:도구|아이템|기타|재료)"
@@ -1504,13 +1504,13 @@
       "pattern": "(?:转化|转换|元素转化|元素转换|元素)"
     },
     "zh_TW": {
-      "pattern": "(?:转化|转换|元素转化|元素转换|元素)"
+      "pattern": "(?:转化|转换|元素转化|元素转换|元素|轉換)"
     },
     "en_US": {
       "pattern": "(?:conversion|elementalconversion|elements)"
     },
     "ja_JP": {
-      "pattern": "(?:変换|転换|元素変换|元素)"
+      "pattern": "(?:変换|転换|元素変换|元素|変換)"
     },
     "ko_KR": {
       "pattern": "(?:변환|원소변환|원소)"
@@ -1524,13 +1524,13 @@
       "pattern": "(?:星结卡|星结)"
     },
     "zh_TW": {
-      "pattern": "(?:星结卡|星结)"
+      "pattern": "(?:星结卡|星结|星結)"
     },
     "en_US": {
       "pattern": "(?:starbondcards|starbond)"
     },
     "ja_JP": {
-      "pattern": "(?:星绊カード|ステラカード)"
+      "pattern": "(?:星绊カード|ステラカード|スターリンク)"
     },
     "ko_KR": {
       "pattern": "(?:별인연카드)"
@@ -1544,13 +1544,13 @@
       "pattern": "(?:灵子|记忆|未开封的记忆)"
     },
     "zh_TW": {
-      "pattern": "(?:灵子|记忆|未开封的记忆)"
+      "pattern": "(?:灵子|记忆|未开封的记忆|記憶)"
     },
     "en_US": {
       "pattern": "(?:anima|memories|memory)"
     },
     "ja_JP": {
-      "pattern": "(?:アニマ|记忆|未开封の记忆)"
+      "pattern": "(?:アニマ|记忆|未开封の记忆|記憶)"
     },
     "ko_KR": {
       "pattern": "(?:기억|영자)"
@@ -1644,7 +1644,7 @@
       "string": "金麦面粉"
     },
     "zh_TW": {
-      "string": "金麥麪粉"
+      "string": "金麥麵粉"
     },
     "en_US": {
       "string": "Golden Wheat Flour"
@@ -1764,7 +1764,7 @@
       "string": "金麦面包"
     },
     "zh_TW": {
-      "string": "金麥麪包"
+      "string": "金麥麵包"
     },
     "en_US": {
       "string": "Golden Wheat Bread"
@@ -1790,7 +1790,7 @@
       "string": "Corn Pancake"
     },
     "ja_JP": {
-      "string": "トウモロコシの薄焼き"
+      "string": "コーンクラッカー"
     },
     "ko_KR": {
       "string": "옥수수 팬케이크"
@@ -1804,13 +1804,13 @@
       "string": "惊奇爆谷"
     },
     "zh_TW": {
-      "string": "驚奇爆谷"
+      "string": "驚奇爆米花"
     },
     "en_US": {
       "string": "Surprise Popcorn"
     },
     "ja_JP": {
-      "string": "びっくりポップコーン"
+      "string": "弾けるどっきりコーン"
     },
     "ko_KR": {
       "string": "깜짝 팝콘"
@@ -1830,7 +1830,7 @@
       "string": "Poultry Wrap"
     },
     "ja_JP": {
-      "string": "鶏肉のラップサンド"
+      "string": "若鳥のブリトー"
     },
     "ko_KR": {
       "string": "가금류 고기 랩"
@@ -1850,7 +1850,7 @@
       "string": "Charcoal-Grilled Meat"
     },
     "ja_JP": {
-      "string": "大きな塊肉の炭火焼き"
+      "string": "がっつり炭火炙り肉"
     },
     "ko_KR": {
       "string": "커다란 숯불구이"
@@ -1864,13 +1864,13 @@
       "string": "卷卷蛋饼"
     },
     "zh_TW": {
-      "string": "卷卷蛋餅"
+      "string": "捲捲蛋餅"
     },
     "en_US": {
       "string": "Rolled Omelette"
     },
     "ja_JP": {
-      "string": "くるくる卵焼き"
+      "pattern": "(?:卵くるくる巻き|くるくる卵焼き)"
     },
     "ko_KR": {
       "string": "돌돌 달걀말이"
@@ -1884,13 +1884,13 @@
       "string": "奶香薯泥"
     },
     "zh_TW": {
-      "string": "奶香薯泥"
+      "string": "乳香薯泥"
     },
     "en_US": {
       "string": "Creamy Mashed Potatoes"
     },
     "ja_JP": {
-      "string": "ミルク香るマッシュポテト"
+      "string": "クリーミーポテト"
     },
     "ko_KR": {
       "string": "우유향 감자 퓌레"
@@ -1910,7 +1910,7 @@
       "string": "Tomato Juice"
     },
     "ja_JP": {
-      "string": "赤トマトジュース"
+      "string": "潤いトマトジュース"
     },
     "ko_KR": {
       "string": "토마토 주스"
@@ -1930,7 +1930,7 @@
       "string": "Tomato Meatballs"
     },
     "ja_JP": {
-      "string": "赤トマトのミートボール"
+      "string": "トマトミートボール"
     },
     "ko_KR": {
       "string": "토마토 미트볼"
@@ -1950,7 +1950,7 @@
       "string": "Warming Stew"
     },
     "ja_JP": {
-      "string": "ぽかぽか煮込み"
+      "string": "ポカポカポトフ"
     },
     "ko_KR": {
       "string": "따끈한 스튜"
@@ -1970,7 +1970,7 @@
       "string": "Tomato-Braised Steak"
     },
     "ja_JP": {
-      "string": "肉のトマト煮込み"
+      "string": "トマトと肉のシチュー"
     },
     "ko_KR": {
       "string": "토마토 소스 고기 스테이크"
@@ -1990,7 +1990,7 @@
       "string": "Moon Potato Stew"
     },
     "ja_JP": {
-      "string": "新月いもと肉の煮込み"
+      "string": "シンゲツイモの煮込み"
     },
     "ko_KR": {
       "string": "초승달감자 고기 스튜"
@@ -2010,7 +2010,7 @@
       "string": "Wolffang Moon Potato"
     },
     "ja_JP": {
-      "string": "狼牙風の月いも"
+      "string": "ウルフリット"
     },
     "ko_KR": {
       "string": "늑대 이빨 달감자"
@@ -2030,7 +2030,7 @@
       "string": "Shalulu-Style Skewers"
     },
     "ja_JP": {
-      "string": "シャルル風の串焼き"
+      "string": "シャルル流串焼き"
     },
     "ko_KR": {
       "string": "샤루루풍 꼬치구이"
@@ -2050,7 +2050,7 @@
       "string": "Sweet Pickles"
     },
     "ja_JP": {
-      "string": "甘口の漬物"
+      "string": "蜜漬けピクルス"
     },
     "ko_KR": {
       "string": "달콤한 절임"
@@ -2064,13 +2064,13 @@
       "string": "浓郁茄汁烩面"
     },
     "zh_TW": {
-      "string": "濃郁茄汁燴麪"
+      "string": "濃郁茄汁燴麵"
     },
     "en_US": {
       "string": "Rich Tomato Noodles"
     },
     "ja_JP": {
-      "string": "濃厚トマトソースの煮込み麺"
+      "string": "濃厚トマトパスタ"
     },
     "ko_KR": {
       "string": "진한 토마토 소스 면"
@@ -2084,13 +2084,13 @@
       "string": "红萝排骨汤"
     },
     "zh_TW": {
-      "string": "紅蘿排骨湯"
+      "string": "紅蘿蔔排骨湯"
     },
     "en_US": {
       "string": "Carrot and Rib Soup"
     },
     "ja_JP": {
-      "string": "ニンジンとスペアリブのスープ"
+      "string": "紅あまコンソメスープ"
     },
     "ko_KR": {
       "string": "당근 갈비탕"
@@ -2110,7 +2110,7 @@
       "string": "Golden Wheat and Drumstick Bake"
     },
     "ja_JP": {
-      "string": "金麦ともも肉の重ね焼き"
+      "string": "金麦とハムのサンド"
     },
     "ko_KR": {
       "string": "황금밀과 닭다리 겹구이"
@@ -2130,7 +2130,7 @@
       "string": "Savory Omelette"
     },
     "ja_JP": {
-      "string": "うまみたっぷりの卵焼き"
+      "string": "たっぷり卵トースト"
     },
     "ko_KR": {
       "string": "감칠맛 달걀구이"
@@ -2150,7 +2150,7 @@
       "string": "Small Popo Cake"
     },
     "ja_JP": {
-      "string": "ポポ焼き（小）"
+      "string": "ポポクッキー（小）"
     },
     "ko_KR": {
       "string": "작은 포포구이"
@@ -2170,7 +2170,7 @@
       "string": "Luluka's Remedy (Improved)"
     },
     "ja_JP": {
-      "string": "ルルカの愛情薬膳（改）"
+      "string": "ルルカの真心薬膳（改）"
     },
     "ko_KR": {
       "string": "루루카의 사랑의 약선 (개량)"
@@ -2190,7 +2190,7 @@
       "string": "Luluka's Nutritious Meal"
     },
     "ja_JP": {
-      "string": "ルルカの栄養ごはん"
+      "string": "ルルカの特製料理"
     },
     "ko_KR": {
       "string": "루루카의 영양 식사"
@@ -2210,7 +2210,7 @@
       "string": "Starborn Vegetable Meatballs"
     },
     "ja_JP": {
-      "string": "星臨者の植物性ミートボール"
+      "string": "星臨者の野菜肉団子"
     },
     "ko_KR": {
       "string": "별의 여행자의 채식 미트볼"
@@ -2230,7 +2230,7 @@
       "string": "Refreshing Salad"
     },
     "ja_JP": {
-      "string": "さっぱりサラダ"
+      "string": "さっぱりリーフサラダ"
     },
     "ko_KR": {
       "string": "상큼한 샐러드"
@@ -2250,7 +2250,7 @@
       "string": "Wheatfield Breeze"
     },
     "ja_JP": {
-      "string": "風わたる麦畑"
+      "string": "ウィンドフィールパイ"
     },
     "ko_KR": {
       "string": "밀밭을 스치는 바람"
@@ -2270,7 +2270,7 @@
       "string": "Harvest Blessing"
     },
     "ja_JP": {
-      "string": "豊穣の恵み"
+      "string": "ハーベストグリル"
     },
     "ko_KR": {
       "string": "풍작의 축복"
@@ -2290,7 +2290,7 @@
       "string": "Jack's Pumpkin Cake"
     },
     "ja_JP": {
-      "string": "ジャックのかぼちゃケーキ"
+      "string": "カボチャ霊のケーキ"
     },
     "ko_KR": {
       "string": "잭의 호박 케이크"
@@ -2310,7 +2310,7 @@
       "string": "Fluffy Cloud Candy"
     },
     "ja_JP": {
-      "string": "ふわふわ雲キャンディ"
+      "string": "クロディキャンディ"
     },
     "ko_KR": {
       "string": "폭신한 구름 사탕"
@@ -2330,7 +2330,7 @@
       "string": "Autumn Country Pie"
     },
     "ja_JP": {
-      "string": "秋の田園パイ"
+      "string": "ハニーハーベスト"
     },
     "ko_KR": {
       "string": "가을 전원 파이"
@@ -2350,7 +2350,7 @@
       "string": "Round Pumpkin Bun"
     },
     "ja_JP": {
-      "string": "まんまるかぼちゃパン"
+      "string": "うっとりカボチャパン"
     },
     "ko_KR": {
       "string": "동글동글 호박빵"
@@ -2370,7 +2370,7 @@
       "string": "Two-Tone Pie Candy"
     },
     "ja_JP": {
-      "string": "二色のパイパイキャンディ"
+      "string": "二色のペペアメ"
     },
     "ko_KR": {
       "string": "두 가지 색 파이파이 사탕"
@@ -2384,13 +2384,13 @@
       "string": "友爱团子"
     },
     "zh_TW": {
-      "string": "友愛糰子"
+      "string": "友愛團子"
     },
     "en_US": {
       "string": "Friendship Dumplings"
     },
     "ja_JP": {
-      "string": "友情だんご"
+      "string": "友愛団子"
     },
     "ko_KR": {
       "string": "우정 경단"
@@ -2410,7 +2410,7 @@
       "string": "Lucky Sweet Cake"
     },
     "ja_JP": {
-      "string": "幸運の甘い蒸し菓子"
+      "string": "幸運の蒸しパン"
     },
     "ko_KR": {
       "string": "행운의 달콤한 떡"
@@ -2430,7 +2430,7 @@
       "string": "Tomato Honey"
     },
     "ja_JP": {
-      "string": "赤トマトの蜜"
+      "string": "蜜焼き潤いトマト"
     },
     "ko_KR": {
       "string": "토마토 꿀"
@@ -2450,7 +2450,7 @@
       "string": "Golden-Red Honey"
     },
     "ja_JP": {
-      "string": "金と紅の蜜のささやき"
+      "string": "金紅のスウィーティ"
     },
     "ko_KR": {
       "string": "금빛과 붉은빛 꿀"
@@ -2470,7 +2470,7 @@
       "string": "Juicy Meat Stew"
     },
     "ja_JP": {
-      "string": "ジューシーな肉の煮込み"
+      "string": "ホロホロ肉煮込み"
     },
     "ko_KR": {
       "string": "육즙 가득 고기 스튜"
@@ -2490,7 +2490,7 @@
       "string": "Flying Swallow Soufflé"
     },
     "ja_JP": {
-      "string": "飛燕のスフレ"
+      "string": "スイフトスフレ"
     },
     "ko_KR": {
       "string": "날제비 수플레"
@@ -2510,7 +2510,7 @@
       "string": "Crispy Pie Pastry"
     },
     "ja_JP": {
-      "string": "パイパイのサクサク焼き菓子"
+      "string": "ペペパイ"
     },
     "ko_KR": {
       "string": "바삭한 파이파이 과자"
@@ -2530,7 +2530,7 @@
       "string": "Pearl Mashed Potatoes"
     },
     "ja_JP": {
-      "string": "真珠のマッシュポテト"
+      "string": "真珠ポテトピュレ"
     },
     "ko_KR": {
       "string": "진주 감자 퓌레"
@@ -2550,7 +2550,7 @@
       "string": "Swift Runner"
     },
     "ja_JP": {
-      "string": "かけっこ一番"
+      "string": "俊足焼き"
     },
     "ko_KR": {
       "string": "달리기 일등"
@@ -2570,7 +2570,7 @@
       "string": "Honey-Glazed Moon Potato"
     },
     "ja_JP": {
-      "string": "蜜だれの新月いも"
+      "string": "蜜がけシンゲツイモ"
     },
     "ko_KR": {
       "string": "꿀을 입힌 초승달감자"
@@ -2590,7 +2590,7 @@
       "string": "Three-Flower Dew"
     },
     "ja_JP": {
-      "string": "三花のしずく"
+      "string": "スリーフラワーデュー"
     },
     "ko_KR": {
       "string": "세 꽃의 이슬"
@@ -2610,7 +2610,7 @@
       "string": "Fiery Red Fruit"
     },
     "ja_JP": {
-      "string": "激辛の赤い実"
+      "string": "超激辛エイプル"
     },
     "ko_KR": {
       "string": "아주 매운 붉은 열매"
@@ -2624,13 +2624,13 @@
       "string": "谷仓满溢"
     },
     "zh_TW": {
-      "string": "穀倉滿溢"
+      "string": "穀倉豐收"
     },
     "en_US": {
       "string": "Overflowing Granary"
     },
     "ja_JP": {
-      "string": "実りあふれる穀物庫"
+      "string": "豊作の悦び"
     },
     "ko_KR": {
       "string": "가득 찬 곡물 창고"
@@ -2650,7 +2650,7 @@
       "string": "Sizzling Salt-Baked Meat"
     },
     "ja_JP": {
-      "string": "じゅうじゅう塩焼き肉"
+      "string": "ジュージュー塩焼き肉"
     },
     "ko_KR": {
       "string": "지글지글 소금구이"
@@ -2670,7 +2670,7 @@
       "string": "Overnight Golden Wheat"
     },
     "ja_JP": {
-      "string": "一晩寝かせた金麦"
+      "string": "宵越しの金麦"
     },
     "ko_KR": {
       "string": "하룻밤 숙성한 황금밀"
@@ -2690,7 +2690,7 @@
       "string": "Medium Popo Cake"
     },
     "ja_JP": {
-      "string": "ポポ焼き（中）"
+      "string": "ポポクッキー（中）"
     },
     "ko_KR": {
       "string": "중간 포포구이"
@@ -2710,7 +2710,7 @@
       "string": "Large Popo Cake"
     },
     "ja_JP": {
-      "string": "ポポ焼き（大）"
+      "string": "ポポクッキー（大）"
     },
     "ko_KR": {
       "string": "큰 포포구이"
@@ -2730,7 +2730,7 @@
       "string": "Tomato-Baked Eggs"
     },
     "ja_JP": {
-      "string": "赤トマトの卵焼き"
+      "string": "潤いトマトのオムレツ"
     },
     "ko_KR": {
       "string": "토마토 달걀구이"
@@ -2750,7 +2750,7 @@
       "string": "Honey Pancakes"
     },
     "ja_JP": {
-      "string": "はちみつパンケーキ"
+      "string": "ハチミツパンケーキ"
     },
     "ko_KR": {
       "string": "꿀 팬케이크"
@@ -2770,7 +2770,7 @@
       "string": "Golden Wheat and Milk Breakfast"
     },
     "ja_JP": {
-      "string": "金麦とミルクの朝食"
+      "string": "金麦ミルクの朝食"
     },
     "ko_KR": {
       "string": "황금밀 우유 아침 식사"
@@ -2784,7 +2784,7 @@
       "pattern": "(?:优先低品质食材|优先低星(?:级)?食材)"
     },
     "zh_TW": {
-      "pattern": "(?:优先低品质食材|优先低星(?:级)?食材)"
+      "pattern": "(?:優先低品質食材|優先低星(?:級)?食材)"
     },
     "en_US": {
       "pattern": "(?:(?:prefer|prioritize|prioritise)low(?:er)?[-－]?qualityingredients|low(?:er)?[-－]?qualityingredientsfirst)"
@@ -2804,7 +2804,7 @@
       "pattern": "(?:优先高品质食材|优先高星(?:级)?食材)"
     },
     "zh_TW": {
-      "pattern": "(?:优先高品质食材|优先高星(?:级)?食材)"
+      "pattern": "(?:優先高品質食材|優先高星(?:級)?食材)"
     },
     "en_US": {
       "pattern": "(?:(?:prefer|prioritize|prioritise)high(?:er)?[-－]?qualityingredients|high(?:er)?[-－]?qualityingredientsfirst)"
@@ -2817,6 +2817,66 @@
     },
     "es_ES": {
       "pattern": "(?:priorizaringredientesdealtacalidad|preferiringredientesdealtacalidad)"
+    }
+  },
+  "start_hatching": {
+    "zh_CN": {
+      "pattern": "^开始孵化$"
+    },
+    "zh_TW": {
+      "pattern": "^開始孵化$"
+    },
+    "en_US": {
+      "pattern": "(?i)^(?:start)?(?:hatch(?:ing)?|incubat(?:e|ion))$"
+    },
+    "ja_JP": {
+      "pattern": "^(?:孵化|ふ化)(?:を?開始|する)?$"
+    },
+    "ko_KR": {
+      "pattern": "^부화(?:시작|하기)?$"
+    },
+    "es_ES": {
+      "pattern": "(?i)^(?:iniciar)?(?:incubar|incubaci[oó]n|eclosionar)$"
+    }
+  },
+  "hatch_card_prompt": {
+    "zh_CN": {
+      "pattern": "(?=.*星结卡)(?=.*孵化)(?=.*消耗)"
+    },
+    "zh_TW": {
+      "pattern": "(?=.*星結卡)(?=.*孵化)(?=.*消耗)"
+    },
+    "en_US": {
+      "pattern": "(?i)(?=.*star(?:bond|link)card)(?=.*(?:hatch|incubat))(?=.*(?:use|spend|consum|cost))"
+    },
+    "ja_JP": {
+      "pattern": "(?=.*ステラカード)(?=.*消費)(?=.*(?:孵化|ふ化)を確定)|(?=.*星[結絆]カード)(?=.*(?:孵化|ふ化))(?=.*(?:消費|使用))"
+    },
+    "ko_KR": {
+      "pattern": "(?=.*(?:별인연|성결)카드)(?=.*부화)(?=.*(?:소모|사용))"
+    },
+    "es_ES": {
+      "pattern": "(?i)(?=.*v[ií]nculoestelar)(?=.*(?:incub|eclosion))(?=.*(?:usar|gast|consum|utiliz))"
+    }
+  },
+  "no_upgrade_chance": {
+    "zh_CN": {
+      "pattern": "升星概率[:：]?无"
+    },
+    "zh_TW": {
+      "pattern": "升星(?:機率|概率)[:：]?無"
+    },
+    "en_US": {
+      "pattern": "(?:star[- ]?up|upgrade|rank[- ]?up)(?:chance|rate)[:：]?none"
+    },
+    "ja_JP": {
+      "pattern": "ランクアップ確率[:：]?無"
+    },
+    "ko_KR": {
+      "pattern": "(?:승급|별등급상승)확률[:：]?없음"
+    },
+    "es_ES": {
+      "pattern": "probabilidadde(?:mejora|subirderango)[:：]?ninguna"
     }
   }
 }

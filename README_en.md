@@ -15,7 +15,7 @@
   <p>
     <img src="https://img.shields.io/badge/platform-Windows-blue" alt="Platform" />
     <img src="https://img.shields.io/badge/python-3.12-skyblue" alt="Python version" />
-    <img src="https://img.shields.io/badge/ok--script-3.0.23-orange" alt="ok-script version" />
+    <img src="https://img.shields.io/badge/ok--script-3.0.27-orange" alt="ok-script version" />
     <img src="https://img.shields.io/badge/license-AGPL--3.0-green" alt="License" />
   </p>
 
@@ -61,18 +61,35 @@ can share one character across UI languages and party positions. To back up
 character templates, keep the PNG files and `bindings.json` together in
 `./user_data/char/`.
 
-Stand near an unlocked teleport and create a named route of type **Shiny hunt**
-in **Route manager**. At the teleport or the previous endpoint, select
+Stand near an unlocked teleport and create a **Shiny hunt** or **Gathering**
+route in **Route manager**. At the teleport or the previous endpoint, select
 **Record next segment**. Walk or fly to the next point, stop, and select
 **Finish and save**. Your character’s position becomes the endpoint.
 Recording and replay work without map tracking. You can re-record or replay
 individual segments. Select **Run route** to run the selected route once.
 
+For **Gathering**, save each stop close enough to see the F prompt. During a
+run, the character dismounts and presses F to chop trees, mine, pick up items,
+or collect eggs. The route waits for the prompt to stay gone before moving on.
+It skips combat and shiny checks.
+
 To queue routes, open the **Run route** on-demand task, select
 the first route, then click **Add** for each additional entry.
 The queue runs once in order by default. Enable **Repeat queue** to return
-to the first route after the last one finishes. To transfer a route, copy its
+to the first route after the last one finishes. **Minimum cycle time (ms)**
+is measured from the start of the first route. To transfer a route, copy its
 folder under `user_data/route/` to the same location in the other installation.
+
+**Super Queue** runs individual tasks and preset groups through the same scheduler
+as the route, patrol, production and daily shortcuts. A group runs once per turn.
+Only an individual task can run between steps of a group. Other groups can run
+while the first group waits for its next cycle. **Test one loop** skips scheduled
+work and automatic crafting. Purchases and orders in the test still take effect.
+
+A confirmed shiny stops automation by default. You can instead block tasks
+that could kill it across the current account or just on the affected map.
+Other tasks can then move your character. Clear the protection manually after
+handling the encounter. [Queue guide in Chinese](docs/index.md#超级队列)
 
 Select a route in **Route manager**, click **Open route folder**, and edit
 its `meta.py` to change that route’s scheduler. The next recording, replay or
@@ -86,30 +103,40 @@ The default plan is built in. Each custom plan has its own folder under
 choose only trusted plans.
 
 Open **Workshop** or the
-[Workshop website](https://ok-ap-workshop.longersausage.com) to share routes and
-combat plans. Search by share code and install public works without signing in.
-Use GitHub to publish or interact. Each work includes executable Python.
-In **Installed → Manage → Review and trust**, inspect the source before
-authorizing each version. [Workshop guide in Chinese](docs/workshop.md)
+[Workshop website](https://ok-ap-workshop.longersausage.com) to share routes,
+patrols and combat plans. Search by share code and install public works without
+signing in. Use GitHub to publish or interact. Each work includes executable
+Python. After installing or updating, open **Manage installed → Review and trust**.
+Inspect the source and approve each version you trust before running it.
+[Workshop guide in Chinese](docs/workshop.md)
 
-`./user_data/` holds character templates, combat plans, routes, Workshop
-installations, per-account overrides, and daily reports created by this project.
+`./user_data/` holds character templates, combat plans, routes, patrols, saved
+queues, shiny protection, Workshop installations, per-account overrides and reports.
 ok-script stores task and UI settings in `configs/`, logs in `logs/`, and
 diagnostic screenshots in `screenshots/` at the installation root.
 
 ## 📥 Download & Install
 
-Installers and portable archives are available on
-[GitHub Releases](https://github.com/longer-sausage/ok-ap/releases).
+This fork publishes its installers and portable archives on
+[SNamiris/ok-ap Releases](https://github.com/SNamiris/ok-ap/releases).
 
-- **Mainland China**: Recommended to download `ok-ap-win32-China-setup-*.exe`
-  (bundled runtime environment, uses domestic mirror for faster
-  and more stable updates).
-- **Global**: Recommended to download `ok-ap-win32-Global-setup-*.exe` (bundled
-  runtime environment, uses GitHub update source).
-- **Portable**: Choose `ok-ap-win32-China-portable-*.7z` in mainland China
-  or `ok-ap-win32-Global-portable-*.7z` elsewhere. Both include Python and
-  dependencies. Extract the entire archive and double-click `ok-ap\ok-ap.cmd`.
+For a new installation, use the **HTTP installer**. It includes Python and
+dependencies and supports incremental updates in the app.
+
+| Region | Recommended installer | Update sources |
+| --- | --- | --- |
+| Mainland China | `ok-ap-win32-China-setup-*-http-update.exe` | GitHub |
+| Other regions | `ok-ap-win32-Global-setup-*-http-update.exe` | GitHub |
+
+For a portable copy, extract the entire `*-full-*.zip` for your region.
+Run `ok-ap\ok-ap.exe` or `ok-ap\ok-ap.cmd`. The portable version supports
+in-app updates. You can also close the app and run
+`ok-ap\ok-ap-updater.cmd`. The updater fetches `*-update.json` automatically.
+
+The Git installers for both regions also update from `SNamiris/ok-ap`.
+Existing upstream installations keep their original update source. To switch,
+back up `configs/` and `user_data/`, then install this fork or extract its ZIP
+into a new folder.
 
 > 💡 **Note**: Windows Defender may block the installer on first run — click
 > "More info" and select "Run anyway".
@@ -149,16 +176,20 @@ uv run python main_debug.py
 For the local client, click **Start** or run a one-time task to connect to the game
 or launch it if needed. When the game closes or crashes, ok-ap stops capturing frames
 and sending input. It keeps your trigger settings and clears interrupted and queued
-one-time tasks. If you reopen the game yourself, click **Start** or run a task to reconnect.
+one-time tasks. If you reopen the game yourself, click **Start** or run a task
+to reconnect.
 
-For cloud play on Windows x64, open **Game window** at the top left of ok-ap and select
-**Official Cloud Game**. Sign in and enter the game in the dedicated Edge window.
+For cloud play on Windows x64, open **Game window** at the top left, then select
+**Official Cloud Game**. The default browser is Microsoft Edge. To use another
+Chromium-based browser, select it under **Settings → Cloud Gaming → Browser Executable**.
+Sign in and enter the game in the dedicated browser window.
 You can minimize it while tasks run.
 [Cloud setup and diagnostics (Chinese)](cloud/README.md)
 
 ## ⌨️ Command-line Arguments
 
-The arguments are defined in the framework at `ok/util/process.py:571`:
+The framework parses arguments in `ok/util/process.py`.
+This example runs the first task and exits.
 
 ```pwsh
 # Start, automatically run task #1, and exit when it finishes
@@ -167,7 +198,7 @@ ok-ap.exe -t 1 -e
 
 | Argument | Description |
 | --- | --- |
-| `-t <index>` | Automatically run the Nth task on startup. The index refers to the position in the `onetime_tasks` list in `src/config.py` (**starting from 1**). **Only accepts an index, not a task name.** |
+| `-t <task>` | Use a task name, a class name such as `RunRouteTask` or `RunPatrolTask`, or a 1-based index in `onetime_tasks` in `src/config.py`. |
 | `-e` | Exit automatically after the task finishes. |
 | `-h` | Headless mode, no UI is started. **Note: this is not `--help`.** |
 | `--help` | Show help. |

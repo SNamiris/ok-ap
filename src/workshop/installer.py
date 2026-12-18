@@ -1,4 +1,4 @@
-"""Install verified online releases or local ZIPs. Neither source grants execution trust."""
+"""Install verified releases or local ZIPs. Only an explicit review grants execution trust."""
 
 import hashlib
 import re
@@ -48,25 +48,31 @@ def _previous(state, item):
     )
 
 
-def _row(state, key, item):
-    path = store.destination(item["type"], key)
-    digest = _current(key, item)
-    revoked = store.revoked(state, item)
+def _version_row(state, item):
     return {
-        "id": key,
         "origin": item.get("origin"),
         "work_id": item["work_id"],
         "version_id": item["version_id"],
-        "type": item["type"],
         "version": item["manifest"]["version"],
+        "revoked": store.revoked(state, item),
+    }
+
+
+def _row(state, key, item):
+    path = store.destination(item["type"], key)
+    digest = _current(key, item)
+    version = _version_row(state, item)
+    return {
+        **version,
+        "id": key,
+        "type": item["type"],
         "name": item["manifest"]["name"],
         "manifest": item["manifest"],
         "directory": path.name,
         "path": path,
         "sha256": item["sha256"],
         "modified": digest != item["digest"],
-        "trusted": bool(digest and digest == item.get("trusted_digest") and not revoked),
-        "revoked": revoked,
+        "trusted": bool(digest and digest == item.get("trusted_digest") and not version["revoked"]),
         "can_rollback": _previous(state, item) is not None,
     }
 
@@ -76,26 +82,40 @@ def installed() -> list[dict]:
         return [_row(state, key, item) for key, item in state["items"].items()]
 
 
+def installed_versions(origin: str) -> list[dict]:
+    """Read currently installed online versions without scanning package files or rollback history."""
+    with store.locked_state() as state:
+        return [
+            _version_row(state, item)
+            for item in state["items"].values()
+            if item.get("origin") == origin and item["work_id"] is not None
+        ]
+
+
 def inspect_installed(key: str) -> dict:
     with store.locked_state() as state:
         item = state["items"][key]
         files = store.snapshot(key, item)
         path = store.destination(item["type"], key)
-    details = inspect_files(files)
-    if details["manifest"]["type"] != item["type"]:
-        raise ValueError("Installed work type has changed")
+    details = inspect_files(files, expected_type=item["type"])
     return {**details, "digest": store.digest(files), "sha256": item["sha256"], "path": path}
 
 
 def set_trust(key: str, digest: str | None) -> None:
+    """Approve only the snapshot shown in the source viewer, or withdraw approval."""
     with store.locked_state() as state:
         item = state["items"][key]
-        if digest is not None:
+        if digest is None:
+            item.pop("trusted_digest", None)
+        else:
             if store.revoked(state, item):
                 raise store.error(store.REVOKED)
-            if store.digest(store.snapshot(key, item)) != digest:
+            files = store.snapshot(key, item)
+            if store.digest(files) != digest:
                 raise store.error(store.CHANGED)
-        item["trusted_digest"] = digest
+            if digest != item["digest"]:
+                inspect_files(files, expected_type=item["type"])
+            item["trusted_digest"] = digest
         store.save(state)
 
 
@@ -192,6 +212,8 @@ def rollback(key: str, *, preserve=False) -> dict:
         if hashlib.sha256(data).hexdigest() != item["sha256"]:
             raise ValueError("Stored package hash mismatch")
         _, files = read_package(data)
+        # History from an older installation may still include an approval.
+        item.pop("trusted_digest", None)
         item["history"] = current["history"][:index]
         state["items"][key] = item
         store.replace(state, key, item["type"], files, expected=expected)

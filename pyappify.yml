@@ -4,7 +4,7 @@ icon: "icons/icon.png"
 uac: true
 profiles:
   - name: "China"
-    git_url: "https://cnb.cool/alicejump/ok-ap-update.git"
+    git_url: "https://github.com/SNamiris/ok-ap.git"
     admin: true
     main_script: "main.py"
     requires_python: "3.12"
@@ -13,10 +13,19 @@ profiles:
     pip_args: "--no-deps"
     use_pythonw: true
     show_add_defender: true
-    
+    # The client uses the full ZIP channel. win/x64 is reserved for the web installer.
+    update:
+      sources:
+        - type: github
+          repo: "SNamiris/ok-ap"
+
   - name: "Global"
-    git_url: "https://github.com/AliceJump/ok-ap-update.git"
+    git_url: "https://github.com/SNamiris/ok-ap.git"
     main_script: "main.py"
     requirements: "requirements.txt"
     pip_args: "--no-deps"
+    update:
+      sources:
+        - type: github
+          repo: "SNamiris/ok-ap"
 

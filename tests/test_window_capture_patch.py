@@ -1,10 +1,13 @@
 import ctypes
 import unittest
+from threading import Event
+from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
 import numpy as np
 import ok
 from ok.device.capture_methods import bitblt, bitblt_utils, update
+from ok.device.capture_methods.windows_graphics import WindowsGraphicsCaptureMethod
 from ok.util import window
 
 from src.patches import window_capture_patch as capture
@@ -18,16 +21,28 @@ class TestWindowCapturePatch(unittest.TestCase):
         self.enterContext(patch.object(bitblt_utils, "capture_by_bitblt"))
 
     def test_restore_only_resets_the_matching_wgc_session(self):
-        from ok.device.capture_methods.windows_graphics import WindowsGraphicsCaptureMethod
-
-        method = Mock(spec=WindowsGraphicsCaptureMethod, capture_hwnd=73)
-        with patch.object(ok.og, "device_manager") as device:
+        target = SimpleNamespace(
+            app_exit_event=Event(), exists=True, hwnd=73, capture_target_signature=(73, 0, 1920, 1080)
+        )
+        first = Mock(closed=False, stale=False)
+        second = Mock(closed=False, stale=False)
+        with (
+            patch.object(ok.og, "device_manager") as device,
+            patch.object(capture.win32gui, "IsWindow", return_value=True),
+            patch.object(WindowsGraphicsCaptureMethod, "_open_session", side_effect=[first, second]),
+        ):
+            method = WindowsGraphicsCaptureMethod(target)
             device.capture_method = method
             capture.reset_restored_wgc(74)
-            method.close.assert_not_called()
+            first.close.assert_not_called()
             capture.reset_restored_wgc(73)
-            method.close.assert_called_once_with()
-            device.capture_method = Mock(capture_hwnd=73)
+            first.close.assert_called_once_with()
+            self.assertTrue(method.connected())
+            self.assertIs(method.session, second)
+            method.close()
+            capture.reset_restored_wgc(73)
+            self.assertIsNone(method.session)
+            device.capture_method = Mock(capture_target_signature=(73,))
             capture.reset_restored_wgc(73)
             device.capture_method.close.assert_not_called()
 

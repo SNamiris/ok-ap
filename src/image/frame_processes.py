@@ -8,6 +8,13 @@ def white_icon_intensity(frame: np.ndarray) -> np.ndarray:
     return np.clip((intensity - 180) / 60, 0, 1)
 
 
+def uid_rect(width: int, height: int) -> tuple[int, int, int, int]:
+    """Bottom-anchored UID rectangle (x, y, width, height) shared by screenshots and annotations."""
+    x1, y1, x2, y2 = 0.0849, 0.9750, 0.1553, 0.9972
+    w, h = int((x2 - x1) * width), int((y2 - y1) * height)
+    return int(x1 * width), height - h, w, h
+
+
 def local_contrast_map(frame: np.ndarray) -> np.ndarray:
     """取 3×3 邻域内各颜色通道的最大极差，得到单通道花纹轮廓图。"""
     gradient = cv2.morphologyEx(frame[:, :, :3], cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8))

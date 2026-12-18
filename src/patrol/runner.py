@@ -1,13 +1,13 @@
-"""One pass per queue slot, with a bounded budget for each flight."""
+"""Advance a single patrol package, with a bounded budget for each flight."""
 
-from collections import deque
 from dataclasses import replace
 
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.core.base_mixin.map_mixin import MapLockedError, WaypointLockedError
+from src.interaction.mouse import InputFocusError
 from src.patrol.progress import Progress
-from src.patrol.scheduler import PatrolCheckpoint
+from src.patrol.store import patrol_store
 from src.route.navigation import RouteInputReleaseError
 from src.route.recovery import RouteRetriesExhausted
 from src.route.task import BaseRouteTask
@@ -19,8 +19,9 @@ _DEFER_IMMEDIATELY = (MapLockedError, WaypointLockedError, RouteRetriesExhausted
 
 
 class PatrolRunner:
-    def __init__(self, task):
+    def __init__(self, task, *, max_attempts=MAX_ATTEMPTS):
         self.task = task
+        self.max_attempts = min(MAX_ATTEMPTS, max_attempts)
         self.restore_hud = False
 
     def ensure_main(self, esc, time_out, after_sleep):
@@ -29,7 +30,7 @@ class PatrolRunner:
         for attempt in range(1, MAX_ATTEMPTS + 1):
             try:
                 return BaseRouteTask.ensure_main(task, esc, time_out, after_sleep)
-            except (TaskDisabledException, FinishedException):
+            except (TaskDisabledException, FinishedException, InputFocusError):
                 raise
             except Exception as exc:
                 if not task._window_open() or task.paused:
@@ -39,47 +40,41 @@ class PatrolRunner:
                 if attempt == MAX_ATTEMPTS:
                     raise
 
-    def run(self, queue):
+    def run_package(self, key, position, total, *, other_packages):
+        """Visit each pending subroute once. The host alone decides when to run the package again."""
         task = self.task
-        packages = deque((i, key, PatrolCheckpoint()) for i, key in enumerate(queue, 1))
-        failures = []
-        while packages:
-            position, key, checkpoint = packages.popleft()
-            task._checkpoint = checkpoint
-            task.running_route_key = key
-            task.progress = None
-            try:
-                # The first trusted load determines the round length. Appended indices
-                # wait until the next visit, even when every subroute was deferred.
-                remaining = None
-                while remaining != 0:
-                    plan = checkpoint.plan
-                    deferred = self._attempt(key, position, len(queue), bool(packages))
-                    pending = checkpoint.pending_subroutes
-                    if remaining is None or checkpoint.plan is not plan:
-                        remaining = len(pending)
-                    remaining -= 1
-                    index = pending.popleft()
-                    if deferred:
-                        pending.append(index)
-                if checkpoint.pending_subroutes:
-                    packages.append((position, key, checkpoint))
-                elif checkpoint.plan is None or checkpoint.custom:
-                    if error := checkpoint.subroutes[0].error:
-                        failures.append(f"{position} · {key} · {error}")
-                else:
-                    failures.extend(
-                        f"{position} · {checkpoint.plan.name} · #{number} · {error}"
-                        for number, error in checkpoint.failed_subroutes
-                    )
-            except (TaskDisabledException, FinishedException) as exc:
-                self._report("stopped", str(exc))
-                raise
-            finally:
-                task.running_route_key = None
-        if failures:
-            task.info_set(task.tr("失败"), "\n".join(failures))
-            task.logger.warning("Patrol queue finished with failures: " + " | ".join(failures))
+        checkpoint = task._checkpoint
+        try:
+            # Only the first trusted load determines this pass's length. A
+            # deferred flight is appended, never re-run during this pass.
+            remaining = None
+            while remaining != 0:
+                plan = checkpoint.plan
+                deferred = self._attempt(key, position, total, other_packages)
+                if checkpoint.skipped:
+                    self._report("stopped", "")
+                    return
+                pending = checkpoint.pending_subroutes
+                if remaining is None or checkpoint.plan is not plan:
+                    remaining = len(pending)
+                remaining -= 1
+                index = pending.popleft()
+                if deferred:
+                    pending.append(index)
+        except (TaskDisabledException, FinishedException, InputFocusError) as exc:
+            self._report("stopped", str(exc))
+            raise
+
+    def _run_entry(self, key, position, total):
+        task = self.task
+        try:
+            plan = patrol_store.load(key)
+        except (OSError, ValueError) as exc:
+            raise ValueError(
+                task.tr("无法加载队列第 {number} 项「{route}」。{error}").format(number=position, route=key, error=exc)
+            ) from exc
+        task.info_set(task.tr("巡游"), f"{position}/{total} · {plan.name}")
+        task.run_patrol(plan.directory)
 
     def _attempt(self, key, position, total, other_packages):
         """Return True only when the current unit must go to the back of its queue."""
@@ -96,10 +91,10 @@ class PatrolRunner:
                         raise TaskDisabledException()
                 task.progress = None
                 if self.restore_hud:
-                    BaseRouteTask.ensure_main(task, time_out=30)
+                    task.ensure_main(time_out=30)
                     self.restore_hud = False
-                task._run_entry(key, position, total)
-            except (TaskDisabledException, FinishedException):
+                self._run_entry(key, position, total)
+            except (TaskDisabledException, FinishedException, InputFocusError):
                 raise
             except Exception as exc:
                 if plan is not None and checkpoint.plan is not plan:
@@ -109,17 +104,16 @@ class PatrolRunner:
                     # This also propagates a stop or handoff masked by key-up failure.
                     task._wait_to_retry(exc, backoff + 1)
                 if not task._window_open() or task.paused:
-                    self._report("stopped", str(exc))
-                    raise
+                    raise TaskDisabledException(str(exc)) from exc
                 self.restore_hud = True
                 pending = checkpoint.pending_subroutes
                 state = checkpoint.subroutes[pending[0]]
                 streak += 1
                 state.failures += 1
                 state.error = str(exc) or type(exc).__name__
-                state.finished = state.failures >= MAX_ATTEMPTS
+                state.finished = state.failures >= self.max_attempts or not checkpoint.replay_safe
                 task.logger.exception(
-                    f"Patrol {position}/{total} #{pending[0] + 1} attempt {state.failures}/{MAX_ATTEMPTS}: {exc}"
+                    f"Patrol {position}/{total} #{pending[0] + 1} attempt {state.failures}/{self.max_attempts}: {exc}"
                 )
                 self._report("failed", state.error, terminal=state.finished)
                 if state.finished:
@@ -132,6 +126,8 @@ class PatrolRunner:
                 if not release:
                     task._wait_to_retry(exc, backoff)
             else:
+                if checkpoint.skipped:
+                    return False
                 pending = checkpoint.pending_subroutes
                 state = checkpoint.subroutes[pending[0]]
                 state.finished = True

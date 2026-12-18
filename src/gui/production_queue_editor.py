@@ -25,7 +25,7 @@ from src.data.home_products import (
 )
 from src.gui.queue_editor import QueueActions, QueueChoice, QueueEditor, QueueOptionEditor, queue_style
 from src.gui.queue_plan_dialogs import choose_plan_name, confirm_overwrite
-from src.tasks.home_orders.interface import OrderReadError
+from src.home.reading import HomeReadError
 
 QUANTITY_STYLE = (
     f"QSpinBox, QLineEdit {{ font-family: {MONO_FONT_FAMILY}; font-size: 16px; font-weight: 600; }}"
@@ -195,7 +195,7 @@ class ProductionModeEditor(QueueOptionEditor):
             if dialog.exec() and self._can_reset():
                 self.task.clear_progress()
                 self._show_message(_tr("已重置当前队列的定量进度。"))
-        except (OrderReadError, OSError, ValueError) as exc:
+        except (HomeReadError, OSError, ValueError) as exc:
             self._show_message(str(exc))
         finally:
             dialog.deleteLater()
@@ -493,7 +493,7 @@ class ProductionQueueEditor(QueueEditor):
                 self._save_plan(name, rows)
             else:
                 self._load_plan(name)
-        except OrderReadError as exc:
+        except HomeReadError as exc:
             self._show_message(str(exc))
         except ValueError:
             self._show_message(_tr("生产方案格式有误，请检查 {path}。").format(path=self.plans_file))
@@ -513,7 +513,7 @@ class ProductionQueueEditor(QueueEditor):
         rows = plan.get("queue") if isinstance(plan, dict) else None
         try:
             self.task.production_entries(rows)
-        except OrderReadError as exc:
+        except HomeReadError as exc:
             raise ValueError("Invalid production plan") from exc
         self.update_config(rows)
         self._clear_progress()

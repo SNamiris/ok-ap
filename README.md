@@ -15,7 +15,7 @@
   <p>
     <img src="https://img.shields.io/badge/platform-Windows-blue" alt="平台" />
     <img src="https://img.shields.io/badge/python-3.12-skyblue" alt="Python 版本" />
-    <img src="https://img.shields.io/badge/ok--script-3.0.23-orange" alt="ok-script 版本" />
+    <img src="https://img.shields.io/badge/ok--script-3.0.27-orange" alt="ok-script 版本" />
     <img src="https://img.shields.io/badge/license-AGPL--3.0-green" alt="许可证" />
   </p>
 
@@ -49,10 +49,21 @@ ok-script 自动化项目。ok-script 是一套
 同一角色可绑定多张头像，切换语言或调整配队顺序后仍可识别。备份头像时请复制整个
 `./user_data/char/`，其中包含 PNG 和 `bindings.json`。
 
-站到起始传送点旁，在「路线管理」中新建路线，类型选择「刷闪」。从传送点或上一点点击「录制下一段」，自行走到或飞到下一点，停稳后点击「结束并保存」。脚本以角色实际坐标为终点，无需地图追踪。每段可单独重录或回放。点击顶部「运行路线」会将所选路线跑一次。
+站到起始传送点旁，在「路线管理」中新建路线，类型选择「刷闪」或「收集」。从传送点或上一点点击「录制下一段」，自行走到或飞到下一点，停稳后点击「结束并保存」。脚本以角色实际坐标为终点，无需地图追踪。每段可单独重录或回放。点击顶部「运行路线」会将所选路线跑一次。
 
-要连续运行，打开一次性任务「运行路线」，选好第一条路线，点击「新增」逐条加入队列。默认按顺序跑完一次。打开「循环运行」后，最后一条完成才会回到第一条。换设备时，复制
-`user_data/route/` 下的整条路线目录。[录制与回放说明](docs/index.md#固定路线刷闪)
+录制「收集」路线时，靠近资源，等 F 提示出现再保存。
+运行时角色会在途径点下坐骑，连续按 F 砍树、挖矿、拾取或捡蛋，
+等提示持续消失后再出发。收集路线不索敌、不战斗，也不检测闪光。
+
+主页保留「运行路线」「运行巡游」「生产队列」和「一键日常」。
+在[超级队列](docs/index.md#超级队列)中可以混排单项任务和预设任务组。组内按顺序执行一轮，
+只有独立的原子任务能在两步之间插队。最短循环时间从本轮第一步开始计时，仅限制该组的下一轮。
+「试跑一轮」只跑循环成员，购买、下单等操作会在游戏中真实生效。
+刷闪时确认闪光默认全局停机。也可选择冻结该账号有击杀风险的任务，或仅冻结涉及对应地图的危险任务。
+后两种模式允许其他任务移动角色。处理完现场后请手动解除保护。
+
+终端下单后可点「制作」单独生产。新建超级队列方案默认开启「随队制作」，可在「队列设置」中关闭。换设备时，复制
+`user_data/route/` 下的整条路线目录。[录制与回放说明](docs/index.md#固定路线刷闪与收集)
 
 在「路线管理」中选中路线，点击「打开路线目录」，编辑其中的 `meta.py` 即可单独更换这条路线的调度器。下次录制、回放或运行时生效。文件中附有单次导航示例。只使用来源可信的路线。[自定义调度器](docs/dev/development.md#路线导航与类型扩展)
 
@@ -64,8 +75,8 @@ ok-script 自动化项目。ok-script 是一套
 每条巡游可通过 `meta.py` 自定义行为。[巡游说明](docs/index.md#地图巡游)
 
 打开「创意工坊」或[工坊网站](https://ok-ap-workshop.longersausage.com)查找和分享路线、巡游、战斗方案。可按分享码安装，投稿和互动使用
-GitHub 登录。作品包含可执行的
-Python 代码，安装后需查看源码并逐版本确认信任。[工坊使用说明](docs/workshop.md)
+GitHub 登录。作品包含可执行的 Python 代码。安装或更新后，打开「管理已安装 → 查看并信任」，
+检查源码并逐版本确认信任。[工坊使用说明](docs/workshop.md)
 
 `./user_data/` 保存角色模板、战斗方案、路线、巡游、工坊安装记录、账号覆盖和报告。ok-script
 的任务参数和界面设置在
@@ -73,19 +84,21 @@ Python 代码，安装后需查看源码并逐版本确认信任。[工坊使用
 
 ## 📥 下载与安装
 
-- [Mirror酱](https://mirrorchyan.com/zh/projects?rid=OK-AzurPromilia)
-- [夸克网盘](https://pan.quark.cn/s/5f0cb1150fc4)
-- [百度网盘](https://pan.baidu.com/s/1gz4JZyMtvcXL6lL9xIPEQQ?pwd=okap)
-- [123网盘](https://4007903710.share.123pan.cn/123pan/4tl4wh-C2DZd?pwd=okap#)
+本分支的安装包和免安装包发布在 [SNamiris/ok-ap Releases](https://github.com/SNamiris/ok-ap/releases)。
 
-最新安装包和免安装包均可从 [GitHub Releases](https://github.com/longer-sausage/ok-ap/releases) 下载。
+首次安装推荐 **HTTP 更新版**。安装包自带 Python 和依赖，可在应用内增量更新。
 
-- **中国大陆**：推荐下载 `ok-ap-win32-China-setup-*.exe`（安装包自带运行环境，更新源为国内节点，国内下载与更新更稳定）。
-- **海外地区**：推荐下载
-  `ok-ap-win32-Global-setup-*.exe`（安装包自带运行环境，更新源为 GitHub）。
-- **免安装版**：在中国大陆选 `ok-ap-win32-China-portable-*.7z`，其他地区选
-  `ok-ap-win32-Global-portable-*.7z`。两版均自带 Python 和依赖，完整解压后双击
-  `ok-ap\ok-ap.cmd` 启动。
+| 地区 | 推荐安装包 | 更新来源 |
+| --- | --- | --- |
+| 中国大陆 | `ok-ap-win32-China-setup-*-http-update.exe` | GitHub |
+| 其他地区 | `ok-ap-win32-Global-setup-*-http-update.exe` | GitHub |
+
+选择免安装版时，下载对应地区的 `*-full-*.zip`，完整解压后运行
+`ok-ap\ok-ap.exe` 或 `ok-ap\ok-ap.cmd`。免安装版支持应用内更新，也可在退出应用后
+运行 `ok-ap\ok-ap-updater.cmd`。更新器会自动读取 `*-update.json`。
+
+本分支的 Git 安装版也从 `SNamiris/ok-ap` 更新。已安装的上游版本会继续使用原更新源。
+切换到本分支前请备份 `configs/` 和 `user_data/`，再将本分支的安装包或免安装包部署到新目录。
 
 > 💡 **提示**：安装包首次运行若被 Windows Defender 拦截，点击「更多信息」并选择「仍要运行」即可。
 
@@ -118,7 +131,8 @@ uv run python main_debug.py
 中断和排队中的一次性任务不会自动续跑。
 
 使用官方云游戏时，照常启动 ok-ap，点击左上角「游戏窗口」，在下拉列表选择「官方云游戏」。
-在新打开的专用 Edge 窗口登录并进入游戏后，可以最小化窗口运行任务。
+默认使用 Microsoft Edge，也可在「设置 → 云游戏 → 浏览器路径」指定 Chromium 内核浏览器。
+在专用浏览器窗口登录并进入游戏后，可以最小化窗口运行任务。
 [云游戏接入与测试说明](cloud/README.md)
 
 ## 游戏画面 UID 遮挡（OLED）
@@ -129,7 +143,7 @@ UID 黑框。
 
 ## ⌨️ 命令行参数
 
-参数定义在框架的 `ok/util/process.py:571`：
+框架在 `ok/util/process.py` 中解析启动参数。以下命令运行第一项任务并在结束后退出。
 
 ```pwsh
 # 启动后自动执行第 1 个任务，并在任务完成后退出程序
@@ -138,7 +152,7 @@ ok-ap.exe -t 1 -e
 
 | 参数 | 说明 |
 | --- | --- |
-| `-t <序号>` | 启动后自动执行第 N 个任务，序号对应 `src/config.py` 中 `onetime_tasks` 列表的顺序（**从 1 开始**）。**只接受序号，不接受任务名。** |
+| `-t <任务>` | 接受任务名、类名或从 1 开始的序号。序号对应 `src/config.py` 中 `onetime_tasks` 的注册顺序。旧入口也可用 `-t RunRouteTask` 或 `-t RunPatrolTask` 启动 |
 | `-e` | 任务执行完毕后自动退出程序。 |
 | `-h` | 无头（headless）模式，不启动界面。**注意：这不是 `--help`。** |
 | `--help` | 查看帮助。 |

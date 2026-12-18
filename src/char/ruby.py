@@ -130,7 +130,7 @@ class Ruby(BaseChar):
             if sampled and not self.wait_action():
                 return False
             if self.task.click(down_time=self.ATTACK_DOWN_TIME) is False:
-                return False
+                continue
             next_click = self.task.active_time() + self.FIRE_CLICK_INTERVAL
         return self.wait_action()
 

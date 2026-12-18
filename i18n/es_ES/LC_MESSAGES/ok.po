@@ -97,13 +97,18 @@ msgid "跳剧情"
 msgstr "Saltar diálogo"
 
 msgid "跳过剧情触发式任务：自动点击跳过对话框和确认按钮。"
-msgstr "Tarea de activación para saltar diálogos: hace clic automáticamente en los botones de saltar diálogo y confirmar."
+msgstr ""
+"Tarea de activación para saltar diálogos: hace clic automáticamente en los "
+"botones de saltar diálogo y confirmar."
 
 msgid "辅助星结"
 msgstr "Asistencia de Vínculo Estelar"
 
 msgid "星结辅助触发式任务：缔结星结时，光标指向目标出现可射击光圈，自动点击屏幕准心完成射击。"
-msgstr "Tarea de activación de asistencia de Vínculo Estelar: al forjar un Vínculo Estelar, hace clic automáticamente en la mira para disparar cuando aparece el anillo de disparo sobre el objetivo."
+msgstr ""
+"Tarea de activación de asistencia de Vínculo Estelar: al forjar un Vínculo "
+"Estelar, hace clic automáticamente en la mira para disparar cuando aparece "
+"el anillo de disparo sobre el objetivo."
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "宝箱开锁"
@@ -119,35 +124,63 @@ msgstr "Diario del hogar"
 msgid "完成家园每日任务"
 msgstr "Completa las tareas diarias del hogar"
 
-msgid "自动添加种子"
-msgstr "Añadir semillas automáticamente"
+msgid "收菜并领取已孵化的奇波。可在「家园每日」中开启自动孵蛋、自动买种子和自动添加种子。"
+msgstr ""
+"Cosecha y recoge los Kibo nacidos. En las tareas diarias del hogar puedes "
+"activar la incubación automática y la compra y el almacenamiento automáticos"
+" de semillas."
 
-msgid "收菜后、处理孵化桩前，在耕作小屋的种子管理中点击「一键添加」。"
-msgstr "Después de cosechar y antes de revisar las incubadoras, pulsa «Añadir todo» en la gestión de semillas de la cabaña de cultivo."
+msgid "自动孵蛋"
+msgstr "Incubación automática"
 
-msgid "自动孵化桩"
-msgstr "Gestión automática de incubadoras"
+msgid "逐桩领取已孵化的奇波，按列表顺序用星结卡孵蛋，跳过已在孵化或排队的蛋。"
+msgstr ""
+"Recoge los Kibo recién nacidos en cada incubadora y usa cartas de vínculo "
+"estelar para incubar los huevos en orden. Omite los huevos en incubación o "
+"en cola."
 
-msgid "孵蛋"
-msgstr "Incubar huevos"
+msgid "孵化带特殊标志的蛋"
+msgstr "Incubar huevos con marca especial"
 
-msgid "进入孵化桩并领取已孵化的奇波。"
-msgstr "Abre las incubadoras y recoge los Kibo que hayan eclosionado."
+msgid "关闭时跳过右上角带特殊标志的奇波蛋。开启后按列表顺序一起孵化。"
+msgstr ""
+"Si se desactiva, se omiten los huevos de Kibo con una marca especial en la "
+"esquina superior derecha. Si se activa, se incluyen en el orden de la lista."
 
-msgid "领取后孵化符合条件的奇波蛋。"
-msgstr "Después de recogerlos, incuba los huevos de Kibo que cumplan los requisitos."
+msgid "领取奇波后消耗星结卡孵蛋。是否孵化带特殊标志的蛋可在「自动孵蛋」任务中设置。"
+msgstr ""
+"Usa cartas de vínculo estelar para incubar huevos tras recoger los Kibo. En "
+"«Incubación automática» puedes elegir si se incluyen los huevos con marca "
+"especial."
 
-msgid "收菜后按「磨坊生产」设置补满空位，只执行一轮，不等待下一轮。"
-msgstr "Tras la cosecha, llena los espacios libres según la configuración del molino. Solo se hace una ronda, sin esperar al siguiente lote."
+msgid "未找到自动孵蛋任务"
+msgstr "No se encontró la tarea «Incubación automática»."
 
-msgid "收菜后按「商品生产」的队列在工作室补产一次。"
-msgstr "Tras la cosecha, llena una vez los espacios del taller según la cola de producción de mercancías."
+msgid "本次放入的奇波蛋"
+msgstr "Huevos de Kibo añadidos"
 
-msgid "收菜后按「料理生产」的队列和食材品质补产一次。"
-msgstr "Tras la cosecha, llena una vez los espacios de la cocina según la cola y la calidad de ingredientes de cada plato."
+msgid "无法确认孵化桩的空位。"
+msgstr "No se pudieron verificar los espacios libres de la incubadora."
 
-msgid "收菜后按「家园每日」设置依次添加种子、处理孵化桩。"
-msgstr "Después de cosechar, añade semillas y revisa las incubadoras según los ajustes de «Diario del hogar»."
+msgid "未能确认选中的奇波蛋可以孵化。"
+msgstr ""
+"No se pudo confirmar si el huevo de Kibo seleccionado se puede incubar."
+
+msgid "未能确认孵化已开始，已停止放入奇波蛋。"
+msgstr ""
+"No se pudo confirmar el inicio de la incubación. Se han dejado de añadir "
+"huevos de Kibo."
+
+msgid "在「自动买种子」任务中勾选种子。每种买到当日上限，未勾选时跳过。"
+msgstr ""
+"Elige las semillas en la tarea «Comprar semillas». Se comprará cada tipo "
+"hasta el límite diario. Si no eliges ninguna, se omitirá la tienda."
+
+msgid "未能确认孵化领取结果。"
+msgstr "No se pudo confirmar si se recogió el Kibo recién nacido."
+
+msgid "未找到自动买种子任务"
+msgstr "No se encontró la tarea «Comprar semillas»."
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "自动小游戏"
@@ -163,7 +196,9 @@ msgstr "Juego de ritmo"
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "检测到已启用的小游戏时，自动完成祖赞卡之梯、音游或宝箱开锁。"
-msgstr "Al detectar un minijuego activado, completa la Escalera de Zuzanka, juega al juego de ritmo o abre el cofre automáticamente."
+msgstr ""
+"Al detectar un minijuego activado, completa la Escalera de Zuzanka, juega al"
+" juego de ritmo o abre el cofre automáticamente."
 
 #: src/tasks/trigger/auto_jenga_task.py
 msgid "正在对准图腾"
@@ -177,13 +212,17 @@ msgid "每日收菜"
 msgstr "Recompensa diaria"
 
 msgid "执行每日收菜：邮件、惊喜盒子、日常/周常活跃、大月卡"
-msgstr "Ejecutar la recompensa diaria: correo, caja sorpresa, actividad diaria/semanal, tarjeta mensual"
+msgstr ""
+"Ejecutar la recompensa diaria: correo, caja sorpresa, actividad "
+"diaria/semanal, tarjeta mensual"
 
 msgid "委托每日"
 msgstr "Encargo diario"
 
 msgid "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）"
-msgstr "Ejecutar el encargo diario: gasta vigor para repetir el encargo diario seleccionado (requiere desbloquear antes el combate automático)"
+msgstr ""
+"Ejecutar el encargo diario: gasta vigor para repetir el encargo diario "
+"seleccionado (requiere desbloquear antes el combate automático)"
 
 #: src/tasks/trigger/auto_rhythm_task.py
 msgid "输入延迟 (ms)"
@@ -195,7 +234,9 @@ msgstr "Esprint automático"
 
 #: src/tasks/trigger/auto_sprint_task.py
 msgid "按住 Shift 半秒后自动冲刺，松开即停止。"
-msgstr "Mantén pulsada la tecla Mayús durante medio segundo para empezar a esprintar. Suéltala para parar."
+msgstr ""
+"Mantén pulsada la tecla Mayús durante medio segundo para empezar a "
+"esprintar. Suéltala para parar."
 
 #: src/tasks/trigger/auto_sprint_task.py
 msgid "快速奔跑角色数量"
@@ -203,7 +244,9 @@ msgstr "Tamaño del grupo"
 
 #: src/tasks/trigger/auto_sprint_task.py
 msgid "1 人时只冲刺，2–3 人时按队伍顺序切人冲刺。"
-msgstr "Con un personaje, el esprint se repite. Con dos o tres, los personajes se turnan para esprintar en el orden del grupo."
+msgstr ""
+"Con un personaje, el esprint se repite. Con dos o tres, los personajes se "
+"turnan para esprintar en el orden del grupo."
 
 #: src/tasks/trigger/auto_pickup_task.py
 msgid "自动收集"
@@ -211,7 +254,9 @@ msgstr "Recolección automática"
 
 #: src/tasks/trigger/auto_pickup_task.py
 msgid "按已启用的类别自动拾取、挖矿或砍树。"
-msgstr "Recoge objetos, extrae minerales o tala árboles según las categorías activadas."
+msgstr ""
+"Recoge objetos, extrae minerales o tala árboles según las categorías "
+"activadas."
 
 #: src/tasks/trigger/auto_pickup_task.py
 msgid "挖矿"
@@ -239,7 +284,10 @@ msgstr "Lista de exclusión de recogida"
 
 #: src/tasks/trigger/auto_pickup_task.py
 msgid "用换行、逗号或顿号分隔正则表达式。名称匹配任一规则时跳过。规则无效或名称识别不清时跳过当前目标。"
-msgstr "Separa las expresiones regulares con comas o saltos de línea. Se omite el objetivo actual si su nombre coincide con alguna regla, alguna regla no es válida o el nombre es ilegible."
+msgstr ""
+"Separa las expresiones regulares con comas o saltos de línea. Se omite el "
+"objetivo actual si su nombre coincide con alguna regla, alguna regla no es "
+"válida o el nombre es ilegible."
 
 #: src/gui/combat_tab.py
 msgid "战斗方案"
@@ -259,11 +307,15 @@ msgstr "Abrir carpeta de planes"
 
 #: src/gui/combat_tab.py
 msgid "自动战斗、委托每日和刷闪共用此方案，切换后从下一场战斗生效。"
-msgstr "Combate automático, Encargo diario y Búsqueda de variocolor comparten este plan. Los cambios se aplican en el siguiente combate."
+msgstr ""
+"Combate automático, Encargo diario y Búsqueda de variocolor comparten este "
+"plan. Los cambios se aplican en el siguiente combate."
 
 #: src/gui/combat_tab.py
 msgid "查看所选方案和入战时会执行其 meta.py，请只选择可信方案。"
-msgstr "Al consultar el plan seleccionado o entrar en combate se ejecuta su archivo meta.py. Elige solo planes de confianza."
+msgstr ""
+"Al consultar el plan seleccionado o entrar en combate se ejecuta su archivo "
+"meta.py. Elige solo planes de confianza."
 
 #: src/gui/combat_tab.py
 msgid "所需角色"
@@ -283,7 +335,9 @@ msgstr "Retrato vinculado"
 
 #: src/gui/combat_tab.py
 msgid "缺少可用的头像模板。请在「角色管理」中截图并绑定对应角色。"
-msgstr "Faltan plantillas de retrato válidas. Captura los retratos en Gestión de personajes y vincúlalos a sus personajes."
+msgstr ""
+"Faltan plantillas de retrato válidas. Captura los retratos en Gestión de "
+"personajes y vincúlalos a sus personajes."
 
 #: src/gui/combat_tab.py
 msgid "无法打开方案目录。"
@@ -295,7 +349,11 @@ msgstr "No se pudo cargar el plan de combate. {error}"
 
 #: src/combat/combat.py
 msgid "队伍中的三名角色均为「默认」，任务已停止。请在「角色管理」中截图并绑定至少一名角色后重试。"
-msgstr "La tarea se ha detenido porque los tres miembros del equipo están configurados como «Predeterminado». En Gestión de personajes, haz una captura y asigna al menos un retrato a su personaje. Después, vuelve a intentarlo."
+msgstr ""
+"La tarea se ha detenido porque los tres miembros del equipo están "
+"configurados como «Predeterminado». En Gestión de personajes, haz una "
+"captura y asigna al menos un retrato a su personaje. Después, vuelve a "
+"intentarlo."
 
 #: src/gui/combat_tab.py
 msgid "切换战斗方案失败。{error}"
@@ -479,11 +537,14 @@ msgstr "Tushan Xiaoyu"
 
 #: src/core/game_window.py
 msgid "无法将游戏窗口置于前台，已取消截图。"
-msgstr "No se pudo poner la ventana del juego en primer plano. Se canceló la captura."
+msgstr ""
+"No se pudo poner la ventana del juego en primer plano. Se canceló la "
+"captura."
 
 #: src/core/game_window.py
 msgid "截图时游戏窗口已失去焦点，请重试。"
-msgstr "La ventana del juego perdió el foco durante la captura. Inténtalo de nuevo."
+msgstr ""
+"La ventana del juego perdió el foco durante la captura. Inténtalo de nuevo."
 
 #: src/core/game_window.py
 msgid "未能获取游戏画面，请重试。"
@@ -503,7 +564,10 @@ msgstr "Lucha automáticamente al detectar que entras en combate."
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "请先解锁该关的自动战斗。出现开箱弹窗时，按当前体力选择可领取的最高倍数，最多 3 倍。"
-msgstr "Primero desbloquea el combate automático en esta etapa. Cuando se abre el cofre, el script elige el mayor multiplicador de recompensa que permite tu energía actual, hasta ×3."
+msgstr ""
+"Primero desbloquea el combate automático en esta etapa. Cuando se abre el "
+"cofre, el script elige el mayor multiplicador de recompensa que permite tu "
+"energía actual, hasta ×3."
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "使用游戏内自动战斗"
@@ -511,16 +575,23 @@ msgstr "Usar el combate automático del juego"
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "关闭时由脚本战斗，通关后开启游戏内自动战斗领取奖励。"
-msgstr "Al desactivar esta opción, el script combate y, tras completar la misión, activa el combate automático del juego para recoger las recompensas."
+msgstr ""
+"Al desactivar esta opción, el script combate y, tras completar la misión, "
+"activa el combate automático del juego para recoger las recompensas."
 
 msgid "一键家园订单"
 msgstr "Pedidos del hogar"
 
 msgid "提交家园订单，并在材料充足时安排建筑并行制作。"
-msgstr "Entrega pedidos del hogar y usa varios edificios a la vez cuando haya materiales para el pedido completo."
+msgstr ""
+"Entrega pedidos del hogar y usa varios edificios a la vez cuando haya "
+"materiales para el pedido completo."
 
 msgid "已提交订单"
 msgstr "Pedidos entregados"
+
+msgid "使用元素石炉转换"
+msgstr "Usar el horno elemental para conversiones"
 
 msgid "提交普通订单"
 msgstr "Entregar pedidos normales"
@@ -531,7 +602,9 @@ msgstr "Prueba de teletransporte"
 
 #: src/tasks/test/test_teleport_task.py
 msgid "选择一个传送点，传送后显示实际地图、坐标和朝向。"
-msgstr "Selecciona un punto de teletransporte. Al llegar se mostrarán el mapa, las coordenadas y la orientación."
+msgstr ""
+"Selecciona un punto de teletransporte. Al llegar se mostrarán el mapa, las "
+"coordenadas y la orientación."
 
 #: src/tasks/test/test_teleport_task.py
 msgid "目标传送点"
@@ -559,10 +632,14 @@ msgstr "No se ha podido confirmar la llegada a {point}."
 
 #: src/tasks/test/test_teleport_task.py
 msgid "已传送至「{point}」。当前地图为{area}，X={x:.2f}，Z={z:.2f}，朝向{heading:.0f}°。"
-msgstr "Has llegado a {point} en {area}. X={x:.2f}, Z={z:.2f}, orientación {heading:.0f}°."
+msgstr ""
+"Has llegado a {point} en {area}. X={x:.2f}, Z={z:.2f}, orientación "
+"{heading:.0f}°."
 
 msgid "按队列顺序运行已录制的路线，同一条路线可以多次添加。"
-msgstr "Recorre las rutas grabadas en orden. Puedes añadir la misma ruta varias veces."
+msgstr ""
+"Recorre las rutas grabadas en orden. Puedes añadir la misma ruta varias "
+"veces."
 
 msgid "路线队列"
 msgstr "Cola de rutas"
@@ -572,15 +649,6 @@ msgstr "Repetir la cola"
 
 msgid "全部路线完成后，从第一条重新开始。"
 msgstr "Al terminar la última ruta, vuelve a empezar por la primera."
-
-msgid "最短循环时间 (ms)"
-msgstr "Tiempo mínimo por ciclo (ms)"
-
-msgid "从本轮开始计时。跑完整个队列后，等满设定时间再开始下一轮。0 表示不等待。"
-msgstr "El tiempo se cuenta desde el inicio de cada ciclo. Al terminar la cola, el siguiente ciclo empieza cuando se cumple el tiempo configurado. Usa 0 para omitir la espera."
-
-msgid "等待下一轮"
-msgstr "Esperando el siguiente ciclo"
 
 msgid "新增"
 msgstr "Añadir"
@@ -595,49 +663,13 @@ msgid "方案名称"
 msgstr "Nombre del plan"
 
 msgid "输入新方案名称，或选择要覆盖的方案。"
-msgstr "Escribe un nombre nuevo o selecciona el plan que quieres sobrescribir."
+msgstr ""
+"Escribe un nombre nuevo o selecciona el plan que quieres sobrescribir."
 
-msgid "读取后将替换当前路线队列、地图难度和循环设置。"
-msgstr "Al cargar un plan se sustituyen la cola de rutas, la dificultad de cada mapa y los ajustes de repetición."
-
-msgid "新芽山谷难度"
-msgstr "Dificultad del Valle de los Brotes"
-
-msgid "弗利斯城邦难度"
-msgstr "Dificultad de la ciudad estado de Fris"
-
-msgid "每次任务首次到达时检查。保持当前则跳过检查。"
-msgstr "Se comprueba en la primera visita de cada ejecución. Selecciona «Mantener actual» para omitir la comprobación."
-
-msgid "保持当前"
-msgstr "Mantener actual"
-
-msgid "{map}「{level}」尚未解锁，已停止路线。"
-msgstr "{map} ({level}) aún está bloqueada. Se ha detenido la ruta."
-
-msgid "无法确认{map}「{level}」，已停止路线。"
-msgstr "No se pudo verificar {map} ({level}). Se ha detenido la ruta."
-
-msgid "I · 初之星溯"
-msgstr "Nivel I"
-
-msgid "II · 启之星泉"
-msgstr "Nivel II"
-
-msgid "III · 跃之星涌"
-msgstr "Nivel III"
-
-msgid "IV · 莹之星洄"
-msgstr "Nivel IV"
-
-msgid "V · 灵之星流"
-msgstr "Nivel V"
-
-msgid "VI · 幽之星洋"
-msgstr "Nivel VI"
-
-msgid "VII · 恒之星渊"
-msgstr "Nivel VII"
+msgid "读取后将替换当前路线队列和循环设置。"
+msgstr ""
+"Al cargar un plan, se sustituirán la cola de rutas y el ajuste de repetición"
+" actuales."
 
 msgid "尚未保存路线方案。"
 msgstr "Todavía no hay planes de rutas guardados."
@@ -682,7 +714,9 @@ msgid "无法加载队列第 {number} 项「{route}」。{error}"
 msgstr "No se pudo cargar la ruta {number} de la cola ({route}). {error}"
 
 msgid "仅运行所选路线一次。多路线和循环请在「运行路线」任务中设置。"
-msgstr "Recorre una vez la ruta seleccionada. Configura la cola y las repeticiones en la tarea «Iniciar ruta»."
+msgstr ""
+"Recorre una vez la ruta seleccionada. Configura la cola y las repeticiones "
+"en la tarea «Iniciar ruta»."
 
 msgid "选择路线"
 msgstr "Seleccionar ruta"
@@ -695,6 +729,19 @@ msgstr "Ruta"
 
 msgid "路线类型"
 msgstr "Tipo de ruta"
+
+msgid "收集"
+msgstr "Recolección"
+
+msgid "缺少收集所需的 F 键提示模板。"
+msgstr ""
+"Falta la plantilla del indicador de la tecla F necesaria para la "
+"recolección."
+
+msgid "收集超时。请检查当前途径点的 F 提示和游戏画面。"
+msgstr ""
+"Se agotó el tiempo de recolección. Comprueba el indicador de la tecla F y la"
+" pantalla del juego en el punto actual."
 
 msgid "刷闪"
 msgstr "Búsqueda de variocolor"
@@ -712,7 +759,9 @@ msgid "打开路线目录"
 msgstr "Abrir carpeta de la ruta"
 
 msgid "录制、回放和运行会执行路线目录中的 meta.py，请仅使用可信路线。"
-msgstr "Al grabar, reproducir o ejecutar una ruta, se ejecuta el archivo meta.py de su carpeta. Usa solo rutas de confianza."
+msgstr ""
+"Al grabar, reproducir o ejecutar una ruta, se ejecuta el archivo meta.py de "
+"su carpeta. Usa solo rutas de confianza."
 
 msgid "暂不支持此路线类型（{type}）"
 msgstr "Tipo de ruta no compatible ({type})"
@@ -766,19 +815,14 @@ msgid "请先停止正在运行的任务。"
 msgstr "Detén primero la tarea en curso."
 
 msgid "请站到一个已解锁的传送点旁，再新建路线。"
-msgstr "Acércate a un punto de teletransporte desbloqueado antes de crear la ruta."
+msgstr ""
+"Acércate a un punto de teletransporte desbloqueado antes de crear la ruta."
 
 msgid "未能确认骑乘状态。"
 msgstr "No se pudo confirmar el estado de la montura."
 
 msgid "无法确认本途径点已清空。"
 msgstr "No se pudo confirmar que este punto estuviera despejado."
-
-msgid "未能完成复苏，请检查游戏画面。"
-msgstr "No se pudo completar la reanimación. Revisa la pantalla del juego."
-
-msgid "复苏重跑后再次挑战失败，已停止路线。"
-msgstr "El desafío volvió a fallar al repetir la ruta tras revivir. Se ha detenido la ruta."
 
 msgid "请先录制至少一个途径点。"
 msgstr "Primero graba al menos un punto de ruta."
@@ -787,37 +831,54 @@ msgid "请先在路线管理中录制路线，再选择路线。"
 msgstr "Graba una ruta en el gestor de rutas y selecciónala."
 
 msgid "请前往所选路段的起点，并确认小地图地形可见。"
-msgstr "Ve al inicio del tramo y asegúrate de que se vea el terreno del minimapa."
+msgstr ""
+"Ve al inicio del tramo y asegúrate de que se vea el terreno del minimapa."
 
 msgid "无法确认位置或骑乘状态，请重新录制这一段。"
-msgstr "No se pudo confirmar la posición o la montura. Vuelve a grabar el tramo."
+msgstr ""
+"No se pudo confirmar la posición o la montura. Vuelve a grabar el tramo."
 
 msgid "定位中断期间发生了位移，请重新录制这一段。"
-msgstr "El personaje se movió mientras no había posición. Vuelve a grabar el tramo."
+msgstr ""
+"El personaje se movió mientras no había posición. Vuelve a grabar el tramo."
 
 msgid "游戏窗口已失去焦点。"
 msgstr "La ventana del juego perdió el foco."
 
 msgid "小地图定位中断超过 3 秒，已停止移动。"
-msgstr "Se detuvo el movimiento tras más de 3 segundos sin poder leer la posición en el minimapa."
+msgstr ""
+"Se detuvo el movimiento tras más de 3 segundos sin poder leer la posición en"
+" el minimapa."
 
 msgid "连续 6 秒未能沿路线前进。当前位置（{x:.1f}, {z:.1f}），下一路点（{tx:.1f}, {tz:.1f}）。"
-msgstr "El personaje no ha avanzado por la ruta en 6 segundos. Posición actual ({x:.1f}, {z:.1f}), siguiente punto ({tx:.1f}, {tz:.1f})."
+msgstr ""
+"El personaje no ha avanzado por la ruta en 6 segundos. Posición actual "
+"({x:.1f}, {z:.1f}), siguiente punto ({tx:.1f}, {tz:.1f})."
 
 msgid "回放超时，未能到达路点（{x:.1f}, {z:.1f}）。"
-msgstr "Se agotó el tiempo de reproducción antes de alcanzar el punto ({x:.1f}, {z:.1f})."
+msgstr ""
+"Se agotó el tiempo de reproducción antes de alcanzar el punto ({x:.1f}, "
+"{z:.1f})."
 
 msgid "未能从小地图确认角色已停稳，已停止回放。"
-msgstr "Se detuvo la reproducción porque el minimapa no pudo confirmar que el personaje se había detenido."
+msgstr ""
+"Se detuvo la reproducción porque el minimapa no pudo confirmar que el "
+"personaje se había detenido."
 
 msgid "停稳后的坐标（{x:.1f}, {z:.1f}）超出目标（{tx:.1f}, {tz:.1f}）的到达范围。"
-msgstr "El personaje se detuvo en ({x:.1f}, {z:.1f}), fuera del radio de llegada del objetivo ({tx:.1f}, {tz:.1f})."
+msgstr ""
+"El personaje se detuvo en ({x:.1f}, {z:.1f}), fuera del radio de llegada del"
+" objetivo ({tx:.1f}, {tz:.1f})."
 
 msgid "飞行高度或视角无法复核，已停止回放。"
-msgstr "No se pudo verificar la altitud o el ángulo de cámara. Se detuvo la reproducción."
+msgstr ""
+"No se pudo verificar la altitud o el ángulo de cámara. Se detuvo la "
+"reproducción."
 
 msgid "发现闪光奇波！已停止操作，请前往捕捉。"
-msgstr "¡Kibo variocolor a la vista! La tarea se ha detenido para que puedas capturarlo."
+msgstr ""
+"¡Kibo variocolor a la vista! La tarea se ha detenido para que puedas "
+"capturarlo."
 
 msgid "请先在游戏中站到起始传送点旁。"
 msgstr "Colócate junto al punto de teletransporte inicial en el juego."
@@ -838,7 +899,9 @@ msgid "已将「{name}」移到回收站。"
 msgstr "Se ha movido «{name}» a la papelera."
 
 msgid "无法读取当前位置。请返回游戏主界面，站到起始传送点旁后重试。"
-msgstr "No se pudo leer tu posición. Vuelve a la pantalla principal del juego, colócate junto al punto de teletransporte inicial e inténtalo de nuevo."
+msgstr ""
+"No se pudo leer tu posición. Vuelve a la pantalla principal del juego, "
+"colócate junto al punto de teletransporte inicial e inténtalo de nuevo."
 
 msgid "路线已创建，可点击「录制下一段」。"
 msgstr "Ruta creada. Selecciona «Grabar siguiente tramo» para empezar."
@@ -847,16 +910,24 @@ msgid "正在确认录制起点…"
 msgstr "Comprobando el punto de partida…"
 
 msgid "站在起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。"
-msgstr "Sitúate en el teletransporte inicial o en el punto anterior y pulsa «Grabar siguiente tramo». Tu posición al guardar será el nuevo punto final."
+msgstr ""
+"Sitúate en el teletransporte inicial o en el punto anterior y pulsa «Grabar "
+"siguiente tramo». Tu posición al guardar será el nuevo punto final."
 
 msgid "录制中，到达下一点后停稳，点击「结束并保存」。"
-msgstr "Grabando. Detente en el siguiente punto y pulsa «Finalizar y guardar»."
+msgstr ""
+"Grabando. Detente en el siguiente punto y pulsa «Finalizar y guardar»."
 
 msgid "尚未离开起点，请移动到下一点后再保存。"
-msgstr "Sigues en el punto de partida. Avanza hasta el siguiente punto antes de guardar."
+msgstr ""
+"Sigues en el punto de partida. Avanza hasta el siguiente punto antes de "
+"guardar."
 
 msgid "新终点离下一段起点太远，已保留原路段。请在下一段起点附近结束录制。"
-msgstr "El nuevo punto final está demasiado lejos del siguiente tramo. Se conservó el tramo original. Termina la grabación cerca del inicio del siguiente tramo."
+msgstr ""
+"El nuevo punto final está demasiado lejos del siguiente tramo. Se conservó "
+"el tramo original. Termina la grabación cerca del inicio del siguiente "
+"tramo."
 
 msgid "分享"
 msgstr "Compartir"
@@ -886,7 +957,9 @@ msgid "评分"
 msgstr "Puntuar"
 
 msgid "下架后无法下载，已安装的版本也会在同步后停用。"
-msgstr "Al retirarla se impedirán las descargas. Las versiones instaladas se desactivarán al sincronizar."
+msgstr ""
+"Al retirarla se impedirán las descargas. Las versiones instaladas se "
+"desactivarán al sincronizar."
 
 msgid "下一页"
 msgstr "Siguiente"
@@ -967,7 +1040,9 @@ msgid "打开浏览器"
 msgstr "Abrir navegador"
 
 msgid "在浏览器中使用 GitHub 登录，核对下方登录码后授权。"
-msgstr "Accede con GitHub en el navegador. Comprueba que el código coincide antes de autorizar."
+msgstr ""
+"Accede con GitHub en el navegador. Comprueba que el código coincide antes de"
+" autorizar."
 
 msgid "分享作品"
 msgstr "Compartir obra"
@@ -1027,16 +1102,27 @@ msgid "清除"
 msgstr "Borrar"
 
 msgid "包中包含 meta.py 和配套文件，提交前请核对文件列表。所有版本都需审核。"
-msgstr "El paquete incluye meta.py y archivos auxiliares. Comprueba la lista antes de enviarlo. Se revisa cada versión."
+msgstr ""
+"El paquete incluye meta.py y archivos auxiliares. Comprueba la lista antes "
+"de enviarlo. Se revisa cada versión."
 
 msgid "操作失败。{error}"
 msgstr "Error en la operación. {error}"
 
-msgid "此作品会在本机执行 Python 代码。请检查源码，仅在信任作者和当前内容时授权。"
-msgstr "Esta obra ejecuta código Python en tu equipo. Revisa el código y autoriza solo si confías en el autor y en este contenido."
+msgid "多次连接创意工坊超时。请检查网络或代理设置后重试。"
+msgstr ""
+"Se agotó el tiempo de conexión al Taller tras varios intentos. Revisa la "
+"conexión a Internet o la configuración del proxy y vuelve a intentarlo."
 
-msgid "信任此版本"
-msgstr "Confiar en esta versión"
+msgid "等待创意工坊响应超时。请先确认操作结果，避免重复提交。"
+msgstr ""
+"El Taller no respondió a tiempo. Comprueba el resultado de la operación para"
+" evitar envíos duplicados."
+
+msgid "与创意工坊的连接异常。请检查网络或代理设置。"
+msgstr ""
+"Hubo un problema de conexión con el Taller. Revisa la conexión a Internet o "
+"la configuración del proxy."
 
 msgid "关闭"
 msgstr "Cerrar"
@@ -1048,7 +1134,9 @@ msgid "投稿文件（{count} 个）"
 msgstr "Archivos del envío ({count})"
 
 msgid "审核通过后，所有人都可以下载这些文件。请确认其中没有隐私信息。"
-msgstr "Tras la aprobación, cualquiera podrá descargar estos archivos. Comprueba que no contengan información privada."
+msgstr ""
+"Tras la aprobación, cualquiera podrá descargar estos archivos. Comprueba que"
+" no contengan información privada."
 
 msgid "创意工坊"
 msgstr "Taller"
@@ -1087,10 +1175,9 @@ msgid "精确标签"
 msgstr "Etiqueta exacta"
 
 msgid "将删除本地文件。若正在使用此战斗方案，将恢复内置方案。"
-msgstr "Se eliminarán los archivos locales. Si este plan está seleccionado, se restaurará el plan de combate integrado."
-
-msgid "将替换当前文件。安装后需重新查看源码并信任。"
-msgstr "Se sustituirán los archivos actuales. Tras la instalación, vuelve a revisar el código y confirma si confías en él."
+msgstr ""
+"Se eliminarán los archivos locales. Si este plan está seleccionado, se "
+"restaurará el plan de combate integrado."
 
 msgid "导入 ZIP"
 msgstr "Importar ZIP"
@@ -1102,7 +1189,7 @@ msgid "浏览作品"
 msgstr "Explorar"
 
 msgid "已安装"
-msgstr "Instaladas"
+msgstr "Instalada"
 
 msgid "我的投稿"
 msgstr "Mis envíos"
@@ -1131,12 +1218,6 @@ msgstr "Buscar"
 msgid "退出登录"
 msgstr "Cerrar sesión"
 
-msgid "已信任"
-msgstr "De confianza"
-
-msgid "未信任"
-msgstr "Sin autorizar"
-
 msgid "本地已修改"
 msgstr "Modificada localmente"
 
@@ -1146,20 +1227,26 @@ msgstr "Gestionar"
 msgid "本地修改将备份到 user_data/workshop/backups。"
 msgstr "Los cambios locales se guardarán en user_data/workshop/backups."
 
-msgid "安装完成。请在管理中查看源码，确认可信后再运行。"
-msgstr "Instalación completada. Abre Gestionar y revisa el código antes de autorizar la ejecución."
+msgid "管理已安装"
+msgstr "Gestionar instalados"
 
-msgid "取消信任"
-msgstr "Retirar confianza"
+msgid "返回浏览"
+msgstr "Volver a explorar"
+
+msgid "正在检查更新…"
+msgstr "Buscando actualizaciones…"
+
+msgid "{count} 项可更新"
+msgstr "Actualizaciones disponibles ({count})"
 
 msgid "未能同步更新和撤销状态。{error}"
-msgstr "No se pudieron sincronizar las actualizaciones y revocaciones. {error}"
+msgstr ""
+"No se pudieron sincronizar las actualizaciones y revocaciones. {error}"
 
 msgid "离线包将独立安装，无法同步更新和撤销状态。"
-msgstr "Los paquetes sin conexión se instalan por separado y no sincronizan actualizaciones ni revocaciones."
-
-msgid "查看并信任"
-msgstr "Revisar y autorizar"
+msgstr ""
+"Los paquetes sin conexión se instalan por separado y no sincronizan "
+"actualizaciones ni revocaciones."
 
 msgid "第 {page} 页，共 {total} 项"
 msgstr "Página {page} · {total} elementos"
@@ -1170,20 +1257,14 @@ msgstr "Actualización disponible"
 msgid "更新"
 msgstr "Actualizar"
 
-msgid "请在「创意工坊」的已安装列表中查看源码并信任此版本。"
-msgstr "En Instaladas del Taller, revisa el código y autoriza esta versión."
-
 msgid "此版本已被撤销，请在「创意工坊」中更换版本。"
 msgstr "Esta versión se ha revocado. Elige otra en el Taller."
 
 msgid "作品正在使用，请结束运行后重试。"
 msgstr "La obra está en uso. Detén la ejecución y vuelve a intentarlo."
 
-msgid "作品文件已更改，请重新查看源码后再确认信任。"
-msgstr "Los archivos han cambiado. Vuelve a revisar el código antes de autorizarlo."
-
-msgid "存在本地修改，请先确认保留备份。"
-msgstr "Hay cambios locales. Confirma primero que quieres conservar una copia."
+msgid "作品文件已更改，请刷新后重试。"
+msgstr "Los archivos han cambiado. Actualiza la lista e inténtalo de nuevo."
 
 msgid "请通过「创意工坊」导入此作品包后再使用。"
 msgstr "Importa el paquete desde el Taller antes de usarlo."
@@ -1212,7 +1293,9 @@ msgstr "Frecuencia de muestreo de destellos (Hz)"
 
 #: src/tasks/trigger/auto_combat_task.py
 msgid "闪光采样的目标帧率，实际帧率取决于游戏和截图方式。"
-msgstr "Frecuencia objetivo para detectar destellos; la tasa real depende del juego y del método de captura."
+msgstr ""
+"Frecuencia objetivo para detectar destellos; la tasa real depende del juego "
+"y del método de captura."
 
 #: src/tasks/trigger/auto_combat_task.py
 msgid "自动闪避与弹反"
@@ -1228,7 +1311,9 @@ msgstr "Tecla de contraataque (destello amarillo)"
 
 #: src/tasks/trigger/auto_combat_task.py
 msgid "游戏改键时填写对应键名。鼠标键用 mouse_left、mouse_right 或 mouse_middle。"
-msgstr "Si reasignaste teclas en el juego, indica el nombre de la tecla. Para el ratón usa mouse_left, mouse_right o mouse_middle."
+msgstr ""
+"Si reasignaste teclas en el juego, indica el nombre de la tecla. Para el "
+"ratón usa mouse_left, mouse_right o mouse_middle."
 
 #: src/tasks/daily/daily_task_runner.py
 msgid "已中止"
@@ -1247,8 +1332,12 @@ msgid "中断时的任务:"
 msgstr "Tarea en el momento de la interrupción:"
 
 #: src/tasks/daily/daily_summary.py
-msgid "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}"
-msgstr "Tareas previstas: {total} | Completadas: {success} | Fallidas: {failed} | Interrumpidas: {aborted} | Omitidas: {skipped} | Sin procesar: {pending}"
+msgid ""
+"清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: "
+"{skipped} | 未处理: {pending}"
+msgstr ""
+"Tareas previstas: {total} | Completadas: {success} | Fallidas: {failed} | "
+"Interrumpidas: {aborted} | Omitidas: {skipped} | Sin procesar: {pending}"
 
 #: src/tasks/daily/daily_summary.py
 msgid "已中止任务:"
@@ -1263,8 +1352,14 @@ msgid "按键映射"
 msgstr "Asignación de teclas"
 
 #: src/gui/key_mapping_settings.py
-msgid "添加映射后，依次按下程序默认键和游戏中的实际键。例如将 F 改为 G，就先按 F，再按 G。点击已有按键可重新录入，修改自动保存。请避开启动和停止等全局快捷键。"
-msgstr "Añade una asignación y pulsa primero la tecla predeterminada del programa y luego la que usas en el juego. Por ejemplo, pulsa F y después G para enviar G en lugar de F. Haz clic en una tecla para cambiarla. Los cambios se guardan automáticamente. Evita los atajos globales como Iniciar/Detener."
+msgid ""
+"添加映射后，依次按下程序默认键和游戏中的实际键。例如将 F 改为 G，就先按 F，再按 "
+"G。点击已有按键可重新录入，修改自动保存。请避开启动和停止等全局快捷键。"
+msgstr ""
+"Añade una asignación y pulsa primero la tecla predeterminada del programa y "
+"luego la que usas en el juego. Por ejemplo, pulsa F y después G para enviar "
+"G en lugar de F. Haz clic en una tecla para cambiarla. Los cambios se "
+"guardan automáticamente. Evita los atajos globales como Iniciar/Detener."
 
 #: src/gui/key_mapping_settings.py
 msgid "程序按键"
@@ -1296,7 +1391,8 @@ msgstr "Esta tecla ya tiene una asignación. Modifica la fila correspondiente."
 
 #: src/gui/key_mapping_settings.py
 msgid "请按不同的键。要恢复默认按键，请删除这一行。"
-msgstr "Pulsa otra tecla. Elimina esta fila para restaurar la tecla predeterminada."
+msgstr ""
+"Pulsa otra tecla. Elimina esta fila para restaurar la tecla predeterminada."
 
 #: src/gui/patrol_tab.py
 msgid "巡游管理"
@@ -1364,7 +1460,9 @@ msgstr "Cambio de altura (m)"
 
 #: src/gui/patrol_tab.py
 msgid "正数上升，负数下降。高度按坐骑速度估算，可在 meta.py 校准。"
-msgstr "Los valores positivos indican ascenso y los negativos, descenso. Ajusta la velocidad de la montura en meta.py para estimar la altura."
+msgstr ""
+"Los valores positivos indican ascenso y los negativos, descenso. Ajusta la "
+"velocidad de la montura en meta.py para estimar la altura."
 
 #: src/gui/patrol_tab.py
 msgid "正在读取游戏位置…"
@@ -1372,7 +1470,9 @@ msgstr "Leyendo la posición del jugador…"
 
 #: src/gui/patrol_tab.py
 msgid "绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处"
-msgstr "Verde completado · Naranja actual · Discontinuo pendiente · Azul jugador · Estrella amarilla posición estimada · Estrella rosa avistamiento"
+msgstr ""
+"Verde completado · Naranja actual · Discontinuo pendiente · Azul jugador · "
+"Estrella amarilla posición estimada · Estrella rosa avistamiento"
 
 #: src/gui/patrol_tab.py
 msgid "正在传送"
@@ -1400,11 +1500,15 @@ msgstr "{count} puntos · {distance:.0f} m"
 
 #: src/gui/patrol_tab.py
 msgid "点击地图追加途径点，拖动平移，滚轮缩放。修改自动保存。"
-msgstr "Haz clic para añadir un punto, arrastra para mover el mapa y usa la rueda para acercar o alejar. Los cambios se guardan automáticamente."
+msgstr ""
+"Haz clic para añadir un punto, arrastra para mover el mapa y usa la rueda "
+"para acercar o alejar. Los cambios se guardan automáticamente."
 
 #: src/gui/patrol_tab.py
 msgid "选择地图和传送点，再新建巡游。绿色圆点是可选起点。"
-msgstr "Elige mapa y teletransporte y crea una patrulla. Los puntos verdes indican posibles salidas."
+msgstr ""
+"Elige mapa y teletransporte y crea una patrulla. Los puntos verdes indican "
+"posibles salidas."
 
 #: src/gui/patrol_tab.py src/patrol/scheduler.py
 msgid "特殊奇波"
@@ -1447,28 +1551,33 @@ msgid "将删除本地文件。"
 msgstr "Se eliminarán los archivos locales."
 
 #: src/gui/workshop_dialogs.py
+msgid "沿用原封面（含 ZIP 投稿）"
+msgstr "Mantener la portada original incluso al enviar un ZIP"
+
+#: src/gui/workshop_dialogs.py
+msgid "沿用原封面"
+msgstr "Mantener la portada original"
+
+#: src/gui/workshop_dialogs.py
+msgid "无法读取原封面。请重试、选择新封面或清除封面。"
+msgstr "No se pudo cargar la portada original. Vuelve a intentarlo, elige otra portada o borra la actual."
+
+#: src/gui/workshop_dialogs.py
 msgid "可选。路线和巡游默认生成地图预览。"
-msgstr "Opcional. Las rutas y patrullas generan una vista previa del mapa de forma predeterminada."
+msgstr ""
+"Opcional. Las rutas y patrullas generan una vista previa del mapa de forma "
+"predeterminada."
 
 #: src/tasks/onetime/run_patrol_task.py
 msgid "巡游队列"
 msgstr "Cola de patrullas"
 
 #: src/tasks/onetime/run_patrol_task.py
-msgid "超视距定位"
-msgstr "Localización a larga distancia"
-
-#: src/tasks/onetime/run_patrol_task.py
-msgid "停稳后转动视角测距，同一队列共享特殊奇波坐标。长航段中目标即将消失时会短暂停留。"
-msgstr "Gira la cámara al detenerse para localizar a los Kibo especiales. Las patrullas de la cola comparten coordenadas. En tramos largos, se detiene brevemente si un marcador está a punto de desaparecer."
-
-#: src/gui/patrol_tab.py
-msgid "青星为画面测距定位"
-msgstr "Estrella turquesa para la posición estimada con la distancia en pantalla"
-
-#: src/tasks/onetime/run_patrol_task.py
 msgid "按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。"
-msgstr "Ejecuta la cola de patrullas una vez en orden. Puedes añadir la misma patrulla varias veces. Edita las rutas y consulta el progreso en el gestor de patrullas."
+msgstr ""
+"Ejecuta la cola de patrullas una vez en orden. Puedes añadir la misma "
+"patrulla varias veces. Edita las rutas y consulta el progreso en el gestor "
+"de patrullas."
 
 #: src/tasks/onetime/run_patrol_task.py src/gui/route_queue_editor.py
 msgid "请为队列第 {number} 项选择巡游。"
@@ -1488,11 +1597,15 @@ msgstr "Cambio de altura inicial (m)"
 
 #: src/gui/patrol_tab.py
 msgid "留空使用 meta.py 的起点升降，默认上升 12 米。"
-msgstr "Deja el campo vacío para usar el ajuste de meta.py. Por defecto se ascienden 12 m."
+msgstr ""
+"Deja el campo vacío para usar el ajuste de meta.py. Por defecto se ascienden"
+" 12 m."
 
 #: src/gui/patrol_tab.py
 msgid "起点升降请输入 −1000 到 1000 之间的米数，或留空。"
-msgstr "Introduce un cambio de altura inicial entre −1000 y 1000 m o deja el campo vacío."
+msgstr ""
+"Introduce un cambio de altura inicial entre −1000 y 1000 m o deja el campo "
+"vacío."
 
 #: src/gui/patrol_tab.py
 msgid "将巡游「{name}」及其配置移到回收站？"
@@ -1502,7 +1615,9 @@ msgid "新增子路线"
 msgstr "Añadir subruta"
 
 msgid "请先在游戏中站到新子路线的起始传送点旁。"
-msgstr "Sitúate primero junto al punto de teletransporte inicial de la nueva subruta en el juego."
+msgstr ""
+"Sitúate primero junto al punto de teletransporte inicial de la nueva subruta"
+" en el juego."
 
 msgid "子路线名称"
 msgstr "Nombre de subruta"
@@ -1532,13 +1647,17 @@ msgid "下移子路线"
 msgstr "Bajar subruta"
 
 msgid "按顺序添加两条以上路线，复制其路段合并为一条新路线。原路线保持不变。"
-msgstr "Añade dos o más rutas en orden para copiar y combinar sus tramos en una nueva ruta. Las rutas originales no cambian."
+msgstr ""
+"Añade dos o más rutas en orden para copiar y combinar sus tramos en una "
+"nueva ruta. Las rutas originales no cambian."
 
 msgid "导入子路线"
 msgstr "Importar subrutas"
 
 msgid "按顺序选择要复制到当前路线的已有路线。原路线保持不变。"
-msgstr "Selecciona en orden las rutas existentes que quieras copiar a la ruta actual. Las originales no cambian."
+msgstr ""
+"Selecciona en orden las rutas existentes que quieras copiar a la ruta "
+"actual. Las originales no cambian."
 
 msgid "重命名子路线"
 msgstr "Renombrar subruta"
@@ -1553,7 +1672,10 @@ msgid "添加子路线"
 msgstr "Añadir subruta"
 
 msgid "站在当前子路线的起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。"
-msgstr "Sitúate en el punto de teletransporte inicial de la subruta actual o en el punto anterior y pulsa «Grabar siguiente tramo». Tu posición al guardar será el nuevo destino."
+msgstr ""
+"Sitúate en el punto de teletransporte inicial de la subruta actual o en el "
+"punto anterior y pulsa «Grabar siguiente tramo». Tu posición al guardar será"
+" el nuevo destino."
 
 msgid "请先准备至少两条可运行的路线。"
 msgstr "Prepara primero al menos dos rutas ejecutables."
@@ -1595,10 +1717,14 @@ msgid "子路线名称（可选，留空使用传送点名称）"
 msgstr "Nombre de subruta (opcional; vacío usa el nombre del punto)"
 
 msgid "按顺序添加两条以上巡游，复制其途径点合并为一条新巡游。原巡游保持不变。"
-msgstr "Añade dos o más patrullas en orden para copiar y combinar sus puntos en una nueva patrulla. Las originales no cambian."
+msgstr ""
+"Añade dos o más patrullas en orden para copiar y combinar sus puntos en una "
+"nueva patrulla. Las originales no cambian."
 
 msgid "按顺序选择要复制到当前巡游的已有巡游。原巡游保持不变。"
-msgstr "Selecciona en orden las patrullas existentes que quieras copiar a la patrulla actual. Las originales no cambian."
+msgstr ""
+"Selecciona en orden las patrullas existentes que quieras copiar a la "
+"patrulla actual. Las originales no cambian."
 
 msgid "请先准备至少两条可运行的巡游路线。"
 msgstr "Prepara primero al menos dos patrullas ejecutables."
@@ -1630,93 +1756,24 @@ msgstr "Subrutas"
 msgid "请先为每条子路线录制至少一个途径点。"
 msgstr "Graba primero al menos un punto de ruta para cada subruta."
 
-msgid "磨坊生产"
-msgstr "Producción del molino"
-
-msgid "在家园中枢的磨坊里按优先级自动生产。"
-msgstr "Produce en el molino del hogar según la prioridad."
-
-msgid "优先高品质食材"
-msgstr "Preferir ingredientes de alta calidad"
-
-msgid "当前品质无法开工时，换料重试优先挑高品质。关闭时优先挑低品质。"
-msgstr "Si no se puede iniciar la producción con los ingredientes actuales, se prueban primero los de mayor calidad. Desactiva esta opción para probar primero los de menor calidad."
-
-msgid "先执行家园每日收菜"
-msgstr "Recolectar el diario del hogar primero"
-
-msgid "开始生产前先跑一次「家园每日」的收菜，保证原料入账。"
-msgstr "Recolecta el diario del hogar antes de producir para contar los ingredientes."
-
-msgid "生产数量取最大"
-msgstr "Usar cantidad máxima"
-
 msgid "已排产"
 msgstr "En cola"
 
-msgid "生产·盐"
-msgstr "Producir: Sal"
+msgid "自动添加种子"
+msgstr "Añadir semillas automáticamente"
 
-msgid "生产·金麦面粉"
-msgstr "Producir: Harina de trigo"
-
-msgid "生产·新月薯泥"
-msgstr "Producir: Puré de patata"
-
-msgid "生产·狼椒粉"
-msgstr "Producir: Pimienta de lobo"
-
-msgid "生产·红茄酱"
-msgstr "Producir: Salsa de tomate"
-
-msgid "生产·玉米粉"
-msgstr "Producir: Harina de maíz"
-
-msgid "生产·派派粉"
-msgstr "Producir: Harina de tarta"
-
-msgid "要在磨坊里生产的产物；按下面的先后顺序排队，原料不够的自动跳过。"
-msgstr "Productos a fabricar en el molino, en este orden; se omiten los que no tienen material."
-
-msgid "循环执行"
-msgstr "Bucle"
-
-msgid "循环间隔(秒)"
-msgstr "Intervalo (s)"
-
-msgid "灰卡用相对亮度判定"
-msgstr "Tarjeta gris: brillo relativo"
-
-msgid "点「MAX」按现有原料尽量排满；关闭时每次只排 1 个（同一种产物可能占多格），方便把多种产物都排上去。"
-msgstr "MAX llena cada hueco con el material disponible; apagado, 1 unidad por tanda (un mismo producto puede ocupar varios huecos)."
-
-msgid "排满 4 个队列后不结束，等队列空出位置再排下一轮（每轮从下一个产物开始试，顺序会轮转）；没有可排产物且队列已空时自动结束，其余情况一直运行到手动停止。"
-msgstr "Tras llenar los cuatro huecos sigue reponiendo (cada ronda empieza por el producto siguiente, así que el orden rota); se detiene solo cuando no hay nada que producir y la cola está vacía."
-
-msgid "默认按绝对亮度判灰卡（1080p SDR 实测）。开 HDR 或显卡色彩增强时勾上，改成与同帧其它卡片比亮度：只有明显更暗才算灰卡；同帧其它产物卡片不足 2 张时不判灰卡。"
-msgstr "Desactivado usa un umbral absoluto de brillo (medido en 1080p SDR). Actívalo con HDR o mejora de color de la GPU para comparar con las demás tarjetas del mismo fotograma: solo es gris si es claramente más oscura. Con menos de dos tarjetas de otros productos no se evalúa."
-
-msgid "两轮之间等多久；0 表示自动等队列空出位置（推荐），填正数就固定等这么多秒。"
-msgstr "Espera entre rondas; 0 espera automáticamente un hueco libre (recomendado), un valor positivo espera siempre esos segundos."
-
-msgid "未在建筑管理中找到磨坊，请确认磨坊建在「生产建筑」里"
-msgstr "No se encontró el molino; comprueba que sea un edificio de producción."
-
-msgid "磨坊操作未确认，请检查游戏画面和生产队列。"
-msgstr "No se pudo confirmar la acción del molino. Revisa la pantalla del juego y la cola de producción."
-
-msgid "无法确认磨坊配方或原料品质（{product}）。"
-msgstr "No se pudo verificar la receta del molino o la calidad de los ingredientes ({product})."
+msgid "进入耕作小屋，在种子仓库点击一键添加。"
+msgstr ""
+"Entra en la cabaña de cultivo y pulsa Añadir todo en el almacén de semillas."
 
 msgid "自动买种子"
 msgstr "Comprar semillas"
 
-#: src/tasks/onetime/daily_task.py
-msgid "购买在「自动买种子」任务中勾选的种子。"
-msgstr "Compra las semillas seleccionadas en la tarea «Comprar semillas»."
-
 msgid "自动进家园，按每日剩余限额批量购买勾选的种子。已在家园时会先退出再进入。"
-msgstr "Entra en tu hogar y compra en un solo pedido las semillas seleccionadas hasta el límite diario restante. Si ya estás en casa, saldrás y volverás a entrar."
+msgstr ""
+"Entra en tu hogar y compra en un solo pedido las semillas seleccionadas "
+"hasta el límite diario restante. Si ya estás en casa, saldrás y volverás a "
+"entrar."
 
 msgid "金麦种子"
 msgstr "Semillas de trigo dorado"
@@ -1758,7 +1815,8 @@ msgid "点击失败，已停止购买。"
 msgstr "Error al hacer clic. Se ha detenido la compra."
 
 msgid "无法确认进出家园的提示。"
-msgstr "No se pudo identificar el aviso para entrar en el hogar o salir de él."
+msgstr ""
+"No se pudo identificar el aviso para entrar en el hogar o salir de él."
 
 msgid "未找到栗栗花小铺的交互图标。"
 msgstr "No se encontró el icono para hablar con la vendedora de semillas."
@@ -1770,13 +1828,19 @@ msgid "小铺已有待购买商品，请清空后重试。"
 msgstr "Ya hay productos seleccionados. Vacía la cesta y vuelve a intentarlo."
 
 msgid "无法核对商品或最大数量，已停止购买。"
-msgstr "No se pudo verificar el producto o la cantidad máxima. Se ha detenido la compra."
+msgstr ""
+"No se pudo verificar el producto o la cantidad máxima. Se ha detenido la "
+"compra."
 
 msgid "结算前商品或数量发生变化，已取消付款。"
-msgstr "Los productos o las cantidades cambiaron antes del pago. Se ha cancelado el pago."
+msgstr ""
+"Los productos o las cantidades cambiaron antes del pago. Se ha cancelado el "
+"pago."
 
 msgid "已点击购买但未确认到账，请检查背包后再运行。"
-msgstr "Se pulsó Comprar, pero no se pudo confirmar la entrega. Revisa el inventario antes de volver a ejecutar la tarea."
+msgstr ""
+"Se pulsó Comprar, pero no se pudo confirmar la entrega. Revisa el inventario"
+" antes de volver a ejecutar la tarea."
 
 msgid "已购买种子"
 msgstr "Semillas compradas"
@@ -1788,185 +1852,15 @@ msgid "未找到可购买的种子"
 msgstr "Semillas no encontradas o no disponibles"
 
 msgid "进出家园后未检测到加载画面，已停止移动。"
-msgstr "No apareció la pantalla de carga al entrar o salir del hogar. Se ha detenido el movimiento."
-
-msgid "料理生产"
-msgstr "Preparar platos"
-
-msgid "在料理铺按顺序制作料理，工位满或队列执行一遍后结束。"
-msgstr "Cocina en orden hasta llenar los espacios o recorrer la cola una vez."
-
-msgid "料理队列"
-msgstr "Cola de cocina"
-
-msgid "食材品质"
-msgstr "Calidad de los ingredientes"
-
-msgid "优先高品质"
-msgstr "Alta primero"
-
-msgid "优先低品质"
-msgstr "Baja primero"
-
-msgid "每行单独选择食材品质。每批取 MAX，成功后继续做同一道，连续两次未开工才换下一道。"
-msgstr "Elige la calidad de los ingredientes en cada fila. Se prepara cada tanda con MAX y se repite el plato hasta que fallen dos intentos seguidos de iniciar la producción."
-
-msgid "料理"
-msgstr "Plato"
-
-msgid "选择料理"
-msgstr "Seleccionar plato"
-
-msgid "请先添加料理。"
-msgstr "Añade primero un plato."
-
-msgid "请为队列第 {number} 项选择料理。"
-msgstr "Selecciona un plato para la posición {number} de la cola."
-
-msgid "未在建筑管理中找到料理铺。"
-msgstr "No se encontró la cocina en la gestión de edificios."
-
-msgid "无法确认料理铺工位，请检查游戏画面和生产队列。"
-msgstr "No se pudieron confirmar los espacios de cocina. Revisa la pantalla del juego y la cola de producción."
-
-msgid "未能排产，跳过「{dish}」。"
-msgstr "No se pudo iniciar la preparación de «{dish}». Se omite este plato."
-
-msgid "紫色 · 红茄汁"
-msgstr "Morado · Zumo de tomate"
-
-msgid "紫色 · 茄红肉丸"
-msgstr "Morado · Albóndigas con tomate"
-
-msgid "紫色 · 浓郁茄汁烩面"
-msgstr "Morado · Pasta con salsa de tomate"
-
-msgid "紫色 · 丰获恩典"
-msgstr "Morado · Bendición de la cosecha"
-
-msgid "紫色 · 南瓜杰克蛋糕"
-msgstr "Morado · Pastel de calabaza de Jack"
-
-msgid "紫色 · 珍珠薯泥"
-msgstr "Morado · Puré de patatas perla"
-
-msgid "金色 · 暖洋洋炖菜"
-msgstr "Dorado · Estofado calentito"
-
-msgid "金色 · 金麦腿扒千层"
-msgstr "Dorado · Sándwich de jamón y trigo dorado"
-
-msgid "商品生产"
-msgstr "Producción de mercancías"
-
-msgid "在工作室按顺序制作商品，工位满或队列执行一遍后结束。"
-msgstr "Fabrica mercancías por orden en el taller. Se detiene al llenar los espacios o recorrer la cola una vez."
-
-msgid "商品队列"
-msgstr "Cola de mercancías"
-
-msgid "每批取 MAX，成功后继续制作同一商品。连续两次未开工才换下一项。"
-msgstr "Usa MAX en cada lote. Sigue fabricando el mismo artículo hasta que dos intentos consecutivos fallen y pasa al siguiente."
-
-msgid "商品"
-msgstr "Mercancía"
-
-msgid "选择商品"
-msgstr "Elegir mercancía"
-
-msgid "请先添加商品。"
-msgstr "Añade mercancías primero."
-
-msgid "请为队列第 {number} 项选择商品。"
-msgstr "Elige una mercancía para la posición {number} de la cola."
-
-msgid "未在建筑管理中找到工作室。"
-msgstr "No se encontró el taller en la gestión de edificios."
-
-msgid "无法确认工作室工位，请检查游戏画面和生产队列。"
-msgstr "No se pudieron verificar los espacios del taller. Revisa la pantalla del juego y la cola de producción."
-
-msgid "白色 · 软木板"
-msgstr "Blanco · Tablón de madera blanda"
-
-msgid "绿色 · 苗鸡木雕"
-msgstr "Verde · Pollito de madera"
-
-msgid "绿色 · 迷你狼神石俑"
-msgstr "Verde · Miniestatua del dios lobo"
-
-msgid "绿色 · 皮制加多利摆件"
-msgstr "Verde · Figura de Gadori de cuero"
-
-msgid "绿色 · 浮音风铃"
-msgstr "Verde · Campanilla flotante"
-
-msgid "绿色 · 密文环饰"
-msgstr "Verde · Aro cifrado"
-
-msgid "绿色 · 凝质晶球"
-msgstr "Verde · Orbe de cristal condensado"
-
-msgid "绿色 · 软绒围巾"
-msgstr "Verde · Bufanda de felpa"
-
-msgid "绿色 · 斑斓羽冠"
-msgstr "Verde · Corona de plumas de colores"
-
-msgid "蓝色 · 硬木板"
-msgstr "Azul · Tablón de madera dura"
-
-msgid "蓝色 · 森镜木鼓"
-msgstr "Azul · Tambor del bosque espejo"
-
-msgid "蓝色 · 雕花首饰盒"
-msgstr "Azul · Joyero tallado"
-
-msgid "蓝色 · 轻羽冠"
-msgstr "Azul · Corona de plumas ligeras"
-
-msgid "紫色 · 拼色皮革风景画"
-msgstr "Morado · Paisaje de retales de cuero"
-
-msgid "紫色 · 古力炉"
-msgstr "Morado · Estufa Guli"
-
-msgid "紫色 · 公正之仪摆件"
-msgstr "Morado · Balanza de la justicia"
-
-msgid "紫色 · 木关节岩蹄玩具"
-msgstr "Morado · Juguete articulado de Pezuñarroca"
-
-msgid "紫色 · 凝辉吊坠"
-msgstr "Morado · Colgante radiante"
-
-msgid "紫色 · 新芽塔香"
-msgstr "Morado · Cono de incienso de brotes"
-
-msgid "紫色 · 灵角摆饰"
-msgstr "Morado · Adorno de cuerno espiritual"
-
-msgid "紫色 · 锋喙契印"
-msgstr "Morado · Sello de pico afilado"
-
-msgid "金色 · 旋转小马音乐盒"
-msgstr "Dorado · Caja de música de carrusel"
-
-msgid "金色 · 铁艺花园雕塑"
-msgstr "Dorado · Escultura de hierro para jardín"
-
-msgid "金色 · 彩窗装饰"
-msgstr "Dorado · Adorno de vidriera"
-
-msgid "自动孵化"
-msgstr "Incubación automática"
-
-msgid "领取已孵化的奇波"
-msgstr "Recoger los Kibo que hayan eclosionado"
+msgstr ""
+"No apareció la pantalla de carga al entrar o salir del hogar. Se ha detenido"
+" el movimiento."
 
 #: src/tasks/trigger/auto_flash_defense_task.py
 msgid "独立检测敌人红光/黄光招式提示并自动闪避或弹反，无需开启自动战斗。"
-msgstr "Detecta de forma independiente los destellos rojos/amarillos y esquiva o hace parry sin activar el combate automático."
+msgstr ""
+"Detecta de forma independiente los destellos rojos/amarillos y esquiva o "
+"hace parry sin activar el combate automático."
 
 #: src/tasks/trigger/auto_flash_defense_task.py
 msgid "启用红光闪避"
@@ -1978,38 +1872,23 @@ msgstr "Activar parry con destello amarillo"
 
 #: src/tasks/trigger/auto_flash_defense_task.py
 msgid "检测到红光招式提示时自动按下闪避键。"
-msgstr "Pulsa automáticamente la tecla de esquiva al detectar un destello rojo."
+msgstr ""
+"Pulsa automáticamente la tecla de esquiva al detectar un destello rojo."
 
 #: src/tasks/trigger/auto_flash_defense_task.py
 msgid "检测到黄光招式提示时自动按下弹反键。"
-msgstr "Pulsa automáticamente la tecla de parry al detectar un destello amarillo."
+msgstr ""
+"Pulsa automáticamente la tecla de parry al detectar un destello amarillo."
 
 #: cloud/launcher.py
 msgid "官方云游戏"
 msgstr "Juego en la nube oficial"
-
-msgid "生产队列"
-msgstr "Cola de producción"
-
-msgid "家园生产队列"
-msgstr "Cola de producción del hogar"
-
-msgid "在家园建筑中为指定产品安排生产。"
-msgstr ""
-"Programa la producción de los artículos seleccionados en los edificios del "
-"hogar."
 
 msgid "生产数量"
 msgstr "Cantidad a producir"
 
 msgid "灵角摆饰"
 msgstr "Adorno de cuerno espiritual"
-
-msgid "请先添加家园产品和数量。"
-msgstr "Añade primero un producto del hogar y su cantidad."
-
-msgid "生产队列含有无效的产品或数量。"
-msgstr "La cola de producción contiene un producto o una cantidad no válidos."
 
 msgid "建筑忙碌"
 msgstr "Edificio ocupado"
@@ -2095,86 +1974,17 @@ msgstr "Banco de trabajo"
 msgid "工作室"
 msgstr "Taller"
 
-msgid "建筑"
-msgstr "Edificio"
-
-msgid "产品"
-msgstr "Producto"
-
-msgid "数量"
-msgstr "Cantidad"
-
-msgid "完成数"
-msgstr "Completados"
-
-msgid "选择建筑"
-msgstr "Seleccionar edificio"
-
-msgid "选择配方"
-msgstr "Elegir receta"
-
-msgid "新增建筑"
-msgstr "Añadir edificio"
-
-msgid "新增配方"
-msgstr "Añadir receta"
-
-msgid "移除建筑"
-msgstr "Quitar edificio"
-
-msgid "确认移除「{building}」下的所有配方？"
-msgstr "¿Quitar todas las recetas de «{building}»?"
-
-msgid "不可用 · {product}"
-msgstr "No disponible · {product}"
-
 msgid "待生产"
 msgstr "Pendiente de producción"
-
-msgid "制作中"
-msgstr "En producción"
-
-msgid "请为队列第 {number} 项选择建筑。"
-msgstr "Selecciona un edificio para el elemento {number} de la cola."
-
-msgid "请为队列第 {number} 项选择产品。"
-msgstr "Selecciona un producto para el elemento {number} de la cola."
 
 msgid "未找到建筑"
 msgstr "Edificio no encontrado"
 
-msgid "成品领取未确认"
-msgstr "No se pudo confirmar la recogida de productos terminados"
-
 msgid "无法读取建筑队列"
 msgstr "No se pudo leer la cola del edificio"
 
-msgid "未找到产品"
-msgstr "Producto no encontrado"
-
-msgid "无法核对原料品质"
-msgstr "No se pudo comprobar la calidad de los ingredientes"
-
-msgid "无法核对制作数量"
-msgstr "No se pudo comprobar la cantidad de producción"
-
-msgid "顺序"
-msgstr "Prioridad"
-
-msgid "产品队列"
-msgstr "Cola de productos"
-
-msgid "读取后将替换当前生产队列。"
-msgstr "Al cargar el plan se sustituirá la cola de producción actual."
-
-msgid "尚未保存生产方案。"
-msgstr "No hay planes de producción guardados."
-
-msgid "生产方案格式有误，请检查 {path}。"
-msgstr "El formato del plan de producción no es válido. Comprueba {path}."
-
-msgid "无法访问生产方案。{error}"
-msgstr "No se pudo acceder al plan de producción. {error}"
+msgid "未找到配方"
+msgstr "Receta no encontrada"
 
 msgid "熔炉"
 msgstr "Horno de fundición"
@@ -2193,9 +2003,6 @@ msgstr "Rueca"
 
 msgid "纺织铺"
 msgstr "Taller textil"
-
-msgid "元素石炉"
-msgstr "Horno elemental"
 
 msgid "炼金台"
 msgstr "Mesa de alquimia"
@@ -2220,15 +2027,6 @@ msgstr "Brújula estelar de Enzan"
 
 msgid "丰壤星律罗盘"
 msgstr "Brújula estelar de Fengrang"
-
-msgid "夏露露村祭祀武器"
-msgstr "Arma ritual de la aldea Shalulu"
-
-msgid "夏露露村仪式篝火"
-msgstr "Hoguera ritual de la aldea Shalulu"
-
-msgid "世界树圣楔"
-msgstr "Cuña sagrada del Árbol del Mundo"
 
 msgid "木炭"
 msgstr "Carbón vegetal"
@@ -2262,27 +2060,6 @@ msgstr "Tela de cáñamo lunar"
 
 msgid "云棉布"
 msgstr "Tela de algodón de nube"
-
-msgid "硬木"
-msgstr "Madera dura"
-
-msgid "闪锡矿"
-msgstr "Mineral de estaño brillante"
-
-msgid "镜铁矿"
-msgstr "Mineral de hierro espejo"
-
-msgid "空铁矿"
-msgstr "Mineral de hierro del vacío"
-
-msgid "细碎的星结之辉"
-msgstr "Fragmento de brillo estelar"
-
-msgid "坚岩"
-msgstr "Roca dura"
-
-msgid "完整的兽皮"
-msgstr "Piel de bestia intacta"
 
 msgid "祖灵水滴"
 msgstr "Gota del espíritu ancestral"
@@ -2485,20 +2262,2244 @@ msgstr "Carne chisporroteante a la sal"
 msgid "隔夜金麦"
 msgstr "Trigo dorado reposado"
 
-msgid "中份波波饼"
-msgstr "Torta Popo mediana"
-
-msgid "大份波波饼"
-msgstr "Torta Popo grande"
-
-msgid "红茄烘蛋"
-msgstr "Huevos al horno con tomate"
-
 msgid "蜂蜜松饼"
 msgstr "Tortitas de miel"
 
 msgid "金麦奶早餐"
 msgstr "Desayuno de trigo dorado y leche"
+
+msgid "家园终端"
+msgstr "Terminal del hogar"
+
+msgid "终端"
+msgstr "Terminal"
+
+msgid "制作详情"
+msgstr "Producción"
+
+msgid "请求管理"
+msgstr "Solicitudes"
+
+msgid "新增请求"
+msgstr "Nueva solicitud"
+
+msgid "编辑请求"
+msgstr "Editar solicitud"
+
+msgid "继续生产"
+msgstr "Reanudar"
+
+msgid "取消待办"
+msgstr "Cancelar pendientes"
+
+msgid "更新背包库存"
+msgstr "Actualizar inventario"
+
+msgid "一键收集家园并扫描背包，按补货规则下单，继续制作未完成的请求。"
+msgstr ""
+"Recoge la producción del hogar y escanea la mochila. Aplica las reglas de "
+"reposición y reanuda las solicitudes de fabricación pendientes."
+
+msgid "停止"
+msgstr "Detener"
+
+msgid "物品"
+msgstr "Objeto"
+
+msgid "库存"
+msgstr "Existencias"
+
+msgid "制作中"
+msgstr "En curso"
+
+msgid "排队中"
+msgstr "En cola"
+
+msgid "来源"
+msgstr "Origen"
+
+msgid "已入包 / 请求"
+msgstr "Recibido / solicitado"
+
+msgid "低于"
+msgstr "Por debajo de"
+
+msgid "下单数量"
+msgstr "Cantidad a pedir"
+
+msgid "没有匹配的物品"
+msgstr "No hay coincidencias"
+
+msgid "请先更新背包库存。"
+msgstr "Primero actualiza el inventario."
+
+msgid "元素微粒"
+msgstr "Partículas elementales"
+
+msgid "手动"
+msgstr "Manual"
+
+msgid "家园订单"
+msgstr "Pedido del hogar"
+
+msgid "自动补货"
+msgstr "Reposición automática"
+
+msgid "启用"
+msgstr "Activado"
+
+msgid "停用"
+msgstr "Desactivado"
+
+msgid "库存低于"
+msgstr "Si hay menos de"
+
+msgid "上一步"
+msgstr "Atrás"
+
+msgid "使用库存"
+msgstr "Del inventario"
+
+msgid "需制作"
+msgstr "Por fabricar"
+
+msgid "缺少"
+msgstr "Falta"
+
+msgid "清除所有未完成请求和待核对记录？游戏内已开工的批次会继续生产。"
+msgstr ""
+"¿Borrar las solicitudes pendientes y los lotes sin verificar? Los lotes "
+"iniciados en el juego seguirán en curso."
+
+msgid "全部物品"
+msgstr "Todos"
+
+msgid "可制作"
+msgstr "Fabricable"
+
+msgid "有库存"
+msgstr "En inventario"
+
+msgid "制作请求"
+msgstr "Solicitudes de producción"
+
+msgid "搜索物品、全拼或首字母"
+msgstr "Buscar por nombre, pinyin o iniciales"
+
+msgid "搜索物品"
+msgstr "Buscar objetos"
+
+msgid "已备齐"
+msgstr "Listo"
+
+msgid "选择数量"
+msgstr "Elegir cantidad"
+
+msgid "制作数量"
+msgstr "Cantidad a fabricar"
+
+msgid "开始生产"
+msgstr "Iniciar producción"
+
+msgid "确认"
+msgstr "Confirmar"
+
+msgid "请先连接游戏窗口。"
+msgstr "Conéctate primero a la ventana del juego."
+
+msgid "更新库存时，低于阈值就按设定数量下单。同一物品有待办时不重复下单。"
+msgstr ""
+"Al actualizar el inventario se pide la cantidad indicada si las existencias "
+"están por debajo del umbral. Se omiten los objetos con solicitudes "
+"pendientes."
+
+msgid "共 {count} 种物品"
+msgstr "{count} objetos"
+
+msgid "上次更新 {time}"
+msgstr "Última actualización {time}"
+
+msgid "此物品没有家园制作配方。"
+msgstr "Este objeto no tiene receta de hogar."
+
+msgid "正在收集并扫描背包…"
+msgstr "Recogiendo objetos y revisando la mochila…"
+
+msgid "正在执行生产计划…"
+msgstr "Ejecutando el plan de producción…"
+
+msgid "原料不足，已保留请求。"
+msgstr "Faltan materiales. La solicitud sigue en cola."
+
+msgid "已停止。再次生产前请更新库存。"
+msgstr "Se ha detenido. Actualiza el inventario antes de reanudar."
+
+msgid "有批次尚未核实入包，请检查游戏后更新库存。"
+msgstr ""
+"Quedan lotes sin verificar. Revisa el juego y actualiza el inventario."
+
+msgid "原料不足，无法开始生产。"
+msgstr "No hay materiales suficientes para empezar."
+
+msgid "库存或请求已变化，请重新确认计划。"
+msgstr "El inventario o las solicitudes cambiaron. Revisa el plan."
+
+msgid "无法读取家园终端数据。{error}"
+msgstr "No se pudieron leer los datos del terminal. {error}"
+
+msgid "入包数量按相邻两次背包库存的净增量确认。"
+msgstr ""
+"La cantidad recibida se calcula con el aumento neto entre dos revisiones "
+"consecutivas de la mochila."
+
+msgid "还没有制作请求。请在终端选择物品。"
+msgstr "No hay solicitudes. Elige un objeto en el terminal."
+
+msgid "元素微粒将在开工前核对。"
+msgstr "Se comprobarán las partículas elementales antes de empezar."
+
+msgid "缺少 {count}"
+msgstr "Faltan {count}"
+
+msgid "开工前核对"
+msgstr "Verificar al iniciar"
+
+msgid "没有可用的建筑、空位或原料，已保留请求。"
+msgstr ""
+"No hay edificios, espacios o materiales disponibles. La solicitud sigue en "
+"cola."
+
+msgid "生产计划"
+msgstr "Plan de producción"
+
+msgid "软木"
+msgstr "Madera blanda"
+
+msgid "硬木"
+msgstr "Madera dura"
+
+msgid "尘石"
+msgstr "Piedra de polvo"
+
+msgid "坚岩"
+msgstr "Roca dura"
+
+msgid "破损的兽皮"
+msgstr "Piel dañada"
+
+msgid "完整的兽皮"
+msgstr "Piel intacta"
+
+msgid "星质原液"
+msgstr "Esencia estelar"
+
+msgid "细密软绒"
+msgstr "Vellón fino"
+
+msgid "斑斓飞羽"
+msgstr "Pluma colorida"
+
+msgid "幽光鳞片"
+msgstr "Escama luminosa"
+
+msgid "移形软壳"
+msgstr "Caparazón cambiante"
+
+msgid "苔覆土壤"
+msgstr "Tierra musgosa"
+
+msgid "磨损部件"
+msgstr "Pieza desgastada"
+
+msgid "顺滑凝脂"
+msgstr "Grasa suave"
+
+msgid "兽灵之角"
+msgstr "Cuerno espiritual"
+
+msgid "锋锐利喙"
+msgstr "Pico afilado"
+
+msgid "鳞光薄膜"
+msgstr "Membrana irisada"
+
+msgid "遗落旧蜕"
+msgstr "Muda abandonada"
+
+msgid "本质之砂"
+msgstr "Arena esencial"
+
+msgid "凝形晶核"
+msgstr "Núcleo de cristal"
+
+msgid "密文轮盘"
+msgstr "Disco cifrado"
+
+msgid "元素凝质"
+msgstr "Condensado elemental"
+
+msgid "空脉叶片"
+msgstr "Hoja hueca"
+
+msgid "恒定核心"
+msgstr "Núcleo estable"
+
+msgid "风铜矿"
+msgstr "Mineral de cobre eólico"
+
+msgid "闪锡矿"
+msgstr "Mineral de estaño brillante"
+
+msgid "镜铁矿"
+msgstr "Mineral de hierro espejo"
+
+msgid "苍火黄矿"
+msgstr "Mineral de fuego azul"
+
+msgid "空铁矿"
+msgstr "Mineral de hierro del vacío"
+
+msgid "闪硝矿"
+msgstr "Salitre brillante"
+
+msgid "焰光石原石"
+msgstr "Piedra ígnea en bruto"
+
+msgid "白银"
+msgstr "Plata"
+
+msgid "月麻"
+msgstr "Cáñamo lunar"
+
+msgid "云棉"
+msgstr "Algodón de nube"
+
+msgid "红果"
+msgstr "Fruta roja"
+
+msgid "清月果"
+msgstr "Fruta lunar"
+
+msgid "苦阳果"
+msgstr "Fruta solar amarga"
+
+msgid "桃荔子"
+msgstr "Lichi melocotón"
+
+msgid "汁石"
+msgstr "Piedra de savia"
+
+msgid "斑红菇"
+msgstr "Seta moteada"
+
+msgid "鹰咬豆"
+msgstr "Frijol de halcón"
+
+msgid "曼德龙草"
+msgstr "Mandragón"
+
+msgid "水霖花"
+msgstr "Lirio de lluvia"
+
+msgid "余烬菇"
+msgstr "Seta de ascuas"
+
+msgid "空之莲"
+msgstr "Loto celeste"
+
+msgid "霜狼茅"
+msgstr "Hierba de lobo glacial"
+
+msgid "震雷果"
+msgstr "Fruta del trueno"
+
+msgid "喵须草"
+msgstr "Bigotes de gato"
+
+msgid "夜明菇"
+msgstr "Seta noctilucente"
+
+msgid "薰影草"
+msgstr "Hierba sombría"
+
+msgid "新鲜的兽肉"
+msgstr "Carne fresca"
+
+msgid "新鲜的禽肉"
+msgstr "Carne de ave fresca"
+
+msgid "新鲜的蛋"
+msgstr "Huevo fresco"
+
+msgid "醇厚的奶"
+msgstr "Leche cremosa"
+
+msgid "因子果树种子"
+msgstr "Semilla de árbol de factores"
+
+msgid "星语果树种子"
+msgstr "Semilla de árbol estelar"
+
+msgid "源脉果树种子"
+msgstr "Semilla de árbol de origen"
+
+msgid "细碎的星结之辉"
+msgstr "Fragmento de vínculo estelar"
+
+msgid "金露花"
+msgstr "Flor de rocío dorado"
+
+msgid "岚灵花"
+msgstr "Flor de vendaval"
+
+msgid "飞燕花"
+msgstr "Flor de golondrina"
+
+msgid "加杜莲"
+msgstr "Loto de Kadu"
+
+msgid "纤维"
+msgstr "Fibra"
+
+msgid "黄玉"
+msgstr "Topacio"
+
+msgid "蓝晶"
+msgstr "Cristal azul"
+
+msgid "白糖"
+msgstr "Azúcar"
+
+msgid "蜜汁"
+msgstr "Miel"
+
+msgid "金麦"
+msgstr "Trigo dorado"
+
+msgid "新月薯"
+msgstr "Patata lunar"
+
+msgid "丰盈玉米"
+msgstr "Maíz abundante"
+
+msgid "脆心红萝"
+msgstr "Rábano crujiente"
+
+msgid "红茄"
+msgstr "Tomate"
+
+msgid "糖心包菜"
+msgstr "Repollo dulce"
+
+msgid "狼椒"
+msgstr "Chile de lobo"
+
+msgid "水灵瓜"
+msgstr "Melón jugoso"
+
+msgid "金沙南瓜"
+msgstr "Calabaza dorada"
+
+msgid "派派"
+msgstr "Paipai"
+
+msgid "雾荧蕈"
+msgstr "Hongo de niebla"
+
+msgid "赤化汁石"
+msgstr "Piedra de savia roja"
+
+msgid "晶幽莓"
+msgstr "Baya de cristal"
+
+msgid "皮质藏宝图"
+msgstr "Mapa del tesoro de cuero"
+
+msgid "水生仙人掌"
+msgstr "Cactus acuático"
+
+msgid "鱼尾拖鞋"
+msgstr "Zapatillas de cola de pez"
+
+msgid "手工陶俑"
+msgstr "Figura de arcilla"
+
+msgid "半个汁石壳"
+msgstr "Media cáscara de piedra de savia"
+
+msgid "普通的星结卡"
+msgstr "Carta estelar común"
+
+msgid "奇特的星结卡"
+msgstr "Carta estelar peculiar"
+
+msgid "精美的星结卡"
+msgstr "Carta estelar exquisita"
+
+msgid "追忆的丝绪"
+msgstr "Hilo de recuerdos"
+
+msgid "玻璃镜片"
+msgstr "Lente de cristal"
+
+msgid "「孢子快跑解毒瓶」"
+msgstr "Antídoto de las esporas"
+
+msgid "黏黏球弹"
+msgstr "Bola adhesiva"
+
+msgid "夏露露村祭祀武器"
+msgstr "Arma ritual de Shalulu"
+
+msgid "夏露露村仪式篝火"
+msgstr "Hoguera ritual de Shalulu"
+
+msgid "世界树圣楔"
+msgstr "Cuña del Árbol del Mundo"
+
+msgid "玛姆浆果"
+msgstr "Baya mam"
+
+msgid "星引树木材"
+msgstr "Madera estelar"
+
+msgid "焰羽树树叶"
+msgstr "Hoja de pluma ígnea"
+
+msgid "纯净水晶"
+msgstr "Cristal puro"
+
+msgid "红茄烘蛋"
+msgstr "Tortilla de tomate"
+
+msgid "强效的曼德龙草"
+msgstr "Mandragón potente"
+
+msgid "强效的水霖花"
+msgstr "Lirio de lluvia potente"
+
+msgid "强效的余烬菇"
+msgstr "Seta de ascuas potente"
+
+msgid "强效的空之莲"
+msgstr "Loto celeste potente"
+
+msgid "强效的霜狼茅"
+msgstr "Hierba de lobo glacial potente"
+
+msgid "强效的震雷果"
+msgstr "Fruta del trueno potente"
+
+msgid "强效的喵须草"
+msgstr "Bigotes de gato potente"
+
+msgid "强效的夜明菇"
+msgstr "Seta noctilucente potente"
+
+msgid "强效的薰影草"
+msgstr "Hierba sombría potente"
+
+msgid "耀目的金麦"
+msgstr "Trigo dorado radiante"
+
+msgid "耀目的新月薯"
+msgstr "Patata lunar radiante"
+
+msgid "耀目的丰盈玉米"
+msgstr "Maíz abundante radiante"
+
+msgid "耀目的脆心红萝"
+msgstr "Rábano crujiente radiante"
+
+msgid "耀目的红茄"
+msgstr "Tomate radiante"
+
+msgid "耀目的糖心包菜"
+msgstr "Repollo dulce radiante"
+
+msgid "耀目的狼椒"
+msgstr "Chile de lobo radiante"
+
+msgid "耀目的水灵瓜"
+msgstr "Melón jugoso radiante"
+
+msgid "耀目的金沙南瓜"
+msgstr "Calabaza dorada radiante"
+
+msgid "耀目的派派"
+msgstr "Paipai radiante"
+
+msgid "UTC 偏移（分钟）"
+msgstr "Desfase UTC (min)"
+
+msgid "一次"
+msgstr "Una vez"
+
+msgid "一次性任务"
+msgstr "Tarea única"
+
+msgid "一键收集家园并扫描背包，按补货规则下单。"
+msgstr ""
+"Recoge los productos del hogar, revisa la mochila y solicita reposiciones."
+
+msgid "下次运行"
+msgstr "Próxima ejecución"
+
+msgid "串流恢复次数已耗尽。"
+msgstr "Se agotaron los intentos de recuperar la transmisión."
+
+msgid "仅运行所选路线一次。多路线和循环请在「超级队列」中设置。"
+msgstr "Ejecuta la ruta una vez. Usa la Supercola para varias rutas y bucles."
+
+msgid "从开始起算"
+msgstr "Desde el inicio"
+
+msgid "从结束起算"
+msgstr "Desde el final"
+
+msgid "任务参数已变化，请重新配置。"
+msgstr "Los parámetros cambiaron. Vuelve a configurarlos."
+
+msgid "任务执行失败"
+msgstr "Falló la tarea"
+
+msgid "允许迟到（秒）"
+msgstr "Tolerancia (s)"
+
+msgid "冷却中"
+msgstr "En espera"
+
+msgid "冷却起点"
+msgstr "Inicio de espera"
+
+msgid "冷却（秒）"
+msgstr "Espera (s)"
+
+msgid "制作"
+msgstr "Fabricar"
+
+msgid "参数覆盖（JSON）"
+msgstr "Ajustes (JSON)"
+
+msgid "只写需要覆盖的参数。"
+msgstr "Indica solo los ajustes que quieras cambiar."
+
+msgid "只读导入，原配置不会更改。"
+msgstr "Importación de solo lectura. Se conserva la configuración original."
+
+msgid "启动"
+msgstr "Iniciar"
+
+msgid "固定间隔"
+msgstr "Intervalo fijo"
+
+msgid "备注"
+msgstr "Nota"
+
+msgid "复制"
+msgstr "Duplicar"
+
+msgid "定时队列"
+msgstr "Cola programada"
+
+msgid "导入旧方案"
+msgstr "Importar anterior"
+
+msgid "已下单，待制作后再次交付。"
+msgstr "Pedido realizado. Vuelve a entregarlo tras la fabricación."
+
+msgid "已合并"
+msgstr "Combinada"
+
+msgid "已导入草稿。试跑只执行一轮，启动后持续循环。"
+msgstr ""
+"Borrador importado. La prueba ejecuta una ronda. Iniciar repite el ciclo."
+
+msgid "已暂停"
+msgstr "En pausa"
+
+msgid "已有待办"
+msgstr "Ya pendiente"
+
+msgid "已禁用"
+msgstr "Desactivado"
+
+msgid "已让位"
+msgstr "Turno cedido"
+
+msgid "已请求跳过，等待安全位置。"
+msgstr "Se solicitó omitir. Esperando un punto seguro."
+
+msgid "已跳过"
+msgstr "Omitido"
+
+msgid "已过期"
+msgstr "Vencido"
+
+msgid "开始日期"
+msgstr "Fecha inicial"
+
+msgid "当前成员"
+msgstr "Miembro actual"
+
+msgid "当前账号"
+msgstr "Cuenta actual"
+
+msgid "待核对"
+msgstr "Por verificar"
+
+msgid "循环"
+msgstr "Bucle"
+
+msgid "循环队列"
+msgstr "Cola cíclica"
+
+msgid "成员"
+msgstr "Miembro"
+
+msgid "成员长时间没有进展。"
+msgstr "Este miembro lleva demasiado tiempo sin avanzar."
+
+msgid "执行策略"
+msgstr "Reglas de ejecución"
+
+msgid "提交可交付的家园订单，缺少的物品加入家园终端。"
+msgstr ""
+"Entrega los pedidos listos y solicita lo que falta en la terminal del hogar."
+
+msgid "新建"
+msgstr "Nuevo"
+
+msgid "新方案"
+msgstr "Nuevo plan"
+
+msgid "无进展超时（秒，0 关闭）"
+msgstr "Sin avance (s, 0 desactiva)"
+
+msgid "时刻"
+msgstr "Hora del día"
+
+msgid "时间"
+msgstr "Hora"
+
+msgid "星期（周一为 1）"
+msgstr "Día (lunes = 1)"
+
+msgid "暂停"
+msgstr "Pausar"
+
+msgid "暂无方案。"
+msgstr "No hay planes guardados."
+
+msgid "最近记录"
+msgstr "Historial"
+
+msgid "正在复核"
+msgstr "Verificando"
+
+msgid "每周"
+msgstr "Semanal"
+
+msgid "每日"
+msgstr "Diario"
+
+msgid "没有可用目标，请检查配置。"
+msgstr "No hay objetivos disponibles. Revisa la configuración."
+
+msgid "添加成员"
+msgstr "Añadir miembro"
+
+msgid "目标"
+msgstr "Objetivo"
+
+msgid "确认下单"
+msgstr "Confirmar pedido"
+
+msgid "等待唤醒"
+msgstr "En espera de reanudación"
+
+msgid "等待超过此秒数就挂起"
+msgstr "Suspender si la espera supera (s)"
+
+msgid "等待重试"
+msgstr "Por reintentar"
+
+msgid "类型"
+msgstr "Tipo"
+
+msgid "终端下单"
+msgstr "Pedido de terminal"
+
+msgid "继续"
+msgstr "Continuar"
+
+msgid "编辑成员"
+msgstr "Editar miembro"
+
+msgid "触发方式"
+msgstr "Activación"
+
+msgid "试跑一轮"
+msgstr "Probar un ciclo"
+
+msgid "详情"
+msgstr "Detalles"
+
+msgid "请从超级队列或家园终端启动。"
+msgstr "Inicia desde la Supercola o la terminal del hogar."
+
+msgid "请先添加并启用成员。"
+msgstr "Primero añade y activa un miembro."
+
+msgid "请核对账号与家园终端的归属。"
+msgstr "Verifica a qué cuenta pertenece la terminal del hogar."
+
+msgid "账号标识"
+msgstr "ID de cuenta"
+
+msgid "超级队列"
+msgstr "Supercola"
+
+msgid "跟随系统时区"
+msgstr "Usar zona horaria del sistema"
+
+msgid "跳过当前"
+msgstr "Omitir actual"
+
+msgid "运行状态"
+msgstr "Estado de ejecución"
+
+msgid "运行中"
+msgstr "En ejecución"
+
+msgid "重新启动会保留定时记录和冷却时间。运行中编辑的方案下次启动时生效。"
+msgstr "Al reiniciar se conservan el historial de tareas programadas y los tiempos de espera. Los cambios del plan se aplican en el próximo inicio."
+
+msgid "上次开始 {time}"
+msgstr "Último inicio {time}"
+
+msgid "当前方案已修改，下次启动时生效。"
+msgstr "Los cambios del plan se aplicarán en la próxima ejecución."
+
+msgid "运行记录已变化，请重新核对。"
+msgstr "El historial cambió. Revísalo de nuevo."
+
+msgid "连续失败次数"
+msgstr "Fallos consecutivos"
+
+msgid "重试次数"
+msgstr "Reintentos"
+
+msgid "重试耗尽后暂停队列"
+msgstr "Pausar la cola al agotar los reintentos"
+
+msgid "间隔（秒）"
+msgstr "Intervalo (s)"
+
+msgid "队列设置"
+msgstr "Ajustes de cola"
+
+msgid "队列运行中"
+msgstr "Cola activa"
+
+msgid "随队制作"
+msgstr "Fabricar con la cola"
+
+msgid "隔离时长（秒）"
+msgstr "Aislamiento (s)"
+
+msgid "预计核对背包时间 {time}"
+msgstr "Revisión prevista de la mochila a las {time}"
+
+msgid "已到期，等待安全位置。"
+msgstr "Ya es la hora. Esperando un punto seguro."
+
+msgid "已跳过无效的旧配置或空行：{items}"
+msgstr "Se omitieron ajustes antiguos no válidos o filas vacías: {items}"
+
+msgid "订单未全部确认交付，请核对看板和终端预留。"
+msgstr ""
+"Hay entregas sin confirmar. Revisa el tablón y los artículos reservados en "
+"el terminal del hogar."
+
+msgid "同时重新绑定家园终端"
+msgstr "Vincular también el terminal del hogar a esta cuenta"
+
+msgid "重新绑定家园终端"
+msgstr "Cambiar la cuenta del terminal del hogar"
+
+msgid "请确认游戏账号。家园终端将从「{old}」切换到「{new}」。各账号使用独立补货规则，切换后请重新盘点。"
+msgstr ""
+"Confirma la cuenta del juego. El terminal del hogar pasará de «{old}» a "
+"«{new}». Cada cuenta tiene sus propias reglas de reposición. Vuelve a "
+"revisar el inventario tras el cambio."
+
+msgid "请先完成或取消家园待办再重新绑定。"
+msgstr ""
+"Completa o cancela las solicitudes pendientes del hogar antes de cambiar la "
+"cuenta."
+
+msgid "账号格式错误，已跳过: {line}"
+msgstr "Se omitió una cuenta con formato incorrecto: {line}"
+
+msgid "开始第 {idx}/{total} 个账号({suffix}){log_suffix}"
+msgstr "Iniciando cuenta {idx}/{total} ({suffix}){log_suffix}"
+
+msgid "第 {idx}/{total} 个账号为空，已跳过"
+msgstr "Se omitió la cuenta vacía {idx}/{total}"
+
+msgid "订单预留 {count}"
+msgstr "Reserva para pedidos: {count}"
+
+msgid "优先高品质食材"
+msgstr "Alta calidad primero"
+
+msgid "优先低品质食材"
+msgstr "Baja calidad primero"
+
+msgid "由游戏按优先级选料，成品不限星级，各星级合计入包。"
+msgstr "El juego elige los ingredientes según la prioridad. Se cuentan los productos de todas las estrellas."
+
+msgid "优先使用同星食材，必要时精确混星。仅在预览星级符合要求且无升星概率时开工。"
+msgstr "Se priorizan los ingredientes con las mismas estrellas y se combinan calidades si hace falta. La producción solo comienza si la vista previa muestra las estrellas solicitadas sin posibilidad de mejora."
+
+msgid "锻造铺"
+msgstr "Forja"
+
+msgid "装备制作"
+msgstr "Forja de equipo"
+
+msgid "在家园锻造铺制作指定套装与数量的装备，自动收取并记录产物。"
+msgstr ""
+"Forja el conjunto y la cantidad de equipo indicados en la forja del hogar, "
+"reclamando y registrando los resultados automáticamente."
+
+msgid "目标套装"
+msgstr "Conjunto objetivo"
+
+msgid "选择要制作的装备套装与难度，仅使用常规原料，不消耗织造图谱。"
+msgstr ""
+"Elige el conjunto y el nivel de equipo a forjar usando solo materiales "
+"normales, sin consumir planos de tejido."
+
+msgid "本次计划新制作的装备件数；超过空闲槽位时自动分批排产并收取。"
+msgstr ""
+"Número de piezas nuevas de equipo a forjar; programa y reclama por lotes "
+"automáticamente si supera las ranuras libres."
+
+msgid "请选择有效的目标套装。"
+msgstr "Selecciona un conjunto de equipo objetivo válido."
+
+msgid "制作数量无效，请输入 {min_qty} 至 {max_qty} 之间的整数。"
+msgstr ""
+"Cantidad a fabricar no válida. Introduce un número entero entre {min_qty} y "
+"{max_qty}."
+
+msgid "已收取"
+msgstr "Reclamado"
+
+msgid "总收取"
+msgstr "Total reclamado"
+
+msgid "制作进度"
+msgstr "Progreso de forja"
+
+msgid "产物记录"
+msgstr "Registro de productos"
+
+msgid "原材料不足"
+msgstr "Materiales insuficientes"
+
+msgid "该套装或难度尚未解锁"
+msgstr "Conjunto o nivel aún no desbloqueado"
+
+msgid "队列被占用"
+msgstr "Cola ocupada"
+
+msgid "无法读取锻造铺界面"
+msgstr "No se pudo leer la pantalla de la forja"
+
+msgid "苍雷之卫"
+msgstr "Guardia del Trueno Azur"
+
+msgid "烈炎之佑"
+msgstr "Bendición de Llama Ardiente"
+
+msgid "长风之护"
+msgstr "Protección del Vendaval"
+
+msgid "厚岩之盾"
+msgstr "Escudo de Roca Maciza"
+
+msgid "常青之庇"
+msgstr "Amparo Siempreverde"
+
+msgid "湍流之守"
+msgstr "Custodia del Torrente"
+
+msgid "严寒之屏"
+msgstr "Barrera de Escarcha Severa"
+
+msgid "日月之捍"
+msgstr "Baluarte del Sol y la Luna"
+
+msgid "急炽之御"
+msgstr "Defensa Incandescente"
+
+msgid "丘薮之陲"
+msgstr "Frontera del Matorral"
+
+msgid "苍雷之卫 I"
+msgstr "Guardia del Trueno Azur I"
+
+msgid "苍雷之卫 II"
+msgstr "Guardia del Trueno Azur II"
+
+msgid "苍雷之卫 III"
+msgstr "Guardia del Trueno Azur III"
+
+msgid "苍雷之卫 IV"
+msgstr "Guardia del Trueno Azur IV"
+
+msgid "烈炎之佑 I"
+msgstr "Bendición de Llama Ardiente I"
+
+msgid "烈炎之佑 II"
+msgstr "Bendición de Llama Ardiente II"
+
+msgid "烈炎之佑 III"
+msgstr "Bendición de Llama Ardiente III"
+
+msgid "烈炎之佑 IV"
+msgstr "Bendición de Llama Ardiente IV"
+
+msgid "长风之护 IV"
+msgstr "Protección del Vendaval IV"
+
+msgid "厚岩之盾 IV"
+msgstr "Escudo de Roca Maciza IV"
+
+msgid "常青之庇 II"
+msgstr "Amparo Siempreverde II"
+
+msgid "常青之庇 III"
+msgstr "Amparo Siempreverde III"
+
+msgid "常青之庇 IV"
+msgstr "Amparo Siempreverde IV"
+
+msgid "湍流之守 II"
+msgstr "Custodia del Torrente II"
+
+msgid "湍流之守 III"
+msgstr "Custodia del Torrente III"
+
+msgid "湍流之守 IV"
+msgstr "Custodia del Torrente IV"
+
+msgid "严寒之屏 IV"
+msgstr "Barrera de Escarcha Severa IV"
+
+msgid "日月之捍 IV"
+msgstr "Baluarte del Sol y la Luna IV"
+
+msgid "急炽之御 IV"
+msgstr "Defensa Incandescente IV"
+
+msgid "丘薮之陲 II"
+msgstr "Frontera del Matorral II"
+
+msgid "丘薮之陲 III"
+msgstr "Frontera del Matorral III"
+
+msgid "丘薮之陲 IV"
+msgstr "Frontera del Matorral IV"
+
+msgid "历战勇士之铠"
+msgstr "Armadura del guerrero veterano"
+
+msgid "历战勇士之裳"
+msgstr "Grebas del guerrero veterano"
+
+msgid "历战勇士耳饰"
+msgstr "Pendiente del guerrero veterano"
+
+msgid "历战勇士之戒"
+msgstr "Anillo del guerrero veterano"
+
+msgid "历战勇士之剑"
+msgstr "Espada del guerrero veterano"
+
+msgid "出征者的决意"
+msgstr "Determinación del expedicionario"
+
+msgid "夜幕终曲"
+msgstr "Final del anochecer"
+
+msgid "断空印记"
+msgstr "Marca cortacielos"
+
+msgid "断河劲"
+msgstr "Fuerza cortarríos"
+
+msgid "裂空之击"
+msgstr "Golpe hendecielos"
+
+msgid "逐风惊岚"
+msgstr "Vendaval cazatormentas"
+
+msgid "勇者的锐意"
+msgstr "Ímpetu del héroe"
+
+msgid "破风之锋"
+msgstr "Filo rompevientos"
+
+msgid "乘风巡空"
+msgstr "Patrulla del viento"
+
+msgid "冥夜碎魂"
+msgstr "Quiebraalmas de noche oscura"
+
+msgid "落雷的裁决"
+msgstr "Veredicto del rayo"
+
+msgid "晨星将升"
+msgstr "Lucero del alba naciente"
+
+msgid "散月之华"
+msgstr "Esplendor lunar disperso"
+
+msgid "灼热的长路"
+msgstr "Largo camino abrasador"
+
+msgid "雷殛"
+msgstr "Castigo del trueno"
+
+msgid "旷野烈阳"
+msgstr "Sol ardiente del páramo"
+
+msgid "卓行先锋之披"
+msgstr "Capa del explorador de vanguardia"
+
+msgid "卓行先锋之裳"
+msgstr "Prenda del explorador de vanguardia"
+
+msgid "卓行先锋耳饰"
+msgstr "Pendiente del explorador de vanguardia"
+
+msgid "卓行先锋之戒"
+msgstr "Anillo del explorador de vanguardia"
+
+msgid "卓行先锋之匕"
+msgstr "Daga del explorador de vanguardia"
+
+msgid "先驱之旗"
+msgstr "Estandarte del precursor"
+
+msgid "流光和鸣"
+msgstr "Armonía de luz fluida"
+
+msgid "望月之芳"
+msgstr "Fragancia de luna llena"
+
+msgid "云霞涌"
+msgstr "Nubes arreboladas"
+
+msgid "深庭箴言"
+msgstr "Máxima del patio interior"
+
+msgid "洪流之怒"
+msgstr "Furia del torrente"
+
+msgid "树海之荫"
+msgstr "Sombra del mar arbóreo"
+
+msgid "心之回响"
+msgstr "Eco del corazón"
+
+msgid "赤焰融星"
+msgstr "Fuego estelar carmesí"
+
+msgid "翠华响"
+msgstr "Resonancia de jade"
+
+msgid "涟漪不息"
+msgstr "Ondas incesantes"
+
+msgid "青藤礼赞"
+msgstr "Himno de la hiedra verde"
+
+msgid "圣辉恩祝"
+msgstr "Bendición del fulgor sagrado"
+
+msgid "潮汐圣典"
+msgstr "Códice de las mareas"
+
+msgid "辉光裂痕"
+msgstr "Grieta radiante"
+
+msgid "扬戈之意"
+msgstr "Ímpetu de lanza alzada"
+
+msgid "青霄奏鸣"
+msgstr "Sonata del firmamento azur"
+
+msgid "深葬之渊"
+msgstr "Abismo sepultado"
+
+msgid "幽月印"
+msgstr "Sello de luna serena"
+
+msgid "日灼荒路"
+msgstr "Senda abrasada por el sol"
+
+msgid "山骨"
+msgstr "Espina de la montaña"
+
+msgid "宵时见月"
+msgstr "Luna del anochecer"
+
+msgid "震霆击日"
+msgstr "Trueno que golpea el sol"
+
+msgid "云啸风吟"
+msgstr "Canto del viento y las nubes"
+
+msgid "流光之音"
+msgstr "Melodía de luz fluida"
+
+msgid "决战之心"
+msgstr "Corazón de batalla decisiva"
+
+msgid "朝雾蒸"
+msgstr "Bruma matinal ascendente"
+
+msgid "青流华"
+msgstr "Flor de corriente azur"
+
+msgid "承启黎明"
+msgstr "Heraldo del amanecer"
+
+msgid "燃铁之响"
+msgstr "Resonancia de hierro candente"
+
+msgid "星云同声"
+msgstr "Resonancia de la nebulosa"
+
+msgid "朝露之嬉"
+msgstr "Rocío matinal juguetón"
+
+msgid "涌泉之礼"
+msgstr "Bendición del manantial"
+
+msgid "树海同契"
+msgstr "Pacto del mar arbóreo"
+
+msgid "圣辉回响"
+msgstr "Eco del fulgor sagrado"
+
+msgid "火华之绽"
+msgstr "Floración ígnea"
+
+msgid "琉璃卷云"
+msgstr "Nube cirro cristalina"
+
+msgid "无瑕重刃"
+msgstr "Hoja pesada impecable"
+
+msgid "迅霆断岳"
+msgstr "Trueno veloz partemontes"
+
+msgid "破晓序曲"
+msgstr "Obertura del alba"
+
+msgid "出征者的战歌"
+msgstr "Canto de guerra del expedicionario"
+
+msgid "截岳力"
+msgstr "Fuerza partecumbres"
+
+msgid "鸣霆余烬"
+msgstr "Ascuas del trueno"
+
+msgid "破阻长歌"
+msgstr "Balada rompebarreras"
+
+msgid "勇者的篇章"
+msgstr "Crónica del héroe"
+
+msgid "曙光坠临"
+msgstr "Descenso de la aurora"
+
+msgid "彼岸之影"
+msgstr "Sombra de la otra orilla"
+
+msgid "耀阳的征途"
+msgstr "Marcha del sol radiante"
+
+msgid "乘风长行"
+msgstr "Larga travesía con el viento"
+
+msgid "惊霆的判罚"
+msgstr "Sentencia del trueno"
+
+msgid "冥夜摧心"
+msgstr "Quebrantacorazones nocturno"
+
+msgid "古木之谕"
+msgstr "Oráculo del árbol ancestral"
+
+msgid "凌空"
+msgstr "Vuelo celeste"
+
+msgid "未尽的荒路"
+msgstr "Senda agreste inacabada"
+
+msgid "激流"
+msgstr "Torrente impetuoso"
+
+msgid "巡星之风"
+msgstr "Viento errante estelar"
+
+msgid "星息之光"
+msgstr "Luz de aliento estelar"
+
+msgid "翠之息"
+msgstr "Aliento esmeralda"
+
+msgid "日月轮转"
+msgstr "Giro del sol y la luna"
+
+msgid "雷羽疾歌"
+msgstr "Canto veloz de pluma eléctrica"
+
+msgid "冰河骤断"
+msgstr "Ruptura glacial"
+
+msgid "绿野风吟"
+msgstr "Canto del viento en la pradera"
+
+msgid "峰折川断"
+msgstr "Cumbres rotas y ríos partidos"
+
+msgid "未竟的征途"
+msgstr "Travesía inconclusa"
+
+msgid "汹潮"
+msgstr "Marea arremolinada"
+
+msgid "星息流转"
+msgstr "Flujo de aliento estelar"
+
+msgid "齐律之履"
+msgstr "Botas de la armonía"
+
+msgid "逐霆猎响"
+msgstr "Cazador del trueno"
+
+msgid "寒月坠枝"
+msgstr "Horquilla de luna invernal"
+
+msgid "静聆森音"
+msgstr "Susurro del bosque"
+
+msgid "青之生"
+msgstr "Vida verdosa"
+
+msgid "星河回澜"
+msgstr "Oleaje del río estelar"
+
+msgid "霜雪万年"
+msgstr "Escarcha y nieve milenarias"
+
+msgid "不熄的炎光"
+msgstr "Resplandor ígneo inextinguible"
+
+msgid "青霄决意"
+msgstr "Determinación del firmamento azur"
+
+msgid "凯行之声"
+msgstr "Eco de marcha triunfal"
+
+msgid "石心"
+msgstr "Corazón pétreo"
+
+msgid "宵时见花"
+msgstr "Flor del anochecer"
+
+msgid "雷唳九霄"
+msgstr "Clamor del trueno celeste"
+
+msgid "沉溺之崖"
+msgstr "Acantilado del abismo"
+
+msgid "寒日照"
+msgstr "Luz de sol invernal"
+
+msgid "赤痕余烬"
+msgstr "Ascuas escarlatas"
+
+msgid "无光低语"
+msgstr "Susurro sin luz"
+
+msgid "归律之诗"
+msgstr "Poema del orden"
+
+msgid "战意征痕"
+msgstr "Marca de voluntad guerrera"
+
+msgid "惊涛拍壁"
+msgstr "Oleaje contra el muro"
+
+msgid "负岳之印"
+msgstr "Sello portamontañas"
+
+msgid "裂隙"
+msgstr "Fisura fulgurante"
+
+msgid "锐利之心"
+msgstr "Corazón afilado"
+
+msgid "碎雪之晶"
+msgstr "Cristal de nieve quebrada"
+
+msgid "炽天穹"
+msgstr "Bóveda celeste ardiente"
+
+msgid "光之祷告"
+msgstr "Plegaria de la luz"
+
+msgid "林间祈语"
+msgstr "Oración entre los bosques"
+
+msgid "暗华缭乱"
+msgstr "Profusión de flores sombrías"
+
+msgid "破晓之光"
+msgstr "Luz del amanecer"
+
+msgid "战风盈身"
+msgstr "Envuelto en viento de batalla"
+
+msgid "归律之音"
+msgstr "Sonido del orden"
+
+msgid "陨霜之花"
+msgstr "Flor de escarcha caída"
+
+msgid "灼长空"
+msgstr "Flor que abrasa el cielo"
+
+msgid "光之颂歌"
+msgstr "Himno a la luz"
+
+msgid "森与风的盟约"
+msgstr "Pacto del bosque y el viento"
+
+msgid "巨浪击天"
+msgstr "Oleada que golpea el cielo"
+
+msgid "磐途遗痕"
+msgstr "Vestigio de senda pétrea"
+
+msgid "碎星"
+msgstr "Estrella quebrada"
+
+msgid "英勇守望"
+msgstr "Vigilia heroica"
+
+msgid "潮鸣之声"
+msgstr "Voz del rugido marino"
+
+msgid "目标装备"
+msgstr "Equipo objetivo"
+
+msgid "目标数量"
+msgstr "Cantidad objetivo"
+
+msgid "扫描背包装备页的目标部位，未达目标数量时在家园锻造铺自动排产并收取。"
+msgstr "Cuenta la ranura del equipo objetivo en la mochila y forja por tandas en la forja del hogar hasta alcanzar la cantidad objetivo."
+
+msgid "按部位与套装或品质选择目标装备，自动按优先级选用常规原料配方，不消耗织造图谱。"
+msgstr "Elige el equipo objetivo por ranura y conjunto o rareza; selecciona automáticamente recetas prioritarias con materiales normales sin consumir planos de tejido."
+
+msgid "背包中该目标装备需达到的总件数；已有数量达标即停，不足时按波次排产、收取并重数。"
+msgstr "Total de unidades del equipo objetivo a tener en la mochila; se detiene al instante si ya se cumple o produce, reclama y recuenta por tandas."
+
+msgid "请选择有效的目标装备。"
+msgstr "Selecciona una pieza de equipo objetivo válida."
+
+msgid "目标数量无效，请输入 {min_qty} 至 {max_qty} 之间的整数。"
+msgstr "Cantidad objetivo no válida. Introduce un número entero entre {min_qty} y {max_qty}."
+
+msgid "当前数量"
+msgstr "Actual"
+
+msgid "本次已排产"
+msgstr "En cola esta vez"
+
+msgid "当前配方"
+msgstr "Receta activa"
+
+msgid "武器"
+msgstr "Arma"
+
+msgid "上装"
+msgstr "Prenda superior"
+
+msgid "下装"
+msgstr "Prenda inferior"
+
+msgid "头饰"
+msgstr "Accesorio de cabeza"
+
+msgid "手饰"
+msgstr "Accesorio de muñeca"
+
+msgid "蓝色装备"
+msgstr "Equipo azul"
+
+msgid "紫色武器"
+msgstr "Armas moradas"
+
+msgid "金色武器"
+msgstr "Armas doradas"
+
+msgid "长空协奏"
+msgstr "Concierto del Firmamento"
+
+msgid "星月齐音"
+msgstr "Armonía de Estrellas y Luna"
+
+msgid "藏锋破势"
+msgstr "Ímpetu del Filo Oculto"
+
+msgid "昂扬巡礼"
+msgstr "Peregrinaje Exaltado"
+
+msgid "行旅磨锋"
+msgstr "Temple del Viajero"
+
+msgid "陷阵勇志"
+msgstr "Valor de Vanguardia"
+
+msgid "摧锋"
+msgstr "Rompefilos"
+
+msgid "隙间锐影"
+msgstr "Sombra en la Brecha"
+
+msgid "愈伤的慈悲"
+msgstr "Clemencia Sanadora"
+
+msgid "复奏之章"
+msgstr "Capítulo del Estribillo"
+
+msgid "道具"
+msgstr "Objetos"
+
+msgid "装备"
+msgstr "Equipo"
+
+msgid "全部部位"
+msgstr "Todas las ranuras"
+
+msgid "全部套装"
+msgstr "Todos los conjuntos"
+
+msgid "搜索装备、套装、全拼或首字母"
+msgstr "Buscar equipo, conjunto, pinyin o iniciales"
+
+msgid "搜索装备或套装"
+msgstr "Buscar equipo o conjuntos"
+
+msgid "共 {count} 件装备"
+msgstr "{count} piezas de equipo"
+
+msgid "没有匹配的装备"
+msgstr "No hay equipo que coincida"
+
+msgid "制作时按目标部位自动盘点"
+msgstr "La ranura objetivo se cuenta automáticamente al fabricar"
+
+msgid "上次盘点"
+msgstr "Último recuento"
+
+msgid "上次盘点 {count}"
+msgstr "Último recuento {count}"
+
+msgid "首选配方"
+msgstr "Receta principal"
+
+msgid "编辑装备请求"
+msgstr "Editar solicitud de equipo"
+
+msgid "已入包 {done} / {quantity}"
+msgstr "Recibido {done} / {quantity}"
+
+msgid "在开工盘点的起始件数基础上新增制作，新入包满设定件数即停，不消耗织造图谱。"
+msgstr "Fabrica piezas adicionales sobre la base contada al iniciar y se detiene al completar la cantidad, sin gastar Patrones de tejido."
+
+msgid "配方"
+msgstr "Receta"
+
+msgid "掉率"
+msgstr "Probabilidad"
+
+msgid "微粒消耗"
+msgstr "Partículas"
+
+msgid "装备锻造"
+msgstr "Forja de equipo"
+
+msgid "正在盘点并锻造目标装备…"
+msgstr "Contando y forjando el equipo objetivo…"
+
+msgid "正在锻造目标装备…"
+msgstr "Forjando el equipo objetivo…"
+
+msgid "已停止。未完成的装备请求已保留。"
+msgstr "Se ha detenido. Las solicitudes de equipo pendientes siguen en cola."
+
+msgid "{status}，已保留装备请求。"
+msgstr "{status}. La solicitud de equipo sigue en cola."
+
+msgid "部分装备未能完成，已保留请求。"
+msgstr "Algunas solicitudes de equipo no pudieron completarse y siguen en cola."
+
+msgid "部分请求原料不足或未解锁，已保留请求。"
+msgstr "Algunas solicitudes carecen de materiales o recetas desbloqueadas y siguen en cola."
+
+msgid "道具按背包净增量确认；装备在开工盘点的起始件数基础上按新增入包件数核销。"
+msgstr "Los objetos usan el aumento neto de la mochila; el equipo cuenta las piezas nuevas sobre la base inicial."
+
+msgid "装备在开工盘点的起始件数基础上按新增入包件数核销。双击装备行可修改数量或删除。"
+msgstr "El equipo cuenta las piezas nuevas sobre la base inicial. Haz doble clic en una fila de equipo para editar o eliminar."
+
+msgid "还没有制作请求。请在道具或装备页选择目标。"
+msgstr "No hay solicitudes. Elige un objeto o pieza de equipo."
+
+msgid "请先在游戏中核对锻造队列，再点击「制作」确认。"
+msgstr "Comprueba la cola de forja en el juego y pulsa «Fabricar» para confirmar."
+
+msgid "上次锻造未能确认开工。请核对游戏中的锻造队列，确认后将收取并重新盘点装备。"
+msgstr "No se pudo confirmar si se inició el último lote. Comprueba la cola de forja en el juego. Al confirmar, se recogerá el equipo y se volverá a contar."
+
+msgid "已核对"
+msgstr "Ya lo comprobé"
+
+msgid "未能确认切换账号，已停止日常任务。"
+msgstr ""
+"No se pudo verificar el cambio de cuenta. Se detuvieron las tareas diarias."
+
+msgid "请返回游戏登录页，等待切换账号。"
+msgstr ""
+"Vuelve a la pantalla de inicio de sesión del juego y espera a que cambie la "
+"cuenta."
+
+msgid "保存当前账号的完整任务配置快照。任务默认值变化不会影响已保存账号。"
+msgstr ""
+"Guarda todos los ajustes de las tareas de esta cuenta. Los cambios en los "
+"valores predeterminados no afectarán a las cuentas guardadas."
+
+#: cloud/launcher.py
+msgid "云游戏"
+msgstr "Juego en la nube"
+
+#: cloud/launcher.py
+msgid "所选程序将以 ok-ap 的权限运行。请只选择可信的 Chromium 内核浏览器。"
+msgstr "El programa seleccionado se ejecutará con los mismos permisos que ok-ap. Elige solo un navegador de confianza basado en Chromium."
+
+#: cloud/browser.py
+msgid "浏览器路径不存在：{path}"
+msgstr "No se encontró el ejecutable del navegador en {path}"
+
+#: cloud/launcher.py
+msgid "浏览器路径"
+msgstr "Ruta del navegador"
+
+#: cloud/launcher.py
+msgid "留空则使用 Microsoft Edge"
+msgstr "Déjalo vacío para usar Microsoft Edge"
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "自动源千代活动"
+msgstr "Evento automático de Minamoto Chiyo"
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "自动参加狩猎盛典，完成修行、游历和出征，领取结局与任务奖励。"
+msgstr "Participa en el festival de caza, entrena, viaja, combate y recoge las recompensas de los finales y las misiones."
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "已解锁结局"
+msgstr "Finales desbloqueados"
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "源千代活动奖励已全部领取。"
+msgstr "Se han recogido todas las recompensas del evento de Minamoto Chiyo."
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "源千代活动画面未能确认，已停止操作。"
+msgstr "Se detuvo la tarea porque no se pudo verificar la pantalla del evento de Minamoto Chiyo."
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "本轮结局评分"
+msgstr "Puntuación del final de esta partida"
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "心眼开放倒计时"
+msgstr "Tiempo hasta desbloquear Ojo mental"
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "心眼尚未开放，当前可领取的活动奖励已领完。开放后请再次运行。"
+msgstr "Ya has recogido todas las recompensas disponibles. Vuelve a ejecutar la tarea cuando se desbloquee Ojo mental."
+
+#: src/tasks/onetime/chiyo_task.py
+msgid "试炼结算后仍有未完成的奖励，请核对试炼记录。"
+msgstr "Quedan recompensas pendientes tras la prueba. Revisa el registro de la prueba."
+
+msgid "收菜后、处理孵化桩前，在耕作小屋的种子管理中点击「一键添加」。"
+msgstr ""
+"Después de cosechar y antes de revisar las incubadoras, pulsa «Añadir todo» "
+"en la gestión de semillas de la cabaña de cultivo."
+
+msgid "自动孵化桩"
+msgstr "Gestión automática de incubadoras"
+
+msgid "孵蛋"
+msgstr "Incubar huevos"
+
+msgid "进入孵化桩并领取已孵化的奇波。"
+msgstr "Abre las incubadoras y recoge los Kibo que hayan eclosionado."
+
+msgid "领取后孵化符合条件的奇波蛋。"
+msgstr ""
+"Después de recogerlos, incuba los huevos de Kibo que cumplan los requisitos."
+
+msgid "收菜后按「磨坊生产」设置补满空位，只执行一轮，不等待下一轮。"
+msgstr ""
+"Tras la cosecha, llena los espacios libres según la configuración del "
+"molino. Solo se hace una ronda, sin esperar al siguiente lote."
+
+msgid "收菜后按「商品生产」的队列在工作室补产一次。"
+msgstr ""
+"Tras la cosecha, llena una vez los espacios del taller según la cola de "
+"producción de mercancías."
+
+msgid "收菜后按「料理生产」的队列和食材品质补产一次。"
+msgstr ""
+"Tras la cosecha, llena una vez los espacios de la cocina según la cola y la "
+"calidad de ingredientes de cada plato."
+
+msgid "收菜后按「家园每日」设置依次添加种子、处理孵化桩。"
+msgstr ""
+"Después de cosechar, añade semillas y revisa las incubadoras según los "
+"ajustes de «Diario del hogar»."
+
+msgid "最短循环时间 (ms)"
+msgstr "Tiempo mínimo por ciclo (ms)"
+
+msgid "从本轮开始计时。跑完整个队列后，等满设定时间再开始下一轮。0 表示不等待。"
+msgstr ""
+"El tiempo se cuenta desde el inicio de cada ciclo. Al terminar la cola, el "
+"siguiente ciclo empieza cuando se cumple el tiempo configurado. Usa 0 para "
+"omitir la espera."
+
+msgid "等待下一轮"
+msgstr "Esperando el siguiente ciclo"
+
+msgid "读取后将替换当前路线队列、地图难度和循环设置。"
+msgstr ""
+"Al cargar un plan se sustituyen la cola de rutas, la dificultad de cada mapa"
+" y los ajustes de repetición."
+
+msgid "新芽山谷难度"
+msgstr "Dificultad del Valle de los Brotes"
+
+msgid "弗利斯城邦难度"
+msgstr "Dificultad de la ciudad estado de Fris"
+
+msgid "每次任务首次到达时检查。保持当前则跳过检查。"
+msgstr ""
+"Se comprueba en la primera visita de cada ejecución. Selecciona «Mantener "
+"actual» para omitir la comprobación."
+
+msgid "保持当前"
+msgstr "Mantener actual"
+
+msgid "{map}「{level}」尚未解锁，已停止路线。"
+msgstr "{map} ({level}) aún está bloqueada. Se ha detenido la ruta."
+
+msgid "无法确认{map}「{level}」，已停止路线。"
+msgstr "No se pudo verificar {map} ({level}). Se ha detenido la ruta."
+
+msgid "I · 初之星溯"
+msgstr "Nivel I"
+
+msgid "II · 启之星泉"
+msgstr "Nivel II"
+
+msgid "III · 跃之星涌"
+msgstr "Nivel III"
+
+msgid "IV · 莹之星洄"
+msgstr "Nivel IV"
+
+msgid "V · 灵之星流"
+msgstr "Nivel V"
+
+msgid "VI · 幽之星洋"
+msgstr "Nivel VI"
+
+msgid "VII · 恒之星渊"
+msgstr "Nivel VII"
+
+msgid "未能完成复苏，请检查游戏画面。"
+msgstr "No se pudo completar la reanimación. Revisa la pantalla del juego."
+
+msgid "复苏重跑后再次挑战失败，已停止路线。"
+msgstr ""
+"El desafío volvió a fallar al repetir la ruta tras revivir. Se ha detenido "
+"la ruta."
+
+msgid "此作品会在本机执行 Python 代码。请检查源码，仅在信任作者和当前内容时授权。"
+msgstr ""
+"Esta obra ejecuta código Python en tu equipo. Revisa el código y autoriza "
+"solo si confías en el autor y en este contenido."
+
+msgid "信任此版本"
+msgstr "Confiar en esta versión"
+
+msgid "将替换当前文件。安装后需重新查看源码并信任。"
+msgstr ""
+"Se sustituirán los archivos actuales. Tras la instalación, vuelve a revisar "
+"el código y confirma si confías en él."
+
+msgid "已信任"
+msgstr "De confianza"
+
+msgid "未信任"
+msgstr "Sin autorizar"
+
+msgid "安装完成。请在管理中查看源码，确认可信后再运行。"
+msgstr ""
+"Instalación completada. Abre Gestionar y revisa el código antes de autorizar"
+" la ejecución."
+
+msgid "取消信任"
+msgstr "Retirar confianza"
+
+msgid "查看并信任"
+msgstr "Revisar y autorizar"
+
+msgid "请在「创意工坊」的已安装列表中查看源码并信任此版本。"
+msgstr "En Instaladas del Taller, revisa el código y autoriza esta versión."
+
+msgid "作品文件已更改，请重新查看源码后再确认信任。"
+msgstr ""
+"Los archivos han cambiado. Vuelve a revisar el código antes de autorizarlo."
+
+msgid "存在本地修改，请先确认保留备份。"
+msgstr ""
+"Hay cambios locales. Confirma primero que quieres conservar una copia."
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "超视距定位"
+msgstr "Localización a larga distancia"
+
+#: src/tasks/onetime/run_patrol_task.py
+msgid "停稳后转动视角测距，同一队列共享特殊奇波坐标。长航段中目标即将消失时会短暂停留。"
+msgstr ""
+"Gira la cámara al detenerse para localizar a los Kibo especiales. Las "
+"patrullas de la cola comparten coordenadas. En tramos largos, se detiene "
+"brevemente si un marcador está a punto de desaparecer."
+
+#: src/gui/patrol_tab.py
+msgid "青星为画面测距定位"
+msgstr ""
+"Estrella turquesa para la posición estimada con la distancia en pantalla"
+
+msgid "磨坊生产"
+msgstr "Producción del molino"
+
+msgid "在家园中枢的磨坊里按优先级自动生产。"
+msgstr "Produce en el molino del hogar según la prioridad."
+
+msgid "当前品质无法开工时，换料重试优先挑高品质。关闭时优先挑低品质。"
+msgstr ""
+"Si no se puede iniciar la producción con los ingredientes actuales, se "
+"prueban primero los de mayor calidad. Desactiva esta opción para probar "
+"primero los de menor calidad."
+
+msgid "先执行家园每日收菜"
+msgstr "Recolectar el diario del hogar primero"
+
+msgid "开始生产前先跑一次「家园每日」的收菜，保证原料入账。"
+msgstr ""
+"Recolecta el diario del hogar antes de producir para contar los "
+"ingredientes."
+
+msgid "生产数量取最大"
+msgstr "Usar cantidad máxima"
+
+msgid "生产·盐"
+msgstr "Producir: Sal"
+
+msgid "生产·金麦面粉"
+msgstr "Producir: Harina de trigo"
+
+msgid "生产·新月薯泥"
+msgstr "Producir: Puré de patata"
+
+msgid "生产·狼椒粉"
+msgstr "Producir: Pimienta de lobo"
+
+msgid "生产·红茄酱"
+msgstr "Producir: Salsa de tomate"
+
+msgid "生产·玉米粉"
+msgstr "Producir: Harina de maíz"
+
+msgid "生产·派派粉"
+msgstr "Producir: Harina de tarta"
+
+msgid "要在磨坊里生产的产物；按下面的先后顺序排队，原料不够的自动跳过。"
+msgstr ""
+"Productos a fabricar en el molino, en este orden; se omiten los que no "
+"tienen material."
+
+msgid "循环执行"
+msgstr "Bucle"
+
+msgid "循环间隔(秒)"
+msgstr "Intervalo (s)"
+
+msgid "灰卡用相对亮度判定"
+msgstr "Tarjeta gris: brillo relativo"
+
+msgid "点「MAX」按现有原料尽量排满；关闭时每次只排 1 个（同一种产物可能占多格），方便把多种产物都排上去。"
+msgstr ""
+"MAX llena cada hueco con el material disponible; apagado, 1 unidad por tanda"
+" (un mismo producto puede ocupar varios huecos)."
+
+msgid ""
+"排满 4 个队列后不结束，等队列空出位置再排下一轮（每轮从下一个产物开始试，顺序会轮转）；没有可排产物且队列已空时自动结束，其余情况一直运行到手动停止。"
+msgstr ""
+"Tras llenar los cuatro huecos sigue reponiendo (cada ronda empieza por el "
+"producto siguiente, así que el orden rota); se detiene solo cuando no hay "
+"nada que producir y la cola está vacía."
+
+msgid ""
+"默认按绝对亮度判灰卡（1080p SDR 实测）。开 HDR 或显卡色彩增强时勾上，改成与同帧其它卡片比亮度：只有明显更暗才算灰卡；同帧其它产物卡片不足"
+" 2 张时不判灰卡。"
+msgstr ""
+"Desactivado usa un umbral absoluto de brillo (medido en 1080p SDR). Actívalo"
+" con HDR o mejora de color de la GPU para comparar con las demás tarjetas "
+"del mismo fotograma: solo es gris si es claramente más oscura. Con menos de "
+"dos tarjetas de otros productos no se evalúa."
+
+msgid "两轮之间等多久；0 表示自动等队列空出位置（推荐），填正数就固定等这么多秒。"
+msgstr ""
+"Espera entre rondas; 0 espera automáticamente un hueco libre (recomendado), "
+"un valor positivo espera siempre esos segundos."
+
+msgid "未在建筑管理中找到磨坊，请确认磨坊建在「生产建筑」里"
+msgstr ""
+"No se encontró el molino; comprueba que sea un edificio de producción."
+
+msgid "磨坊操作未确认，请检查游戏画面和生产队列。"
+msgstr ""
+"No se pudo confirmar la acción del molino. Revisa la pantalla del juego y la"
+" cola de producción."
+
+msgid "无法确认磨坊配方或原料品质（{product}）。"
+msgstr ""
+"No se pudo verificar la receta del molino o la calidad de los ingredientes "
+"({product})."
+
+#: src/tasks/onetime/daily_task.py
+msgid "购买在「自动买种子」任务中勾选的种子。"
+msgstr "Compra las semillas seleccionadas en la tarea «Comprar semillas»."
+
+msgid "料理生产"
+msgstr "Preparar platos"
+
+msgid "在料理铺按顺序制作料理，工位满或队列执行一遍后结束。"
+msgstr "Cocina en orden hasta llenar los espacios o recorrer la cola una vez."
+
+msgid "料理队列"
+msgstr "Cola de cocina"
+
+msgid "食材品质"
+msgstr "Calidad de los ingredientes"
+
+msgid "优先高品质"
+msgstr "Alta primero"
+
+msgid "优先低品质"
+msgstr "Baja primero"
+
+msgid "每行单独选择食材品质。每批取 MAX，成功后继续做同一道，连续两次未开工才换下一道。"
+msgstr ""
+"Elige la calidad de los ingredientes en cada fila. Se prepara cada tanda con"
+" MAX y se repite el plato hasta que fallen dos intentos seguidos de iniciar "
+"la producción."
+
+msgid "料理"
+msgstr "Plato"
+
+msgid "选择料理"
+msgstr "Seleccionar plato"
+
+msgid "请先添加料理。"
+msgstr "Añade primero un plato."
+
+msgid "请为队列第 {number} 项选择料理。"
+msgstr "Selecciona un plato para la posición {number} de la cola."
+
+msgid "未在建筑管理中找到料理铺。"
+msgstr "No se encontró la cocina en la gestión de edificios."
+
+msgid "无法确认料理铺工位，请检查游戏画面和生产队列。"
+msgstr ""
+"No se pudieron confirmar los espacios de cocina. Revisa la pantalla del "
+"juego y la cola de producción."
+
+msgid "未能排产，跳过「{dish}」。"
+msgstr "No se pudo iniciar la preparación de «{dish}». Se omite este plato."
+
+msgid "紫色 · 红茄汁"
+msgstr "Morado · Zumo de tomate"
+
+msgid "紫色 · 茄红肉丸"
+msgstr "Morado · Albóndigas con tomate"
+
+msgid "紫色 · 浓郁茄汁烩面"
+msgstr "Morado · Pasta con salsa de tomate"
+
+msgid "紫色 · 丰获恩典"
+msgstr "Morado · Bendición de la cosecha"
+
+msgid "紫色 · 南瓜杰克蛋糕"
+msgstr "Morado · Pastel de calabaza de Jack"
+
+msgid "紫色 · 珍珠薯泥"
+msgstr "Morado · Puré de patatas perla"
+
+msgid "金色 · 暖洋洋炖菜"
+msgstr "Dorado · Estofado calentito"
+
+msgid "金色 · 金麦腿扒千层"
+msgstr "Dorado · Sándwich de jamón y trigo dorado"
+
+msgid "商品生产"
+msgstr "Producción de mercancías"
+
+msgid "在工作室按顺序制作商品，工位满或队列执行一遍后结束。"
+msgstr ""
+"Fabrica mercancías por orden en el taller. Se detiene al llenar los espacios"
+" o recorrer la cola una vez."
+
+msgid "商品队列"
+msgstr "Cola de mercancías"
+
+msgid "每批取 MAX，成功后继续制作同一商品。连续两次未开工才换下一项。"
+msgstr ""
+"Usa MAX en cada lote. Sigue fabricando el mismo artículo hasta que dos "
+"intentos consecutivos fallen y pasa al siguiente."
+
+msgid "商品"
+msgstr "Mercancía"
+
+msgid "选择商品"
+msgstr "Elegir mercancía"
+
+msgid "请先添加商品。"
+msgstr "Añade mercancías primero."
+
+msgid "请为队列第 {number} 项选择商品。"
+msgstr "Elige una mercancía para la posición {number} de la cola."
+
+msgid "未在建筑管理中找到工作室。"
+msgstr "No se encontró el taller en la gestión de edificios."
+
+msgid "无法确认工作室工位，请检查游戏画面和生产队列。"
+msgstr ""
+"No se pudieron verificar los espacios del taller. Revisa la pantalla del "
+"juego y la cola de producción."
+
+msgid "白色 · 软木板"
+msgstr "Blanco · Tablón de madera blanda"
+
+msgid "绿色 · 苗鸡木雕"
+msgstr "Verde · Pollito de madera"
+
+msgid "绿色 · 迷你狼神石俑"
+msgstr "Verde · Miniestatua del dios lobo"
+
+msgid "绿色 · 皮制加多利摆件"
+msgstr "Verde · Figura de Gadori de cuero"
+
+msgid "绿色 · 浮音风铃"
+msgstr "Verde · Campanilla flotante"
+
+msgid "绿色 · 密文环饰"
+msgstr "Verde · Aro cifrado"
+
+msgid "绿色 · 凝质晶球"
+msgstr "Verde · Orbe de cristal condensado"
+
+msgid "绿色 · 软绒围巾"
+msgstr "Verde · Bufanda de felpa"
+
+msgid "绿色 · 斑斓羽冠"
+msgstr "Verde · Corona de plumas de colores"
+
+msgid "蓝色 · 硬木板"
+msgstr "Azul · Tablón de madera dura"
+
+msgid "蓝色 · 森镜木鼓"
+msgstr "Azul · Tambor del bosque espejo"
+
+msgid "蓝色 · 雕花首饰盒"
+msgstr "Azul · Joyero tallado"
+
+msgid "蓝色 · 轻羽冠"
+msgstr "Azul · Corona de plumas ligeras"
+
+msgid "紫色 · 拼色皮革风景画"
+msgstr "Morado · Paisaje de retales de cuero"
+
+msgid "紫色 · 古力炉"
+msgstr "Morado · Estufa Guli"
+
+msgid "紫色 · 公正之仪摆件"
+msgstr "Morado · Balanza de la justicia"
+
+msgid "紫色 · 木关节岩蹄玩具"
+msgstr "Morado · Juguete articulado de Pezuñarroca"
+
+msgid "紫色 · 凝辉吊坠"
+msgstr "Morado · Colgante radiante"
+
+msgid "紫色 · 新芽塔香"
+msgstr "Morado · Cono de incienso de brotes"
+
+msgid "紫色 · 灵角摆饰"
+msgstr "Morado · Adorno de cuerno espiritual"
+
+msgid "紫色 · 锋喙契印"
+msgstr "Morado · Sello de pico afilado"
+
+msgid "金色 · 旋转小马音乐盒"
+msgstr "Dorado · Caja de música de carrusel"
+
+msgid "金色 · 铁艺花园雕塑"
+msgstr "Dorado · Escultura de hierro para jardín"
+
+msgid "金色 · 彩窗装饰"
+msgstr "Dorado · Adorno de vidriera"
+
+msgid "自动孵化"
+msgstr "Incubación automática"
+
+msgid "领取已孵化的奇波"
+msgstr "Recoger los Kibo que hayan eclosionado"
+
+msgid "生产队列"
+msgstr "Cola de producción"
+
+msgid "家园生产队列"
+msgstr "Cola de producción del hogar"
+
+msgid "在家园建筑中为指定产品安排生产。"
+msgstr ""
+"Programa la producción de los artículos seleccionados en los edificios del "
+"hogar."
+
+msgid "请先添加家园产品和数量。"
+msgstr "Añade primero un producto del hogar y su cantidad."
+
+msgid "生产队列含有无效的产品或数量。"
+msgstr "La cola de producción contiene un producto o una cantidad no válidos."
+
+msgid "建筑"
+msgstr "Edificio"
+
+msgid "产品"
+msgstr "Producto"
+
+msgid "数量"
+msgstr "Cantidad"
+
+msgid "完成数"
+msgstr "Completados"
+
+msgid "选择建筑"
+msgstr "Seleccionar edificio"
+
+msgid "选择配方"
+msgstr "Elegir receta"
+
+msgid "新增建筑"
+msgstr "Añadir edificio"
+
+msgid "新增配方"
+msgstr "Añadir receta"
+
+msgid "移除建筑"
+msgstr "Quitar edificio"
+
+msgid "确认移除「{building}」下的所有配方？"
+msgstr "¿Quitar todas las recetas de «{building}»?"
+
+msgid "不可用 · {product}"
+msgstr "No disponible · {product}"
+
+msgid "请为队列第 {number} 项选择建筑。"
+msgstr "Selecciona un edificio para el elemento {number} de la cola."
+
+msgid "请为队列第 {number} 项选择产品。"
+msgstr "Selecciona un producto para el elemento {number} de la cola."
+
+msgid "成品领取未确认"
+msgstr "No se pudo confirmar la recogida de productos terminados"
+
+msgid "未找到产品"
+msgstr "Producto no encontrado"
+
+msgid "无法核对原料品质"
+msgstr "No se pudo comprobar la calidad de los ingredientes"
+
+msgid "无法核对制作数量"
+msgstr "No se pudo comprobar la cantidad de producción"
+
+msgid "顺序"
+msgstr "Prioridad"
+
+msgid "产品队列"
+msgstr "Cola de productos"
+
+msgid "读取后将替换当前生产队列。"
+msgstr "Al cargar el plan se sustituirá la cola de producción actual."
+
+msgid "尚未保存生产方案。"
+msgstr "No hay planes de producción guardados."
+
+msgid "生产方案格式有误，请检查 {path}。"
+msgstr "El formato del plan de producción no es válido. Comprueba {path}."
+
+msgid "无法访问生产方案。{error}"
+msgstr "No se pudo acceder al plan de producción. {error}"
+
+msgid "元素石炉"
+msgstr "Horno elemental"
+
+msgid "中份波波饼"
+msgstr "Torta Popo mediana"
+
+msgid "大份波波饼"
+msgstr "Torta Popo grande"
 
 msgid "自动生产"
 msgstr "Producción automática"
@@ -2540,7 +4541,9 @@ msgid "进度标识"
 msgstr "ID de progreso"
 
 msgid "多账号手动切换时，为每个账号填写不同的标识以分开保存进度。"
-msgstr "Al cambiar de cuenta manualmente, usa un ID distinto para guardar cada progreso por separado."
+msgstr ""
+"Al cambiar de cuenta manualmente, usa un ID distinto para guardar cada "
+"progreso por separado."
 
 msgid "定量生产需要为每项填写件数，不能使用 MAX。"
 msgstr "Introduce una cantidad para cada objetivo. Este modo no admite MAX."
@@ -2549,22 +4552,25 @@ msgid "单轮只补空位。定量按件数续排。循环按间隔重复补产�
 msgstr "Rellena una vez, reanuda una cantidad objetivo o repite a intervalos."
 
 msgid "先选建筑，再按优先顺序添加配方。MAX 补满空位，定量生产请填写件数。"
-msgstr "Elige un edificio y añade recetas por orden de prioridad. Usa MAX para llenar los huecos o indica una cantidad fija."
+msgstr ""
+"Elige un edificio y añade recetas por orden de prioridad. Usa MAX para "
+"llenar los huecos o indica una cantidad fija."
 
 msgid "重置定量进度"
 msgstr "Restablecer progreso"
 
 msgid "确认已核对游戏内的批次？下次将从零排产。"
-msgstr "¿Has comprobado los lotes en el juego? La próxima vez se empezará desde cero."
-
-msgid "确认"
-msgstr "Confirmar"
+msgstr ""
+"¿Has comprobado los lotes en el juego? La próxima vez se empezará desde "
+"cero."
 
 msgid "已重置当前队列的定量进度。"
 msgstr "Se ha restablecido el progreso de esta cola."
 
 msgid "上次开工结果待核对，请检查游戏后重置此队列进度。"
-msgstr "El último lote no se confirmó. Compruébalo en el juego antes de restablecer el progreso."
+msgstr ""
+"El último lote no se confirmó. Compruébalo en el juego antes de restablecer "
+"el progreso."
 
 msgid "生产进度无效，请检查后重置。"
 msgstr "Progreso inválido. Comprueba la producción antes de reiniciarlo."
@@ -2573,13 +4579,313 @@ msgid "未找到生产队列任务。"
 msgstr "No se encontró la tarea de producción."
 
 msgid "收菜后按所选方案补产一轮，工位满时继续日常。"
-msgstr "Tras cosechar, ejecuta el plan una vez. Continúa las tareas diarias si no hay huecos."
+msgstr ""
+"Tras cosechar, ejecuta el plan una vez. Continúa las tareas diarias si no "
+"hay huecos."
 
 msgid "每条路线结束后检查间隔，到时按所选方案补产一轮。单条调试不触发。"
-msgstr "Comprueba el intervalo tras cada ruta y rellena una vez cuando toque. No se aplica a pruebas del editor."
+msgstr ""
+"Comprueba el intervalo tras cada ruta y rellena una vez cuando toque. No se "
+"aplica a pruebas del editor."
 
 msgid "本轮自动生产已跳过，下个补产间隔重试。{error}"
-msgstr "Se omitió la producción automática de esta ronda. Se volverá a intentar en el próximo intervalo. {error}"
+msgstr ""
+"Se omitió la producción automática de esta ronda. Se volverá a intentar en "
+"el próximo intervalo. {error}"
 
 msgid "本次路线已暂停自动生产。{error}"
 msgstr "Producción automática pausada durante esta ejecución. {error}"
+
+msgid "任务组名称"
+msgstr "Nombre del grupo"
+
+msgid "新建任务组"
+msgstr "Nuevo grupo de tareas"
+
+msgid "当前任务组"
+msgstr "Grupo actual"
+
+msgid "地图难度"
+msgstr "Dificultad del mapa"
+
+msgid "自动退避"
+msgstr "Aumentar el intervalo automáticamente"
+
+msgid "移到队尾"
+msgstr "Mover al final"
+
+msgid "停止全部"
+msgstr "Detener todo"
+
+msgid "结束任务组"
+msgstr "Finalizar grupo"
+
+msgid "重试间隔（秒）"
+msgstr "Intervalo de reintento (s)"
+
+msgid "失败处理"
+msgstr "En caso de error"
+
+msgid "到达该地图时检查，作用到组内下一条同图设置或组尾。"
+msgstr ""
+"Se comprueba al llegar. Se aplica hasta el siguiente ajuste de este mapa en "
+"el grupo o hasta que el grupo termine."
+
+msgid "仅检查当前地图。要绑定后续路线，请将它们放在同一任务组。"
+msgstr ""
+"Solo se comprueba el mapa actual. Para aplicar el ajuste a las rutas "
+"siguientes, inclúyelas en el mismo grupo."
+
+msgid "请填写任务组名称并启用至少一个步骤。"
+msgstr "Escribe un nombre para el grupo y activa al menos un paso."
+
+msgid "预设任务组"
+msgstr "Grupo predefinido"
+
+msgid "设置地图难度"
+msgstr "Cambiar la dificultad del mapa"
+
+msgid "日常步骤"
+msgstr "Paso diario"
+
+msgid "全局停机"
+msgstr "Detener toda la automatización"
+
+msgid "冻结刷闪任务"
+msgstr "Suspender búsquedas de variocolor"
+
+msgid "冻结对应地图"
+msgstr "Suspender búsquedas en este mapa"
+
+msgid "闪光保护"
+msgstr "Protección de Kibo variocolor"
+
+msgid "步骤完成"
+msgstr "Paso completado"
+
+msgid "解除闪光保护"
+msgstr "Desactivar protección de variocolor"
+
+msgid "保存为预设"
+msgstr "Guardar como preajuste"
+
+msgid "家园收菜"
+msgstr "Recoger la producción del hogar"
+
+msgid "领取并补蛋"
+msgstr "Recoger y reponer huevos"
+
+msgid "一场委托"
+msgstr "Un encargo"
+
+msgid "领取邮件"
+msgstr "Recoger correo"
+
+msgid "免费惊喜盒"
+msgstr "Caja sorpresa gratis"
+
+msgid "日周活跃"
+msgstr "Actividad diaria y semanal"
+
+msgid "大月卡"
+msgstr "Tarjeta mensual"
+
+msgid "导入预览"
+msgstr "Vista previa de importación"
+
+msgid "启动时按所选账号读取手动任务设置。请核对购种和删除已读邮件选项。"
+msgstr ""
+"Al iniciar se usan los ajustes de tareas manuales de la cuenta seleccionada."
+" Revisa las opciones de comprar semillas y eliminar el correo leído."
+
+msgid "没有后续路线抵达该地图。"
+msgstr "Ninguna ruta posterior llega a este mapa."
+
+msgid "追加到当前方案，每次调度执行一轮"
+msgstr "Añadir al plan actual y ejecutar una ronda por turno"
+
+msgid "没有生效中的闪光保护。"
+msgstr "No hay protección de variocolor activa."
+
+msgid "未知账号"
+msgstr "Cuenta desconocida"
+
+msgid "请确认已处理该账号的闪光奇波。解除后，等待中的任务可以继续执行。"
+msgstr ""
+"Confirma que ya te ocupaste del Kibo variocolor de esta cuenta. Al "
+"desactivar la protección, las tareas en espera podrán reanudarse."
+
+msgid "已解除闪光保护。"
+msgstr "Protección de variocolor desactivada."
+
+msgid "保护状态已变化，请重新确认。"
+msgstr "El estado de protección ha cambiado. Confírmalo de nuevo."
+
+msgid "请先解除闪光保护。"
+msgstr "Primero desactiva la protección de variocolor."
+
+msgid "请至少启用一项日常任务。"
+msgstr "Activa al menos una tarea diaria."
+
+msgid "家园每日和一键日常不能同时启用自动买种子。"
+msgstr ""
+"Activa Comprar semillas en Diario del hogar o en Rutina diaria. Solo una de "
+"las dos tareas puede comprar semillas."
+
+msgid "多账户任务必须单独运行。"
+msgstr "Ejecuta las tareas de varias cuentas por separado."
+
+msgid "发现闪光，已冻结相关任务。"
+msgstr ""
+"Se ha detectado un Kibo variocolor. Las tareas afectadas quedan suspendidas."
+
+msgid "游戏正在被其他操作占用"
+msgstr "Otra operación está controlando el juego"
+
+msgid "启动请求被拒绝，请检查其他任务和闪光保护"
+msgstr ""
+"Se rechazó el inicio. Revisa las demás tareas y la protección de variocolor"
+
+msgid "普通"
+msgstr "Normal"
+
+msgid "中级"
+msgstr "Intermedio"
+
+msgid "高级"
+msgstr "Avanzado"
+
+msgid "家园-工作台"
+msgstr "Hogar - Banco de trabajo"
+
+msgid "采集"
+msgstr "Recolección"
+
+msgid "空闲中"
+msgstr "Libre"
+
+msgid "一键日常"
+msgstr "Rutina diaria"
+
+msgid "多账户模式"
+msgstr "Modo de varias cuentas"
+
+msgid "多账户独立配置"
+msgstr "Ajustes por cuenta"
+
+msgid "开启后按账号列表逐个切换账号执行"
+msgstr "Cambia de cuenta y ejecuta las tareas en el orden de la lista."
+
+msgid "每行一个账号，切换顺序即执行顺序"
+msgstr "Escribe una cuenta por línea en orden de ejecución."
+
+msgid "日常任务编排：多账户 + 任务清单 + 汇总报告"
+msgstr ""
+"Configura tareas diarias para varias cuentas y consulta el informe final."
+
+msgid "生成汇总后自动用系统默认程序打开它"
+msgstr "Abrir el informe en la aplicación predeterminada al terminar."
+
+msgid "生成汇总文件"
+msgstr "Guardar informe resumido"
+
+msgid "自动打开汇总文件"
+msgstr "Abrir el informe automáticamente"
+
+msgid "目前仅支持收取"
+msgstr "Solo recogida"
+
+msgid "按顺序领取邮件、每日惊喜盒子、日常活跃、周常活跃、大月卡任务、大月卡奖励。"
+msgstr ""
+"Recoge el correo, las cajas sorpresa diarias, las recompensas de actividad "
+"diaria y semanal y las de misiones y beneficios de la tarjeta mensual."
+
+msgid "以下任务未完成或失败: {failed}"
+msgstr "Tareas incompletas o fallidas: {failed}"
+
+msgid "任务 {key} 执行失败"
+msgstr "Error al ejecutar {key}"
+
+msgid "任务执行"
+msgstr "Ejecución de tareas"
+
+msgid "任务返回 False"
+msgstr "La tarea devolvió False"
+
+msgid "多账户模式已开启，但账号列表为空，日常任务结束"
+msgstr ""
+"La lista de cuentas está vacía en el modo de varias cuentas. Se detuvieron "
+"las tareas diarias."
+
+msgid "失败任务:"
+msgstr "Tareas fallidas:"
+
+msgid "失败任务统计:"
+msgstr "Resumen de errores:"
+
+msgid "失败消息:"
+msgstr "Mensaje de error:"
+
+msgid "开始任务: {key}"
+msgstr "Iniciando tarea: {key}"
+
+msgid "开始执行日常任务..."
+msgstr "Iniciando tareas diarias…"
+
+msgid "开始第 {idx}/{total} 轮任务执行"
+msgstr "Iniciando ronda {idx} de {total}"
+
+msgid "异常: {err}"
+msgstr "Error: {err}"
+
+msgid "异常信息:"
+msgstr "Detalles del error:"
+
+msgid "当前正在执行的任务:"
+msgstr "Tarea actual:"
+
+msgid "成功任务:"
+msgstr "Tareas completadas:"
+
+msgid "所有任务均成功完成!"
+msgstr "¡Todas las tareas se completaron correctamente!"
+
+msgid "所有任务执行成功！"
+msgstr "¡Todas las tareas se ejecutaron correctamente!"
+
+msgid "执行完成，失败统计: {failed}"
+msgstr "Ejecución completada. Errores: {failed}"
+
+msgid "执行情况汇总"
+msgstr "Resumen de ejecución"
+
+msgid "执行状态: {status}"
+msgstr "Estado: {status}"
+
+msgid "无"
+msgstr "Ninguno"
+
+msgid "日常完成!"
+msgstr "¡Tareas diarias completadas!"
+
+msgid "未设置失败消息"
+msgstr "No se indicó ningún mensaje de error"
+
+msgid "--- 第 {round} 轮 (账号: {account}) ---"
+msgstr "--- Ronda {round} (Cuenta: {account}) ---"
+
+msgid "任务失败标记 | {name}: {message}"
+msgstr "Tarea marcada como fallida | {name}: {message}"
+
+msgid "第 {idx} 轮 | 失败任务: {failed}"
+msgstr "Ronda {idx} | Tareas fallidas: {failed}"
+
+msgid "第 {idx} 轮 | 日常完成!"
+msgstr "Ronda {idx} | ¡Tareas diarias completadas!"
+
+msgid ""
+"开启后同一任务可为不同账号使用不同参数\n"
+"在「账号配置」页为每个账号设置要覆盖的项"
+msgstr ""
+"Usa ajustes distintos para cada cuenta.\n"
+"Elige qué opciones se aplican a cada cuenta en Ajustes de cuenta."

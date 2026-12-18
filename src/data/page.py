@@ -5,7 +5,6 @@ import traceback
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, ClassVar, TypedDict
 
-from src.core.detector.template_detector import TemplateDetector
 from src.data.feature_list import FeatureList
 from src.image.frame_processes import make_hsv_isolator
 from src.image.hsv_config import HSVRange
@@ -20,6 +19,7 @@ if TYPE_CHECKING:
 
 class PageCheckKwargs(TypedDict, total=False):
     mask_function: Callable[[np.ndarray], np.ndarray]
+    use_gray_scale: bool
     threshold: float
     horizontal_variance: float
     vertical_variance: float
@@ -245,12 +245,7 @@ def _click_box(x, y, to_x, to_y):
     return lambda task: task.click(task.box_of_screen(x, y, to_x, to_y))
 
 
-def _find_with_scroll_then_click(feature, box):
-    return lambda task: task.click(
-        task.detect_with_scroll(TemplateDetector(feature, box=task.box_of_screen(*box)), task.box_of_screen(*box))
-    )
-
-
+# 主界面由 UIMixin 在标注位置对图标和画面使用相同的白色强度转换。
 page_main = Page(FeatureList.char_button, check_kwargs={"threshold": 0.85})
 
 # menu
@@ -265,35 +260,9 @@ page_main.link(_send_key("esc"), page_menu, back_button=_send_key("esc"))
 page_home = Page(FeatureList.home_kibo_manage)
 page_menu.link(_click_box(0.2932, 0.8861, 0.3099, 0.9204), page_home, back_button=_send_key("esc"))
 
-# home_building
-page_home_building = Page(FeatureList.home_building_check)
-page_home.link(_click_box(0.1010, 0.6648, 0.1292, 0.6907), page_home_building, back_button=_send_key("esc"))
-
-# home_building_crafting_table
-page_home_building_crafting_table = Page(
-    FeatureList.home_building_crafting_table,
-    check_kwargs={"threshold": 0.6},
-    relative_box=(0.1224, 0.3454, 0.2010, 0.4389),
-)
-page_home_building.link(
-    _find_with_scroll_then_click(FeatureList.home_building_crafting_table, (0.0880, 0.1213, 0.7995, 0.8694)),
-    page_home_building_crafting_table,
-    back_button=_send_key("esc"),
-)
-
-# home_building_pot
-page_home_building_pot = Page(
-    FeatureList.home_building_pot, check_kwargs={"threshold": 0.6}, relative_box=(0.1224, 0.3454, 0.2010, 0.4389)
-)
-page_home_building.link(
-    _find_with_scroll_then_click(FeatureList.home_building_pot, (0.0880, 0.1213, 0.7995, 0.8694)),
-    page_home_building_pot,
-    back_button=_send_key("esc"),
-)
-
-# home_restaurant
-page_home_restaurant = Page(FeatureList.home_restaurant_check)
-page_home.link(_click_box(0.7229, 0.8731, 0.7510, 0.9083), page_home_restaurant, back_button=_send_key("esc"))
+# 后续任务可按 Esc 逐级返回：种子仓库 → 耕作小屋 → 家园中枢。
+page_home_farm_hut = Page(FeatureList.home_seed_manage).link(_send_key("esc"), page_home)
+page_home_seed_storage = Page(FeatureList.home_seed_storage).link(_send_key("esc"), page_home_farm_hut)
 
 # page_home_order
 page_home_order = Page(FeatureList.home_order_sell)

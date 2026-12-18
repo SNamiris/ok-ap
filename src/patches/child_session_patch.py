@@ -1,4 +1,4 @@
-"""ok-script 3.0.23 child-session host integration patch.
+"""ok-script 3.0.27 child-session host integration patch.
 
 Wires OK-AzurPromilia's enhanced child-session interaction and agent wrapper
 into ok-script without modifying the locked framework package:
@@ -142,6 +142,8 @@ def install_child_session_patch() -> None:
 
         @wraps(original_on_login_complete)
         def on_login_complete_with_guard(self):
+            if self._disposed or self._stopping or not self.view.is_connected:
+                return
             guard = getattr(self, "_startup_guard", None)
             notify = getattr(guard, "on_login_complete", None)
             if callable(notify):
@@ -151,11 +153,13 @@ def install_child_session_patch() -> None:
         @wraps(original_apply_status)
         def apply_status_with_auto_launch(self, status):
             result = original_apply_status(self, status)
+            # 3.0.27 只把当前连接接受的响应写入 _status。重连前排队的旧响应不能启动游戏。
+            if self._disposed or self._stopping or self._status is not status:
+                return result
             info = status.get("agent") if isinstance(status, dict) else None
             session = status.get("session") if isinstance(status, dict) else None
             if (
-                not getattr(self, "_disposed", False)
-                and getattr(self.view, "is_connected", False)
+                getattr(self.view, "is_connected", False)
                 and getattr(self, "_agent_ready", False)
                 and session is not None
                 and isinstance(info, dict)

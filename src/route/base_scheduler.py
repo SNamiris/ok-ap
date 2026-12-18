@@ -14,6 +14,7 @@ from src.route.store import Route
 
 if TYPE_CHECKING:
     from src.route.task import BaseRouteTask
+    from src.super_queue.shiny import ShinyHold
 
 
 def _route_subroutes(route):
@@ -23,10 +24,12 @@ def _route_subroutes(route):
 class RoutePause(TaskDisabledException):
     """Return control to the player after held inputs have been released."""
 
-    def __init__(self, message, frame, *, notification_frame=None):
+    def __init__(self, message, frame, *, notification_frame=None, area_id: int | None = None):
         super().__init__(message)
         self.frame = frame
         self.notification_frame = frame if notification_frame is None else notification_frame
+        self.area_id = area_id
+        self.shiny_hold: ShinyHold | None = None
 
 
 class BaseScheduler(ABC):

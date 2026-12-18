@@ -10,18 +10,29 @@ on:
 jobs:
   mirrorchyan:
     if: ${{ github.repository_owner == 'longer-sausage' }}
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # PyAppify requests the ZIP without os/arch. Reserve win/x64 for the web installer.
+          - filename: 'ok-ap-win32-China-full-*.zip'
+            os: ''
+            arch: ''
+          - filename: 'ok-ap-win32-China-setup-*-http-update.exe'
+            os: win
+            arch: x64
 
     steps:
       - uses: MirrorChyan/uploading-action@v1
         with:
           filetype: latest-release
-          filename: 'ok-ap-win32-China-setup-*.exe'
+          filename: ${{ matrix.filename }}
           mirrorchyan_rid: OK-AzurPromilia
           tag: ${{ inputs.tag }}
 
-          os: ''
-          arch: ''
+          os: ${{ matrix.os }}
+          arch: ${{ matrix.arch }}
 
           owner: longer-sausage
           repo: ok-ap

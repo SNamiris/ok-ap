@@ -180,6 +180,35 @@ class TestCombatState(unittest.TestCase):
             [call.middle_click(name="acquire target", down_time=0.05, after_sleep=0.20), call.next_frame()],
         )
 
+    def test_auto_lock_retries_on_combat_frames_then_stops_even_if_star_flickers(self):
+        class Scheduler(DefaultScheduler):
+            def run(self):
+                for _frame in self.combat.frames():
+                    if self.combat.task.active_time() >= 102:
+                        return
+
+        for delayed in (False, True):
+            with self.subTest(delayed=delayed):
+                combat = make_combat(meta={"scheduler": Scheduler, "chars": (None, None, None)})
+                combat._auto_lock_by_default = True
+                presses = []
+                task = combat.task
+
+                def middle_click(**kwargs):
+                    presses.append(task.active_time())
+
+                def visible(frame, delayed=delayed):
+                    return (
+                        100.35 <= task.active_time() < 100.50
+                        if delayed
+                        else len(presses) == 3 and task.active_time() < 101.4
+                    )
+
+                task.middle_click = middle_click
+                with patch("src.combat.combat.has_kibo_target_lock", side_effect=visible):
+                    self.assertTrue(combat.combat_once())
+                self.assertEqual(len(presses), 1 if delayed else 3)
+
     def test_shared_hud_gaps_and_new_fights(self):
         combat = make_combat()
         empty = dict.fromkeys(ELEMENTS, 0)
@@ -547,6 +576,19 @@ class TestCombatRotations(unittest.TestCase):
             self.assertIs(char.cast_skill_once("q"), SkillCastResult.NOT_SENT)
             self.assertEqual(task.sent_keys, ["e", "q"])
 
+    def test_skill_and_normal_attack_retry_refused_inputs_on_new_actor_frames(self):
+        combat = make_combat()
+        self.assertTrue(combat.in_combat())
+        actor = combat.get_current_char()
+        task = combat.task
+        task.send_key = Mock(side_effect=[False, False, True])
+        with patch.object(actor, "skill_ready", side_effect=lambda *a, **kw: task.send_key.call_count < 3):
+            self.assertIs(actor.cast_skill_once("e"), SkillCastResult.CONFIRMED)
+        self.assertEqual(task.send_key.call_count, 3)
+        task.click = Mock(side_effect=[False, True])
+        self.assertTrue(actor.normal_attack(interval=0))
+        self.assertEqual(task.click.call_count, 2)
+
     def test_casts_use_the_character_readiness_rule_and_preserve_the_actor_guard(self):
         combat = make_combat()
         self.assertTrue(combat.in_combat())
@@ -578,6 +620,25 @@ class TestCombatRotations(unittest.TestCase):
             self.assertEqual([char.dodge(), char.jump(), char.block()], [expected] * 3)
         self.assertEqual(task.send_key.call_args_list, [call("lshift", down_time=0.08), call("space", down_time=0.08)])
         task.click.assert_called_once_with(key="right", down_time=0.08)
+
+    def test_refused_guard_and_hold_retry_only_on_the_active_actor(self):
+        combat = make_combat()
+        self.assertTrue(combat.in_combat())
+        actor = combat.get_current_char()
+        task = combat.task
+        task.send_key = Mock(side_effect=[False, True, False, True])
+        task.click = Mock(side_effect=[False, False, True])
+        self.assertTrue(actor.dodge())
+        self.assertTrue(actor.jump())
+        self.assertTrue(actor.block())
+        self.assertEqual(task.send_key.call_count, 4)
+        self.assertEqual(task.click.call_count, 3)
+        device = task.executor.interaction
+        device.mouse_down.side_effect = [False, True]
+        device.mouse_up.side_effect = [True, False, True]
+        self.assertTrue(actor.hold_attack(0.25))
+        self.assertEqual(device.mouse_down.call_count, 2)
+        self.assertEqual(device.mouse_up.call_count, 3)
 
     def test_hold_releases_original_input_on_interruption(self):
         for interruption in ("switch", "reconnect", "disabled", "combat_end"):

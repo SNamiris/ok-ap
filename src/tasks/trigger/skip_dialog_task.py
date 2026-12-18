@@ -4,6 +4,8 @@ from src.core.base_game_task import BaseGameTask
 from src.data.feature_list import FeatureList
 from src.icons import Icons
 from src.image.button_detector import ButtonThresholds
+from src.image.frame_processes import local_contrast_map
+from src.super_queue.shiny import background_blocked
 
 logger = Logger.get_logger(__name__)
 
@@ -11,6 +13,8 @@ logger = Logger.get_logger(__name__)
 REMEMBER_BOX = (0.36, 0.497, 0.48, 0.53)
 CONFIRM_BOX = (0.5755, 0.5935, 0.5979, 0.6352)
 SKIP_PROMPT_BOX = (0.27, 0.443, 0.73, 0.502)
+# 剧情梗概的白色复选框在右侧按钮上方，1080p 下中、日文中心分别为 (1179, 720)、(1112, 720)。
+STORY_REMEMBER_BOX = (0.52, 0.647, 0.68, 0.686)
 
 # 通用「提示」弹窗的按钮栏。这类弹窗是同一个组件：白色面板固定 960x260 且以屏幕
 # 中心居中（三张实拍弹窗的面板中心分别为 0.5000/0.5009、0.4987/0.5116），确认按钮
@@ -74,17 +78,17 @@ class SkipDialogTask(BaseGameTask, TriggerTask):
         只认按钮外观，不读弹窗文字，因此孵化消耗、微粒溢出、邮件已领完等
         各种提示框都由同一段逻辑处理。
         """
-        frame = self.frame
-        if frame is None:
-            return False
-        confirm = self._confirm_popup_button(frame)
-        if confirm is None:
-            return False
-        if checkbox := self._remember_checkbox(frame):
-            self.click(checkbox, after_sleep=0.2)
-        logger.info("检测到提示弹窗，点击确认")
-        self.click(confirm)
-        return True
+        handled = False
+        for frame in self.loop(5, raise_if_time_out=False):
+            if frame is None:
+                continue
+            confirm = self._confirm_popup_button(frame)
+            if confirm is None:
+                return handled
+            checkbox = self._remember_checkbox(frame)
+            self.click(checkbox or confirm, after_sleep=0.35)
+            handled = True
+        return handled
 
     def _find_tutorial_close(self, frame=None):
         if frame is None:
@@ -119,56 +123,79 @@ class SkipDialogTask(BaseGameTask, TriggerTask):
         prompts = self.lang.skip_dialog.matchers_for_all_locales("skip_story_prompt")
         return bool(prompts and self.ocr(box=self.box_of_screen(*SKIP_PROMPT_BOX), match=prompts, frame=frame))
 
-    def handle_dialog(self):
-        time = self.active_time()
+    def _story_checkbox(self, frame):
+        return self.find_one(
+            [FeatureList.story_remember_uncheck, FeatureList.story_remember_check],
+            box=self.box_of_screen(*STORY_REMEMBER_BOX),
+            frame=frame,
+        )
+
+    def _story_option_row_empty(self, frame):
+        # 旧版梗概的选项行只有模糊背景。仍有文字或图标时，不能把识别失败当成没有选项。
+        row = self.box_of_screen(*STORY_REMEMBER_BOX).crop_frame(frame)
+        return (local_contrast_map(row) > 40).mean() < 0.01
+
+    def handle_dialog(self, *, story_only=False):
+        last_seen = self.active_time()
+        last_action = None
+        retry_at = 0.0
         for frame in self.loop(5, raise_if_time_out=False):
-            # 优先处理 Skip
-            if skip_dialog := self.find_one(FeatureList.skip_dialog, frame=frame):
-                self.click(skip_dialog)
-                time = self.active_time()
+            if frame is None or self.is_loading_screen(frame):
                 continue
-
-            if target := self._skip_popup_target(frame):
-                self.click(target)
-                self.sleep(0.5)
-                time = self.active_time()
+            target = None
+            if not story_only:
+                target = self._skip_popup_target(frame) or self.find_one(FeatureList.skip_dialog, frame=frame)
+            if not target and (skip := self.find_skip_story_button(frame=frame)):
+                if checkbox := self._story_checkbox(frame):
+                    # 接手带选项的梗概后，只处理这一页，切页时不再点其他弹窗或沿用旧版逻辑。
+                    story_only = True
+                    target = skip if checkbox.name == FeatureList.story_remember_check else checkbox
+                elif not story_only and self._story_option_row_empty(frame):
+                    target = skip
+            now = self.active_time()
+            if not target:
+                if now - last_seen >= 1:
+                    return
                 continue
-
-            if confirm := self.find_skip_story_button(frame=frame):
-                self.click(confirm)
-                time = self.active_time()
+            last_seen = now
+            if target.name == last_action and now < retry_at:
                 continue
-
-            if self.active_time() - time >= 1:
-                break
+            self.click(target)
+            last_action = target.name
+            retry_at = now + 0.5
 
     def handle_tutorial(self):
-        while True:
-            clicked = False
-            for frame in self.loop(5, raise_if_time_out=False):
-                if close_btn := self._find_tutorial_close(frame=frame):
-                    self.click(close_btn)
-                    clicked = True
-                    break
-
-                if feat := self.find_one(FeatureList.tutorial_arrow_right):
-                    self.click(feat)
-                    clicked = True
-                    break
-
+        last_seen = self.active_time()
+        for frame in self.loop(60, raise_if_time_out=False):
+            if frame is None:
+                continue
+            target = self._find_tutorial_close(frame=frame) or self.find_one(
+                FeatureList.tutorial_arrow_right, frame=frame
+            )
+            if target:
+                self.click(target, after_sleep=0.3)
+                last_seen = self.active_time()
+            elif self.active_time() - last_seen >= 5:
+                return
+            else:
                 self.sleep(0.05)
 
-            if not clicked:
-                break
-
     def run(self):
+        if background_blocked(self):
+            return
         frame = self.frame
+        if frame is None:
+            return
         if self.find_one(FeatureList.skip_dialog, frame=frame) or self._is_open_skip_popup(frame):
             logger.info("检测到跳过对话框，开始处理")
             self.handle_dialog()
             return
 
-        if self.find_one(FeatureList.tutorial_arrow_right) or self._find_tutorial_close():
+        if self.find_skip_story_button(frame=frame) and self._story_checkbox(frame):
+            self.handle_dialog(story_only=True)
+            return
+
+        if self.find_one(FeatureList.tutorial_arrow_right, frame=frame) or self._find_tutorial_close(frame):
             logger.info("检测到教程，开始处理")
             self.handle_tutorial()
             return

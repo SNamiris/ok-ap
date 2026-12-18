@@ -11,9 +11,11 @@ from src.data.home_products import (
     WORKBENCH,
     WORKSHOP,
 )
-from src.tasks.home_orders.interface import QUEUE_INDICES, OrderReadError, QueueSlot, SlotState, crop, item_name
+from src.home.reading import HomeReadError, item_name
+from src.image.home_items import crop
 from src.tasks.home_production.models import BatchResult
 from src.tasks.home_production.navigator import MATCH_HEIGHT, HomeBuildingNavigator, ObservedQueue
+from src.tasks.home_production.reading import QUEUE_INDICES, QueueSlot, SlotState
 
 RECIPE_GRID = (0.245, 0.155, 0.627, 0.861)
 QUALITY_SWITCH = (0.636, 0.483, 0.827, 0.546)
@@ -89,7 +91,7 @@ class ProductionInterface(HomeBuildingNavigator):
                 self.click(*card.center())
                 try:
                     return self._wait_view(lambda current: self._on_product(current, station, product), product, 1.5)
-                except OrderReadError:
+                except HomeReadError:
                     frame = self._next_production_frame()
         offsets = ((0, -0.055), (0, 0), (0.075, 0)) if tabbed else ((0, 0), (0, -0.055), (0.075, 0))
         compact = station.building in (COOKING_POT, COOKING_SHOP)
@@ -98,7 +100,7 @@ class ProductionInterface(HomeBuildingNavigator):
                 self.click(min(x + dx, RECIPE_GRID[2] - 0.012), y + dy)
                 try:
                     return self._wait_view(lambda current: self._on_product(current, station, product), product, 1.5)
-                except OrderReadError:
+                except HomeReadError:
                     continue
         return None
 
@@ -137,7 +139,7 @@ class ProductionInterface(HomeBuildingNavigator):
         if preferred is None and station.building == WORKSHOP and preferred_tab == "merchandise":
             preferred = (0.477, 0.168)
         if cooking and preferred is None:
-            raise OrderReadError("The All recipes tab could not be found")
+            raise HomeReadError("The All recipes tab could not be found")
         tabbed = preferred is not None or bool(tabs)
         if preferred is not None:
             self.click(*preferred, after_sleep=0.45)
@@ -154,7 +156,7 @@ class ProductionInterface(HomeBuildingNavigator):
                 selected := self._search_recipe_panel(self._next_production_frame(), station, product, tabbed=True)
             ) is not None:
                 return selected
-        raise OrderReadError(f"Recipe details could not be verified: {product}")
+        raise HomeReadError(f"Recipe details could not be verified: {product}")
 
     def _quality_control(self, frame):
         for label, x, y in self._words(frame, QUALITY_SWITCH):
@@ -249,7 +251,7 @@ class ProductionInterface(HomeBuildingNavigator):
                 return BatchResult.SHORTAGE
         try:
             index = self._free_slot(frame)
-        except OrderReadError:
+        except HomeReadError:
             # Retry a transient queue read only while the same batch is still ready.
             frame = self._wait_view(
                 lambda current: (
@@ -271,7 +273,7 @@ class ProductionInterface(HomeBuildingNavigator):
         rows = self._queue_rows(frame, read_counts=read_counts)
         free_slot = next((index for index, row in rows.items() if row is SlotState.IDLE), None)
         if free_slot is None and SlotState.UNKNOWN in rows.values():
-            raise OrderReadError("Could not read the building queue")
+            raise HomeReadError("Could not read the building queue")
         return ObservedQueue([row for row in rows.values() if isinstance(row, QueueSlot)], free_slot)
 
     def _observed_slot(self, frame, index):

@@ -6,7 +6,6 @@ from typing import ClassVar
 from ok import CannotFindException, find_boxes_by_name
 
 from src.combat import Combat
-from src.core.account_override_mixin import AccountOverrideMixin
 from src.core.base_game_task import BaseGameTask
 from src.core.detector.ocr_detector import OcrDetector
 from src.data.feature_list import FeatureList
@@ -20,6 +19,7 @@ from src.data.page import (
 from src.icons import Icons
 from src.image.button_detector import ButtonThresholds
 from src.image.numeric_ocr import decode_digit_pair, recognize_crops, split_power_count
+from src.tasks.queue_members import run_as_preset
 
 # 中文名用于持久化配置，语义键对应 assets/lang/commission.json 的游戏内名称。
 COMMISSION_NAME_KEYS = {
@@ -115,6 +115,7 @@ class CommissionDailyTask(BaseGameTask):
     # 账号覆盖存储挂的任务名；参数配置文件即 configs/<sub_task_config_name>.json，
     # 由框架加载进本实例的 self.config。
     sub_task_config_name = "CommissionDailyTask"
+    queue_replay_safe = True
     # 参数声明：{配置键: 默认值}。声明后：
     #   1. 本任务面板可编辑（_init_commission_daily_config 注册）
     #   2. 被日常执行时经 _sub_task_cfg 读取（多账号覆盖 → 自身配置 → 默认值）
@@ -139,9 +140,6 @@ class CommissionDailyTask(BaseGameTask):
             },
         },
     }
-    # 运行时由 DailyFeature 注入：宿主的账号覆盖查询 fn(config_name) -> dict。
-    # 独立运行时为 None，参数直接读自身配置。
-    _account_override_provider = None
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -162,27 +160,6 @@ class CommissionDailyTask(BaseGameTask):
         if not hasattr(self, "config_type") or self.config_type is None:
             self.config_type = {}
         self.config_type.update(self.sub_task_config_type)
-
-    def _sub_task_cfg(self, key, default=None):
-        """子任务参数取值。业务代码读参数一律走本方法，不要直接 self.config。
-
-        解析顺序：
-        1. 多账号覆盖：由 DailyFeature 注入的宿主查询（内部已判断
-           任务运行中、多账户独立配置开启、已设置当前账号），命中时
-           以自身配置值为基准做类型校正；
-        2. 自身配置（框架已加载 configs/<任务名>.json），缺键回落默认值。
-        """
-        declared_default = self.sub_task_default_config.get(key, default)
-        provider = self._account_override_provider
-        if provider is not None:
-            try:
-                overrides = provider(self.sub_task_config_name) or {}
-            except Exception:
-                overrides = {}
-            if key in overrides:
-                base = self.config.get(key, declared_default)
-                return AccountOverrideMixin._coerce_override_value(base, overrides.get(key))
-        return self.config.get(key, declared_default)
 
     @property
     def commission_name(self):
@@ -233,12 +210,13 @@ class CommissionDailyTask(BaseGameTask):
 
     def _get_power(self):
         for frame in self.loop(3, raise_if_time_out=CannotFindException("Failed to get power.")):
-            if (power := self._read_power(frame, BOARD_POWER_BOX)) is not None:
+            if frame is not None and (power := self._read_power(frame, BOARD_POWER_BOX)) is not None:
                 return power
 
-    def _chest_action(self, frame, claim, cost):
+    def _chest_action(self, frame, claim, cost, *, power=None):
         """每帧只决定一次点击。展开、选倍数、确认领取分别使用新帧。"""
-        power = self._read_power(frame, CHEST_POWER_BOX)
+        if power is None:
+            power = self._read_power(frame, CHEST_POWER_BOX)
         if power is None or power < cost:
             return None
         target = min(3, power // cost)
@@ -290,6 +268,8 @@ class CommissionDailyTask(BaseGameTask):
         investigate = self.lang.commission.matchers_for_all_locales("investigate_objective")
         reward = self.lang.commission.matchers_for_all_locales("reward_objective")
         for frame in self.loop(time_out):
+            if frame is None or self.is_loading_screen(frame):
+                continue
             enabled = self._game_auto_combat_enabled(frame)
             if enabled is None:
                 continue
@@ -319,6 +299,8 @@ class CommissionDailyTask(BaseGameTask):
         listing = OcrDetector(match=names, box=scroll_box)
 
         for frame in self.loop(120):
+            if frame is None:
+                continue
             initial_auto = self._game_auto_combat_enabled(frame)
             if initial_auto is not None:
                 break
@@ -337,11 +319,12 @@ class CommissionDailyTask(BaseGameTask):
                 self.sleep(self.once_sleep_time)
                 continue
 
-            if self.ui_page_appear(page) and (
+            if self._ui_page_appear_in_frame(page, frame) and (
                 result := self.detect_with_scroll(
                     detector=listing,
                     box=scroll_box,
                     scroll_count=10,
+                    visible=lambda current: self._ui_page_appear_in_frame(page, current),
                     raise_if_not_found=False,
                 )
             ):
@@ -355,8 +338,14 @@ class CommissionDailyTask(BaseGameTask):
         self._finish_commission(use_game_auto and initial_auto, COMMISSION_COSTS[group])
 
     def _finish_commission(self, auto_confirmed, cost):
-        submitted = False
+        submitted_power = None
+        settled = False
         for frame in self.loop(480):
+            if frame is None:
+                continue
+            if self.is_loading_screen(frame):
+                settled |= submitted_power is not None
+                continue
             enabled = self._game_auto_combat_enabled(frame)
             if enabled is not None:
                 if enabled:
@@ -371,25 +360,34 @@ class CommissionDailyTask(BaseGameTask):
                 frame=frame,
                 thresholds=COMMISSION_RETURN_BUTTON,
             ):
+                settled = True
                 self.click(box)
                 self.sleep(0.1)
                 continue
-            if not submitted and (
-                claim := self.find_button(
-                    self.box_of_screen(*CHEST_CLAIM_BOX),
-                    frame=frame,
-                    thresholds=CHEST_CLAIM_BUTTON,
-                )
+            if claim := self.find_button(
+                self.box_of_screen(*CHEST_CLAIM_BOX),
+                frame=frame,
+                thresholds=CHEST_CLAIM_BUTTON,
             ):
-                if action := self._chest_action(frame, claim, cost):
+                power = self._read_power(frame, CHEST_POWER_BOX)
+                if submitted_power is not None and power is not None and power != submitted_power:
+                    settled = True
+                if (
+                    not settled
+                    and power is not None
+                    and (action := self._chest_action(frame, claim, cost, power=power))
+                ):
+                    if action is claim:
+                        submitted_power = power
                     self.click(action)
-                    submitted = action is claim
                 self.sleep(self.once_sleep_time)
                 continue
-            if any(self.ui_page_appear(page) for page in COMMISSION_PAGES.values()):
+            if any(self._ui_page_appear_in_frame(page, frame) for page in COMMISSION_PAGES.values()):
                 break
 
     def run(self):
+        if run_as_preset(self):
+            return
         self.ui_ensure(COMMISSION_PAGES[self.commission_type])
         while self._get_power() >= COMMISSION_COSTS[self.commission_type]:
             self.run_once()

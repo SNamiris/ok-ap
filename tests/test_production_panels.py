@@ -3,7 +3,7 @@
 import logging
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, call
+from unittest.mock import Mock, call, patch
 
 import cv2
 import numpy as np
@@ -12,13 +12,17 @@ from ok.feature.FeatureSet import FeatureSet
 from onnxocr.onnx_paddleocr import ONNXPaddleOcr
 
 from src.config import config
+from src.data.home_buildings import HomeBuilding
 from src.data.home_products import HOME_PRODUCTS
 from src.data.lang import get_lang_accessor
-from src.tasks.home_orders.interface import OrderReadError
+from src.home.buildings import BuildingNavigator
+from src.home.production import ProductionPanel
+from src.home.reading import HomeReadError
 from src.tasks.home_production import mill
 from src.tasks.home_production.handlers import handler_for
 from src.tasks.home_production.models import ProductionEntry
 from src.tasks.home_production.navigator import MATCH_HEIGHT, ProductionStation
+from src.tasks.home_production.reading import SlotState, parse_stock, ratio
 from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -134,6 +138,7 @@ class MillScreenTests(unittest.TestCase):
 
     def test_cooking_preview_keeps_both_digits_of_seventeen(self):
         task = self.task.ui
+        terminal = ProductionPanel(BuildingNavigator(task), HomeBuilding.COOKING_SHOP)
         source = fixture("home/cooking_quantity_17.png", 1380, 784)
         for width in (1280, 1920, 2560, 3840):
             with self.subTest(width=width):
@@ -143,9 +148,11 @@ class MillScreenTests(unittest.TestCase):
                 task.loop = Mock(return_value=[frame, frame])
                 _, quantity = task._wait_quantity_preview(lambda _: True)
                 self.assertEqual(quantity, 17)
+                self.assertEqual(terminal._quantity(frame), 17)
 
     def test_single_cooking_slot_reads_the_real_zero_and_seven_at_each_resolution(self):
         task = self.task.ui
+        terminal = ProductionPanel(BuildingNavigator(task), HomeBuilding.COOKING_SHOP)
         source = np.zeros((2160, 3840, 3), dtype=np.uint8)
         field = cv2.imread(str(ROOT / "tests/fixtures/home/cooking_count_4k.png"))
         assert field is not None
@@ -156,6 +163,28 @@ class MillScreenTests(unittest.TestCase):
                 observed = task._observed_slot(frame, 2)
                 assert observed is not None
                 self.assertEqual((observed.done, observed.total), (0, 7))
+                self.assertEqual(terminal.slot_progress(frame, 2), ("0", 7))
+                self.assertEqual(terminal.slot_quantity(frame, 2), 7)
+
+    def test_slot_states_survive_mixed_occupied_idle_and_banner_frames(self):
+        task = self.task.ui
+        mill_frame = fixture("home_mill/ja_mill.jpg", 176, 144)
+        mill_frame[565:602, 296:418] = 0
+        banner = fixture("home_mill/ja_just_finished.jpg", 280, 535)
+        rows = task._queue_rows(mill_frame)
+        self.assertIs(rows[0], SlotState.OCCUPIED)
+        self.assertIs(rows[3], SlotState.IDLE)
+        self.assertIs(task._queue_rows(banner)[0], SlotState.UNKNOWN)
+
+    def test_idle_labels_exclude_the_badge_on_lower_queue_rows(self):
+        task = self.task.ui
+        source = cv2.imread(str(ROOT / "ok_templates/screenshot_20261127_222930.png"))
+        assert source is not None
+        for width in (1280, 1920, 2560, 3840):
+            with self.subTest(width=width):
+                task.executor.method.width, task.executor.method.height = width, width * 9 // 16
+                rows = task._queue_rows(cv2.resize(source, (width, width * 9 // 16)))
+                self.assertEqual(list(rows.values()), [SlotState.IDLE] * 4)
 
     def test_workshop_icon_fallback_matches_without_a_title_and_rejects_other_buildings(self):
         task = self.task.ui
@@ -264,7 +293,7 @@ class MillScreenTests(unittest.TestCase):
         frame = fixture("home_mill/ja_just_finished.jpg", 280, 535)
         words = self.task._words(frame, (0.149, 0.500, 0.237, 0.874))
         self.assertTrue(any(self.task._matches("crafted", word.name) for word in words))
-        with self.assertRaises(OrderReadError):
+        with self.assertRaises(HomeReadError):
             self.task.ui._free_slot(frame)
 
     def test_material_choices_find_real_cards_in_different_layouts_and_resolutions(self):
@@ -339,6 +368,26 @@ class MillScreenTests(unittest.TestCase):
 
 
 class MillProductionTests(unittest.TestCase):
+    def test_stock_retains_units_and_distinguishes_a_missing_cost_from_zero(self):
+        for text, expected in (
+            ("１．２Ｋ ／ ３", ("1.2K", 3)),
+            ("4.6万∕1", ("4.6万", 1)),
+            ("２萬⁄１０", ("2萬", 10)),
+            ("1,234 / 1,200", ("1234", 1200)),
+            ("4/6", ("4", 6)),
+            ("0/3", ("0", 3)),
+            ("3M", ("3M", None)),
+            ("0", ("0", None)),
+            ("1213", ("1213", None)),
+            ("?", None),
+            ("10/0", None),
+            ("1.2/3", None),
+            ("1,2/3", None),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(parse_stock(text), expected)
+                self.assertEqual(ratio(text), expected if expected and expected[1] is not None else None)
+
     def setUp(self):
         self.task = task_for_test()
         self.frame = np.full((1080, 1920, 3), 230, np.uint8)
@@ -389,12 +438,30 @@ class MillProductionTests(unittest.TestCase):
         self.task.ui.send_key.assert_not_called()
         self.task.ui.click.assert_called_once_with(*mill._INGREDIENT)
 
+    def test_fixed_material_rechecks_recipe_after_missed_escape_and_unknown_frame(self):
+        task = self.task
+        detail, unknown, closed = object(), object(), object()
+        task.ui.loop.return_value = [detail, None, unknown, detail, closed]
+        task._in_mill.side_effect = lambda f: f is closed
+        task._detail_matches = Mock(return_value=True)
+        with patch.object(mill, "is_detail", side_effect=lambda f: f is detail):
+            self.assertIsNone(task._open_material_picker("product_salt"))
+        self.assertEqual(task.ui.send_key.call_args_list, [call("esc", after_sleep=0.4)] * 2)
+        task._detail_matches.assert_called_once_with(closed, "product_salt")
+
+    def test_fixed_material_missing_recipe_after_escape_is_an_error(self):
+        task = self.task
+        task.ui.loop.return_value = [self.frame, None]
+        with patch.object(mill, "is_detail", return_value=True), self.assertRaises(HomeReadError):
+            task._open_material_picker("product_salt")
+        task.ui.send_key.assert_called_once_with("esc", after_sleep=0.4)
+
     def test_unreadable_selection_closes_the_picker_before_the_next_recipe(self):
         task = self.task
         task.ui._quality_control = Mock(return_value=None)
         task._wait_material_recipe = Mock(return_value=self.frame)
         task._in_picker.side_effect = [True, True, False]
-        with self.assertRaises(OrderReadError):
+        with self.assertRaises(HomeReadError):
             task.prepare(ProductionStation("mill", 22), ProductionEntry("mill", "wheat_flour", None), self.frame)
         self.assertEqual(
             task.ui.click.call_args_list,
@@ -406,7 +473,7 @@ class MillProductionTests(unittest.TestCase):
         task.ui._quality_control = Mock(return_value=None)
         task._open_material_picker = Mock(return_value=None)
         task._wait_material_recipe = Mock(side_effect=[self.frame, None])
-        with self.assertRaises(OrderReadError):
+        with self.assertRaises(HomeReadError):
             task.prepare(ProductionStation("mill", 22), ProductionEntry("mill", "wheat_flour", None), self.frame)
 
     def test_prepare_uses_the_ranked_order_even_when_the_current_material_is_available(self):

@@ -1,0 +1,157 @@
+{
+  "home_recipes_alchemy_default_0.png": {
+    "ancestral_spirit_droplet": [588, 255],
+    "ancestral_spirit_rain": [715, 252]
+  },
+  "home_recipes_cooking_pot_all_recipes_3.png": {
+    "wheatfield_breeze": [1100, 441]
+  },
+  "home_recipes_cooking_pot_all_recipes_4.png": {
+    "lucky_sweet_cake": [719, 512],
+    "moon_potato_stew": [591, 358],
+    "round_pumpkin_bun": [593, 512],
+    "three_flower_dew": [1101, 513]
+  },
+  "home_recipes_cooking_pot_all_recipes_4_retake.png": {
+    "autumn_country_pie": [845, 513],
+    "shalulu_skewers": [1102, 358],
+    "swift_runner": [846, 668]
+  },
+  "home_recipes_cooking_shop_all_recipes_0.png": {
+    "carrot_rib_soup": [592, 478],
+    "charcoal_grilled_meat": [974, 325],
+    "creamy_mashed_potatoes": [974, 792],
+    "fluffy_cloud_candy": [845, 483],
+    "flying_swallow_souffle": [592, 791],
+    "golden_red_honey": [1101, 635],
+    "honey_moon_potato": [719, 792],
+    "luluca_nutritious_meal": [720, 638],
+    "luluca_remedy": [592, 641],
+    "poultry_wrap": [845, 322],
+    "refreshing_salad": [720, 483],
+    "surprise_popcorn": [719, 324],
+    "sweet_pickles": [1100, 324],
+    "tomato_braised_steak": [1099, 791],
+    "tomato_honey": [973, 635],
+    "two_tone_pie_candy": [975, 481]
+  },
+  "home_recipes_cooking_shop_all_recipes_0_retake.png": {
+    "corn_pancake": [592, 326],
+    "friendship_dumplings": [1104, 481]
+  },
+  "home_recipes_cooking_shop_all_recipes_2_retake.png": {
+    "golden_wheat_bread": [974, 455],
+    "rolled_omelette": [1101, 455],
+    "savory_omelette": [591, 768],
+    "small_popo_cake": [847, 459],
+    "starborn_vegetable_meatballs": [841, 302],
+    "wolffang_moon_potato": [969, 611]
+  },
+  "home_recipes_cooking_shop_all_recipes_4_retake.png": {
+    "sizzling_salt_baked_meat": [718, 744]
+  },
+  "home_recipes_cooking_shop_all_recipes_5_retake.png": {
+    "fiery_red_fruit": [1100, 418],
+    "harvest_blessing": [967, 729],
+    "overnight_wheat": [849, 574]
+  },
+  "home_recipes_cooking_shop_all_recipes_6.png": {
+    "pearl_mashed_potato": [592, 670],
+    "tomato_meatballs": [846, 515]
+  },
+  "home_recipes_cooking_shop_all_recipes_6_retake.png": {
+    "crispy_pie_pastry": [720, 357],
+    "honey_pancakes": [970, 516],
+    "jack_pumpkin_cake": [1101, 668],
+    "juicy_meat_stew": [592, 357],
+    "overflowing_granary": [588, 512],
+    "rich_tomato_noodles": [847, 670],
+    "tomato_juice": [592, 669],
+    "warming_stew": [714, 823],
+    "wheat_and_thigh_layers": [841, 825],
+    "wheat_milk_breakfast": [1095, 517]
+  },
+  "home_recipes_mill_default_0.png": {
+    "corn_flour": [1090, 599],
+    "moon_potato_mash": [749, 459],
+    "pie_flour": [749, 743],
+    "salt": [749, 316],
+    "tomato_sauce": [749, 600]
+  },
+  "home_recipes_mill_default_0_retake.png": {
+    "wheat_flour": [1090, 316],
+    "wolf_pepper_powder": [1090, 459]
+  },
+  "home_recipes_resonance_default_1.png": {
+    "distinguished_starbond_card": [749, 431],
+    "exceptional_starbond_card": [1090, 573],
+    "gilded_starbond_card": [1090, 717],
+    "precious_starbond_card": [1090, 289],
+    "radiant_starbond_card": [749, 574],
+    "unopened_ordinary_memory": [1090, 431],
+    "unopened_precious_memory": [749, 859],
+    "unopened_special_memory": [749, 717]
+  },
+  "home_recipes_resonance_default_1_retake.png": {
+    "flawless_starbond_card": [1091, 861]
+  },
+  "home_recipes_smeltery_default_0.png": {
+    "bronze_ingot": [1090, 391],
+    "charcoal": [749, 247],
+    "dust_stone_brick": [749, 391],
+    "hard_stone_brick": [1090, 531],
+    "mirror_iron_ingot": [749, 533],
+    "void_iron_ingot": [749, 675],
+    "wind_copper_ingot": [1090, 247]
+  },
+  "home_recipes_tannery_default_0.png": {
+    "fine_leather": [1090, 248],
+    "rough_leather": [749, 247]
+  },
+  "home_recipes_weavery_default_0.png": {
+    "moon_hemp_cloth": [749, 248]
+  },
+  "home_recipes_weavery_default_0_retake.png": {
+    "cloud_cotton_cloth": [1090, 248]
+  },
+  "home_recipes_workbench_merchandise_1_retake.png": {
+    "colorful_feather_crown": [970, 358]
+  },
+  "home_recipes_workshop_adventure_0.png": {
+    "enzan_compass": [1098, 325],
+    "fengrang_compass": [589, 480],
+    "large_seeking_totem": [843, 325],
+    "large_sensing_lantern": [970, 325],
+    "small_seeking_totem": [589, 325],
+    "small_sensing_lantern": [717, 326]
+  },
+  "home_recipes_workshop_merchandise_0.png": {
+    "carved_jewelry_box": [716, 640],
+    "chick_woodcarving": [717, 326],
+    "floating_tone_wind_chime": [1097, 324],
+    "forest_mirror_wooden_drum": [591, 633],
+    "guli_stove": [1097, 638],
+    "hardwood_board": [1097, 480],
+    "jointed_rockhoof_toy": [718, 791],
+    "leather_kadori_ornament": [976, 327],
+    "light_feather_tin_crown": [844, 638],
+    "mini_wolf_god_figurine": [844, 322],
+    "patchwork_leather_landscape": [970, 636],
+    "rite_of_justice_ornament": [590, 791],
+    "softwood_board": [589, 324]
+  },
+  "home_recipes_workshop_merchandise_1.png": {
+    "carousel_music_box": [717, 823],
+    "silver_garden_sculpture": [844, 822],
+    "stained_glass_ornament": [971, 822]
+  },
+  "home_recipes_workshop_merchandise_1_retake.png": {
+    "cipher_ring_ornament": [591, 357],
+    "condensed_crystal_orb": [717, 356],
+    "condensed_glow_pendant": [844, 668],
+    "new_sprout_incense": [971, 668],
+    "sharp_beak_seal": [589, 823],
+    "soft_fleece_scarf": [843, 359],
+    "spirit_horn_ornament": [1099, 667]
+  }
+}

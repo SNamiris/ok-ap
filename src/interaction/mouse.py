@@ -24,6 +24,18 @@ user32 = _load_user32()
 # Windows 鼠标事件：相对移动
 MOUSEEVENTF_MOVE = 0x0001
 
+# 子会话与云游戏无操作时的安全停靠点（客户区右下角内缩 8px，避开界面控件与云游戏浮窗）
+IDLE_CURSOR_MARGIN = 8
+IDLE_CURSOR_RESTORE_DELAY = 0.1
+
+
+def idle_cursor_pos(width: int, height: int) -> tuple[int, int] | None:
+    """返回隔离会话无操作时的默认安全停靠坐标。"""
+    if width <= 0 or height <= 0:
+        return None
+    return (max(0, int(width) - IDLE_CURSOR_MARGIN), max(0, int(height) - IDLE_CURSOR_MARGIN))
+
+
 # Tasks import these functions directly, sometimes before a device is configured.
 window_input_handlers: dict[str, Callable[..., object]] | None = None
 

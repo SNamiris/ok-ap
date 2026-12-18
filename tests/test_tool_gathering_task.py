@@ -29,7 +29,7 @@ class TestToolGatheringTask(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.world = _imread(WORLD_SAMPLE)
-        # ty: ignore[invalid-argument-type]  ok-script 3.0.23 FeatureSet.__init__ 漏标 str | None
+        # ty: ignore[invalid-argument-type]  ok-script 3.0.27 FeatureSet.__init__ 漏标 str | None
         cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         cls.double_ore = _imread(GATHERING_FIXTURES / "two_dust_ore.png")
         cls.tree = _imread(GATHERING_FIXTURES / "red_fruit.png")

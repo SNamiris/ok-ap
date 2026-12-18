@@ -14,6 +14,7 @@ from src.core.base_game_task import BaseGameTask
 from src.core.user_data import REPORTS_DIR
 from src.data.home_products import AUTO_KEY, PLAN_KEY
 from src.data.page import page_main
+from src.home.hatch import HatchClaimFailed
 from src.icons import Icons
 from src.tasks.daily.account_mixin import AccountMixin
 from src.tasks.daily.daily_feature import DailyFeature
@@ -28,6 +29,7 @@ from src.tasks.onetime.home_production_queue_task import (
     production_options,
 )
 from src.tasks.onetime.seed_shop_task import SeedShopTask
+from src.tasks.queue_members import run_as_preset
 
 
 class DailyTask(AccountMixin, BaseGameTask):
@@ -37,6 +39,9 @@ class DailyTask(AccountMixin, BaseGameTask):
     子任务（如家园每日）经 DailyFeature 组合接入，不继承业务逻辑。
     """
 
+    # 允许「多账户独立配置」按账号覆盖本任务的参数
+    support_multi_account = True
+    uses_home = True
     # 这些是全账号共用的开关，按账号覆盖没有意义
     account_config_blacklist = {
         "生成汇总文件",
@@ -46,7 +51,6 @@ class DailyTask(AccountMixin, BaseGameTask):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.support_multi_account = True
         self.name = "一键日常"
         self.icon = Icons.Task
         self.description = "日常任务编排：多账户 + 任务清单 + 汇总报告"
@@ -107,6 +111,22 @@ class DailyTask(AccountMixin, BaseGameTask):
             return False
         return not any(self.config.get(key, False) for key, _ in self.build_task_plan())
 
+    def _run_home_daily(self, **kwargs):
+        try:
+            home = self.home_daily._resolve_impl()
+            if home and self.config.get("自动买种子") and self.account_scope.config_for(home).get("自动买种子"):
+                raise ValueError(self.tr("家园每日和一键日常不能同时启用自动买种子。"))
+            if (ctx := vars(self).get("queue_context")) and ctx.member.legacy_home_order:
+                kwargs["legacy_home_order"] = True
+            return self.home_daily.run(**kwargs)
+        except HatchClaimFailed as exc:
+            # 保留失败现场。只有成功归位才允许后续任务继续，不重跑收菜或购买。
+            self.screenshot("DailyTask_HatchClaimFailed")
+            if self.daily_runner is not None:
+                self.daily_runner.set_task_failure(str(exc), screenshot_taken=True)
+            self.ensure_main(time_out=30)
+            return False
+
     def build_task_plan(self):
         """声明日常任务执行清单。
 
@@ -114,7 +134,8 @@ class DailyTask(AccountMixin, BaseGameTask):
         需要自定义开关判定时追加第三个元素「开关谓词」。
         """
         return [
-            *(step.plan_item() for step in self.home_steps),
+            (self.home_daily.switch_key, self._run_home_daily),
+            self.home_steps[1].plan_item(),
             # 委托每日在前：战斗会推进日常/周常活跃与大月卡任务进度
             self.commission_daily.plan_item(),
             # 委托结束后再领取活跃度和任务进度
@@ -136,11 +157,12 @@ class DailyTask(AccountMixin, BaseGameTask):
             if key != self.home_daily.switch_key and self.harvest.run() is False:
                 return False
         try:
-            result = (
-                action(name=self.config.get(PLAN_KEY, ""), shared_visit=True)
-                if key == AUTO_KEY
-                else action(shared_visit=True)
-            )
+            if key == AUTO_KEY:
+                result = action(name=self.config.get(PLAN_KEY, ""), shared_visit=True)
+            elif self.config.get(AUTO_KEY):
+                result = action(shared_visit=True)
+            else:
+                return action()
         except ProductionUnavailable as exc:
             self.log_warning(str(exc))
             if self.daily_runner is not None:
@@ -153,7 +175,9 @@ class DailyTask(AccountMixin, BaseGameTask):
     # ── 主执行入口 ────────────────────────────────────────
 
     def run(self):
-        """任务主入口：驱动 DailyTaskRunner 执行任务清单。"""
+        """单账号按预设分派，多账号在宿主独占期间逐账号执行。"""
+        if run_as_preset(self):
+            return
         try:
             self.daily_runner = DailyTaskRunner(self, self.build_task_plan())
             self.daily_runner.run()
@@ -164,6 +188,8 @@ class DailyTask(AccountMixin, BaseGameTask):
     def run_daily_finally(self):
         """生成执行情况汇总 txt。整个过程失败只记日志，不影响任务本身的结果。"""
         try:
+            if (ctx := vars(self).get("queue_context")) and ctx.result is not None:
+                return True  # A cooperative handoff has no final summary yet.
             if not self.config.get("生成汇总文件", True):
                 return True
             if not (self.daily_runner and self.daily_runner.has_summary_data()):
@@ -171,7 +197,7 @@ class DailyTask(AccountMixin, BaseGameTask):
                 return True
 
             summary_path = create_task_summary_report(self, REPORTS_DIR, self.daily_runner.final_summary)
-            if self.config.get("自动打开汇总文件", False):
+            if self.config.get("自动打开汇总文件", False) and self.daily_runner.final_summary["status"] != "已中止":
                 open_local_path_with_default_app(summary_path)
                 self.log_info(f"日常执行情况汇总已创建并打开: {summary_path}")
             else:
