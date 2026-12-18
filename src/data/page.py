@@ -33,7 +33,10 @@ type PageAction = Callable[[TaskMixinBase], object] | Box | Hit | str | int | fl
 class PageNotFoundError(Exception):
     """当前画面持续未匹配到任何已注册的 Page 拓扑节点时抛出。"""
 
-    pass
+    def __init__(self, message: str = "Unknown page.", *, frame: np.ndarray | None = None):
+        super().__init__(message)
+        # 只对导航刚核验过的这一帧尝试恢复，不能把旧页面的超时套到切页后的新画面上。
+        self.frame = frame
 
 
 class Page:

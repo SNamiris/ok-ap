@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import numpy as np
 from ok import Box, Logger, WaitFailedException
 
 from src.core.base_mixin._typing import TaskMixinBase
@@ -14,10 +15,11 @@ from src.data.page import (
     page_small_month_card,
 )
 from src.image.bond_level_up import bond_level_up_visible
+from src.image.combat_hud import battle_visible, on_foot_attack_visible
 from src.image.frame_processes import make_hsv_isolator, white_icon_intensity
 from src.image.hsv_config import HSVRange
 from src.image.loading_screen import loading_screen_visible
-from src.image.route_navigation import minimap_heading
+from src.image.route_navigation import minimap_heading, party_and_minimap_visible
 from src.image.team_portraits import valid_frame
 
 logger = Logger.get_logger(__name__)
@@ -119,6 +121,33 @@ class UIMixin(TaskMixinBase):
         button = self.find_one(FeatureList.char_button, frame=frame, threshold=0.75, mask_function=_CHAR_BUTTON_MASK)
         return page_main if button is not None else None
 
+    def _main_prompt_visible(self, frame) -> bool:
+        """确认勾不能说明弹窗用途，归位时也不能操作被它遮挡的下层页面。"""
+        markers = [
+            FeatureList.confirm_button,
+            FeatureList.confirm_button_2,
+            FeatureList.confirm_button_3,
+            FeatureList.skip_confirm,
+            FeatureList.login_duplicate,
+        ]
+        button = self.find_one(
+            markers,
+            frame=frame,
+            vertical_variance=0.01,
+            horizontal_variance=0.02,
+        )
+        return button is not None
+
+    def _unknown_main_blocked(self, frame) -> bool:
+        """黑屏、淡出、战斗和漏识别的大世界都不能累计试探返回的时间。"""
+        return (
+            np.ptp(frame[::8, ::8, :3], axis=(0, 1)).max() < 32
+            or self.find_one([FeatureList.auto_combat_check, FeatureList.auto_combat_setting], frame=frame) is not None
+            or battle_visible(frame)
+            or on_foot_attack_visible(frame)
+            or party_and_minimap_visible(frame)
+        )
+
     def ui_goto(
         self,
         destination: Page | str,
@@ -133,7 +162,7 @@ class UIMixin(TaskMixinBase):
             time_out: 最大导航超时时间（秒）。
             interval: 页面切换动作后的防抖等待时间（秒），默认为 1.5。
             page_not_found_tolerance: 连续无法识别当前所在页面的最大容忍时间（秒）。
-                加载帧会重置此计时。超时仍未匹配任何页面时抛出 PageNotFoundError。
+                加载帧会重置此计时。归位时战斗、疑似大世界和未核实的确认框也会重置计时。
 
         Returns:
             bool: 是否成功到达目标页面。
@@ -177,6 +206,12 @@ class UIMixin(TaskMixinBase):
                     self.sleep(0.1)
                     continue
 
+                if dest_page is page_main and valid_frame(frame) and self._main_prompt_visible(frame):
+                    page_not_found_time = None
+                    main_since = None
+                    self.sleep(0.1)
+                    continue
+
                 # 牵绊提升可覆盖任意页面，关闭后重新辨认下层页面。
                 if self._handle_bond_level_up(frame):
                     page_not_found_time = None
@@ -187,10 +222,12 @@ class UIMixin(TaskMixinBase):
                     main_since = None
                 if current_page is None:
                     now = self.active_time()
-                    if page_not_found_time is None:
+                    if dest_page is page_main and (not valid_frame(frame) or self._unknown_main_blocked(frame)):
+                        page_not_found_time = None
+                    elif page_not_found_time is None:
                         page_not_found_time = now
-                    elif now - page_not_found_time > page_not_found_tolerance:
-                        raise PageNotFoundError("Unknown page.")
+                    elif now - page_not_found_time >= page_not_found_tolerance:
+                        raise PageNotFoundError(frame=frame)
                     self.sleep(0.1)
                     continue
 

@@ -29,6 +29,7 @@ from src.image.frame_processes import make_hsv_isolator
 from src.image.hsv_config import HSVRange
 from src.image.panel_close import panel_close_visible
 from src.image.stability import hamming_distance, perceptual_hash
+from src.image.team_portraits import valid_frame
 from src.interaction.child_session import is_child_session_window
 from src.interaction.cloud_game import CloudInteraction
 from src.interaction.screen_position import ScreenPosition
@@ -82,6 +83,7 @@ class BaseGameTask(AccountOverrideMixin, RuntimeMixin, UIMixin, MapMixin, Framew
     support_multi_account = False
     ensure_main_on_start: bool = True
     start_ensure_main_timeout: float = 90.0
+    _unknown_esc_run: str | float | None = None
     default_config: dict[str, TaskConfigValue]
     config_type: dict[str, ConfigTypeSpec]
 
@@ -329,25 +331,42 @@ class BaseGameTask(AccountOverrideMixin, RuntimeMixin, UIMixin, MapMixin, Framew
         """单次尝试确保回到主界面。
 
         若已处于主界面或成功通过拓扑导航到达主界面，置 `_logged_in = True` 并返回 True。
-        若处于未识别页面（PageNotFoundError），则依次尝试登录弹窗、确认弹窗或按返回键恢复，并返回 False。
+        只处理能识别的登录和领奖弹窗。无明确关闭入口时，同一次归位至多试探返回一次。
         若在已知页面间拓扑导航超时（WaitFailedException），按预期不予捕获，直接向外抛出。
         """
+        # 同一队列的重试、让位及后续成员会重建上下文。直到确认主界面前共用一次机会。
+        session = vars(self).get("queue_context")
+        owner = session.host if session else self
+        run_id = session.host.execution_id if session else self.start_time
+        deadline = self.active_time() + time_out
         try:
             if not self.ui_ensure(page_main, time_out=time_out):
                 raise TaskDisabledException()
+            owner._unknown_esc_run = None
             self._logged_in = True
             return True
-        except PageNotFoundError:
-            frame = self.next_frame()
-            if frame is None or self.is_loading_screen(frame):
+        except PageNotFoundError as exc:
+            frame = exc.frame if exc.frame is not None else self.next_frame()
+            if frame is None or self.is_loading_screen(frame) or self.active_time() >= deadline:
+                return False
+            if (
+                exc.frame is None
+                and valid_frame(frame)
+                and (self._main_prompt_visible(frame) or self._unknown_main_blocked(frame))
+            ):
                 return False
             if self._handle_bond_level_up(frame):
                 return False
-            if self.handle_login(frame) or self.handle_confirm(frame) or self.handle_claim_popup(frame):
+            if self.handle_login(frame) or self.handle_claim_popup(frame):
                 self.sleep(self.once_sleep_time)
             elif esc and (self.find_one(FeatureList.close_button, frame=frame) or panel_close_visible(frame)):
                 self.back()
                 self.sleep(self.once_sleep_time)
+            elif esc and valid_frame(exc.frame) and owner._unknown_esc_run != run_id:
+                # 发送前消耗机会，即使按键被吞或抛异常也不重发。下一轮只按新画面判断。
+                owner._unknown_esc_run = run_id
+                self.logger.info("Unknown page for 3s, trying Esc once")
+                self.back()
             return False
 
     def ensure_main(self, esc=True, time_out=90, after_sleep=0):
@@ -356,13 +375,13 @@ class BaseGameTask(AccountOverrideMixin, RuntimeMixin, UIMixin, MapMixin, Framew
 
         采用基于 UI 拓扑图导航与兜底恢复机制回到主界面：
         1. 将剩余活跃时间传给 `ui_ensure(page_main)`，登录加载和弹窗重试共用总超时；
-        2. 若处于未识别页面（捕获 `PageNotFoundError`），依次尝试处理登录弹窗（`handle_login`）、
-           确认弹窗（`handle_confirm`）或发送返回键（`back`）；
+        2. 处理已知弹窗，优先通过可见的关闭入口返回。连续 3 秒未识别时最多试一次 Esc，
+           不代为点击未知弹窗的确认按钮；
         3. 在总超时时间（`time_out`）内循环重试。若在已知页面间拓扑导航超时，
            按设计直接向外抛出 `WaitFailedException`，由调用方处理或中断任务。
 
         Args:
-            esc: 在未能识别页面但能确认关闭入口时，是否尝试返回。
+            esc: 是否允许在未登记页面通过关闭入口返回或尝试一次 Esc。
             time_out: 等待主界面的总超时时间（秒）。
             after_sleep: 成功回到主界面后额外等待时间（秒）。
 
@@ -431,25 +450,6 @@ class BaseGameTask(AccountOverrideMixin, RuntimeMixin, UIMixin, MapMixin, Framew
         """
         if not self._logged_in and self._has_login_out_button(frame):
             self.click(0.5, 0.5)
-            return True
-        return False
-
-    def handle_confirm(self, frame):
-        """处理游戏内的特定确认弹窗（如断线重连、系统提示等）。"""
-        if result := (
-            self.find_one(
-                feature=[
-                    FeatureList.confirm_button,
-                    FeatureList.confirm_button_2,
-                    FeatureList.confirm_button_3,
-                ],
-                frame=frame,
-                vertical_variance=0.01,
-                horizontal_variance=0.02,
-            )
-        ):
-            self.log_info("检测到特定弹窗，尝试点击确认")
-            self.click(result)
             return True
         return False
 

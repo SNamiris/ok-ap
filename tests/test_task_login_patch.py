@@ -213,6 +213,7 @@ class TestTaskLoginPatch(unittest.TestCase):
         task.sleep = advance
         task.next_frame = next_frame
         task.is_loading_screen = lambda frame=None: visible == "loading"
+        task._main_prompt_visible = lambda frame: False
         task._ui_page_appear_in_frame = lambda page, frame: page is visible
         task.box_of_screen = lambda *bounds: bounds
         task.click = Mock(side_effect=lambda box: clicks.append(visible) or True)
