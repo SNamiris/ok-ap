@@ -114,7 +114,9 @@ class DetailDialog(WorkshopDialog):
         preview.addWidget(self.description, 1)
         versions.addLayout(preview, 1)
         actions = QHBoxLayout()
-        self.source = button(self.tr("查看源码"), self._source)
+        self.package_kind = plain("", "secondary")
+        actions.addWidget(self.package_kind)
+        self.source = button(self.tr("查看文件"), self._source)
         self.save = button(self.tr("下载 ZIP"), self._save)
         self.install = button(self.tr("安装"), self._install, primary=True)
         actions.addStretch()
@@ -168,6 +170,9 @@ class DetailDialog(WorkshopDialog):
         self._version_changed()
 
     def _version_changed(self):
+        # The online manifest alone cannot prove that an archive has no scripts.
+        self.package_kind.clear()
+        self.source.setText(self.tr("查看文件"))
         version = self.version.currentData()
         if not version:
             return
@@ -253,7 +258,15 @@ class DetailDialog(WorkshopDialog):
                 raise ValueError("Source archive SHA-256 mismatch")
             return package.inspect_package(data)
 
-        self.jobs.run(inspect, lambda info: SourceDialog(self.page, info).open_over(self))
+        def show(info):
+            if self.version.currentData() != version:
+                return
+            scripted = info["scripted"]
+            self.package_kind.setText(self.tr("含脚本") if scripted else self.tr("纯数据"))
+            self.source.setText(self.tr("查看源码") if scripted else self.tr("查看文件"))
+            SourceDialog(self.page, info).open_over(self)
+
+        self.jobs.run(inspect, show)
 
     def _save(self):
         version = self.version.currentData()

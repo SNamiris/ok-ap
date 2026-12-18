@@ -321,7 +321,9 @@ class RouteTab(CustomTab):
         self.addLayout(line)
         self.add_widget(
             Label(
-                self.tr("录制、回放和运行会执行路线目录中的 meta.py，请仅使用可信路线。"), "secondary", word_wrap=True
+                self.tr("普通路线使用内置策略。录制、回放和运行自定义路线时会执行 meta.py，请确认脚本可信。"),
+                "secondary",
+                word_wrap=True,
             )
         )
         controls = QHBoxLayout()

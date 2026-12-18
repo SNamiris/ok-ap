@@ -17,10 +17,12 @@ from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton
 
+from src.data.game_map import map_catalog
 from src.gui.workshop_detail import DetailDialog
 from src.gui.workshop_dialogs import Jobs, LoginDialog, PublishDialog, SourceDialog, SubmissionDialog
 from src.gui.workshop_tab import InstalledDialog, WorkshopTab
 from src.patrol.store import PatrolPoint, PatrolStore
+from src.route.store import RoutePose, RouteStore
 from src.workshop import installer, package, store
 
 META = """from src.combat import DefaultScheduler
@@ -151,6 +153,7 @@ class WorkshopUiTest(unittest.TestCase):
         self.client.source_archive.assert_not_called()
         row = installer.installed()[0]
         self.assertEqual(self.page.local_status(row), "未信任")
+        self.assertTrue(any("含脚本" in label.text() for label in self.page.findChildren(QLabel)))
         manage = InstalledDialog(self.page, row)
         manage.open()
         actions = {control.text(): control for control in manage.findChildren(QPushButton)}
@@ -200,8 +203,11 @@ class WorkshopUiTest(unittest.TestCase):
         detail = DetailDialog(self.page, self.work)
         detail.open()
         self.wait(detail.install.isEnabled)
+        self.assertEqual(detail.package_kind.text(), "")
         detail.source.click()
         self.wait(lambda: self.dialog(SourceDialog))
+        self.assertEqual(detail.package_kind.text(), "含脚本")
+        self.assertEqual(detail.source.text(), "查看源码")
         source = self.dialog(SourceDialog)
         self.assertIn("must not execute", source.editor.toPlainText())
         self.assertNotIn("信任此版本", [control.text() for control in source.findChildren(QPushButton)])
@@ -210,6 +216,135 @@ class WorkshopUiTest(unittest.TestCase):
         self.wait_installed()
         self.client.download.assert_called_once_with(13, 2)
         self.assertEqual(installer.installed(), [row])
+
+    def data_route(self):
+        area = map_catalog()[100000]
+        waypoint = area.waypoint(1000003)
+        routes = RouteStore()
+        route = routes.create("采集", area, waypoint, waypoint.spawn_xz, type_id="collect")
+        x, z = route.origin
+        return routes.save_segment(route, 0, [RoutePose((x, z), False), RoutePose((x + 12, z), False)])
+
+    def test_share_and_install_data_only_works_without_script_approval(self):
+        route = self.data_route()
+        patrols = PatrolStore()
+        patrol = patrols.create("巡游", 100000, 1000003)
+        patrol = patrols.update(patrol, points=(PatrolPoint(patrol.origin[0] + 15, patrol.origin[1]),))
+        for kind, plan in (("route", route), ("patrol", patrol)):
+            with self.subTest(kind=kind):
+                self.assertFalse((plan.directory / "meta.py").exists())
+                form = PublishDialog(self.page, plan.directory, kind)
+                form.open()
+                self.wait(form.export.isEnabled)
+                self.assertEqual(form.name.text(), plan.name)
+                destination = Path(f"{kind}.zip")
+                form._pack(str(destination))
+                self.wait(form.isEnabled)
+                self.assertTrue(destination.is_file(), form.status.text())
+                info = package.inspect_package(destination.read_bytes())
+                self.assertFalse(info["scripted"])
+                self.assertNotIn("meta.py", info["files"])
+                preview = SubmissionDialog(form, info, destination.stat().st_size)
+                self.assertTrue(any("纯数据" in label.text() for label in preview.findChildren(QLabel)))
+                self.assertIn(f"{kind}.json", preview.files.toPlainText())
+                preview.reject()
+                form.reject()
+                with patch("src.gui.workshop_tab.QFileDialog.getOpenFileName", return_value=(str(destination), "")):
+                    self.page._import()
+                    self.wait(lambda: self.page.isEnabled() and not self.page.jobs.callbacks)
+                self.assertIn("无需授权", self.page.notice.text())
+                row = next(item for item in installer.installed() if item["type"] == kind)
+                self.assertEqual(self.page.local_status(row), "纯数据")
+                self.assertEqual(self.page.local_status({**row, "revoked": True}), "已撤销")
+                manage = InstalledDialog(self.page, row)
+                manage.open()
+                actions = {control.text(): control for control in manage.findChildren(QPushButton)}
+                self.assertEqual(set(actions), {"打开目录", "查看文件", "卸载", "关闭"})
+                actions["查看文件"].click()
+                self.wait(lambda: self.dialog(SourceDialog))
+                dialog = self.dialog(SourceDialog)
+                self.assertEqual(dialog.windowTitle(), "查看文件")
+                self.assertTrue(dialog.editor.isReadOnly())
+                self.assertCountEqual(dialog.editor.toPlainText().splitlines(), info["files"])
+                self.assertNotIn("信任此版本", [control.text() for control in dialog.findChildren(QPushButton)])
+                dialog.reject()
+                manage.reject()
+                self.assertFalse((plan.directory / "meta.py").exists())
+        self.client.download.assert_not_called()
+        self.client.post.assert_not_called()
+
+    def preview_route(self):
+        route = self.data_route()
+        manifest = package.suggest_manifest(route.directory, "route")
+        archive = package.build_package(route.directory, manifest)
+        self.work.update(type="route", manifest=manifest)
+        self.version.update(manifest=manifest, file_size=len(archive), sha256=hashlib.sha256(archive).hexdigest())
+        return route, archive
+
+    def test_rollback_to_data_restores_data_label_and_drops_approval_prompt(self):
+        route, archive = self.preview_route()
+        release = {**self.version, "origin": self.client.origin, "type": "route", "version_id": 2}
+        installer.install(archive, release)
+        route.meta_file.write_text(
+            "from src.route.collect_scheduler import CollectScheduler\n"
+            "META = {'name': 'custom', 'scheduler': CollectScheduler}\n",
+            encoding="utf-8",
+        )
+        manifest = {**package.suggest_manifest(route.directory, "route"), "version": "1.1.0"}
+        updated = package.build_package(route.directory, manifest)
+        release.update(
+            version_id=3, version="1.1.0", file_size=len(updated), sha256=hashlib.sha256(updated).hexdigest()
+        )
+        row = installer.install(updated, release)
+        self.assertEqual(self.page.local_status(row), "未信任")
+        manage = InstalledDialog(self.page, row)
+        manage.open()
+        actions = {control.text(): control for control in manage.findChildren(QPushButton)}
+        self.assertIn("查看并信任", actions)
+        actions["回退版本"].click()
+        self.wait(lambda: self.dialog(InstalledDialog) is None and not self.page.jobs.callbacks)
+        self.assertIn("无需授权", self.page.notice.text())
+        self.assertEqual(self.page.local_status(installer.installed()[0]), "纯数据")
+
+    def test_remote_kind_is_known_only_after_inspecting_the_selected_archive(self):
+        _, archive = self.preview_route()
+        self.client.source_archive.return_value = archive
+        detail = DetailDialog(self.page, self.work)
+        detail.open()
+        self.wait(detail.install.isEnabled)
+        self.assertEqual(detail.package_kind.text(), "")
+        self.assertEqual(detail.source.text(), "查看文件")
+        self.client.source_archive.assert_not_called()
+        detail.source.click()
+        self.wait(lambda: self.dialog(SourceDialog))
+        self.assertEqual(detail.package_kind.text(), "纯数据")
+        dialog = self.dialog(SourceDialog)
+        self.assertIn("route.json", dialog.editor.toPlainText())
+        self.assertNotIn("meta.py", dialog.editor.toPlainText())
+        dialog.reject()
+        alternate = {**self.version, "id": 3, "version": "1.1.0"}
+        detail.version.addItem("1.1.0", alternate)
+        detail.version.setCurrentIndex(1)
+        self.assertEqual(detail.package_kind.text(), "")
+        detail.reject()
+
+    def test_late_data_preview_does_not_label_a_different_version(self):
+        _, archive = self.preview_route()
+        pending = Event()
+        self.client.source_archive.side_effect = lambda _id: archive if pending.wait(5) else None
+        detail = DetailDialog(self.page, self.work)
+        detail.open()
+        self.wait(detail.install.isEnabled)
+        try:
+            detail.source.click()
+            detail.version.addItem("1.1.0", {**self.version, "id": 3, "version": "1.1.0"})
+            detail.version.setCurrentIndex(1)
+        finally:
+            pending.set()
+        self.wait(lambda: not detail.jobs.callbacks)
+        self.assertIsNone(self.dialog(SourceDialog))
+        self.assertEqual(detail.package_kind.text(), "")
+        detail.reject()
 
     def test_publishing_prefill_export_and_offline_import(self):
         form = PublishDialog(self.page, self.folder, "combat")

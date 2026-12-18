@@ -163,7 +163,8 @@ class SubmissionDialog(ConfirmDialog):
         self.resize(540, 440)
         manifest = info["manifest"]
         self.content.addWidget(plain(manifest["name"], "title"))
-        summary = [parent.page.kind_name(manifest["type"]), manifest["version"]]
+        kind = self.tr("含脚本") if info.get("scripted", True) else self.tr("纯数据")
+        summary = [parent.page.kind_name(manifest["type"]), kind, manifest["version"]]
         if parent.work:
             summary.append(f"AP-{parent.work['id']}")
         self.content.addWidget(plain("   ·   ".join(summary), "secondary"))
@@ -201,8 +202,9 @@ def _local_works(kind):
     for category, root in (("route", ROUTE_DIR), ("patrol", PATROL_DIR), ("combat", COMBAT_DIR)):
         if kind and category != kind:
             continue
-        for path in sorted(root.glob("*/meta.py")):
-            if category == "combat" or (path.parent / f"{category}.json").is_file():
+        entry = "meta.py" if category == "combat" else f"{category}.json"
+        for path in sorted(root.glob(f"*/{entry}")):
+            if path.is_file() and not (path.is_symlink() or path.parent.is_symlink() or path.parent.is_junction()):
                 entries.append((category, path.parent))
     return entries
 
@@ -297,7 +299,8 @@ class SourceDialog(WorkshopDialog):
     chunk_size = 64 * 1024
 
     def __init__(self, page, info, trust=None):
-        super().__init__(page, page.tr("查看源码"), 810)
+        scripted = info.get("scripted", True)
+        super().__init__(page, page.tr("查看源码") if scripted else page.tr("查看文件"), 810)
         self.resize(810, 650)
         self.sources = info["sources"]
         summary = f"{info['manifest']['name']}   {info['manifest']['version']}"
@@ -306,6 +309,14 @@ class SourceDialog(WorkshopDialog):
         else:
             summary += "\nZIP   SHA-256   " + info["sha256"]
         self.status.setText(summary)
+        if not scripted:
+            self.body.addWidget(plain(self.tr("纯数据作品使用内置策略，无需授权。")))
+            self.editor = QPlainTextEdit()
+            self.editor.setReadOnly(True)
+            self.editor.setPlainText("\n".join(info["files"]))
+            self.body.addWidget(self.editor, 1)
+            self.body.addWidget(button(self.tr("关闭"), self.reject))
+            return
         self.files = ComboBox()
         self.files.addItems(sorted(self.sources, key=lambda path: (path != "meta.py", path)))
         self.body.addWidget(self.files)
@@ -325,7 +336,7 @@ class SourceDialog(WorkshopDialog):
         self.body.addLayout(pages)
         self.files.currentTextChanged.connect(lambda: self._part(0))
         self._part(0)
-        if trust is None or not info.get("digest"):
+        if trust is None or not info.get("digest") or not self.sources:
             self.body.addWidget(button(self.tr("关闭"), self.reject))
             return
         self.body.addWidget(
@@ -396,9 +407,7 @@ class PublishDialog(WorkshopDialog):
         if self.original_cover:
             form.addRow("", self.keep_cover)
         self.body.addLayout(form)
-        self.body.addWidget(
-            plain(self.tr("包中包含 meta.py 和配套文件，提交前请核对文件列表。所有版本都需审核。"), "secondary")
-        )
+        self.body.addWidget(plain(self.tr("提交前请核对文件列表和脚本内容。所有版本都需审核。"), "secondary"))
         actions = QHBoxLayout()
         actions.addWidget(button(self.tr("取消"), self.reject))
         actions.addWidget(button(self.tr("从 ZIP 投稿"), self._submit_zip))

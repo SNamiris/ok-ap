@@ -740,10 +740,8 @@ msgstr "Could not load {path}. Check the route configuration. {error}"
 msgid "打开路线目录"
 msgstr "Open route folder"
 
-msgid "录制、回放和运行会执行路线目录中的 meta.py，请仅使用可信路线。"
-msgstr ""
-"Recording, replaying or running a route executes meta.py in its folder. Only"
-" use routes you trust."
+msgid "普通路线使用内置策略。录制、回放和运行自定义路线时会执行 meta.py，请确认脚本可信。"
+msgstr "Standard routes use built-in strategies. Recording, replaying or running a custom route executes meta.py. Only use scripts you trust."
 
 msgid "暂不支持此路线类型（{type}）"
 msgstr "Unsupported route type ({type})"
@@ -912,6 +910,21 @@ msgstr "Details"
 msgid "作品与版本历史"
 msgstr "Details and version history"
 
+msgid "纯数据"
+msgstr "Data only"
+
+msgid "含脚本"
+msgstr "Includes scripts"
+
+msgid "查看文件"
+msgstr "View files"
+
+msgid "纯数据作品使用内置策略，无需授权。"
+msgstr "Data-only works use built-in strategies and need no script approval."
+
+msgid "安装完成。纯数据作品使用内置策略，无需授权。"
+msgstr "Installed. This data-only work uses a built-in strategy and needs no script approval."
+
 msgid "查看源码"
 msgstr "View source"
 
@@ -1072,10 +1085,8 @@ msgstr "The code expired. Please sign in again."
 msgid "清除"
 msgstr "Clear"
 
-msgid "包中包含 meta.py 和配套文件，提交前请核对文件列表。所有版本都需审核。"
-msgstr ""
-"The package includes meta.py and supporting files. Check the file list "
-"before submitting. Every version is reviewed."
+msgid "提交前请核对文件列表和脚本内容。所有版本都需审核。"
+msgstr "Check the file list and any scripts before submitting. Every version requires review."
 
 msgid "操作失败。{error}"
 msgstr "Operation failed. {error}"
@@ -1427,10 +1438,8 @@ msgid "到点升降（米）"
 msgstr "Height change (m)"
 
 #: src/gui/patrol_tab.py
-msgid "正数上升，负数下降。高度按坐骑速度估算，可在 meta.py 校准。"
-msgstr ""
-"Positive values climb and negative values descend. Height is estimated from "
-"mount speeds set in meta.py."
+msgid "正数上升，负数下降。普通巡游可在 patrol.json 中校准坐骑速度。"
+msgstr "Positive values climb and negative values descend. For standard patrols, adjust mount speeds in patrol.json."
 
 #: src/gui/patrol_tab.py
 msgid "正在读取游戏位置…"
@@ -1561,10 +1570,8 @@ msgid "起点升降（米）"
 msgstr "Start height change (m)"
 
 #: src/gui/patrol_tab.py
-msgid "留空使用 meta.py 的起点升降，默认上升 12 米。"
-msgstr ""
-"Leave blank to use the starting height change in meta.py. The default is a "
-"12 m climb."
+msgid "留空沿用巡游设置，默认上升 12 米。"
+msgstr "Leave blank to use the patrol settings. The default is a 12 m climb."
 
 #: src/gui/patrol_tab.py
 msgid "起点升降请输入 −1000 到 1000 之间的米数，或留空。"
@@ -4118,6 +4125,12 @@ msgstr "Level VI"
 
 msgid "VII · 恒之星渊"
 msgstr "Level VII"
+
+msgid "执行策略已变化，请重新核对后启动。"
+msgstr "The execution strategy has changed. Review it again before starting."
+
+msgid "当前路线脚本未允许重试，已停止自动复苏。"
+msgstr "Automatic revival stopped because this route script does not allow retries."
 
 msgid "未能完成复苏，请检查游戏画面。"
 msgstr "Could not complete revival. Check the game screen."

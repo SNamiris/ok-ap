@@ -758,10 +758,8 @@ msgstr "No se pudo cargar {path}. Revisa la configuración de la ruta. {error}"
 msgid "打开路线目录"
 msgstr "Abrir carpeta de la ruta"
 
-msgid "录制、回放和运行会执行路线目录中的 meta.py，请仅使用可信路线。"
-msgstr ""
-"Al grabar, reproducir o ejecutar una ruta, se ejecuta el archivo meta.py de "
-"su carpeta. Usa solo rutas de confianza."
+msgid "普通路线使用内置策略。录制、回放和运行自定义路线时会执行 meta.py，请确认脚本可信。"
+msgstr "Las rutas normales usan estrategias integradas. Al grabar, reproducir o ejecutar una ruta personalizada se ejecuta meta.py. Usa solo scripts de confianza."
 
 msgid "暂不支持此路线类型（{type}）"
 msgstr "Tipo de ruta no compatible ({type})"
@@ -941,6 +939,21 @@ msgstr "Detalles"
 msgid "作品与版本历史"
 msgstr "Detalles e historial de versiones"
 
+msgid "纯数据"
+msgstr "Solo datos"
+
+msgid "含脚本"
+msgstr "Con scripts"
+
+msgid "查看文件"
+msgstr "Ver archivos"
+
+msgid "纯数据作品使用内置策略，无需授权。"
+msgstr "Las obras que solo contienen datos usan estrategias integradas y no requieren autorización para ejecutar scripts."
+
+msgid "安装完成。纯数据作品使用内置策略，无需授权。"
+msgstr "Instalación completada. Esta obra solo contiene datos y usa una estrategia integrada. No se requiere autorización para ejecutar scripts."
+
 msgid "查看源码"
 msgstr "Ver código"
 
@@ -1101,10 +1114,8 @@ msgstr "El código ha caducado. Vuelve a iniciar sesión."
 msgid "清除"
 msgstr "Borrar"
 
-msgid "包中包含 meta.py 和配套文件，提交前请核对文件列表。所有版本都需审核。"
-msgstr ""
-"El paquete incluye meta.py y archivos auxiliares. Comprueba la lista antes "
-"de enviarlo. Se revisa cada versión."
+msgid "提交前请核对文件列表和脚本内容。所有版本都需审核。"
+msgstr "Revisa la lista de archivos y los scripts antes de enviar. Todas las versiones deben pasar una revisión."
 
 msgid "操作失败。{error}"
 msgstr "Error en la operación. {error}"
@@ -1459,10 +1470,8 @@ msgid "到点升降（米）"
 msgstr "Cambio de altura (m)"
 
 #: src/gui/patrol_tab.py
-msgid "正数上升，负数下降。高度按坐骑速度估算，可在 meta.py 校准。"
-msgstr ""
-"Los valores positivos indican ascenso y los negativos, descenso. Ajusta la "
-"velocidad de la montura en meta.py para estimar la altura."
+msgid "正数上升，负数下降。普通巡游可在 patrol.json 中校准坐骑速度。"
+msgstr "Los valores positivos indican ascenso y los negativos, descenso. En las patrullas normales puedes ajustar la velocidad de la montura en patrol.json."
 
 #: src/gui/patrol_tab.py
 msgid "正在读取游戏位置…"
@@ -1596,10 +1605,8 @@ msgid "起点升降（米）"
 msgstr "Cambio de altura inicial (m)"
 
 #: src/gui/patrol_tab.py
-msgid "留空使用 meta.py 的起点升降，默认上升 12 米。"
-msgstr ""
-"Deja el campo vacío para usar el ajuste de meta.py. Por defecto se ascienden"
-" 12 m."
+msgid "留空沿用巡游设置，默认上升 12 米。"
+msgstr "Deja el campo vacío para usar la configuración de la patrulla. El ascenso predeterminado es de 12 m."
 
 #: src/gui/patrol_tab.py
 msgid "起点升降请输入 −1000 到 1000 之间的米数，或留空。"
@@ -4176,6 +4183,12 @@ msgstr "Nivel VI"
 
 msgid "VII · 恒之星渊"
 msgstr "Nivel VII"
+
+msgid "执行策略已变化，请重新核对后启动。"
+msgstr "La estrategia de ejecución ha cambiado. Revísala antes de iniciar la tarea."
+
+msgid "当前路线脚本未允许重试，已停止自动复苏。"
+msgstr "Se ha detenido la reanimación automática porque el script de esta ruta no permite reintentos."
 
 msgid "未能完成复苏，请检查游戏画面。"
 msgstr "No se pudo completar la reanimación. Revisa la pantalla del juego."

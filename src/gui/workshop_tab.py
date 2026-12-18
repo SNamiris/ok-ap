@@ -65,11 +65,14 @@ class InstalledDialog(WorkshopDialog):
         self.body.addWidget(plain(str(row["path"]), "secondary"))
         actions = QHBoxLayout()
         actions.addWidget(button(self.tr("打开目录"), self._folder))
-        actions.addWidget(button(self.tr("查看源码"), self._inspect))
-        if row["trusted"]:
-            actions.addWidget(button(self.tr("取消信任"), lambda: self._trust(None)))
-        elif not row["revoked"]:
-            actions.addWidget(button(self.tr("查看并信任"), self._review, primary=True))
+        if row.get("scripted", True):
+            actions.addWidget(button(self.tr("查看源码"), self._inspect))
+            if row["trusted"]:
+                actions.addWidget(button(self.tr("取消信任"), lambda: self._trust(None)))
+            elif not row["revoked"]:
+                actions.addWidget(button(self.tr("查看并信任"), self._review, primary=True))
+        else:
+            actions.addWidget(button(self.tr("查看文件"), self._inspect))
         self.body.addLayout(actions)
         if row["work_id"] and page.client is not None and row["origin"] == page.client.origin:
             self.body.addWidget(button(self.tr("作品详情"), self._online))
@@ -134,7 +137,7 @@ class InstalledDialog(WorkshopDialog):
             self.accept()
             self.page.refresh_catalog()
             if restored:
-                self.page.message(self.tr("安装完成。请在管理中查看源码，确认可信后再运行。"))
+                self.page.message(self.page.install_message(restored))
             self.page._installed_changed()
 
 
@@ -513,15 +516,23 @@ class WorkshopTab(CustomTab):
         return self.client is not None and _has_update(row, self.updates, self.client.origin)
 
     def local_status(self, row):
-        state = self.tr("已信任") if row["trusted"] else self.tr("未信任")
         if row["revoked"]:
             state = self.tr("已撤销")
+        elif row.get("scripted", True):
+            state = self.tr("已信任") if row["trusted"] else self.tr("未信任")
+        else:
+            state = self.tr("纯数据")
         if row["modified"]:
             state += "  ·  " + self.tr("本地已修改")
         if self.has_update(row):
             latest = self.updates[_version_key(row)]["version"]
             state += "  ·  " + self.tr("可更新") + f"  {row['version']} → {latest}"
         return state
+
+    def install_message(self, row):
+        if row.get("scripted", True):
+            return self.tr("安装完成。请在管理中查看源码，确认可信后再运行。")
+        return self.tr("安装完成。纯数据作品使用内置策略，无需授权。")
 
     def _card(self, item, local):
         card = Card()
@@ -538,6 +549,8 @@ class WorkshopTab(CustomTab):
         category = self.kind_name(item["type"])
         row.addLayout(text, 1)
         if local:
+            if item.get("scripted", True):
+                category += "  ·  " + self.tr("含脚本")
             text.addWidget(plain(category + "  ·  " + self.local_status(item), "secondary"))
             source = f"{item['origin']}  ·  AP-{item['work_id']}" if item["work_id"] else item["directory"]
             text.addWidget(plain(source, "secondary"))
@@ -597,7 +610,7 @@ class WorkshopTab(CustomTab):
                 if parent is not self:
                     parent.accept()
             self.show_scope("installed")
-            message = self.tr("安装完成。请在管理中查看源码，确认可信后再运行。")
+            message = self.install_message(row)
             self.message(f"{row['name']}   {row['version']}   {message}")
             self._installed_changed()
 
