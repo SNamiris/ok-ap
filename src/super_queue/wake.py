@@ -5,59 +5,13 @@ import math
 import sys
 import time
 from collections import Counter
-from dataclasses import replace
 from pathlib import Path
 
-from src.core.user_data import ACCOUNT_OVERRIDES_FILE, QUEUE_PLANS_V2_FILE, QUEUE_TIMING_FILE
+from src.account.session import session_account
+from src.core.user_data import QUEUE_PLANS_FILE, QUEUE_TIMING_FILE
 from src.super_queue.model import Member, Plan, digest, number
 from src.super_queue.scheduler import History
 from src.super_queue.store import plan_revision, read_timing, saved_plans, timing_history
-
-
-def _account_id(account: str, path: Path) -> str | None:
-    """Match an unambiguous registered ID or current username without loading the desktop account store."""
-    key = account.strip()
-    if not key:
-        return ""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
-    except FileNotFoundError:
-        return None
-    registry = data.get("account_registry") if isinstance(data, dict) else None
-    if not isinstance(registry, dict):
-        return None
-    matched = None
-    for uid, entry in registry.items():
-        if isinstance(entry, str):
-            entry = {"username": entry}
-        if not isinstance(entry, dict) or not uid.strip():
-            continue
-        name = entry.get("username")
-        aliases = entry.get("aliases", [])
-        if not isinstance(name, str) or not name.strip() or not isinstance(aliases, list):
-            continue
-        if key in (uid.strip(), name.strip()):
-            if matched is not None:
-                return None
-            matched = uid.strip()
-        elif key in aliases:
-            return None  # An old alias is not a trusted binding for unattended login.
-    return matched
-
-
-def _single_account(member: Member) -> bool:
-    for row in (member, *member.children):
-        if row is not member and not row.enabled:
-            continue
-        settings = row.options.get("settings", {})
-        if not isinstance(settings, dict) or row.options.get("多账户模式") or settings.get("多账户模式"):
-            return False
-    return True
-
-
-def wake_account(plan: Plan, member: Member, *, accounts_path: Path | None = None) -> str | None:
-    """The empty string means the current session. None means unattended execution is unsafe."""
-    return _account_id(plan.account, accounts_path or ACCOUNT_OVERRIDES_FILE) if _single_account(member) else None
 
 
 def scheduled_slots(
@@ -80,29 +34,21 @@ def scheduled_slots(
     return due, upcoming
 
 
-def _batches(now, *, path, timing_path, accounts_path):
+def _batches(now, *, path, timing_path, account_id=""):
     if not number(now):
         raise ValueError("Invalid time")
-    plans = [p for _, p in saved_plans(path or QUEUE_PLANS_V2_FILE)]
+    plans = [p for _, p in saved_plans(path or QUEUE_PLANS_FILE)]
     ids = Counter(p.id for p in plans)
     records = read_timing(timing_path or QUEUE_TIMING_FILE)
     for plan in plans:
         if ids[plan.id] != 1:
             continue
-        rows = [m for m in plan.members if m.enabled and m.schedule and m.schedule.wake and _single_account(m)]
-        if not rows:
-            continue
-        account = _account_id(plan.account, accounts_path or ACCOUNT_OVERRIDES_FILE)
-        if account is None:
-            continue
-        keyed = replace(plan, account=account)
-        revision = plan_revision(plan)
         batches = {}
-        for row in rows:
+        for row in plan.members:
             rule = row.schedule
-            if rule is None:
+            if not row.enabled or rule is None or not rule.wake:
                 continue
-            history = timing_history(keyed, row, records)
+            history = timing_history(plan, row, records, account_id=account_id)
             for slot in scheduled_slots(row, history, now, plan.offset, wake=True):
                 if slot is None:
                     continue
@@ -112,16 +58,18 @@ def _batches(now, *, path, timing_path, accounts_path):
                 if following is not None:
                     expires = min(expires, following)
                 batches.setdefault(slot, {})[row.id] = expires
+        if not batches:
+            continue
+        # Each saved plan emits one token per slot, independent of any batch that references it.
+        revision = plan_revision(plan)
         for slot, expiry in batches.items():
-            token = digest(["wake", revision, account, slot])
+            token = digest(["wake", revision, slot])
             yield plan, slot, token, expiry
 
 
-def next_wakes(
-    now: float, *, path: Path | None = None, timing_path: Path | None = None, accounts_path: Path | None = None
-) -> list[dict]:
+def next_wakes(now: float, *, path: Path | None = None, timing_path: Path | None = None) -> list[dict]:
     """Only the opaque trigger and its half-open window may cross the offline boundary."""
-    batches = _batches(now, path=path, timing_path=timing_path, accounts_path=accounts_path)
+    batches = _batches(now, path=path, timing_path=timing_path)
     return sorted(
         ({"token": token, "due": slot, "expires": max(expiry.values())} for _, slot, token, expiry in batches),
         key=lambda row: row["due"],  # Preserve saved plan order for simultaneous triggers.
@@ -134,10 +82,10 @@ def resolve_wake(
     *,
     path: Path | None = None,
     timing_path: Path | None = None,
-    accounts_path: Path | None = None,
+    owner=None,
 ) -> tuple[Plan, dict[str, float]] | None:
-    """Re-read the saved plan and timing records. Never accept a task or timestamp from the caller."""
-    batches = _batches(now, path=path, timing_path=timing_path, accounts_path=accounts_path)
+    """Recheck the saved occurrence against the current session before dispatch."""
+    batches = _batches(now, path=path, timing_path=timing_path, account_id=session_account(owner))
     for plan, slot, current, expiry in batches:
         if current == token and slot <= now:
             return plan, dict.fromkeys(expiry, slot)

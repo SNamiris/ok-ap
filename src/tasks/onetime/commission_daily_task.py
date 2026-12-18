@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from typing import ClassVar
 
-from ok import CannotFindException, find_boxes_by_name
+from ok import CannotFindException, TaskDisabledException, WaitFailedException, find_boxes_by_name
 
 from src.combat import Combat
 from src.core.base_game_task import BaseGameTask
@@ -12,6 +12,7 @@ from src.core.detector.ocr_detector import OcrDetector
 from src.data.feature_list import FeatureList
 from src.data.page import (
     Page,
+    PageNotFoundError,
     page_commission_daily_boss,
     page_commission_daily_equipment,
     page_commission_daily_material,
@@ -20,7 +21,7 @@ from src.data.page import (
 from src.icons import Icons
 from src.image.button_detector import ButtonThresholds
 from src.image.numeric_ocr import decode_digit_pair, recognize_crops, split_power_count
-from src.tasks.queue_members import run_as_preset
+from src.tasks.queue_members import InvalidMember, ReviewRequired, run_as_preset
 
 # 中文名用于持久化配置，语义键对应 assets/lang/commission.json 的游戏内名称。
 COMMISSION_NAME_KEYS = {
@@ -126,25 +127,21 @@ class EventStage:
     power: int
     cost: int
 
+    def same_stage(self, other: EventStage) -> bool:
+        return self.chapter == other.chapter and self.cost == other.cost
+
     def follows(self, previous: EventStage) -> bool:
-        return self.chapter == previous.chapter and self.cost == previous.cost and self.power < previous.power
+        return self.same_stage(previous) and self.power < previous.power
+
+
+class CommissionUnconfirmed(RuntimeError):
+    """A battle may already have spent power. Never repeat it to resolve an uncertain result."""
 
 
 class CommissionDailyTask(BaseGameTask):
-    """委托每日任务：消耗体力反复刷选定的每日委托。
+    """委托预设按场交回队列；各入口统一通过 advance_commission 核实结算。"""
 
-    独立运行；也可由 ``DailyFeature`` 包装后接入一键日常（日常不继承本类）。
-    """
-
-    # ── 子任务参数（供 DailyFeature 接入日常时复用） ──
-    # 账号覆盖存储挂的任务名；参数配置文件即 configs/<sub_task_config_name>.json，
-    # 由框架加载进本实例的 self.config。
-    sub_task_config_name = "CommissionDailyTask"
     queue_replay_safe = True
-    # 参数声明：{配置键: 默认值}。声明后：
-    #   1. 本任务面板可编辑（_init_commission_daily_config 注册）
-    #   2. 被日常执行时经 _sub_task_cfg 读取（多账号覆盖 → 自身配置 → 默认值）
-    #   3. 「账号配置」页可按账号覆盖（account_config_tab 收集声明了参数的子任务）
     sub_task_default_config: ClassVar[dict] = {
         "选择委托": "银光闪闪",
         "使用游戏内自动战斗": False,
@@ -175,18 +172,10 @@ class CommissionDailyTask(BaseGameTask):
         self.description = self.tr(
             "请先解锁该关的自动战斗。出现开箱弹窗时，按当前体力选择可领取的最高倍数，最多 3 倍。"
         )
-        # 注册子任务参数声明（含控件类型）
-        self._init_commission_daily_config()
-
-        self.commission_types = {name: group for group, stages in COMMISSION_NAME_KEYS.items() for name in stages}
-
-    def _init_commission_daily_config(self):
-        """把参数声明注册进本任务的 default_config / config_description / config_type。"""
         self.default_config.update(self.sub_task_default_config)
         self.config_description.update(self.sub_task_config_description)
-        if not hasattr(self, "config_type") or self.config_type is None:
-            self.config_type = {}
         self.config_type.update(self.sub_task_config_type)
+        self.commission_types = {name: group for group, stages in COMMISSION_NAME_KEYS.items() for name in stages}
 
     @property
     def commission_name(self):
@@ -223,15 +212,16 @@ class CommissionDailyTask(BaseGameTask):
                 return button
         return None
 
-    def ui_page_appear(self, page):
-        if super().ui_page_appear(page):
+    def _ui_page_appear_in_frame(self, page, frame=None):
+        if super()._ui_page_appear_in_frame(page, frame):
             return True
         # 部分布局的页签图标偏离模板位置，可用挑战按钮和该分类下的关卡标题确认页面。
         page = Page.get(page)
         group = next((group for group, target in COMMISSION_PAGES.items() if target == page), None)
         if group is None:
             return False
-        frame = self.frame
+        if frame is None:
+            frame = self.frame
         if frame is None or not self._single_challenge_button(frame):
             return False
         box = self.box_of_screen(*COMMISSION_TITLE_BOX)
@@ -252,9 +242,19 @@ class CommissionDailyTask(BaseGameTask):
         counts = decode_digit_pair(pair, readings) if readings else None
         return counts[0] if counts else None
 
-    def _get_power(self):
-        for frame in self.loop(3, raise_if_time_out=CannotFindException("Failed to get power.")):
-            if frame is not None and (power := self._read_power(frame, BOARD_POWER_BOX)) is not None:
+    def _get_power(self, *, before=None):
+        page = COMMISSION_PAGES[self.commission_type]
+        names = self._commission_names() if before is not None else None
+        for frame in self.loop(10 if names else 3, raise_if_time_out=CannotFindException("Failed to get power.")):
+            if frame is None or self.is_loading_screen(frame) or self._handle_bond_level_up(frame):
+                continue
+            if not self._ui_page_appear_in_frame(page, frame):
+                continue
+            # 首次进入时还未选关。结算返回后须在同一目标的详情页确认扣费。
+            if names and not self.ocr(match=names, box=self.box_of_screen(*COMMISSION_TITLE_BOX), frame=frame):
+                continue
+            power = self._read_power(frame, BOARD_POWER_BOX)
+            if power is not None and (before is None or power < before):
                 return power
 
     def _chest_action(self, frame, claim, cost, *, power=None):
@@ -365,29 +365,46 @@ class CommissionDailyTask(BaseGameTask):
         buttons = self.ocr(box=self.box_of_screen(*EVENT_VIEW_BOX), frame=frame, match=view)
         return buttons[0] if len(buttons) == 1 else None
 
-    def leave_event(self, previous: EventStage | None = None) -> int | None:
-        """队列每战交还主界面。打过一场时先确认同一章节的体力已扣除。"""
+    def _confirm_event(self, previous: EventStage) -> EventStage:
+        """结算页可能先显示上次的体力。核实扣费后留在关卡页。"""
         names = self._commission_names()
-        remaining = None
+        error = TimeoutError(self.tr("未能确认活动入口、关卡或体力，已停止委托。"))
+        for frame in self.loop(60, raise_if_time_out=error):
+            if frame is None or self.is_loading_screen(frame) or self._handle_bond_level_up(frame):
+                continue
+            if self._event_challenge(frame, names):
+                stage = self._read_event_stage(frame)
+                if stage is not None and stage.follows(previous):
+                    return stage
+        raise error
+
+    def leave_event(self):
+        names = self._commission_names()
         next_input = 0.0
         error = TimeoutError(self.tr("未能确认活动入口、关卡或体力，已停止委托。"))
         for frame in self.loop(60, raise_if_time_out=error):
             if frame is None or self.is_loading_screen(frame) or self._handle_bond_level_up(frame):
                 continue
-            board = self._event_challenge(frame, names)
-            if previous is not None and remaining is None:
-                stage = self._read_event_stage(frame) if board else None
-                if stage is None or not stage.follows(previous):
-                    continue
-                remaining = stage.power
             if self._ui_page_appear_in_frame(page_main, frame):
-                return remaining
-            if self.active_time() >= next_input and (board or self._event_menu_visible(frame)):
+                return
+            if self.active_time() >= next_input and (
+                self._event_challenge(frame, names) or self._event_menu_visible(frame)
+            ):
                 self.send_key("esc")
                 next_input = self.active_time() + 0.8
 
+    def leave_commission(self):
+        """在委托结束或交给其他成员时退出。未确认归位不得把输入交给下一项。"""
+        try:
+            if self.commission_type == "event":
+                self.leave_event()
+            elif not self.ui_ensure(page_main):
+                raise TaskDisabledException()
+        except (TimeoutError, PageNotFoundError, WaitFailedException, CannotFindException) as exc:
+            raise ReviewRequired(self.tr("待核对")) from exc
+
     def _enter_event(self, names, previous: EventStage | None):
-        """只挑战活动页当前选中的章节。体力不足时从关卡页逐层退出。"""
+        """只挑战活动页当前选中的章节。previous 是上场已确认扣费的关卡。"""
         next_input = 0.0
         selected = None
         error = TimeoutError(self.tr("未能确认活动入口、关卡或体力，已停止委托。"))
@@ -408,13 +425,10 @@ class CommissionDailyTask(BaseGameTask):
                 self.click(start)
             elif challenge := self._event_challenge(frame, names):
                 stage = self._read_event_stage(frame)
-                # 结算返回时可能暂时显示旧体力。未确认扣除或章节变化时不再开战。
-                if stage is None or (previous and not stage.follows(previous)):
-                    continue
-                if selected and (stage.chapter != selected.chapter or stage.cost != selected.cost):
+                expected = selected or previous
+                if stage is None or (expected and not stage.same_stage(expected)):
                     continue
                 if stage.power < stage.cost:
-                    self.leave_event()
                     return None
                 selected = stage
                 self.click(challenge)
@@ -429,13 +443,14 @@ class CommissionDailyTask(BaseGameTask):
             next_input = self.active_time() + 0.8
 
     def _enter_daily(self, page, names):
-        self.ui_ensure(page)
+        if not self.ui_ensure(page):
+            raise TaskDisabledException()
         scroll_box = self.scroll_box
         title_box = self.box_of_screen(*COMMISSION_TITLE_BOX)
         listing = OcrDetector(match=names, box=scroll_box)
 
         for frame in self.loop(120):
-            if frame is None:
+            if frame is None or self.is_loading_screen(frame) or self._handle_bond_level_up(frame):
                 continue
             initial_auto = self._game_auto_combat_enabled(frame)
             if initial_auto is not None:
@@ -450,19 +465,19 @@ class CommissionDailyTask(BaseGameTask):
                 self.sleep(0.1)
                 continue
 
+            if not self._ui_page_appear_in_frame(page, frame):
+                continue
             if self.ocr(match=names, box=title_box, frame=frame) and (button := self._single_challenge_button(frame)):
                 self.click(button)
                 self.sleep(self.once_sleep_time)
                 continue
 
-            if self._ui_page_appear_in_frame(page, frame) and (
-                result := self.detect_with_scroll(
-                    detector=listing,
-                    box=scroll_box,
-                    scroll_count=10,
-                    visible=lambda current: self._ui_page_appear_in_frame(page, current),
-                    raise_if_not_found=False,
-                )
+            if result := self.detect_with_scroll(
+                detector=listing,
+                box=scroll_box,
+                scroll_count=10,
+                visible=lambda current: self._ui_page_appear_in_frame(page, current),
+                raise_if_not_found=False,
             ):
                 self.click(result)
                 self.sleep(0.1)
@@ -543,16 +558,47 @@ class CommissionDailyTask(BaseGameTask):
             elif any(self._ui_page_appear_in_frame(page, frame) for page in COMMISSION_PAGES.values()):
                 break
 
+    def advance_commission(self, checkpoint: dict, *, until_empty: bool) -> dict | None:
+        """最多完成一场。只有已核实扣费且需要再战时才交回断点并保留页面。"""
+        group = self.commission_type
+        if group != "event":
+            if not self.ui_ensure(COMMISSION_PAGES[group]):
+                raise TaskDisabledException()
+            cost = COMMISSION_COSTS[group]
+            before = self._get_power()
+            if before is None:
+                raise CannotFindException(self.tr("任务执行失败"))
+            if before < cost:
+                self.leave_commission()
+                return None
+
+        # 从开战到核实结算期间都可能已经消耗体力。下一场有独立的重试预算。
+        if ctx := vars(self).get("queue_context"):
+            ctx.retry_allowed = False
+        try:
+            if group == "event":
+                stage = self.run_once(checkpoint.get("event_stage"))
+                if stage is None:
+                    self.leave_commission()
+                    return None
+                paid = self._confirm_event(stage)
+                after, cost = paid.power, paid.cost
+            else:
+                self.run_once()
+                after = self._get_power(before=before)
+                if after is None or after >= before:
+                    raise CannotFindException(self.tr("待核对"))
+        except (TimeoutError, CannotFindException, WaitFailedException, PageNotFoundError) as exc:
+            raise CommissionUnconfirmed(self.tr("待核对")) from exc
+
+        if not until_empty or after < cost:
+            self.leave_commission()
+            return None
+        progress = {"battles": checkpoint.get("battles", 0) + 1}
+        if group == "event":
+            progress["event_stage"] = paid
+        return progress
+
     def run(self):
-        if run_as_preset(self):
-            return
-        if self.commission_type == "event":
-            previous = None
-            for _ in self.loop(7200, yield_frame=False):
-                previous = self.run_once(previous)
-                if previous is None:
-                    return
-        self.ui_ensure(COMMISSION_PAGES[self.commission_type])
-        while self._get_power() >= COMMISSION_COSTS[self.commission_type]:
-            self.run_once()
-        self.ui_ensure(page_main)
+        if not run_as_preset(self, allow_idle=True):
+            raise InvalidMember(self.tr("任务执行失败"))

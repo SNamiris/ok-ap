@@ -19,7 +19,6 @@ class HatchMigrationTests(unittest.TestCase):
         self.root = Path(self.enterContext(TemporaryDirectory()))
         self.enterContext(patch.object(Config, "config_folder", str(self.root)))
         self.enterContext(patch.object(store, "_STORE_PATH", str(self.root / "accounts.json")))
-        self.enterContext(patch.object(store, "_LEGACY_STORE_PATH", str(self.root / "old_accounts.json")))
         self.enterContext(patch.object(store, "_CACHE_MTIME", store._UNSET))
         self.enterContext(patch.object(store, "_CACHE_DATA", store._new_store()))
         self.home = self.root / "HomeDailyTask.json"
@@ -56,29 +55,13 @@ class HatchMigrationTests(unittest.TestCase):
         migrate_hatch_config()
         self.assertEqual({p: p.read_bytes() for p in self.root.glob("*.json")}, before)
 
-    def test_per_account_settings_survive_migration_and_can_be_cleared(self):
-        self.home.write_text('{"自动孵蛋": true, "孵蛋": true}', encoding="utf8")
-        store.set_account_task_overrides(
-            "a", "HomeDailyTask", {"自动孵化桩": False, "孵蛋": "关闭", "自动买种子": True}
-        )
-        store.set_account_task_overrides("a", "HomeIncubateTask", {"孵化带特殊标志的蛋": "开启"})
-        store.set_account_task_overrides("b", "HomeDailyTask", {"孵蛋": False, "自动孵蛋": False})
-        store.set_account_task_overrides("b", "HomeHatchTask", {SPECIAL: False})
-        store.set_account_task_overrides("c", "HomeIncubateTask", {"孵化带特殊标志的蛋": True})
-        migrate_hatch_config()
-        self.assertEqual(
-            store.get_account_task_overrides("a", "HomeDailyTask"), {"自动孵化": False, "自动买种子": True}
-        )
-        self.assertEqual(
-            store.get_account_task_overrides("a", "HomeHatchTask"), {MODE: REFILL, STRATEGY: ORDERED, SPECIAL: True}
-        )
-        self.assertEqual(
-            store.get_account_task_overrides("b", "HomeHatchTask"), {MODE: COLLECT, STRATEGY: FILTERED, SPECIAL: False}
-        )
-        self.assertEqual(store.get_account_task_overrides("c", "HomeHatchTask"), {SPECIAL: True})
-        store.remove_account_task_overrides("a", "HomeHatchTask")
-        migrate_hatch_config()
-        self.assertFalse(store.get_account_task_overrides("a", "HomeHatchTask"))
+    def test_loading_hatch_settings_never_reads_or_rewrites_the_account_registry(self):
+        self.home.write_text('{"自动孵蛋": true}', encoding="utf8")
+        with patch.object(store, "load_overrides") as read, patch.object(store, "update_overrides") as update:
+            migrate_hatch_config()
+        read.assert_not_called()
+        update.assert_not_called()
+        self.assertFalse(Path(store.get_store_path()).exists())
 
     def test_loading_either_task_first_migrates_before_framework_pruning(self):
         for hatch_first in (True, False):

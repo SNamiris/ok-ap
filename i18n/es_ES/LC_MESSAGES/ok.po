@@ -186,9 +186,6 @@ msgstr "El filtro comprueba el nombre y los rasgos del huevo. El orden de lista 
 msgid "按「自动孵化」任务的设置领取奇波或补蛋。"
 msgstr "Usa los ajustes de Incubación automática para recoger Kibo o reponer huevos."
 
-msgid "未找到自动孵化任务"
-msgstr "No se encontró la tarea de incubación automática."
-
 msgid "跟随任务设置"
 msgstr "Usar los ajustes de la tarea"
 
@@ -220,9 +217,6 @@ msgstr ""
 
 msgid "未能确认孵化领取结果。"
 msgstr "No se pudo confirmar si se recogió el Kibo recién nacido."
-
-msgid "未找到自动买种子任务"
-msgstr "No se encontró la tarea «Comprar semillas»."
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "自动小游戏"
@@ -422,8 +416,8 @@ msgid "角色"
 msgstr "Personaje"
 
 #: src/tasks/daily/daily_summary.py
-msgid "未知"
-msgstr "Desconocido"
+msgid "完成"
+msgstr "Completado"
 
 #: src/gui/character_tab.py
 msgid "置信度 {score}"
@@ -1372,14 +1366,6 @@ msgstr ""
 msgid "已中止"
 msgstr "Interrumpido"
 
-#: src/tasks/daily/daily_task_runner.py
-msgid "已中止的任务列表"
-msgstr "Tareas interrumpidas"
-
-#: src/tasks/daily/daily_task_runner.py
-msgid "当前中止的任务"
-msgstr "Tarea interrumpida"
-
 #: src/tasks/daily/daily_summary.py
 msgid "中断时的任务:"
 msgstr "Tarea en el momento de la interrupción:"
@@ -1395,6 +1381,10 @@ msgstr ""
 #: src/tasks/daily/daily_summary.py
 msgid "已中止任务:"
 msgstr "Tareas interrumpidas:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "跳过任务:"
+msgstr "Tareas omitidas:"
 
 #: src/tasks/daily/daily_summary.py
 msgid "未处理任务:"
@@ -2927,8 +2917,9 @@ msgstr "Inicio automático"
 msgid "当前步骤已变化或无法跳过。"
 msgstr "El paso actual ha cambiado o no se puede omitir."
 
-msgid "定时拉起需要可确认的单一账号，请核对队列设置和任务参数。"
-msgstr "El inicio programado requiere una sola cuenta identificable. Revisa la configuración de la cola y de la tarea."
+#: src/gui/super_queue_tab.py
+msgid "定时拉起只在当前会话执行，不会启动账号编排。"
+msgstr "El inicio programado solo se ejecuta en la sesión actual y no inicia ningún lote de cuentas."
 
 msgid "允许迟到（秒）"
 msgstr "Tolerancia (s)"
@@ -2951,9 +2942,6 @@ msgstr "Ajustes (JSON)"
 msgid "只写需要覆盖的参数。"
 msgstr "Indica solo los ajustes que quieras cambiar."
 
-msgid "只读导入，原配置不会更改。"
-msgstr "Importación de solo lectura. Se conserva la configuración original."
-
 msgid "启动"
 msgstr "Iniciar"
 
@@ -2969,18 +2957,11 @@ msgstr "Duplicar"
 msgid "定时队列"
 msgstr "Cola programada"
 
-msgid "导入旧方案"
-msgstr "Importar anterior"
-
 msgid "已下单，待制作后再次交付。"
 msgstr "Pedido realizado. Vuelve a entregarlo tras la fabricación."
 
 msgid "已合并"
 msgstr "Combinada"
-
-msgid "已导入草稿。试跑只执行一轮，启动后持续循环。"
-msgstr ""
-"Borrador importado. La prueba ejecuta una ronda. Iniciar repite el ciclo."
 
 msgid "已暂停"
 msgstr "En pausa"
@@ -3008,9 +2989,6 @@ msgstr "Fecha inicial"
 
 msgid "当前成员"
 msgstr "Miembro actual"
-
-msgid "当前账号"
-msgstr "Cuenta actual"
 
 msgid "待核对"
 msgstr "Por verificar"
@@ -3121,9 +3099,6 @@ msgstr "Primero añade y activa un miembro."
 msgid "请核对账号与家园终端的归属。"
 msgstr "Verifica a qué cuenta pertenece la terminal del hogar."
 
-msgid "账号标识"
-msgstr "ID de cuenta"
-
 msgid "超级队列"
 msgstr "Supercola"
 
@@ -3181,39 +3156,14 @@ msgstr "Revisión prevista de la mochila a las {time}"
 msgid "已到期，等待安全位置。"
 msgstr "Ya es la hora. Esperando un punto seguro."
 
-msgid "已跳过无效的旧配置或空行：{items}"
-msgstr "Se omitieron ajustes antiguos no válidos o filas vacías: {items}"
-
 msgid "订单未全部确认交付，请核对看板和终端预留。"
 msgstr ""
 "Hay entregas sin confirmar. Revisa el tablón y los artículos reservados en "
 "el terminal del hogar."
 
-msgid "同时重新绑定家园终端"
-msgstr "Vincular también el terminal del hogar a esta cuenta"
-
-msgid "重新绑定家园终端"
-msgstr "Cambiar la cuenta del terminal del hogar"
-
-msgid "请确认游戏账号。家园终端将从「{old}」切换到「{new}」。各账号使用独立补货规则，切换后请重新盘点。"
-msgstr ""
-"Confirma la cuenta del juego. El terminal del hogar pasará de «{old}» a "
-"«{new}». Cada cuenta tiene sus propias reglas de reposición. Vuelve a "
-"revisar el inventario tras el cambio."
-
-msgid "请先完成或取消家园待办再重新绑定。"
-msgstr ""
-"Completa o cancela las solicitudes pendientes del hogar antes de cambiar la "
-"cuenta."
-
-msgid "账号格式错误，已跳过: {line}"
-msgstr "Se omitió una cuenta con formato incorrecto: {line}"
-
-msgid "开始第 {idx}/{total} 个账号({suffix}){log_suffix}"
-msgstr "Iniciando cuenta {idx}/{total} ({suffix}){log_suffix}"
-
-msgid "第 {idx}/{total} 个账号为空，已跳过"
-msgstr "Se omitió la cuenta vacía {idx}/{total}"
+#: src/tasks/account_session.py
+msgid "请先核对家园待办，再切换账号。"
+msgstr "Revisa las tareas pendientes del hogar antes de cambiar de cuenta."
 
 msgid "订单预留 {count}"
 msgstr "Reserva para pedidos: {count}"
@@ -4060,20 +4010,6 @@ msgstr "No se pudo confirmar si se inició el último lote. Comprueba la cola de
 msgid "已核对"
 msgstr "Ya lo comprobé"
 
-msgid "未能确认切换账号，已停止日常任务。"
-msgstr ""
-"No se pudo verificar el cambio de cuenta. Se detuvieron las tareas diarias."
-
-msgid "请返回游戏登录页，等待切换账号。"
-msgstr ""
-"Vuelve a la pantalla de inicio de sesión del juego y espera a que cambie la "
-"cuenta."
-
-msgid "保存当前账号的完整任务配置快照。任务默认值变化不会影响已保存账号。"
-msgstr ""
-"Guarda todos los ajustes de las tareas de esta cuenta. Los cambios en los "
-"valores predeterminados no afectarán a las cuentas guardadas."
-
 #: cloud/launcher.py
 msgid "云游戏"
 msgstr "Juego en la nube"
@@ -4715,14 +4651,6 @@ msgstr "Intervalo de reposición (min)"
 msgid "补产间隔应为 1 到 1440 分钟。"
 msgstr "El intervalo debe ser de 1 a 1440 minutos."
 
-msgid "进度标识"
-msgstr "ID de progreso"
-
-msgid "多账号手动切换时，为每个账号填写不同的标识以分开保存进度。"
-msgstr ""
-"Al cambiar de cuenta manualmente, usa un ID distinto para guardar cada "
-"progreso por separado."
-
 msgid "定量生产需要为每项填写件数，不能使用 MAX。"
 msgstr "Introduce una cantidad para cada objetivo. Este modo no admite MAX."
 
@@ -4868,20 +4796,6 @@ msgstr "Actividad diaria y semanal"
 msgid "大月卡"
 msgstr "Tarjeta mensual"
 
-msgid "导入预览"
-msgstr "Vista previa de importación"
-
-msgid "启动时按所选账号读取手动任务设置。请核对购种和删除已读邮件选项。"
-msgstr ""
-"Al iniciar se usan los ajustes de tareas manuales de la cuenta seleccionada."
-" Revisa las opciones de comprar semillas y eliminar el correo leído."
-
-msgid "没有后续路线抵达该地图。"
-msgstr "Ninguna ruta posterior llega a este mapa."
-
-msgid "追加到当前方案，每次调度执行一轮"
-msgstr "Añadir al plan actual y ejecutar una ronda por turno"
-
 msgid "没有生效中的闪光保护。"
 msgstr "No hay protección de variocolor activa."
 
@@ -4909,9 +4823,6 @@ msgid "家园每日和一键日常不能同时启用自动买种子。"
 msgstr ""
 "Activa Comprar semillas en Diario del hogar o en Rutina diaria. Solo una de "
 "las dos tareas puede comprar semillas."
-
-msgid "多账户任务必须单独运行。"
-msgstr "Ejecuta las tareas de varias cuentas por separado."
 
 msgid "发现闪光，已冻结相关任务。"
 msgstr ""
@@ -4945,21 +4856,9 @@ msgstr "Libre"
 msgid "一键日常"
 msgstr "Rutina diaria"
 
-msgid "多账户模式"
-msgstr "Modo de varias cuentas"
-
-msgid "多账户独立配置"
-msgstr "Ajustes por cuenta"
-
-msgid "开启后按账号列表逐个切换账号执行"
-msgstr "Cambia de cuenta y ejecuta las tareas en el orden de la lista."
-
-msgid "每行一个账号，切换顺序即执行顺序"
-msgstr "Escribe una cuenta por línea en orden de ejecución."
-
-msgid "日常任务编排：多账户 + 任务清单 + 汇总报告"
-msgstr ""
-"Configura tareas diarias para varias cuentas y consulta el informe final."
+#: src/tasks/onetime/daily_task.py
+msgid "按当前账号的设置执行已勾选的日常任务，完成后可生成汇总报告。"
+msgstr "Ejecuta las tareas diarias seleccionadas con los ajustes de la cuenta actual. Al terminar, puedes generar un informe resumido."
 
 msgid "生成汇总后自动用系统默认程序打开它"
 msgstr "Abrir el informe en la aplicación predeterminada al terminar."
@@ -4978,61 +4877,20 @@ msgstr ""
 "Recoge el correo, las cajas sorpresa diarias, las recompensas de actividad "
 "diaria y semanal y las de misiones y beneficios de la tarjeta mensual."
 
-msgid "以下任务未完成或失败: {failed}"
-msgstr "Tareas incompletas o fallidas: {failed}"
-
-msgid "任务 {key} 执行失败"
-msgstr "Error al ejecutar {key}"
-
-msgid "任务执行"
-msgstr "Ejecución de tareas"
-
 msgid "任务返回 False"
 msgstr "La tarea devolvió False"
-
-msgid "多账户模式已开启，但账号列表为空，日常任务结束"
-msgstr ""
-"La lista de cuentas está vacía en el modo de varias cuentas. Se detuvieron "
-"las tareas diarias."
 
 msgid "失败任务:"
 msgstr "Tareas fallidas:"
 
-msgid "失败任务统计:"
-msgstr "Resumen de errores:"
-
 msgid "失败消息:"
 msgstr "Mensaje de error:"
-
-msgid "开始任务: {key}"
-msgstr "Iniciando tarea: {key}"
-
-msgid "开始执行日常任务..."
-msgstr "Iniciando tareas diarias…"
-
-msgid "开始第 {idx}/{total} 轮任务执行"
-msgstr "Iniciando ronda {idx} de {total}"
-
-msgid "异常: {err}"
-msgstr "Error: {err}"
-
-msgid "异常信息:"
-msgstr "Detalles del error:"
-
-msgid "当前正在执行的任务:"
-msgstr "Tarea actual:"
 
 msgid "成功任务:"
 msgstr "Tareas completadas:"
 
-msgid "所有任务均成功完成!"
-msgstr "¡Todas las tareas se completaron correctamente!"
-
 msgid "所有任务执行成功！"
 msgstr "¡Todas las tareas se ejecutaron correctamente!"
-
-msgid "执行完成，失败统计: {failed}"
-msgstr "Ejecución completada. Errores: {failed}"
 
 msgid "执行情况汇总"
 msgstr "Resumen de ejecución"
@@ -5042,31 +4900,6 @@ msgstr "Estado: {status}"
 
 msgid "无"
 msgstr "Ninguno"
-
-msgid "日常完成!"
-msgstr "¡Tareas diarias completadas!"
-
-msgid "未设置失败消息"
-msgstr "No se indicó ningún mensaje de error"
-
-msgid "--- 第 {round} 轮 (账号: {account}) ---"
-msgstr "--- Ronda {round} (Cuenta: {account}) ---"
-
-msgid "任务失败标记 | {name}: {message}"
-msgstr "Tarea marcada como fallida | {name}: {message}"
-
-msgid "第 {idx} 轮 | 失败任务: {failed}"
-msgstr "Ronda {idx} | Tareas fallidas: {failed}"
-
-msgid "第 {idx} 轮 | 日常完成!"
-msgstr "Ronda {idx} | ¡Tareas diarias completadas!"
-
-msgid ""
-"开启后同一任务可为不同账号使用不同参数\n"
-"在「账号配置」页为每个账号设置要覆盖的项"
-msgstr ""
-"Usa ajustes distintos para cada cuenta.\n"
-"Elige qué opciones se aplican a cada cuenta en Ajustes de cuenta."
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "活动"
@@ -5083,3 +4916,267 @@ msgstr "Los encargos de evento usan la fase seleccionada en el juego. Complétal
 #: src/tasks/onetime/commission_daily_task.py
 msgid "未能确认活动入口、关卡或体力，已停止委托。"
 msgstr "Se detuvo el encargo porque no se pudo confirmar el evento, la fase o la energía."
+
+#: src/gui/account_config_tab.py
+msgid "只保存修改过的参数。其余参数沿用任务设置。"
+msgstr "Solo se guardan los cambios. Los demás valores se toman de los ajustes de la tarea."
+
+#: src/gui/account_config_tab.py
+msgid "按账号和任务配置独立参数。先保存账号列表，再选择账号和任务。"
+msgstr "Personaliza los ajustes de cada tarea por cuenta. Primero guarda la lista de cuentas y luego elige una cuenta y una tarea."
+
+#: src/gui/account_config_tab.py
+msgid "从已保存的账号列表中选择"
+msgstr "Elige una cuenta de la lista guardada"
+
+#: src/gui/account_config_tab.py
+msgid ""
+"账号A\n"
+"账号B"
+msgstr ""
+"Cuenta A\n"
+"Cuenta B"
+
+#: src/gui/super_queue_tab.py
+msgid "单账号"
+msgstr "Una cuenta"
+
+#: src/gui/super_queue_tab.py
+msgid "账号编排"
+msgstr "Lotes de cuentas"
+
+#: src/gui/super_queue_tab.py
+msgid "账号块"
+msgstr "Bloque de cuenta"
+
+#: src/gui/super_queue_tab.py
+msgid "修改共享方案"
+msgstr "Editar plan compartido"
+
+#: src/gui/super_queue_tab.py
+msgid "另存为独立方案"
+msgstr "Guardar como plan independiente"
+
+#: src/gui/super_queue_tab.py
+msgid "复制到其他块"
+msgstr "Copiar a otro bloque"
+
+#: src/gui/super_queue_tab.py
+msgid "启动全部"
+msgstr "Iniciar todo"
+
+#: src/gui/super_queue_tab.py
+msgid "启动选中块"
+msgstr "Iniciar bloque seleccionado"
+
+#: src/tasks/account_batch_store.py
+msgid "方案 ID 重复。"
+msgstr "El ID del plan está duplicado."
+
+#: src/tasks/account_batch_store.py
+msgid "方案格式或成员依赖无效。"
+msgstr "El formato del plan o las dependencias entre miembros no son válidos."
+
+#: src/tasks/account_batch_store.py
+msgid "请添加账号块。"
+msgstr "Añade un bloque de cuenta."
+
+#: src/tasks/account_batch_store.py
+msgid "账号未登记或标识不唯一。"
+msgstr "La cuenta no está registrada o su ID coincide con el de varias cuentas."
+
+#: src/tasks/account_batch_store.py
+msgid "找不到引用的方案。"
+msgstr "No se encuentra el plan al que se hace referencia."
+
+#: src/tasks/account_batch_store.py
+msgid "所选账号块不存在或已禁用。"
+msgstr "El bloque de cuenta seleccionado no existe o está desactivado."
+
+#: src/tasks/account_batch_store.py
+msgid "请至少启用一个账号块。"
+msgstr "Activa al menos un bloque de cuenta."
+
+#: src/gui/account_batch_editor.py
+msgid "编排名"
+msgstr "Nombre del lote"
+
+#: src/gui/account_batch_editor.py
+msgid "新建编排"
+msgstr "Nuevo lote"
+
+#: src/gui/account_batch_editor.py
+msgid "读取编排"
+msgstr "Cargar lote"
+
+#: src/gui/account_batch_editor.py
+msgid "保存编排"
+msgstr "Guardar lote"
+
+#: src/gui/account_batch_editor.py
+msgid "删除编排"
+msgstr "Eliminar lote"
+
+#: src/gui/account_batch_editor.py
+msgid "预览"
+msgstr "Vista previa"
+
+#: src/gui/account_batch_editor.py
+msgid "添加账号块"
+msgstr "Añadir bloque"
+
+#: src/gui/account_batch_editor.py
+msgid "复制账号块"
+msgstr "Duplicar bloque"
+
+#: src/gui/account_batch_editor.py
+msgid "折叠"
+msgstr "Contraer"
+
+#: src/gui/account_batch_editor.py
+msgid "展开"
+msgstr "Expandir"
+
+#: src/gui/account_batch_editor.py
+msgid "共享方案"
+msgstr "Plan compartido"
+
+#: src/gui/account_batch_editor.py
+msgid "请先登记账号并保存单账号方案。"
+msgstr "Primero registra una cuenta y guarda un plan para una sola cuenta."
+
+#: src/gui/home_terminal_tab.py
+msgid "查看账号"
+msgstr "Cuenta visible"
+
+#: src/gui/home_terminal_tab.py
+msgid "执行账号"
+msgstr "Cuenta de tareas"
+
+#: src/gui/home_terminal_tab.py
+msgid "本机会话"
+msgstr "Sesión local"
+
+#: src/gui/home_terminal_tab.py
+msgid "跟随执行账号"
+msgstr "Seguir la cuenta de tareas"
+
+#: src/gui/home_terminal_tab.py
+msgid "查看其他账号不会切换游戏账号。请切回执行账号后再运行任务。"
+msgstr "Consultar otra cuenta no cambia la cuenta del juego. Vuelve a la cuenta de tareas antes de iniciar la ejecución."
+
+#: src/gui/account_batch_editor.py
+msgid "放弃未保存的编排和方案修改？"
+msgstr "¿Descartar los cambios sin guardar del lote y sus planes?"
+
+#: src/gui/account_batch_editor.py
+msgid "暂无编排。"
+msgstr "Aún no hay lotes."
+
+#: src/gui/account_batch_editor.py
+msgid "编排已变更或名称重复，请重新读取或改名。"
+msgstr "El lote ha cambiado o su nombre ya está en uso. Vuelve a cargarlo o cámbiale el nombre."
+
+#: src/gui/account_batch_editor.py
+msgid "删除编排「{name}」？账号、方案和历史记录将保留。"
+msgstr "¿Eliminar el lote «{name}»? Se conservarán las cuentas, los planes y el historial."
+
+#: src/gui/account_batch_editor.py
+msgid "请输入编排名。"
+msgstr "Escribe un nombre para el lote."
+
+#: src/gui/account_batch_editor.py
+msgid "已保存编排「{name}」。"
+msgstr "Se ha guardado el lote «{name}»."
+
+#: src/gui/account_batch_editor.py
+msgid "此方案已被引用，请另存为新方案。"
+msgstr "Este plan ya está en uso. Guárdalo como un plan nuevo."
+
+#: src/gui/account_batch_editor.py
+msgid "以下账号块将使用修改后的方案。"
+msgstr "Los siguientes bloques de cuenta usarán el plan modificado."
+
+#: src/gui/account_batch_editor.py
+msgid "请填写未使用的方案名称。"
+msgstr "Escribe un nombre de plan que no esté en uso."
+
+#: src/gui/account_batch_editor.py
+msgid "成员参数"
+msgstr "Ajustes del miembro"
+
+#: src/gui/account_batch_editor.py
+msgid "应用账号配置"
+msgstr "Aplicar ajustes de la cuenta"
+
+#: src/gui/account_batch_editor.py
+msgid "任务设置"
+msgstr "Ajustes de la tarea"
+
+#: src/gui/account_batch_editor.py
+msgid "默认值"
+msgstr "Valor predeterminado"
+
+#: src/gui/account_batch_editor.py
+msgid "正在登录"
+msgstr "Iniciando sesión"
+
+#: src/gui/account_batch_editor.py
+msgid "正在收尾"
+msgstr "Finalizando"
+
+#: src/gui/account_batch_editor.py
+msgid "试跑也会真实登录，可能发生购买和交付。"
+msgstr "La prueba inicia sesión en el juego y puede realizar compras o entregar objetos."
+
+#: src/gui/account_batch_editor.py
+msgid "无法读取账号编排，请检查账号和方案。"
+msgstr "No se pudo cargar el lote de cuentas. Revisa las cuentas y los planes."
+
+#: src/gui/account_batch_editor.py
+msgid "未应用账号配置。"
+msgstr "No se aplican los ajustes de la cuenta."
+
+#: src/gui/account_batch_editor.py
+msgid "预览不会登录或操作游戏。"
+msgstr "La vista previa no inicia sesión ni realiza acciones en el juego."
+
+#: src/gui/account_batch_editor.py
+msgid "请先保存修改过的方案。"
+msgstr "Guarda primero los planes modificados."
+
+#: src/gui/account_batch_editor.py
+msgid "请核对登录顺序。当前方案结束后才会进入下一块。"
+msgstr "Comprueba el orden de inicio de sesión. El siguiente bloque solo se iniciará cuando termine el plan actual."
+
+#: src/gui/account_batch_editor.py
+msgid "方案"
+msgstr "Plan"
+
+#: src/tasks/onetime/claim_daily_task.py
+msgid "删除已读邮件"
+msgstr "Eliminar el correo leído"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "选择委托"
+msgstr "Elegir encargo"
+
+#: src/gui/account_batch_editor.py src/gui/super_queue_tab.py
+msgid "编排结果"
+msgstr "Resultados del lote"
+
+#: src/gui/account_batch_editor.py
+msgid "未执行"
+msgstr "Sin ejecutar"
+
+#: src/gui/account_batch_editor.py
+msgid "部分失败"
+msgstr "Errores parciales"
+
+#: src/account/session.py src/tasks/account_batch.py
+msgid "登录状态已变化，请重新核对账号。"
+msgstr "El estado de la sesión ha cambiado. Vuelve a verificar la cuenta."
+
+#: src/tasks/account_batch.py
+msgid "未能确认切换账号，已停止当前编排。"
+msgstr "No se pudo verificar el cambio de cuenta. Se ha detenido el lote actual."

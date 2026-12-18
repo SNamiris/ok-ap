@@ -124,20 +124,18 @@ class ProductionScheduler:
         def record_start(actual):
             nonlocal may_have_started
             if self.progress:
-                pending = [entry.product, actual]
                 if attempt.slot is None:
-                    self.progress.save(pending=pending)
-                else:
-                    start = PendingStart(
-                        self.ui.current_account_id,
-                        station.building,
-                        station.number,
-                        entry.product,
-                        entry.quality,
-                        attempt.slot,
-                        actual,
-                    )
-                    self.progress.save(pending=pending, start=start)
+                    raise HomeReadError(self.ui.tr("无法读取建筑队列"))
+                start = PendingStart(
+                    self.progress.account,
+                    station.building,
+                    station.number,
+                    entry.product,
+                    entry.quality,
+                    attempt.slot,
+                    actual,
+                )
+                self.progress.save(start=start)
             if self.start_guard is not None and attempt.slot is not None:
                 self.start_guard.reserve(station, entry, attempt.slot, actual)
             may_have_started = True

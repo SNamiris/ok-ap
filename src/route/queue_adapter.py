@@ -1,4 +1,4 @@
-"""Compile legacy route settings and execute one route under the queue host."""
+"""Compile the route task's settings and execute one route under the queue host."""
 
 from contextlib import ExitStack
 from time import monotonic
@@ -28,20 +28,13 @@ from src.tasks.queue_members import InvalidMember, _temporary
 
 
 def route_plan(config):
-    """Build a snapshot. A named plan and a manual launch use the same route group."""
-    settings: dict
-    if "queue" in config:
-        settings = config
-    else:
-        queue = config.get("路线队列", config.get("路线", []))
-        if isinstance(queue, str):
-            queue = [queue] if queue else []
-        settings = {
-            "queue": queue,
-            "repeat": config.get("循环运行", False),
-            "min_cycle_ms": config.get("最短循环时间 (ms)", 0),
-            "map_difficulties": {str(area): level for area, level in configured_difficulties(config).items()},
-        }
+    """Freeze the route task's current configuration as one group."""
+    settings: dict = {
+        "queue": config.get("路线队列", []),
+        "repeat": config.get("循环运行", False),
+        "min_cycle_ms": config.get("最短循环时间 (ms)", 0),
+        "map_difficulties": {str(area): level for area, level in configured_difficulties(config).items()},
+    }
     validate_route_settings(settings)
     options = {}
     if config.get(AUTO_KEY) is True:
@@ -54,7 +47,7 @@ def route_plan(config):
         options["replenish"] = {"plan": name, "interval": interval * 60}
     declarations = tuple(
         Member("difficulty", area, options={"level": level}, on_failure="end_group")
-        for area, level in settings.get("map_difficulties", {}).items()
+        for area, level in settings["map_difficulties"].items()
     )
     can_defer = settings["repeat"] and len(settings["queue"]) > 1
     routes = tuple(
@@ -70,7 +63,7 @@ def route_plan(config):
         "group",
         "route",
         children=declarations + routes,
-        min_cycle_ms=settings.get("min_cycle_ms", 0),
+        min_cycle_ms=settings["min_cycle_ms"],
         options=options,
     )
     return Plan((group,), repeat=settings["repeat"], production=False)
@@ -189,7 +182,7 @@ class _RouteChallengeFailed(TaskDisabledException):
 
 
 class RouteQueueMixin(RouteRecoverySupport):
-    """Gameplay hooks and per-launch data shared by the queue host and legacy route entry."""
+    """Gameplay hooks and per-launch data shared by the queue host and the route task."""
 
     _revive_timeout = 30
     _wait_for_wipe_timeout = 60
@@ -213,10 +206,10 @@ class RouteQueueMixin(RouteRecoverySupport):
         self._pending_difficulties.update(self._requested_difficulties)
 
     def _prepare_difficulties(self, levels):
-        # A capture replacement, account switch or manual takeover can change the
+        # A capture replacement, new execution or manual takeover can change the
         # game's actual setting. The requested level still belongs to the group.
         source = (
-            getattr(self, "current_account_id", ""),
+            getattr(self, "execution_id", ""),
             id(self.executor.method),
             getattr(self.executor, "pause_start", None),
         )

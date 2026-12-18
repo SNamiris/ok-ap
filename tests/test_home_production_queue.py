@@ -13,6 +13,7 @@ from ok.ui.qt.tasks.tasks_page import TaskDetail
 from ok.util.config import Config
 from PySide6.QtWidgets import QApplication, QMenu, QSpinBox
 
+from src.account.session import bind_session
 from src.config import config
 from src.data.feature_list import FeatureList
 from src.data.home_products import (
@@ -23,6 +24,7 @@ from src.data.home_products import (
     ELEMENTAL_KILN,
     FURNACE,
     HOME_PRODUCTS,
+    INTERVAL_KEY,
     MAX_REQUESTED_QUANTITY,
     MILL,
     MODE_KEY,
@@ -67,14 +69,15 @@ WORKSHOP_STATION = ProductionStation(WORKSHOP, 19)
 class ProductionQueueTests(unittest.TestCase):
     def setUp(self):
         directory = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch("src.account.store._STORE_PATH", str(directory / "accounts.json")))
+        self.enterContext(patch("src.gui.production_queue_editor.PRODUCTION_PLANS_FILE", directory / "plans.json"))
         self.enterContext(patch("src.tasks.home_production.progress.PRODUCTION_PROGRESS_DIR", directory / "progress"))
         self.enterContext(
-            patch(
-                "src.tasks.onetime.home_production_queue_task.terminal_store",
-                TerminalStore(directory / "terminal.json"),
-            )
+            patch("src.tasks.account_session.ledger_for", return_value=TerminalStore(directory / "terminal.json"))
         )
         executor = Mock(config=config, locale="zh_CN", pause_start=None, text_fix={}, ocr_po_translation=None)
+        executor.current_task = executor.current_job = executor.exclusive_owner = None
+        executor.onetime_tasks = []
         self.task = HomeProductionQueueTask(executor, Mock(tr=str))
         self.task.config = {}
         self.task.lang = get_lang_accessor("zh_CN")
@@ -254,7 +257,7 @@ class ProductionQueueTests(unittest.TestCase):
     def test_pending_click_is_journalled_before_confirmation_and_committed_after(self):
         task = self.task
         entry = ProductionEntry(WORKSHOP, ORNAMENT, 9)
-        journal = Mock()
+        journal = task._progress([entry])
         self.scheduler.progress = journal
         self.scheduler._require_station = Mock()
         task._observed_slot = Mock(side_effect=[None, QueueSlot(0.54, 0, 4)])
@@ -263,18 +266,21 @@ class ProductionQueueTests(unittest.TestCase):
             self.assertFalse(check(None))
             self.assertTrue(check(None))
 
-        def enqueue(remaining, *, before_start, after_start, **kw):
+        def enqueue(remaining, *, before_start, after_start, attempt, **kw):
             self.assertEqual(remaining, 9)
+            attempt.slot = 0
             before_start(4)
-            journal.save.assert_called_once_with(pending=[ORNAMENT, 4])
+            with self.assertRaisesRegex(HomeReadError, "待核对"):
+                journal.restore()
             self.assertEqual(entry.scheduled, 0)
             after_start(4, 0)
             return BatchResult.STARTED
 
         task._wait_view = Mock(side_effect=wait)
-        task._enqueue_batch = enqueue
+        task._enqueue_batch = Mock(side_effect=enqueue)
         self.scheduler._enqueue_on_station(entry, WORKSHOP_STATION)
-        self.assertEqual(journal.save.call_args_list, [call(pending=[ORNAMENT, 4]), call()])
+        entry.scheduled = 0
+        journal.restore()
         self.assertEqual(entry.scheduled, 4)
 
     def test_mill_and_cooking_recipe_details_allow_the_games_quality_in_the_title(self):
@@ -499,7 +505,7 @@ class ProductionQueueTests(unittest.TestCase):
             self._pick(mode.choice, TARGET)
             self.assertFalse(button.isHidden())
             self.assertFalse(button.isEnabled())
-            self.assertFalse(form.config_widget_by_key["进度标识"].isHidden())
+            self.assertEqual(self.task.config_type[MODE_KEY]["sub_configs"], {CONTINUOUS: [INTERVAL_KEY]})
             queue._append_building(MILL)
             draft = queue._groups[0].entries[0]
             self._pick(draft.product, "wheat_flour")
@@ -516,9 +522,21 @@ class ProductionQueueTests(unittest.TestCase):
             self.assertTrue(queue.add_button.isEnabled())
             dialog.return_value.exec.return_value = False
             button.click()
+            self.assertIn("本机会话", dialog.call_args.args[2])
             clear.assert_not_called()
-            dialog.return_value.exec.return_value = True
+
+            def switch_session():
+                bind_session(self.task.executor, "acc_00000000000a")
+                return True
+
+            dialog.return_value.exec.side_effect = switch_session
             button.click()
+            clear.assert_not_called()
+            dialog.return_value.exec.side_effect = None
+            dialog.return_value.exec.return_value = True
+            with patch.object(production_queue_editor, "account_label", return_value="Alice"):
+                button.click()
+            self.assertIn("Alice", dialog.call_args.args[2])
             clear.assert_called_once_with()
             self.assertIn("已重置", mode.message.text())
             for selected in (CONTINUOUS, ONCE):

@@ -19,7 +19,7 @@ from src.image.button_detector import ButtonThresholds
 from src.image.frame_processes import isolate_by_hsv_ranges, make_hsv_isolator
 from src.image.hsv_config import HSVRange
 from src.image.stability import hamming_distance, perceptual_hash
-from src.tasks.queue_members import run_as_preset
+from src.tasks.queue_members import InvalidMember, run_as_preset
 
 MAIL_WHITE = make_hsv_isolator(HSVRange.WHITE, invert=False)
 
@@ -48,37 +48,18 @@ def active_exclamation_mark_mask(frame):
 
 
 class ClaimDailyTask(BaseGameTask):
-    """每日收菜任务：邮件 → 惊喜盒子 → 日常/周常活跃 → 大月卡 → 回主界面。
+    """每日收菜预设按邮件、惊喜盒子、活跃、大月卡依次派发。"""
 
-    独立运行；也可由 ``DailyFeature`` 包装后接入一键日常（日常不继承本类）。
-    """
-
-    # ── 子任务参数（供 DailyFeature 接入日常时复用） ──
-    # 账号覆盖存储挂的任务名；参数配置文件即 configs/<sub_task_config_name>.json，
-    # 由框架加载进本实例的 self.config。
-    sub_task_config_name = "ClaimDailyTask"
-    # 参数声明：{配置键: 默认值}。声明后：
-    #   1. 本任务面板可编辑（_init_claim_daily_config 注册）
-    #   2. 被日常执行时经 _sub_task_cfg 读取（多账号覆盖 → 自身配置 → 默认值）
-    #   3. 「账号配置」页可按账号覆盖（account_config_tab 收集声明了参数的子任务）
     sub_task_default_config: dict = {
         "删除已读邮件": True,
     }
-    # 与 sub_task_default_config 同键的说明文案
-    sub_task_config_description: dict = {}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "每日收菜"
         self.icon = Icons.Task
         self.description = "按顺序领取邮件、每日惊喜盒子、日常活跃、周常活跃、大月卡任务、大月卡奖励。"
-        # 注册子任务参数声明
-        self._init_claim_daily_config()
-
-    def _init_claim_daily_config(self):
-        """把参数声明注册进本任务的 default_config / config_description。"""
         self.default_config.update(self.sub_task_default_config)
-        self.config_description.update(self.sub_task_config_description)
 
     def _is_empty_mailbox(self, frame) -> bool:
         # 空列表中间有灰色信封和提示，底部整行是浅色空白。仅按钮缺失也可能是加载中。
@@ -376,10 +357,5 @@ class ClaimDailyTask(BaseGameTask):
                 self.sleep(0.2)
 
     def run(self):
-        if run_as_preset(self):
-            return
-        self.claim_mail()
-        self.claim_shop()
-        self.claim_active()
-        self.claim_big_month_card()
-        self.ui_ensure(page_main)
+        if not run_as_preset(self, allow_idle=True):
+            raise InvalidMember(self.tr("任务执行失败"))

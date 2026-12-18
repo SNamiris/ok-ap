@@ -6,14 +6,17 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
+from src.account.context import AccountScope
+from src.account.session import bind_session
 from src.core.queue_plans import save_plan
 from src.data.home_products import CONTINUOUS, INTERVAL_KEY, MODE_KEY, ONCE, QUEUE_KEY, TARGET
+from src.home.account_ledger import ledger_for
 from src.home.buildings import BuildingNavigator
 from src.home.orders.board import BoardScan
 from src.home.reading import HomeReadError
-from src.home.terminal import Slot, TerminalStore
+from src.home.terminal import Slot
 from src.super_queue.model import Member, Plan
-from src.super_queue.scheduler import Defer, Done, Scheduler, State
+from src.super_queue.scheduler import Defer, Done
 from src.tasks.home_production.navigator import ProductionStation
 from src.tasks.home_production.progress import StartGuard, pending_starts
 from src.tasks.home_production.queue_adapter import execute_replenish, production_plan
@@ -23,14 +26,20 @@ from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask
 from src.tasks.onetime.super_queue_task import SuperQueueTask
 from src.tasks.queue_members import InvalidMember, MemberSession
 
+A = "acc_00000000000a"
+B = "acc_00000000000b"
+
 
 class ProductionAdapterTests(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch("src.account.store._STORE_PATH", str(root / "accounts.json")))
+        self.enterContext(patch("src.home.account_ledger.HOME_LEDGER_DIR", root / "home"))
         self.plans = root / "plans.json"
-        self.store = TerminalStore(root / "home.json")
-        self.enterContext(patch("src.tasks.onetime.super_queue_task.terminal_store", self.store))
+        self.store = ledger_for("")
+        self.assertTrue(self.store.path.is_relative_to(root))
         self.enterContext(patch("src.super_queue.store.QUEUE_TIMING_FILE", root / "timing.json"))
+        self.enterContext(patch("src.super_queue.store.PRODUCTION_PLANS_FILE", self.plans))
         self.enterContext(patch("src.tasks.home_production.progress.PRODUCTION_PROGRESS_DIR", root / "progress"))
         self.enterContext(patch("src.tasks.onetime.home_production_queue_task.PRODUCTION_PLANS_FILE", self.plans))
         guard = self.enterContext(patch("src.tasks.onetime.super_queue_task.shiny_guard"))
@@ -62,7 +71,7 @@ class ProductionAdapterTests(unittest.TestCase):
 
     def _pick(self, plan, now=100):
         if plan:
-            self.host._queue = Scheduler(State(plan))
+            self.host._load(plan)
         queue = self.host.queue
         run = queue.acquire(queue.select(now), now)
         return MemberSession(self.host, queue, run)
@@ -139,6 +148,26 @@ class ProductionAdapterTests(unittest.TestCase):
         self.assertEqual(accepted, [4, 2])
         self.assertFalse(self.task._progress(self.task._configured_entries()).path.exists())
         self.claim.assert_called_once()
+
+    def test_fixed_target_restore_and_reset_follow_the_session_for_the_same_rows(self):
+        self.task.config[MODE_KEY] = TARGET
+        (member,) = production_plan(self.task.config).members
+        self.assertEqual(set(member.options), {"queue", "mode", "minutes", "standalone"})
+        for account, count in (("", 1), (A, 2), (B, 3)):
+            bind_session(self.executor, account)
+            with self.task.use_account(AccountScope(account)):
+                rows = self.task._configured_entries()
+                target = self.task._progress(rows)
+                self.assertFalse(target.path.exists())
+                rows[0].scheduled = count
+                target.save()
+        self.assertEqual(self.task.current_account_id, "")
+        self.task.clear_progress()
+        for account, count in ((A, 2), (B, 0), ("", 1)):
+            bind_session(self.executor, account)
+            rows = self.task._configured_entries()
+            self.task._progress(rows).restore()
+            self.assertEqual(rows[0].scheduled, count)
 
     def test_failed_row_retry_does_not_replay_confirmed_sibling_or_harvest(self):
         self.task.config[QUEUE_KEY].append({"building": "mill", "product": "wheat_flour", "quantity": 1})
@@ -270,31 +299,37 @@ class ProductionAdapterTests(unittest.TestCase):
 
     def test_queue_rechecks_ledger_owner_before_harvest(self):
         ctx = self._pick(production_plan(self.task.config))
-        with self.store.edit() as state:
-            state.bind_empty("other")
+        other = ledger_for(B)
+        with other.edit() as state:
             state.snapshot({350000: 40})
-        before = self.store.path.read_bytes()
-        with self.assertRaisesRegex(ProductionUnavailable, "归属"):
+        before = other.path.read_bytes()
+        with (
+            patch("src.tasks.onetime.home_production_queue_task.home_store_for", return_value=other),
+            self.assertRaisesRegex(ProductionUnavailable, "归属"),
+        ):
             execute_replenish(self.host, ctx)
         self.claim.assert_not_called()
         self.dispatch.assert_not_called()
-        self.assertEqual(self.store.path.read_bytes(), before)
+        self.assertEqual(other.path.read_bytes(), before)
 
-    def test_switched_daily_uses_live_slots_without_touching_another_accounts_ledger(self):
+    def test_switched_daily_uses_its_own_ledger_without_touching_another_account(self):
         save_plan(self.plans, "daily", {"queue": self.task.config[QUEUE_KEY]})
-        with self.store.edit() as state:
-            state.bind_empty("other")
+        other = ledger_for(B)
+        with other.edit() as state:
             state.snapshot({350000: 40})
-        before = self.store.path.read_bytes()
-        self.task.current_account_id = "daily"
-        with patch("src.tasks.onetime.home_production_queue_task.terminal_store", self.store):
+        before = other.path.read_bytes()
+        daily = ledger_for(A)
+        with daily.edit() as state:
+            state.snapshot({350000: 3})
+        bind_session(self.executor, A)
+        with self.task.use_account(AccountScope(A)):
             self.task.run_plan("daily", shared_visit=True)
         self.dispatch.assert_called_once()
-        self.assertEqual(self.store.path.read_bytes(), before)
+        self.assertTrue(daily.read().stale)
+        self.assertEqual(other.path.read_bytes(), before)
 
     def test_named_daily_uses_captured_rows_even_if_plan_file_disappears(self):
-        with patch("src.tasks.onetime.home_production_queue_task.terminal_store", self.store):
-            self.task.run_plan("original", shared_visit=True, rows=self.task.config[QUEUE_KEY])
+        self.task.run_plan("original", shared_visit=True, rows=self.task.config[QUEUE_KEY])
         self.assertEqual(self.dispatch.call_args.args[0].quantity, 4)
         self.ui_ensure.assert_not_called()
         self.claim.assert_not_called()

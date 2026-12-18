@@ -1,209 +1,133 @@
-"""Regression tests for the status and report of an interrupted daily run."""
+"""A daily report contains the independent results of one finished or interrupted group."""
 
 import unittest
-from types import SimpleNamespace
-from typing import cast
 from unittest.mock import Mock, patch
 
-from ok.task.exceptions import FinishedException, TaskDisabledException, WaitFailedException
-
-from src.tasks.daily.daily_summary import build_summary_lines
-from src.tasks.daily.daily_task_runner import DailyTaskRunner
+from src.super_queue.scheduler import Done
+from src.tasks.daily.daily_summary import build_summary_lines, summarize_group
+from src.tasks.onetime.daily_task import DailyTask
 
 KEYS = ("家园每日", "委托每日", "每日收菜")
-STATES = ("success", "failed", "aborted", "skipped", "all")
+STATES = ("success", "failed", "aborted", "skipped", "pending")
 
 
 class TestDailySummaryStatus(unittest.TestCase):
     def setUp(self):
-        self.task = SimpleNamespace(
-            name="一键日常",
-            config=dict.fromkeys(KEYS, True),
-            tr=str,
-            log_info=Mock(),
-            info_set=Mock(),
-            ensure_main=Mock(),
-            screenshot=Mock(),
-        )
-        self.actions = [Mock(return_value=None) for _ in KEYS]
-        self.plan: list[tuple[str, Mock] | tuple[str, Mock, Mock]] = list(zip(KEYS, self.actions, strict=True))
+        self.task = object.__new__(DailyTask)
+        self.task.name = "一键日常"
+        self.task.config = {"生成汇总文件": True, "自动打开汇总文件": False}
+        self.task.tr = Mock(side_effect=str)
+        self.log_info = Mock()
+        self.task.log_info = self.log_info
 
-    def assert_round(self, runner, expected, *, index=0):
-        round_status = runner.final_summary["per_round"][index]
-        actual = tuple(len(round_status.get(state, [])) for state in STATES)
-        self.assertEqual(actual, expected)
-        seen = [key for state in STATES for key in round_status.get(state, [])]
-        self.assertCountEqual(seen, KEYS)
-        lines = build_summary_lines(self.task, runner.final_summary)
+    def group(self, *results, interrupted=False, account=""):
+        grouped = dict(zip(KEYS, results, strict=False))
+        return summarize_group(KEYS, grouped, account_id=account, interrupted=interrupted)
+
+    def assert_sections(self, summary, expected):
+        self.assertEqual(tuple(len(summary[key]) for key in STATES), expected)
+        self.assertCountEqual([item for key in STATES for item in summary[key]], KEYS)
+        lines = build_summary_lines(self.task, summary)
         success, failed, aborted, skipped, pending = expected
         self.assertIn(
             f"清单任务总数: 3 | 成功: {success} | 失败: {failed} | 已中止: {aborted}"
             f" | 跳过: {skipped} | 未处理: {pending}",
             lines,
         )
-        return round_status, lines
+        return lines
 
-    def run_raising(self, error):
-        runner = DailyTaskRunner(self.task, self.plan)
-        with self.assertRaises(type(error)) as caught:
-            runner.run()
-        self.assertIs(caught.exception, error)
-        return runner
-
-    def test_default_home_timeout_does_not_count_unchecked_switches_as_disabled(self):
-        self.task.config.update(dict.fromkeys(KEYS[1:], False))
-        error = WaitFailedException()
-        self.actions[0].side_effect = error
-        runner = self.run_raising(error)
-        per_round, lines = self.assert_round(runner, (0, 1, 0, 0, 2))
-        self.assertEqual(per_round["failed"], [KEYS[0]])
-        self.assertEqual(per_round["all"], list(KEYS[1:]))
-        self.assertEqual(runner.final_summary["all_fail_tasks"], [(1, [KEYS[0]])])
+    def test_home_timeout_does_not_count_pending_tasks_as_disabled(self):
+        summary = self.group([Done("failed", "WaitFailedException")], [Done("pending")], [Done("pending")])
+        lines = self.assert_sections(summary, (0, 1, 0, 0, 2))
+        self.assertEqual(summary["failed"], [KEYS[0]])
+        self.assertEqual(summary["pending"], list(KEYS[1:]))
         self.assertEqual(lines[lines.index("未处理任务:") + 1], f"  {KEYS[1]}, {KEYS[2]}")
-        self.assertEqual(runner.final_summary["exception"], "WaitFailedException")
+        self.assertEqual(summary["failure_details"][KEYS[0]], "WaitFailedException")
 
     def test_normal_default_and_all_disabled(self):
-        for enabled, expected in ((True, (1, 0, 0, 2, 0)), (False, (0, 0, 0, 3, 0))):
-            with self.subTest(enabled=enabled):
-                self.task.config.update({KEYS[0]: enabled, KEYS[1]: False, KEYS[2]: False})
-                runner = DailyTaskRunner(self.task, self.plan)
-                runner.run()
-                self.assert_round(runner, expected)
+        self.assert_sections(self.group([Done()]), (1, 0, 0, 2, 0))
+        self.assert_sections(self.group(), (0, 0, 0, 3, 0))
 
-    def test_switch_error_does_not_remove_the_unchecked_item(self):
-        error = ValueError("cannot read switch")
-        self.plan[0] = (KEYS[0], self.actions[0], Mock(side_effect=error))
-        runner = self.run_raising(error)
-        per_round, _ = self.assert_round(runner, (0, 0, 0, 0, 3))
-        self.assertEqual(per_round["all"], list(KEYS))
-        self.assertEqual(runner.final_summary["failure_details"], {})
-        self.actions[0].assert_not_called()
+    def test_multiple_steps_in_a_section_keep_the_first_failure_and_count_it_once(self):
+        summary = self.group([Done(), Done("failed", "hatch"), Done("failed", "seeds")], [Done()], [Done()])
+        self.assert_sections(summary, (2, 1, 0, 0, 0))
+        self.assertEqual(summary["failure_details"], {KEYS[0]: "hatch"})
 
     def test_middle_timeout_keeps_next_task_unprocessed(self):
-        error = WaitFailedException("navigation")
-        self.actions[1].side_effect = error
-        runner = self.run_raising(error)
-        per_round, _ = self.assert_round(runner, (1, 1, 0, 0, 1))
-        self.assertEqual(per_round["failed"], [KEYS[1]])
-        self.assertEqual(per_round["all"], [KEYS[2]])
-        self.actions[2].assert_not_called()
+        summary = self.group([Done()], [Done("failed", "navigation")], [Done("pending")])
+        self.assert_sections(summary, (1, 1, 0, 0, 1))
+        self.assertEqual(summary["failed"], [KEYS[1]])
+        self.assertEqual(summary["pending"], [KEYS[2]])
 
-    def test_ensure_main_exception_marks_the_selected_task(self):
-        error = WaitFailedException("ensure main")
-        self.task.ensure_main.side_effect = error
-        runner = self.run_raising(error)
-        self.assert_round(runner, (0, 1, 0, 0, 2))
-        self.actions[0].assert_not_called()
+    def test_skipped_dependencies_do_not_mark_a_partial_claim_as_complete(self):
+        summary = self.group([Done()], [Done("failed")], [Done(), Done(), Done("skipped"), Done("skipped")])
+        self.assert_sections(summary, (1, 1, 0, 1, 0))
+        self.assertEqual(summary["skipped"], [KEYS[2]])
+        self.assertEqual(summary["status"], "部分失败")
 
     def test_framework_control_signals_are_not_failures(self):
-        for error in (TaskDisabledException(), FinishedException()):
-            with self.subTest(error=type(error).__name__):
-                self.actions[1].side_effect = error
-                runner = self.run_raising(error)
-                per_round, lines = self.assert_round(runner, (1, 0, 1, 0, 1))
-                self.assertEqual(per_round["aborted"], [KEYS[1]])
-                self.assertEqual(runner.final_summary["status"], "已中止")
-                self.assertEqual(runner.final_summary["failure_details"], {})
-                self.assertEqual(runner.final_summary["all_fail_tasks"], [])
-                self.assertEqual(lines[lines.index("已中止任务:") + 1], f"  {KEYS[1]}")
-                self.actions[2].assert_not_called()
+        summary = self.group([Done()], [Done("aborted")], [Done("pending")], interrupted=True)
+        lines = self.assert_sections(summary, (1, 0, 1, 0, 1))
+        self.assertEqual(summary["aborted"], [KEYS[1]])
+        self.assertEqual(summary["status"], "已中止")
+        self.assertEqual(summary["failure_details"], {})
+        self.assertEqual(lines[lines.index("已中止任务:") + 1], f"  {KEYS[1]}")
 
     def test_false_is_counted_and_execution_continues(self):
-        self.actions[1].return_value = False
-        runner = DailyTaskRunner(self.task, self.plan)
-        runner.run()
-        self.assert_round(runner, (2, 1, 0, 0, 0))
-        self.actions[2].assert_called_once()
+        summary = self.group([Done()], [Done("failed")], [Done()])
+        self.assert_sections(summary, (2, 1, 0, 0, 0))
+        self.assertEqual(summary["failure_details"], {KEYS[1]: "任务返回 False"})
 
-    def test_diagnostic_failure_after_false_does_not_double_count_or_change_propagation(self):
-        self.actions[0].return_value = False
-        error = OSError("screenshot unavailable")
-        self.task.screenshot.side_effect = error
-        runner = self.run_raising(error)
-        per_round, _ = self.assert_round(runner, (0, 1, 0, 0, 2))
-        self.assertEqual(per_round["failed"], [KEYS[0]])
-        self.assertEqual(runner.final_summary["all_fail_tasks"], [(1, [KEYS[0]])])
-        self.actions[1].assert_not_called()
+    def test_report_write_failure_does_not_change_action_results_or_open_a_window(self):
+        summary = self.group([Done("failed")], [Done()], [Done()])
+        self.task.config["自动打开汇总文件"] = True
+        with (
+            patch("src.tasks.onetime.daily_task.create_task_summary_report", side_effect=OSError("disk full")) as save,
+            patch("src.tasks.onetime.daily_task.open_local_path_with_default_app") as opened,
+        ):
+            self.task.write_summary(summary)
+        save.assert_called_once()
+        self.assertIs(save.call_args.args[2], summary)
+        opened.assert_not_called()
+        self.log_info.assert_called_once()
+        self.assertIn("disk full", self.log_info.call_args.args[0])
+        self.assert_sections(summary, (2, 1, 0, 0, 0))
 
-    def test_rounds_keep_prior_results_and_pre_round_failure_creates_no_fake_round(self):
-        error = WaitFailedException("switch")
+    def test_repeated_account_reports_do_not_merge_failures_or_interrupted_sections(self):
+        failed = self.group([Done()], [Done("failed", "first error")], [Done()], account="same-account")
+        stopped = self.group([Done()], [Done("aborted")], [Done("pending")], interrupted=True, account="same-account")
+        first_lines = self.assert_sections(failed, (2, 1, 0, 0, 0))
+        lines = self.assert_sections(stopped, (1, 0, 1, 0, 1))
+        self.assertEqual(failed["failed"], [KEYS[1]])
+        self.assertEqual(stopped["aborted"], [KEYS[1]])
+        self.assertEqual(stopped["failed"], [])
+        self.assertEqual(stopped["failure_details"], {})
+        self.assertEqual(stopped["current_task"], KEYS[1])
+        self.assertIn("first error", "\n".join(first_lines))
+        self.assertNotIn("first error", "\n".join(lines))
+        self.assertIn("账号: same-account", lines)
 
-        def accounts(**_):
-            self.task.current_account_id = "a"
-            yield 0, 3
-            self.task.current_account_id = "b"
-            yield 1, 3
-            self.task.current_account_id = "c"
-            raise error
+    def test_interruption_keeps_an_earlier_failure_in_the_same_section(self):
+        summary = self.group([Done("failed", "first"), Done("aborted")], interrupted=True)
+        self.assert_sections(summary, (0, 1, 0, 2, 0))
+        self.assertEqual(summary["current_task"], KEYS[0])
+        self.assertEqual(summary["failure_details"], {KEYS[0]: "first"})
+        self.assertEqual(summary["status"], "已中止")
 
-        self.task.config["多账户模式"] = True
-        self.task.iter_multi_account_context = accounts
-        self.actions[1].side_effect = [False, None]
-        runner = self.run_raising(error)
-        self.assertEqual(len(runner.final_summary["per_round"]), 2)
-        round_a, _ = self.assert_round(runner, (2, 1, 0, 0, 0))
-        round_b, _ = self.assert_round(runner, (3, 0, 0, 0, 0), index=1)
-        self.assertEqual((round_a["account_id"], round_b["account_id"]), ("a", "b"))
-        self.assertEqual(runner.final_summary["all_fail_tasks"], [(1, [KEYS[1]])])
-        self.assertNotIn("c", runner.final_summary["failure_details"])
-        self.assertEqual(runner.final_summary["current_task"], "")
-
-    def test_prior_failure_detail_is_not_counted_as_failure_in_later_aborted_round(self):
-        error = TaskDisabledException()
-
-        def repeated_account(**_):
-            self.task.current_account_id = "same-account"
-            yield 0, 2
-            yield 1, 2
-
-        self.task.config["多账户模式"] = True
-        self.task.iter_multi_account_context = repeated_account
-        self.actions[1].side_effect = [False, error]
-        runner = self.run_raising(error)
-        first, _ = self.assert_round(runner, (2, 1, 0, 0, 0))
-        second, lines = self.assert_round(runner, (1, 0, 1, 0, 1), index=1)
-        self.assertEqual(first["failed"], [KEYS[1]])
-        self.assertEqual(second["aborted"], [KEYS[1]])
-        self.assertEqual(second["failed"], [])
-        self.assertEqual(runner.final_summary["all_fail_tasks"], [(1, [KEYS[1]])])
-        self.assertEqual(runner.final_summary["failure_details"], {"same-account": {KEYS[1]: "任务返回 False"}})
-        self.assertIn(f"  第1轮: {KEYS[1]}", lines)
-        self.assertNotIn(f"  第2轮: {KEYS[1]}", lines)
-
-    def test_preparation_error_in_entered_account_keeps_all_planned_tasks_pending(self):
-        error = WaitFailedException("round preparation")
-
-        def accounts(**_):
-            self.task.current_account_id = "account-a"
-            yield 0, 1
-
-        self.task.config["多账户模式"] = True
-        self.task.iter_multi_account_context = accounts
-        self.task.ensure_main.side_effect = error
-        runner = self.run_raising(error)
-        per_round, _ = self.assert_round(runner, (0, 0, 0, 0, 3))
-        self.assertEqual(per_round["account_id"], "account-a")
-        self.assertEqual(per_round["all"], list(KEYS))
-        self.assertEqual(runner.final_summary["status"], "异常结束")
-        self.assertEqual(runner.final_summary["current_task"], "")
-        self.assertEqual(runner.final_summary["all_fail_tasks"], [])
-        self.assertEqual(runner.final_summary["failure_details"], {})
-        for action in self.actions:
-            action.assert_not_called()
-
-    def test_report_accepts_old_round_without_aborted_key(self):
-        report = build_summary_lines(
-            self.task,
-            {"per_round": [{"success": [KEYS[0]], "failed": [], "skipped": [], "all": list(KEYS[1:])}]},
-        )
-        self.assertIn("清单任务总数: 3 | 成功: 1 | 失败: 0 | 已中止: 0 | 跳过: 0 | 未处理: 2", report)
+    def test_interrupted_group_before_first_step_keeps_all_tasks_pending(self):
+        summary = self.group(*[[Done("pending")]] * 3, account="account-a", interrupted=True)
+        lines = self.assert_sections(summary, (0, 0, 0, 0, 3))
+        self.assertEqual(summary["account_id"], "account-a")
+        self.assertEqual(summary["pending"], list(KEYS))
+        self.assertEqual(summary["status"], "已中止")
+        self.assertEqual(summary["current_task"], "")
+        self.assertEqual(summary["failure_details"], {})
+        self.assertNotIn("✅ 所有任务执行成功！", lines)
 
     def test_report_setting_false_does_not_create_report(self):
-        from src.tasks.onetime.daily_task import DailyTask
-
         self.task.config["生成汇总文件"] = False
         with patch("src.tasks.onetime.daily_task.create_task_summary_report") as create_report:
-            self.assertTrue(DailyTask.run_daily_finally(cast(DailyTask, self.task)))
+            self.task.write_summary(self.group([Done()]))
             create_report.assert_not_called()
 
 

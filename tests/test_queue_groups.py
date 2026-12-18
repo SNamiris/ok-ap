@@ -22,9 +22,9 @@ class QueueGroupTests(unittest.TestCase):
         self.b = Member("route", "B")
         self.c = Member("route", "C")
 
-    def launch(self, *members, repeat=True, grouped=()):
+    def launch(self, *members, repeat=True):
         plan = Plan(members, repeat=repeat, production=False, offset=0)
-        self.queue = Scheduler(State(plan), monotonic=lambda: self.elapsed, grouped=grouped)
+        self.queue = Scheduler(State(plan), monotonic=lambda: self.elapsed)
         return self.queue
 
     def advance(self, seconds):
@@ -45,13 +45,12 @@ class QueueGroupTests(unittest.TestCase):
         self.queue.apply(run, Done(), self.now)
         return run
 
-    def test_v1_defaults_and_v2_round_trip_include_dependency_ids(self):
-        legacy = {"id": self.a.id, "version": 1, "members": [{"id": self.b.id, "kind": "route", "target": "B"}]}
-        loaded = Plan.parse(legacy)
+    def test_plan_defaults_and_round_trip_include_dependency_ids(self):
+        loaded = Plan.parse({"id": self.a.id, "version": 2, "members": [asdict(self.b)]})
         self.assertEqual(loaded.version, 2)
+        self.assertEqual(loaded.members, (self.b,))
         self.assertTrue(loaded.repeat)
         self.assertEqual(loaded.shiny_policy, "stop")
-        self.assertEqual(legacy["version"], 1)
         row = group(self.a, replace(self.b, depends_on=(self.a.id,)), min_cycle_ms=1234)
         copy = row.copy_row()
         self.assertNotEqual(copy.id, row.id)
@@ -81,6 +80,7 @@ class QueueGroupTests(unittest.TestCase):
             lambda: replace(self.a, on_failure="anything"),
             lambda: replace(self.a, retry_interval=-1),
             lambda: Plan(shiny_policy="any"),
+            lambda: Plan.parse(asdict(Plan()) | {"version": 1}),
             lambda: Plan.parse(asdict(Plan()) | {"repeat": 1}),
         ):
             with self.subTest(build=build), self.assertRaises(ValueError):
@@ -261,13 +261,14 @@ class QueueGroupTests(unittest.TestCase):
                 self.complete(self.b)
                 self.assertEqual(queue.state.history[daily.id].last_slot, self.start + 60)
 
-    def test_legacy_daily_task_is_also_a_group_for_preemption(self):
-        daily = Member("task", "daily", schedule=Schedule(clock="10:01"))
-        queue = self.launch(group(self.a, self.b), daily, grouped={daily.id})
+    def test_compiled_daily_group_waits_for_the_current_group(self):
+        action = Member("daily_step", "mail")
+        daily = group(action, schedule=Schedule(clock="10:01"))
+        queue = self.launch(group(self.a, self.b), daily)
         self.complete(self.a, duration=80)
         self.assertIsNone(queue.select(self.now, above=0))
         self.complete(self.b)
-        self.pick(daily)
+        self.pick(action)
 
     def test_direct_acquire_cannot_bypass_the_active_group(self):
         queue = self.launch(group(self.a, self.b), self.c)
@@ -437,16 +438,16 @@ class QueueGroupTests(unittest.TestCase):
                 self.assertTrue(queue.finished)
                 self.assertIsNone(queue.select(self.now))
 
-    def test_legacy_recovery_requires_both_policy_and_live_window(self):
-        legacy = replace(self.a, retries=0, options={"recover_while_open": True})
-        queue = self.launch(group(legacy), self.b, repeat=False)
+    def test_route_recovery_requires_both_policy_and_live_window(self):
+        route = replace(self.a, retries=0, options={"recover_while_open": True})
+        queue = self.launch(group(route), self.b, repeat=False)
         for interval in (1, 2, 4, 8, 16, 30, 30):
-            run = self.pick(legacy)
+            run = self.pick(route)
             queue.fail(run, self.now, "network", recover_while_open=True)
             self.assertIsNone(queue.select(self.now))
             self.assertEqual(queue.next_at, self.now + interval)
             self.advance(interval)
-        queue.fail(self.pick(legacy), self.now, "window gone")
+        queue.fail(self.pick(route), self.now, "window gone")
         self.complete(self.b)
         self.assertTrue(queue.finished)
 

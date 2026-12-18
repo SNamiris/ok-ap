@@ -7,16 +7,19 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
+from src.account.session import bind_session
+from src.home.account_ledger import ledger_for
 from src.home.orders.board import BoardScan, OrderBoard
 from src.home.planner import Order
 from src.home.reading import HomeReadError
 from src.home.scheduler import TerminalRunner
-from src.home.terminal import Rule, Slot, TerminalStore
+from src.home.terminal import Rule, Slot
 from src.home.workshop import Running
 from src.super_queue.scheduler import Defer, Done
 from src.tasks.onetime.home_order_task import HomeOrderTask, deliver_reserved, recheck_reserved
 
 BOARD, WOOD, BRICK = 350000, 300000, 351000
+A, B = "acc_00000000000a", "acc_00000000000b"
 CARD = Order(BOARD, 5)
 TASK = "src.tasks.onetime.home_order_task"
 
@@ -101,8 +104,9 @@ class BoardVisitTests(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.store = TerminalStore(Path(directory.name) / "ledger.json")
-        self.task = Mock(tr=str, config={}, current_account_id="a")
+        self.store = ledger_for(A, root=Path(directory.name))
+        self.task = Mock(tr=str, config={}, current_account_id="")
+        bind_session(self.task, A)
         self.task.queue_context = SimpleNamespace(
             host=SimpleNamespace(home_store=self.store, preset_owner=self.task),
             checkpoint={},
@@ -111,8 +115,6 @@ class BoardVisitTests(unittest.TestCase):
             retry_allowed=True,
         )
         self.checkpoint = self.task.queue_context.checkpoint
-        with self.store.edit() as state:
-            state.bind_empty("a")
         self.board = self.enterContext(patch(f"{TASK}.OrderBoard")).return_value
         self.harvest = self.enterContext(patch(f"{TASK}.claim_home"))
         self.conflicts = self.enterContext(patch(f"{TASK}.pending_conflicts", return_value=(set(), set())))
@@ -249,7 +251,7 @@ class BoardVisitTests(unittest.TestCase):
         self.advance.assert_not_called()
         self.assertEqual([(r.item, r.remaining) for r in self.store.read().pending], [(BRICK, 2)])
 
-    def test_unresolved_legacy_start_prevents_global_harvest_but_preserves_board_access(self):
+    def test_unresolved_production_start_prevents_global_harvest_but_preserves_board_access(self):
         self.conflicts.return_value = ({"workbench"}, {BOARD})
         self.board.scan.return_value = BoardScan([CARD], 0, {BOARD: 3})
         self.task.loop.side_effect = lambda *a, **k: range(10)
@@ -257,7 +259,7 @@ class BoardVisitTests(unittest.TestCase):
         self.assertEqual(HomeOrderTask.run(self.task), Done("pending", "生产与家园待办冲突"))
         self.harvest.assert_not_called()
         self.board.scan.assert_called_once()
-        self.assertEqual(self.conflicts.call_args_list, [call("a"), call("a")])
+        self.assertEqual(self.conflicts.call_args_list, [call(A), call(A)])
         self.assertEqual(self.advance.call_args.kwargs["conflicts"], ({"workbench"}, {BOARD}))
         self.assertEqual(self.store.read().delivery_orders, [CARD])
 
@@ -273,7 +275,7 @@ class BoardVisitTests(unittest.TestCase):
 
     def test_reopen_only_pending_duplicate_after_partial_result(self):
         self.reserve(2)
-        self.checkpoint.update(board_followup=[CARD, CARD], account="a", submitted=0)
+        self.checkpoint.update(board_followup=[CARD, CARD], account=A, submitted=0)
 
         def partial(*, planned, on_delivery):
             self.assertEqual(planned, [CARD, CARD])
@@ -282,7 +284,7 @@ class BoardVisitTests(unittest.TestCase):
 
         self.board.scan.side_effect = partial
         with self.assertRaises(HomeReadError):
-            deliver_reserved(self.task, self.store, expected=[CARD, CARD], account="a", checkpoint=self.checkpoint)
+            deliver_reserved(self.task, self.store, expected=[CARD, CARD], account=A, checkpoint=self.checkpoint)
         state = self.store.read()
         self.assertEqual(state.delivery_orders, [CARD])
         self.assertEqual(state.deliver_after, 1)
@@ -320,7 +322,7 @@ class BoardVisitTests(unittest.TestCase):
     def test_missing_duplicate_recalculates_remaining_request_with_current_counts(self):
         self.reserve(2)
         self.board.scan.return_value = BoardScan([CARD], 0, {BOARD: 3})
-        current = recheck_reserved(self.task, self.store, expected=[CARD, CARD], account="a")
+        current = recheck_reserved(self.task, self.store, expected=[CARD, CARD], account=A)
         self.assertEqual(current.orders, [CARD])
         state = self.store.read()
         self.assertEqual(state.delivery, Counter({BOARD: 5}))
@@ -337,7 +339,7 @@ class BoardVisitTests(unittest.TestCase):
 
     def test_wrong_live_account_blocks_a_restarted_reservation(self):
         self.reserve()
-        self.task.current_account_id = "other"
+        bind_session(self.task, B)
         with self.assertRaises(HomeReadError):
             HomeOrderTask.run(self.task)
         self.assertFalse(self.task.queue_context.retry_allowed)
@@ -346,8 +348,17 @@ class BoardVisitTests(unittest.TestCase):
         self.harvest.assert_not_called()
 
     def test_wrong_live_account_blocks_an_initial_harvest(self):
-        self.task.current_account_id = "other"
+        bind_session(self.task, B)
         with self.assertRaises(HomeReadError):
             HomeOrderTask.run(self.task)
+        self.harvest.assert_not_called()
+        self.board.scan.assert_not_called()
+
+    def test_unbound_session_cannot_harvest_or_deliver_for_another_owner(self):
+        bind_session(self.task, "")
+        self.reserve()
+        with self.assertRaises(HomeReadError):
+            HomeOrderTask.run(self.task)
+        self.assertFalse(self.task.queue_context.retry_allowed)
         self.harvest.assert_not_called()
         self.board.scan.assert_not_called()

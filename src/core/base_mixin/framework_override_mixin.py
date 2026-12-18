@@ -29,7 +29,7 @@ def _scroll_chunks(count: int, step: int) -> list[int]:
 
 
 class FrameworkOverrideMixin(TaskMixinBase):
-    """覆写 BaseTask 方法，叠加分辨率映射、账号后缀等逻辑。"""
+    """覆写 BaseTask 方法，处理分辨率映射和输入。"""
 
     scroll_cursor_delay = 0.5
 
@@ -362,10 +362,6 @@ class FrameworkOverrideMixin(TaskMixinBase):
         )
 
     def info_set(self, key, value):
-        """写入运行时信息，自动追加当前账号后缀。"""
-        if self.current_user:
-            suffix = self.current_user[-4:] if len(self.current_user) >= 4 else self.current_user
-            key = f"{key}({suffix})"
         if value is not None:
             value = str(value).replace("⭐", "")
         return super().info_set(key, value)

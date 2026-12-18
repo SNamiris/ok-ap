@@ -6,14 +6,16 @@ from unittest.mock import Mock, patch
 
 import cv2
 import numpy as np
-from ok import Box
+from ok import Box, CannotFindException
 from ok.feature.Box import find_boxes_by_name
 from ok.feature.FeatureSet import FeatureSet
 from onnxocr.onnx_paddleocr import ONNXPaddleOcr
 
+from src.account.context import AccountScope
 from src.config import config
 from src.data.feature_list import FeatureList
 from src.data.lang import get_lang_accessor
+from src.data.page import page_main
 from src.tasks.onetime.commission_daily_task import (
     BOARD_POWER_BOX,
     CHEST_CLAIM_BOX,
@@ -194,19 +196,68 @@ class TestCommissionCombat(unittest.TestCase):
         self.assertEqual(events, expected)
 
 
+class TestDailyCommissionBalance(unittest.TestCase):
+    def setUp(self):
+        self.task = task = CommissionDailyTask(Mock(pause_start=None), Mock())
+        task.config = {"选择委托": "银光闪闪", "使用游戏内自动战斗": True}
+        task.is_loading_screen = lambda frame=None: frame == "loading"
+        task._handle_bond_level_up = lambda frame: frame == "popup"
+        task._ui_page_appear_in_frame = lambda page, frame=None: frame not in ("other_group", "unknown")
+        task.box_of_screen = Mock(side_effect=lambda *bounds: bounds)
+        task.ocr = Mock(side_effect=lambda match, box, frame: frame != "other_stage")
+        self.navigate = task.ui_ensure = Mock(return_value=True)
+        self.read = task._read_power = Mock(side_effect=lambda frame, bounds: frame if isinstance(frame, int) else None)
+        self.fight = task.run_once = Mock()
+        self.clock = 0
+        task.active_time = lambda: self.clock
+
+    def frames(self, *sequence):
+        def advance():
+            for frame in sequence:
+                self.clock += 1
+                yield frame
+            self.fail("Unexpected frame read")
+
+        self.task.next_frame = Mock(side_effect=advance())
+
+    def test_confirmation_ignores_old_balance_overlays_and_unrelated_stages(self):
+        self.frames(120, None, "loading", "popup", "other_group", "other_stage", 120, 121, "unreadable", 30, 30, 0)
+        checkpoint = self.task.advance_commission({}, until_empty=True)
+        self.assertEqual(checkpoint, {"battles": 1})
+        self.assertEqual(self.fight.call_count, 1)
+        self.assertNotIn(page_main, [call.args[0] for call in self.navigate.call_args_list])
+        assert checkpoint is not None
+        self.assertIsNone(self.task.advance_commission(checkpoint, until_empty=True))
+        self.assertEqual(self.fight.call_count, 2)
+        reads = [call.args[0] for call in self.read.call_args_list]
+        self.assertEqual(reads, [120, 120, 121, "unreadable", 30, 30, 0])
+        self.assertEqual([call.args[0] for call in self.navigate.call_args_list].count(page_main), 1)
+
+    def test_wrong_page_never_supplies_the_balance_and_no_power_stops_without_combat(self):
+        self.frames("other_group", "unknown", None)
+        with self.assertRaises(CannotFindException):
+            self.task._get_power()
+        self.read.assert_not_called()
+        self.frames(29)
+        self.assertIsNone(self.task.advance_commission({}, until_empty=True))
+        self.fight.assert_not_called()
+        self.navigate.assert_called_with(page_main)
+
+
 class TestEventCommission(unittest.TestCase):
     def setUp(self):
         task = CommissionDailyTask(Mock(pause_start=None), Mock())
-        task.config = {"选择委托": "银光闪闪"}
-        task._account_override_provider = lambda _: {"选择委托": "祖灵战歌", "使用游戏内自动战斗": True}
+        task.config = {"选择委托": "祖灵战歌", "使用游戏内自动战斗": True}
         task.box_of_screen = Mock(side_effect=lambda *bounds: bounds)
         task._handle_bond_level_up = Mock(return_value=False)
         task.is_loading_screen = lambda frame=None: frame == "loading"
         task._ui_page_appear_in_frame = lambda page, frame=None: frame == "main"
         task._event_menu_visible = lambda frame: frame in ("list", "banner", "missing")
         task._event_menu_target = lambda frame, names: {"list": "row", "banner": "view"}.get(frame)
-        task._event_challenge = lambda frame, names: "challenge" if frame in self.boards else None
-        task._read_event_stage = lambda frame: self.boards[frame]
+        task._event_challenge = lambda frame, names: (
+            "challenge" if frame in self.boards or frame == "unreadable" else None
+        )
+        task._read_event_stage = lambda frame: self.boards.get(frame)
         task.find_button = Mock(
             side_effect=lambda box, *, frame, thresholds: (
                 "start" if box == COMMISSION_START_BOX and frame in ("team", "wrong") else None
@@ -232,7 +283,6 @@ class TestEventCommission(unittest.TestCase):
             "changed": EventStage("告灵之章", 31, 20),
             "paid": EventStage("告灵之章", 31, 30),
             "low": EventStage("告灵之章", 1, 30),
-            "unreadable": None,
         }
 
     def frames(self, *sequence):
@@ -289,7 +339,7 @@ class TestEventCommission(unittest.TestCase):
         )
         self.finish.assert_called_once()
         self.assertEqual(self.finish.call_args.args, (True, 30))
-        self.assertEqual(self.task.config["选择委托"], "银光闪闪")
+        self.assertEqual(self.task.config["选择委托"], "祖灵战歌")
 
     def test_repeat_requires_same_chapter_and_cost_and_lower_power_then_exits(self):
         self.frames(
@@ -300,6 +350,7 @@ class TestEventCommission(unittest.TestCase):
             (5, "other"),
             (6, "changed"),
             (7, "paid"),
+            (7.1, "paid"),
             (8, "team"),
             (9, "battle"),
             (10, "low"),
@@ -311,14 +362,19 @@ class TestEventCommission(unittest.TestCase):
             (16, "banner"),
             (17, "main"),
         )
-        self.task.run()
+        checkpoint = self.task.advance_commission({}, until_empty=True)
+        self.assertEqual(checkpoint, {"battles": 1, "event_stage": self.boards["paid"]})
+        self.assertEqual(self.finish.call_count, 1)
+        self.assertEqual(self.actions, [(1, "challenge"), (2, "start")])
+        assert checkpoint is not None
+        self.assertIsNone(self.task.advance_commission(checkpoint, until_empty=True))
         self.assertEqual(self.finish.call_count, 2)
         self.assertEqual(
             self.actions,
             [
                 (1, "challenge"),
                 (2, "start"),
-                (7, "challenge"),
+                (7.1, "challenge"),
                 (8, "start"),
                 (11, "esc"),
                 (12, "esc"),
@@ -327,7 +383,7 @@ class TestEventCommission(unittest.TestCase):
             ],
         )
 
-    def test_queue_exit_requires_a_confirmed_deduction_and_retries_only_on_event_screens(self):
+    def test_confirmation_stays_on_board_and_exit_retries_only_on_event_screens(self):
         self.frames(
             (1, "board"),
             (2, "other"),
@@ -343,24 +399,51 @@ class TestEventCommission(unittest.TestCase):
             (11, "banner"),
             (12, "main"),
         )
-        self.assertEqual(self.task.leave_event(self.boards["board"]), 31)
-        self.assertEqual(self.actions, [(5, "esc"), (6, "esc"), (10, "esc"), (11, "esc")])
+        self.assertEqual(self.task._confirm_event(self.boards["board"]), self.boards["paid"])
+        self.assertEqual(self.actions, [])
+        self.task.leave_commission()
+        self.assertEqual(self.actions, [(5.2, "esc"), (6, "esc"), (10, "esc"), (11, "esc")])
 
     def test_queue_exit_does_not_accept_old_balance_or_disappearing_board(self):
         self.frames((1, "board"), (2, "main"), (62, "unknown"))
         with self.assertRaises(TimeoutError):
-            self.task.leave_event(self.boards["board"])
+            self.task._confirm_event(self.boards["board"])
         self.assertEqual(self.actions, [])
 
     def test_unavailable_event_or_unverified_power_times_out_without_starting(self):
-        for screen in ("missing", "unknown", "unreadable", "board"):
+        for screen in ("missing", "unknown", "unreadable", "other", "changed"):
             with self.subTest(screen=screen):
                 self.now = 0
                 self.frames((1, screen), (62, screen))
                 with self.assertRaises(TimeoutError):
-                    self.task.run_once(self.boards["board"])
+                    self.task.run_once(self.boards["paid"])
                 self.assertEqual(self.actions, [])
                 self.finish.assert_not_called()
+
+    def test_confirmed_stage_uses_fresh_balance_even_after_regeneration(self):
+        self.frames((1, "board"), (2, "team"), (3, "battle"))
+        self.assertEqual(self.task.run_once(self.boards["paid"]), self.boards["board"])
+        self.assertEqual(self.actions, [(1, "challenge"), (2, "start")])
+
+    def test_no_power_and_already_at_main_do_not_emit_extra_input(self):
+        self.frames((1, "low"), (2, "main"))
+        self.assertIsNone(self.task.advance_commission({}, until_empty=True))
+        self.finish.assert_not_called()
+        self.assertEqual(self.actions, [])
+
+    def test_resume_from_main_reenters_only_the_confirmed_chapter(self):
+        self.frames(
+            (1, "main"),
+            (2, "list"),
+            (3, "banner"),
+            (4, "other"),
+            (5, "changed"),
+            (6, "paid"),
+            (7, "team"),
+            (8, "battle"),
+        )
+        self.task.run_once(self.boards["paid"])
+        self.assertEqual(self.actions, [(1, "f1"), (2, "row"), (3, "view"), (6, "challenge"), (7, "start")])
 
 
 class TestCommissionOcr(unittest.TestCase):
@@ -474,6 +557,13 @@ class TestCommissionOcr(unittest.TestCase):
                 task = self.make_task(*size)
                 self.assertEqual(task._read_power(cv2.resize(board, size), BOARD_POWER_BOX), 179)
                 self.assertEqual(task._read_power(cv2.resize(chest, size), CHEST_POWER_BOX), 69)
+
+    def test_daily_confirmation_reads_the_target_and_balance_from_the_same_screenshot(self):
+        board = _imread(SCREENSHOTS / "screenshot_20260923_223434.png")
+        task = self.make_task()
+        task.next_frame = Mock(side_effect=[board])
+        task.find_one = Mock(return_value=None)
+        self.assertEqual(task._get_power(before=209), 179)
 
     def test_changed_power_stops_resending_even_if_old_frame_reappears(self):
         task = self.make_task()
@@ -737,9 +827,10 @@ class TestCommissionOcr(unittest.TestCase):
                 target = Box(10, 20, 50, 10, name=label)
                 other = Box(80, 20, 50, 10, name="銀の輝き")
                 labels_by_frame = {"list": [other], "cards": [other, target], "detail": [target]}
-                task._account_override_provider = Mock(return_value={"选择委托": stage, "使用游戏内自动战斗": True})
+                settings = {"CommissionDailyTask": {"选择委托": stage, "使用游戏内自动战斗": True}}
                 task.click.reset_mock()
-                task.run_once()
+                with task.use_account(AccountScope("acc_00000000000a", "first", settings.get)):
+                    task.run_once()
                 task.ui_ensure.assert_called_with(COMMISSION_PAGES[group])
                 self.assertEqual(task.click.call_count, 2)
                 self.assertIs(task.click.call_args_list[0].args[0].box, target)

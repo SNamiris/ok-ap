@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from src.super_queue.model import PRODUCTION, Member, Plan, Schedule
 from src.super_queue.scheduler import Defer, Done, Entry, Scheduler, State, Yield
-from src.super_queue.store import TimingStore, legacy_plans, load_plan, save_plan
+from src.super_queue.store import TimingStore, load_plan, save_plan
 
 
 class QueueTests(unittest.TestCase):
@@ -25,8 +25,10 @@ class QueueTests(unittest.TestCase):
         self.timing = self.root / "timing.json"
         self.enterContext(patch("src.super_queue.store.QUEUE_TIMING_FILE", self.timing))
 
-    def restart(self, queue):
-        plan = queue.state.plan
+    def restart(self, queue, plan):
+        # Timing belongs to the original saved row, outside the runtime scheduler.
+        self.assertFalse(hasattr(queue.state.plan, "account"))
+        self.assertEqual(plan.id, queue.state.plan.id)
         TimingStore(plan).save(queue.state.history)
         return Scheduler(State(plan, history=TimingStore(plan).load()))
 
@@ -97,11 +99,12 @@ class QueueTests(unittest.TestCase):
         schedule = Schedule(mode="interval", day="2026-12-15", clock="10:00", interval=60, grace=60)
         timed = replace(self.b, schedule=schedule)
         for duration in (65, 185):
-            q = Scheduler(State(Plan((timed, self.a), offset=0)))
+            plan = Plan((timed, self.a), offset=0)
+            q = Scheduler(State(plan))
             run = q.acquire(q.select(self.now), self.now)
             end = self.now + duration
             q.apply(run, Done(), end)
-            q = self.restart(q)
+            q = self.restart(q, plan)
             self.assertEqual(q.select(end), self.a.id)
             self.assertEqual(q.state.history[timed.id].last_slot, end - 5)
             self.assertEqual(q.select(end + 55), timed.id)
@@ -111,7 +114,7 @@ class QueueTests(unittest.TestCase):
         q = self.queue
         q.fail(q.acquire(self.b.id, now), now + 1, "error", permanent=True)
         q.apply(q.acquire(self.a.id, now + 1), Defer(now + 30, {"point": 3}), now + 1)
-        q = self.restart(q)
+        q = self.restart(q, self.plan)
         self.assertEqual(
             list(json.loads(self.timing.read_bytes()).values()), [{"last_slot": now, "start": now, "end": now + 1}]
         )
@@ -123,22 +126,24 @@ class QueueTests(unittest.TestCase):
 
     def test_times_follow_the_same_plan_account_row_and_trigger(self):
         now = self.now + 240
-        plan = replace(self.plan, account="first")
-        for other in (
-            plan,
-            Plan((self.b,), offset=0, account="first"),
-            replace(plan, account="second"),
-            replace(plan, members=(replace(self.b, target="C"),)),
-            replace(plan, members=(replace(self.b, schedule=Schedule(clock="10:03")),)),
+        plan = self.plan
+        for other, owner in (
+            (plan, "first"),
+            (Plan((self.b,), offset=0), "first"),
+            (plan, "second"),
+            (plan, ""),
+            (replace(plan, members=(replace(self.b, target="C"),)), "first"),
+            (replace(plan, members=(replace(self.b, schedule=Schedule(clock="10:03")),)), "first"),
         ):
-            q = Scheduler(State(other, history=TimingStore(other).load()))
+            timing = TimingStore(other, account_id=owner)
+            q = Scheduler(State(other, history=timing.load()))
             self.assertEqual(q.select(now), self.b.id)
             q.apply(q.acquire(self.b.id, now), Done(), now + 1)
-            TimingStore(other).save(q.state.history)
+            timing.save(q.state.history)
         edited = replace(self.b, label="renamed", schedule=Schedule(clock="10:04", grace=900, weekday=2))
         copy = Member("route", "B", schedule=edited.schedule)
         plan = replace(plan, members=(edited, copy, self.a))
-        q = Scheduler(State(plan, history=TimingStore(plan).load()))
+        q = Scheduler(State(plan, history=TimingStore(plan, account_id="first").load()))
         self.assertEqual(q.select(now + 2), copy.id)
         self.assertEqual(q.state.history[edited.id].last_slot, now)
 
@@ -147,9 +152,10 @@ class QueueTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 schedule = Schedule(mode, "10:00", "2026-12-15", weekday=1)
                 m = replace(self.b, schedule=schedule)
-                q = Scheduler(State(Plan((m,), offset=0)))
+                plan = Plan((m,), offset=0)
+                q = Scheduler(State(plan))
                 q.apply(q.acquire(m.id, self.now), Done(), self.now + 1)
-                q = self.restart(q)
+                q = self.restart(q, plan)
                 self.assertIsNone(q.select(self.now + 300))
                 self.assertEqual(q.next_at, self.now + delay if delay else None)
                 if delay:
@@ -170,14 +176,15 @@ class QueueTests(unittest.TestCase):
     def test_cooldowns_are_per_row_and_only_for_new_runs(self):
         x = replace(self.a, cooldown=1200, from_start=True)
         y = Member("patrol", "A", cooldown=1200)
-        q = self.queue = Scheduler(State(Plan((x, y))))
+        plan = Plan((x, y))
+        q = self.queue = Scheduler(State(plan))
         q.apply(self.pick(0, x), Done(), self.now + 60)
         yrun = self.pick(1, y)
         q.apply(yrun, Defer(self.now + 120, {}), self.now + 60)
         self.assertIsNone(q.select(self.now + 100))
         self.assertEqual(q.next_at, self.now + 120)
         q.apply(self.pick(2, y, Entry.WAKE), Done(), self.now + 720)
-        q = self.queue = self.restart(q)
+        q = self.queue = self.restart(q, plan)
         self.assertIsNone(q.select(self.now + 1199))
         self.assertEqual(q.next_at, self.now + 1200)
         q.apply(self.pick(20, x), Done(), self.now + 1200)
@@ -195,25 +202,25 @@ class QueueTests(unittest.TestCase):
         self.assertNotIn(self.a.id, q.state.runs)
         self.assertEqual(q.state.history[self.a.id].result, "failed")
 
-    def test_store_and_import(self):
+    def test_store_preserves_row_ids_and_rejects_duplicates(self):
         file = self.root / "plans.json"
         self.assertTrue(save_plan("one", self.plan, file))
         self.assertFalse(save_plan("one", Plan(), file))
         self.assertEqual(load_plan("one", file), self.plan)
-        file.write_text(json.dumps({"a": {"queue": ["missing", "missing"], "repeat": True}}))
-        first = list(legacy_plans(self.root, file, self.root / "empty"))
-        self.assertEqual(first[0][1].id, next(legacy_plans(self.root, file, self.root / "empty"))[1].id)
-        self.assertNotEqual(*[m.id for m in first[0][1].members])
         with self.assertRaises(ValueError):
             Plan.parse(asdict(self.plan) | {"members": [asdict(self.a)] * 2})
 
-    def test_obsolete_resume_option_is_ignored_and_not_saved(self):
-        path = self.root / "plans.json"
-        path.write_text(json.dumps({"old": asdict(self.plan) | {"auto_resume": True}}))
-        loaded = load_plan("old", path)
-        self.assertEqual(loaded, self.plan)
-        save_plan("old", loaded, path, overwrite=True)
-        self.assertNotIn("auto_resume", json.loads(path.read_text())["old"])
+    def test_plan_rejects_unsupported_versions_and_fields(self):
+        raw = asdict(self.plan)
+        for changes in (
+            {"version": 1},
+            {"version": 3},
+            {"account": "other"},
+            {"auto_resume": True},
+            {"members": [asdict(self.a) | {"legacy_home_order": True}]},
+        ):
+            with self.subTest(changes=changes), self.assertRaises((TypeError, ValueError)):
+                Plan.parse(raw | changes)
 
     def test_deferred_visit_must_be_in_the_future(self):
         run = self.pick(0, self.a)
@@ -222,21 +229,23 @@ class QueueTests(unittest.TestCase):
 
     def test_scheduled_pending_order_consumes_slot_without_starting_cooldown(self):
         m = Member("order", "123", schedule=Schedule(clock="10:00"), cooldown=60)
-        q = Scheduler(State(Plan((m,), offset=0)))
+        plan = Plan((m,), offset=0)
+        q = Scheduler(State(plan))
         self.assertIsNone(q.select(self.now, blocked={m.id}))
         history = q.state.history[m.id]
         self.assertEqual(history.result, "pending")
         self.assertIsNone(history.start)
         self.assertIsNone(history.end)
-        self.assertIsNone(self.restart(q).select(self.now + 5))
+        self.assertIsNone(self.restart(q, plan).select(self.now + 5))
 
     def test_recurring_cooldown_does_not_replay_consumed_slot(self):
         rule = Schedule(clock="10:00", day="2026-12-15", mode="interval", interval=60)
         member = replace(self.b, schedule=rule, cooldown=80)
-        q = Scheduler(State(Plan((member,), offset=0)))
+        plan = Plan((member,), offset=0)
+        q = Scheduler(State(plan))
         q.apply(q.acquire(member.id, self.now), Done(), self.now + 5)
         self.assertIsNone(q.select(self.now + 60))
-        q = self.restart(q)
+        q = self.restart(q, plan)
         self.assertIsNone(q.select(self.now + 100))
         self.assertEqual(q.select(self.now + 120), member.id)
 

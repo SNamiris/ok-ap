@@ -1,4 +1,4 @@
-"""Compile legacy patrol settings and run one package on the shared queue host."""
+"""Compile the patrol task's settings and run one package on the shared queue host."""
 
 from dataclasses import dataclass, field
 
@@ -10,7 +10,7 @@ from src.patrol.store import Patrol, patrol_store
 from src.patrol.target_tracker import PatrolTargetSession
 from src.super_queue.model import Member, Plan
 from src.super_queue.scheduler import Done, Tail
-from src.super_queue.shiny import active_account, check_strategy
+from src.super_queue.shiny import check_strategy
 from src.tasks.queue_members import InvalidMember
 
 
@@ -24,9 +24,7 @@ class _PatrolContext:
 
 def patrol_plan(config, *, tr=str):
     """A manual patrol visits its original slots once, including repeated folders."""
-    queue = config.get("巡游队列", config.get("巡游路线", config.get("queue", ())))
-    if isinstance(queue, str):
-        queue = (queue,)
+    queue = config.get("巡游队列")
     if not isinstance(queue, (list, tuple)) or not queue:
         raise ValueError(tr("请先选择巡游路线。"))
     active_calibration = config.get("超视距定位") is True
@@ -127,10 +125,8 @@ def execute_patrol(host, ctx):
     context = vars(host).get("_patrol_context")
     if context is None:
         host._patrol_context = context = _PatrolContext()
-    # An unresolved account gets a temporary scope in this context. Never
-    # infer identity from an unresolved plan name or the previous launch.
-    account = active_account(host)
-    slot = account, member.id
+    execution = host.execution_id
+    slot = execution, member.id
     previous = context.checkpoints.get(slot)
     if previous is None or previous[0] != ctx.run.id:
         checkpoint = PatrolCheckpoint()
@@ -139,9 +135,9 @@ def execute_patrol(host, ctx):
     else:
         checkpoint = previous[1]
     calibrate = member.options.get("超视距定位") is True
-    if calibrate and account not in context.sessions:
-        context.sessions[account] = PatrolTargetSession()
-    host._target_session = context.sessions.get(account) if calibrate else None
+    if calibrate and execution not in context.sessions:
+        context.sessions[execution] = PatrolTargetSession()
+    host._target_session = context.sessions.get(execution) if calibrate else None
     host._checkpoint = checkpoint
     # A normal queue action (including an explicitly configured tail retry)
     # uses the scheduler's own budget. Only the patrol preset opts into the
@@ -171,7 +167,7 @@ def execute_patrol(host, ctx):
             context.checkpoints.pop(slot, None)
             if result.result == "failed":
                 context.failures[slot] = result.detail
-                failures = (error for (owner, _), error in context.failures.items() if owner == account)
+                failures = (error for (owner, _), error in context.failures.items() if owner == execution)
                 host.info_set(host.tr("失败"), "\n".join(failures))
         return result
     finally:

@@ -162,7 +162,8 @@ class PatrolTest(unittest.TestCase):
         self.assertNotEqual(first.id, second.id)
         self.assertEqual([first.target, second.target], [key, key])
         self.assertTrue(first.options["超视距定位"])
-        self.assertEqual(patrol_plan({"巡游路线": key}).members[0].children[0].target, key)
+        with self.assertRaises(ValueError):
+            patrol_plan({"巡游路线": key})
         with patch("src.patrol.store.workshop.managed", return_value=True):
             self.assertEqual(self.store.load(key, initialize_meta=False), self.plan)
             with self.assertRaises(ValueError):

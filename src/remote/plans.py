@@ -5,16 +5,20 @@ from functools import cache
 from pathlib import Path
 from time import time
 
-from src.account.store import account_key
+from src.account.context import AccountScope
+from src.account.session import session_account
+from src.account.store import read_account_snapshot
 from src.core.strategies import builtin_strategy, uses_builtin
 from src.core.user_data import QUEUE_PLANS_FILE
 from src.home.hatch_config import MODE, REFILL, is_hatch
-from src.remote.events import account_tag, private_identities, safe_text
+from src.remote.events import account_tag, batch_identities, registry_names, safe_text
 from src.super_queue import store
 from src.super_queue.model import Member, Plan, Schedule, prepare_wakes, valid_id
 from src.super_queue.store import plan_revision, save_plan, saved_plans, snapshot_production
-from src.super_queue.wake import scheduled_slots, wake_account
-from src.tasks.queue_members import registered, task_settings
+from src.super_queue.wake import scheduled_slots
+from src.tasks.account_batch_store import load_batch, preview_batch, saved_batches
+from src.tasks.account_session import QueueEnvironment
+from src.tasks.queue_members import registered
 
 _EDIT_ACTIONS = ("add", "enable", "disable", "delete", "wake_on", "wake_off")
 _STEPS = {
@@ -67,17 +71,11 @@ def _trigger(schedule, repeat):
     return f"{day[schedule.mode]} {schedule.clock}"
 
 
-def plan_private(plan):
-    # A display name can contain a login even when the stored owner is an opaque ID.
-    return private_identities(None, account=plan.account)
-
-
-def _summary(name, plan):
+def _summary(name, plan, private):
     return {
         "id": plan.id,
-        "name": safe_text(name, private=plan_private(plan)),
+        "name": safe_text(name, private=private),
         "revision": plan_revision(plan),
-        "account": account_tag(account_key(plan.account)),
         "repeat": plan.repeat,
         "production": plan.production,
         "shiny_policy": plan.shiny_policy,
@@ -111,14 +109,11 @@ def package_info(kind, target):
         return _Package("无效路线" if kind == "route" else "无效巡游", False, "请核对配置")
 
 
-def _names(tasks, plan, package=None):
+def _names(tasks, private, package=None):
     # Repeated folders within a preset share one read, never a persistent cache.
     package = package or cache(package_info)
-    private = plan_private(plan)
 
     def display(row):
-        if is_hatch(row) and (not row.label or row.label in ("自动孵化", "自动孵蛋", row.options.get("section"))):
-            return "自动孵化"
         if row.kind == "daily_step" and (not row.label or row.label == row.options.get("section")):
             return _STEPS.get(row.target, "日常步骤")
         if row.label:
@@ -165,15 +160,14 @@ def _preview(row, display, package, *, repeat=None):
     }
 
 
-def _schedule(summary, plan, row, display, records, now):
+def _schedule(summary, plan, row, display, records, now, *, account_id):
     schedule = row.schedule
-    history = store.timing_history(plan, row, records)
+    history = store.timing_history(plan, row, records, account_id=account_id)
     current, future = scheduled_slots(row, history, now, plan.offset, wake=schedule.wake)
     return {
         "id": row.id,
         "plan_id": plan.id,
         "plan_name": summary["name"],
-        "account": summary["account"],
         "revision": summary["revision"],
         "name": display(row),
         "enabled": row.enabled,
@@ -190,7 +184,7 @@ def _schedule(summary, plan, row, display, records, now):
     }
 
 
-def _preset(task, account):
+def _preset(task):
     """Only the desktop task instance may supply settings. Never store a whole task config."""
     from src.patrol.queue_adapter import patrol_plan
     from src.route.queue_adapter import route_plan
@@ -198,16 +192,15 @@ def _preset(task, account):
 
     cls = type(task)
     kind = cls.__name__
-    _, config = task_settings(task, {}, account)
-    if config.get("多账户模式"):
-        raise PlanInputError("多账户任务不能加入定时队列。")
+    # Shared rows must not persist the current session's overrides.
+    config = AccountScope().config_for(task)
     if kind == "RunRouteTask":
         return route_plan(config).members[0]
     if kind == "RunPatrolTask":
         return patrol_plan(config).members[0]
     if kind == "HomeProductionQueueTask":
-        # A scheduled visit has neither a target-progress scope nor its own loop.
-        action = production_plan(config, account=account).members[0]
+        # A scheduled visit only performs one pass.
+        action = production_plan(config).members[0]
         fields = ("building", "product", "quantity", "quality")
         rows = [{k: row[k] for k in fields if k in row} for row in action.options["queue"]]
         return replace(action, options={"queue": rows})
@@ -225,9 +218,11 @@ def _preset(task, account):
 class PlanService:
     """Look up by persisted ID. A stale revision must never overwrite a desktop edit."""
 
-    def __init__(self, *, path=None, executor=None):
+    def __init__(self, *, path=None, executor=None, batches_path=None, accounts_path=None):
         self.path = QUEUE_PLANS_FILE if path is None else Path(path)
         self.executor = executor
+        self.batches_path = batches_path
+        self.accounts_path = accounts_path
 
     def _tasks(self):
         return registered(self.executor) if self.executor is not None else {}
@@ -246,39 +241,75 @@ class PlanService:
         return name, plan
 
     def plans(self) -> list[dict]:
-        return [_summary(name, plan) for name, plan in saved_plans(self.path)]
+        private = registry_names(read_account_snapshot(self.accounts_path))
+        return [_summary(name, plan, private) for name, plan in saved_plans(self.path)]
+
+    def batches(self) -> list[dict]:
+        return [self._batch_preview(batch) for batch in saved_batches(self.batches_path)]
+
+    def batch_detail(self, batch_id) -> dict:
+        return self._batch_preview(load_batch(batch_id, self.batches_path), detail=True)
+
+    def _batch_preview(self, batch, *, detail=False):
+        preview = preview_batch(batch, plans_path=self.path, accounts_path=self.accounts_path)
+        private = batch_identities(self.accounts_path, expected=(b.account_id for b in batch.blocks))
+        if private is not None:
+            private += tuple(row.username for row in preview.blocks)
+        invalid = {issue.block_id for issue in preview.issues}
+        enabled = {block.id for block in batch.blocks if block.enabled}
+        summary = {
+            "id": batch.id,
+            "name": safe_text(batch.name, private=private),
+            "revision": preview.revision,
+            "count": len(enabled),
+            "runnable": bool(enabled) and not enabled.intersection(invalid),
+        }
+        if detail:
+            names = {row.block.id: row.plan_name for row in preview.blocks}
+            summary["blocks"] = [
+                {
+                    "id": block.id,
+                    "account": account_tag(block.account_id),
+                    "plan_id": block.plan_id,
+                    "plan_name": safe_text(names.get(block.id, ""), private=private),
+                    "enabled": block.enabled,
+                    "runnable": block.enabled and block.id not in invalid,
+                    "use_overrides": block.use_overrides,
+                }
+                for block in batch.blocks
+            ]
+        return summary
 
     def detail(self, plan_id) -> dict:
         name, plan = self._find(plan_id)
+        accounts = read_account_snapshot(self.accounts_path)
+        private = registry_names(accounts)
         tasks = self._tasks()
         package = cache(package_info)
-        display = _names(tasks, plan, package)
+        display = _names(tasks, private, package)
+        account_id = session_account(self.executor)
         members = []
         for row in plan.members:
             # Expand only in memory. Never publish or persist captured account settings.
             warning = None
-            if self.executor is not None and (
-                (row.kind == "task" and row.target.endswith("DailyTask"))
-                or any(is_hatch(step) for step in row.children or (row,))
+            if self.executor is not None and any(
+                (step.kind == "task" and step.target.endswith("DailyTask")) or is_hatch(step)
+                for step in row.children or (row,)
             ):
                 from src.tasks.daily.queue_adapter import expand_daily
 
                 try:
-                    row = expand_daily(replace(plan, members=(row,)), self.executor).members[0]
-                    # A switching daily task deliberately remains a single exclusive task.
-                    if (
-                        row.kind == "task"
-                        and row.enabled
-                        and getattr(tasks.get(row.target), "support_multi_account", False)
-                    ):
-                        warning = "多账户切换会结束当前队列"
+                    single = replace(plan, members=(row,))
+                    scope = AccountScope.from_snapshot(account_id, accounts)
+                    environment = QueueEnvironment(scope)
+                    row = expand_daily(single, self.executor, environment=environment).members[0]
                 except (ValueError, KeyError, TypeError, OSError):
                     warning = "请核对日常配置"
             preview = _preview(row, display, package, repeat=plan.repeat)
             if warning:
                 preview["risks"].append(warning)
             members.append(preview)
-        return {**_summary(name, plan), "members": members}
+        return {**_summary(name, plan, private), "members": members}
 
     def load(self, plan_id, revision) -> Plan:
         if not isinstance(revision, str) or not revision:
@@ -287,25 +318,28 @@ class PlanService:
 
     def schedules(self, plan_id=None) -> list[dict]:
         plans = [self._find(plan_id)] if plan_id is not None else saved_plans(self.path)
+        private = registry_names(read_account_snapshot(self.accounts_path))
+        account_id = session_account(self.executor)
         tasks = self._tasks()
         now = time()
         records = store.read_timing(store.QUEUE_TIMING_FILE)
         rows = []
+        display = _names(tasks, private)
         for name, plan in plans:
-            summary = _summary(name, plan)
-            keyed = replace(plan, account=account_key(plan.account))
-            display = _names(tasks, plan)
-            rows.extend(_schedule(summary, keyed, row, display, records, now) for row in plan.members if row.schedule)
+            summary = _summary(name, plan, private)
+            rows.extend(
+                _schedule(summary, plan, row, display, records, now, account_id=account_id)
+                for row in plan.members
+                if row.schedule
+            )
         return rows
 
-    def _validate(self, plan, row, task):
+    def _validate(self, plan, row, task, environment):
         from src.tasks.daily.queue_adapter import expand_daily
 
-        if row.schedule.wake and wake_account(plan, row) is None:
-            raise PlanInputError("无法确认单一账号，请核对方案账号和定时成员。")
         single = replace(plan, members=(row,))
         if self.executor is not None:
-            single = expand_daily(single, self.executor)
+            single = expand_daily(single, self.executor, environment=environment)
         tasks = self._tasks()
         if self.executor is None and task is not None:
             tasks[f"{type(task).__module__}.{type(task).__name__}"] = task
@@ -318,9 +352,7 @@ class PlanService:
                 task = tasks.get(step.target)
                 if task is None:
                     raise PlanInputError("定时任务未注册。")
-                _, config = task_settings(task, step.options, plan.account)
-                if config.get("多账户模式"):
-                    raise PlanInputError("多账户任务不能加入定时队列。")
+                environment.settings(task, step.options)
             elif step.kind in ("route", "patrol") and not package(step.kind, step.target).runnable:
                 raise PlanInputError("路线或巡游无法运行。")
 
@@ -338,6 +370,9 @@ class PlanService:
         if body.keys() != fields or not isinstance(body["revision"], str) or not body["revision"]:
             raise PlanInputError("定时参数无效。")
         name, plan = self._find(body["plan_id"], body["revision"])
+        accounts = read_account_snapshot(self.accounts_path)
+        private = registry_names(accounts)
+        account_id = session_account(self.executor)
         members = list(plan.members)
         if op == "add":
             if task is None or not valid_id(body["task_id"]) or not isinstance(body["clock"], str):
@@ -349,8 +384,8 @@ class PlanService:
             except ValueError as exc:
                 raise PlanInputError("请使用 24 小时制的 HH:MM 时刻。") from exc
             try:
-                label = safe_text(task.name, private=private_identities(task, account=plan.account))
-                row = replace(_preset(task, plan.account), schedule=schedule, label=label)
+                label = safe_text(task.name, private=private)
+                row = replace(_preset(task), schedule=schedule, label=label)
             except PlanInputError:
                 raise
             except (HomeReadError, KeyError, TypeError, ValueError, OSError) as exc:
@@ -372,20 +407,26 @@ class PlanService:
                 members[index] = replace(row, schedule=replace(schedule, wake=op == "wake_on"))
         now = time()
         updated = prepare_wakes(replace(plan, members=tuple(members)), plan, now=now)
-        summary = _summary(name, updated)
+        summary = _summary(name, updated, private)
         result = None
         if op != "delete":
             row = updated.members[index]
             if op in ("add", "enable", "wake_on"):
                 try:
-                    self._validate(updated, replace(row, enabled=True), task)
+                    scope = AccountScope.from_snapshot(account_id, accounts)
+                    self._validate(updated, replace(row, enabled=True), task, QueueEnvironment(scope))
                 except PlanInputError:
                     raise
                 except (HomeReadError, KeyError, TypeError, ValueError, OSError) as exc:
                     raise PlanInputError("请核对定时任务引用的预设、路线或巡游。") from exc
-            keyed = replace(updated, account=account_key(updated.account))
             result = _schedule(
-                summary, keyed, row, _names(self._tasks(), updated), store.read_timing(store.QUEUE_TIMING_FILE), now
+                summary,
+                updated,
+                row,
+                _names(self._tasks(), private),
+                store.read_timing(store.QUEUE_TIMING_FILE),
+                now,
+                account_id=account_id,
             )
         # Do not re-read after committing. The reply must refer to this exact revision.
         try:

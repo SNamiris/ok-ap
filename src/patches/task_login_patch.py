@@ -1,17 +1,8 @@
-"""ok-script 3.0.27 任务启动登录补丁：任意任务启动前统一处理登录并返回主界面。
+"""ok-script 3.0.27 任务启动与登录处理。
 
-背景：原本只有一键日常（DailyTaskRunner）会在运行前调用 ensure_main() 处理登录页、
-加载画面、小月卡与领奖弹窗，其他一次性任务、自定义任务或仅通过顶部开始按钮启动
-触发任务时无法完成登录。
-
-本补丁通过两个入口覆盖全部启动方式：
-1. 一次性任务执行前（TaskExecutor._prepare_task_for_run）：重置登录状态，并按任务的
-   should_ensure_main_on_start() 在执行 run() 前调用 ensure_main() 完成登录并回到主界面。
-   DailyTask 多账户切号及截图/界面调试类任务可显式关闭该前置动作；经 DailyFeature
-   或 run_task_by_class 调用的子任务不经过此入口，不会重复归位。
-2. 仅启动游戏或仅运行触发任务（StartController._do_start 未启用任何一次性任务）：
-   在执行器首次调度前检查一次是否刚拉起游戏或当前正处于登录/小月卡/加载阶段；
-   若是则完成登录并稳定回到主界面，若已在游戏内则不干预，避免误触返回或打断游玩。
+一次性任务启动前，TaskExecutor 按 should_ensure_main_on_start() 决定是否先回主界面。
+队列宿主和日常预设跳过这一步，由各成员在执行时确认所需页面。
+只启动游戏或触发任务时，首次调度前处理登录、加载和小月卡，已在游戏内则不干预。
 
 普通本机窗口关闭时，取消未完成的一次性任务并保留触发任务的开关。
 只有显式开始或运行任务才允许离开待机，设备就绪后再恢复调度。
@@ -37,6 +28,7 @@ from ok.util.process import prevent_sleeping
 
 from src.core import game_window
 from src.core.base_game_task import BaseGameTask
+from src.core.game_window import discard_frames
 from src.interaction.child_session import device_uses_child_session, track_child_session_launch
 from src.interaction.child_session_agent import has_running_game_process
 from src.patches.native_background import native_background_paused
@@ -174,15 +166,17 @@ def _owns_game(task) -> bool:
 def _has_request(task) -> bool:
     if type(task).__name__ not in ("SuperQueueTask", "HomeProductionTask") or (task.enabled and task.paused):
         return True
-    return any(getattr(task, key, None) is not None for key in ("pending_plan", "single_route_key", "requested_store"))
+    return any(
+        getattr(task, key, None) is not None
+        for key in ("pending_plan", "pending_batch", "single_route_key", "requested_store")
+    )
 
 
 def _blocked_by_shiny(task) -> bool:
-    from src.super_queue.shiny import active_account, resolve_guard_account, shiny_guard
+    from src.account.session import active_account
+    from src.super_queue.shiny import shiny_guard
 
-    plan = getattr(task, "pending_plan", None)
-    account = resolve_guard_account(plan.account, task) if plan is not None else active_account(task)
-    return shiny_guard.stopped(account)
+    return shiny_guard.stopped(active_account(task))
 
 
 def _running_or_pending(task, controller):
@@ -223,12 +217,6 @@ def _conflicts(task, controller=None):
     return False
 
 
-def _discard_frames(executor) -> None:
-    with executor.lock:
-        executor._frame = executor._last_frame = executor._frame_snapshot = None
-        executor._last_frame_time = 0
-
-
 def _native_interrupted(executor) -> bool:
     task = executor.current_task
     if task is not None and task is getattr(executor, "_native_interrupted_task", None):
@@ -264,11 +252,13 @@ def suspend_native_tasks(executor) -> None:
         controller.cancel_start()
     # 暂停只会让取帧和 sleep 等待，必须另外中断当前执行栈，避免重连后继续旧操作。
     executor._native_interrupted_task = executor.current_task
+    # The next connected device must earn its own account binding.
+    executor._verified_session = None
     executor.pause()
     executor._startup_login_pending = False
     executor._startup_login_launched = False
     executor.trigger_task_index = -1
-    _discard_frames(executor)
+    discard_frames(executor)
     with executor.lock:
         tasks = list(executor.onetime_tasks)
         jobs = list(executor._job_queue)
@@ -473,7 +463,7 @@ def install_task_login_patch():
         frame = original_next_frame(self, time_out=time_out)
         # get_frame() 可能在退出清理之后才返回并回写执行器缓存。
         if _native_interrupted(self):
-            _discard_frames(self)
+            discard_frames(self)
             raise TaskDisabledException()
         return frame
 
@@ -558,6 +548,8 @@ def install_task_login_patch():
                 ok = bool(ok) and not self.exit_event.is_set() and not bool(getattr(job, "cancel_requested", False))
             if ok and in_do_start:
                 _start_state.launched = launched_by_script
+            if ok and launched_by_script and executor is not None:
+                executor._verified_session = None
         finally:
             if waking and dm is not None:
                 dm.finish_native_start(bool(ok))
@@ -620,16 +612,17 @@ def install_task_login_patch():
                 return self.do_start(resolved, exit_after, from_queue=True)
             finally:
                 # A remote launch has no tab polling for a failed or cancelled login.
-                if (
-                    request_id
-                    and type(resolved).__name__ == "SuperQueueTask"
-                    and resolved._launch_ticket is ticket
-                    and not resolved.enabled
-                    and not self.is_task_pending(resolved)
-                ):
-                    from src.super_queue.control import cancel_start
+                with _launch_lock:
+                    if (
+                        resolved._launch_ticket is ticket
+                        and not resolved.enabled
+                        and not self.is_task_pending(resolved)
+                        and request_id
+                        and type(resolved).__name__ == "SuperQueueTask"
+                    ):
+                        from src.super_queue.control import cancel_start
 
-                    cancel_start(resolved, request_id)
+                        cancel_start(resolved, request_id)
 
         with _launch_lock:
             if self.exit_event.is_set():

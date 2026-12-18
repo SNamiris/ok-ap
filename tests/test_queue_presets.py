@@ -1,4 +1,4 @@
-"""Offline migration and editor tests. No game instance or real plan directory is needed."""
+"""Offline plan storage and editor tests with isolated temporary files."""
 
 import json
 import unittest
@@ -13,16 +13,14 @@ from ok.ui.qt.kit.inputs import ComboBox
 from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication, QCheckBox
 
-from src.core.user_data import QUEUE_PLANS_FILE, QUEUE_PLANS_V2_FILE
+from src.core.user_data import QUEUE_PLANS_FILE
 from src.data.home_products import MILL
-from src.gui.super_queue_tab import MemberDialog, SuperQueueTab, _folders, _unused_difficulties
-from src.route.store import DIFFICULTIES
+from src.gui.super_queue_tab import MemberDialog, SuperQueueTab, _folders
 from src.super_queue.model import Member, Plan, Schedule
 from src.super_queue.scheduler import History
 from src.super_queue.shiny import ShinyGuard
 from src.super_queue.store import (
     TimingStore,
-    legacy_presets,
     load_plan,
     plan_names,
     save_plan,
@@ -45,114 +43,37 @@ def write(path, data):
 class PresetStoreCase(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
-        self.paths = [self.root / f"{kind}.json" for kind in ("route", "patrol", "production")]
         self.plans = self.root / QUEUE_PLANS_FILE.name
 
-    def test_v1_names_and_timers_survive_a_v2_save(self):
+    def test_plans_are_read_and_written_only_in_the_selected_file(self):
         plan = Plan((Member("route", "A", schedule=Schedule()),), production=False)
-        source = asdict(plan)
-        source.pop("repeat")
-        source.pop("shiny_policy")
-        source["version"] = 1
-        write(self.plans, {"old": source})
-        before = self.plans.read_bytes()
-        self.assertEqual(load_plan("old", self.plans), plan)
-        self.assertFalse(save_plan("old", Plan(), self.plans))
+        other = self.root / "super_queue_plans.json"
+        write(other, {"unrelated": asdict(plan)})
+        before = other.read_bytes()
+        self.assertEqual(plan_names(self.plans), [])
+        with self.assertRaises(KeyError):
+            load_plan("unrelated", self.plans)
+        self.assertTrue(save_plan("shared", plan, self.plans))
+        self.assertFalse(save_plan("shared", Plan(), self.plans))
         group = sample_group()
         changed = replace(plan, members=(*plan.members, group), shiny_policy="map", repeat=False)
-        self.assertTrue(save_plan("old", changed, self.plans, overwrite=True))
+        self.assertTrue(save_plan("shared", changed, self.plans, overwrite=True))
         self.assertTrue(save_plan("new", Plan(), self.plans))
-        self.assertEqual(plan_names(self.plans), ["new", "old"])
-        self.assertEqual(load_plan("old", self.plans), changed)
-        self.assertEqual(list(saved_groups(self.plans)), [("old", 2, group)])
-        self.assertEqual(before, self.plans.read_bytes())
-        self.assertTrue((self.root / QUEUE_PLANS_V2_FILE.name).is_file())
+        self.assertEqual(plan_names(self.plans), ["new", "shared"])
+        self.assertEqual(load_plan("shared", self.plans), changed)
+        self.assertEqual(list(saved_groups(self.plans)), [("shared", 2, group)])
+        self.assertEqual(before, other.read_bytes())
+        self.assertTrue(self.plans.is_file())
+
+    def test_group_rename_preserves_timing_only_for_its_owner(self):
         with patch("src.super_queue.store.QUEUE_TIMING_FILE", self.root / "times.json"):
-            row = replace(group, schedule=Schedule())
+            row = replace(sample_group(), schedule=Schedule())
             original = Plan((row,), production=False)
-            TimingStore(original).save({row.id: History(last_slot=1234)})
+            TimingStore(original, account_id="first").save({row.id: History(last_slot=1234)})
             renamed = replace(original, members=(replace(row, target="Renamed"),))
-            self.assertEqual(TimingStore(renamed).load()[row.id].last_slot, 1234)
-
-    def test_import_is_read_only_and_retains_duplicate_routes_difficulty_and_legacy_flags(self):
-        route, patrol, production = self.paths
-        write(
-            route,
-            {
-                "example": {
-                    "queue": ["A", "A", "B"],
-                    "repeat": True,
-                    "min_cycle_ms": 90_001,
-                    "map_difficulties": {"101000": 6},
-                }
-            },
-        )
-        write(patrol, {"example": {"queue": ["P", "P"]}})
-        rows = [{"building": MILL, "product": "wheat_flour", "quantity": None, "quality": "low"}]
-        write(production, {"mill": {"queue": rows}})
-        write(
-            self.root / "RunRouteTask.json",
-            {
-                "路线": "C",
-                "新芽山谷难度": DIFFICULTIES[3],
-                "循环运行": False,
-                "自动生产": True,
-                "补产间隔(分钟)": 12,
-                "生产方案": "mill",
-            },
-        )
-        write(self.root / "RunPatrolTask.json", {"巡游路线": "single", "超视距定位": True})
-        write(
-            self.root / "HomeProductionQueueTask.json",
-            {"家园生产队列": rows, "执行模式": "循环生产", "补产间隔(分钟)": 25, "进度标识": "left"},
-        )
-        before = {p: p.read_bytes() for p in self.root.iterdir()}
-        skipped = []
-        plans = dict(legacy_presets(self.root, *self.paths, skipped=skipped))
-        self.assertEqual(skipped, [])
-        self.assertEqual(len(plans), 6)
-        self.assertFalse(any(plan.production for plan in plans.values()))
-        self.assertEqual(plans, dict(legacy_presets(self.root, *self.paths)))
-        self.assertEqual(before, {p: p.read_bytes() for p in self.root.iterdir()})
-        plan = plans["路线队列 · example"]
-        (group,) = plan.members
-        self.assertTrue(plan.repeat)
-        self.assertEqual(group.min_cycle_ms, 90_001)
-        self.assertEqual([step.target for step in group.children], ["101000", "A", "A", "B"])
-        self.assertEqual(len({step.id for step in group.children}), 4)
-        self.assertEqual(group.children[0].options["level"], 6)
-        self.assertEqual(group.children[1].depends_on, (group.children[0].id,))
-        route_config = plans["路线队列 · RunRouteTask.json"]
-        self.assertFalse(route_config.repeat)
-        self.assertEqual(route_config.members[0].options["replenish"], {"plan": "mill", "interval": 720})
-        self.assertEqual(route_config.members[0].children[0].options["level"], 3)
-        for name in ("example", "RunPatrolTask.json"):
-            patrol_plan = plans["巡游队列 · " + name]
-            self.assertFalse(patrol_plan.repeat)
-            self.assertTrue(patrol_plan.members[0].children[0].options["超视距定位"])
-        self.assertEqual(plans["家园生产队列 · mill"].members[0].options["queue"], rows)
-        current = plans["家园生产队列 · HomeProductionQueueTask.json"].members[0].options
-        self.assertEqual((current["minutes"], current["scope"]), (25, "left"))
-
-    def test_invalid_source_cannot_execute_as_a_partially_imported_group(self):
-        route, patrol, production = self.paths
-        write(route, {"bad": {"queue": ["A", "../B"]}, "ok": {"queue": ["A"]}})
-        write(patrol, {"bad": {"queue": ["P", ""]}})
-        write(production, {"bad": {"queue": [{"building": MILL, "product": "wheat_flour", "quantity": 0}]}})
-        skipped = []
-        drafts = dict(legacy_presets(self.root, *self.paths, skipped=skipped))
-        self.assertEqual(list(drafts), ["路线队列 · ok"])
-        self.assertEqual(len(skipped), 3, skipped)
-
-    def test_daily_preset_is_an_account_scoped_reference_and_contains_no_account_list(self):
-        path = self.root / "DailyTask.json"
-        write(path, {"账号列表": "first\nsecond", "每日收菜": True})
-        original = path.read_bytes()
-        plan = dict(legacy_presets(self.root, *self.paths))["一键日常 · DailyTask.json"]
-        self.assertFalse(plan.production or plan.repeat)
-        self.assertEqual(plan.members[0].target, "src.tasks.onetime.daily_task.DailyTask")
-        self.assertEqual(plan.members[0].options, {})
-        self.assertEqual(path.read_bytes(), original)
+            self.assertEqual(TimingStore(renamed, account_id="first").load()[row.id].last_slot, 1234)
+            self.assertEqual(TimingStore(renamed, account_id="second").load(), {})
+            self.assertEqual(TimingStore(renamed).load(), {})
 
     def test_preview_never_initializes_route_or_patrol_metadata(self):
         store = Mock()
@@ -161,16 +82,6 @@ class PresetStoreCase(unittest.TestCase):
         store.load.return_value.name = "Example"
         self.assertEqual(_folders(store), {"a": "Example"})
         store.load.assert_called_once_with("a", initialize_meta=False)
-
-    def test_preview_distinguishes_unreachable_and_replaced_declarations(self):
-        valley = Member("difficulty", "100000", options={"level": 3})
-        city = Member("difficulty", "101000", options={"level": 6})
-        later = valley.copy_row()
-        route = Member("route", "test")
-        with patch("src.gui.super_queue_tab.route_store.load") as load:
-            load.return_value.areas = (100000,)
-            self.assertEqual(_unused_difficulties((valley, city, later, route)), {valley.id, city.id})
-            load.assert_called_once_with("test", initialize_meta=False)
 
     def test_production_snapshot_resolves_each_reference_once_and_preserves_the_editor(self):
         group = replace(sample_group(), options={"replenish": {"plan": "mill", "interval": 120}})
@@ -192,25 +103,6 @@ class PresetStoreCase(unittest.TestCase):
             read.assert_not_called()
             with self.assertRaises(ValueError):
                 snapshot_production(plan)
-
-    def test_missing_referenced_preset_and_old_pending_do_not_change_user_files(self):
-        from src.tasks.home_production.models import production_entries
-        from src.tasks.home_production.progress import ProductionProgress
-
-        rows = [{"building": MILL, "product": "wheat_flour", "quantity": 9}]
-        write(self.root / "RunRouteTask.json", {"路线": "A", "自动生产": True, "生产方案": "missing"})
-        write(
-            self.root / "HomeProductionQueueTask.json",
-            {"家园生产队列": rows, "执行模式": "定量生产", "进度标识": "X"},
-        )
-        with patch("src.tasks.home_production.progress.PRODUCTION_PROGRESS_DIR", self.root / "progress"):
-            record = ProductionProgress(production_entries(rows), "X", str)
-            record.save(pending={"slot": 1})
-            before = record.path.read_bytes()
-            skipped = []
-            self.assertFalse(list(legacy_presets(self.root, *self.paths, skipped=skipped)))
-            self.assertEqual(len(skipped), 2, skipped)
-            self.assertEqual(record.path.read_bytes(), before)
 
 
 class PresetEditorCase(QueueFixture):
@@ -297,51 +189,18 @@ class PresetEditorCase(QueueFixture):
         self.assertEqual(edit.member.children[0].kind, "route")
         self.assertEqual(edit.member.children[0].depends_on, ())
 
-    def test_import_preview_cancel_append_repeat_and_copy(self):
+    def test_saving_as_a_new_plan_rekeys_rows_and_group_dependencies(self):
         group = sample_group()
-        draft = Plan((group,), repeat=False, production=False)
-        self.tab.set_plan(Plan((self.member,), production=False))
-        original = self.tab.plan
-        with (
-            patch("src.gui.super_queue_tab.legacy_presets", return_value=[("Sample", draft)]),
-            patch("src.gui.super_queue_tab.choose_plan_name", return_value="Sample"),
-            patch.object(Dialog, "exec", return_value=False) as confirm,
-        ):
-            self.tab._import()
-            self.assertEqual(self.tab.plan, original)
-            confirm.return_value = True
-            self.tab._import()
-            self.tab._import()
-            self.assertEqual(len(self.tab.plan.members), 2)
-            self.assertEqual(self.tab.plan.members[-1].target, "Sample")
-            self.assertEqual(self.tab.plan.members[-1].id, group.id)
-            self.assertFalse(self.tab.plans.exists())
-            self.tab.copy.click()
-            self.assertEqual(len(self.tab.plan.members), 3)
-            self.assertNotEqual(self.tab.plan.members[-1].id, group.id)
+        self.tab.set_plan(Plan((self.member, group), production=False))
         with patch("src.gui.super_queue_tab.choose_plan_name", side_effect=["First", "Second"]):
             self.tab._save()
             self.tab._save()
         first, second = [load_plan(key, self.tab.plans) for key in ("First", "Second")]
         self.assertNotEqual(first.id, second.id)
+        self.assertNotEqual(first.members[0].id, second.members[0].id)
         self.assertNotEqual(first.members[1].children[0].id, second.members[1].children[0].id)
-
-    def test_standalone_production_import_cannot_start_an_infinite_group_child(self):
-        rows = [{"building": MILL, "product": "wheat_flour", "quantity": 1}]
-        options = {"standalone": True, "mode": "循环生产", "minutes": 10, "queue": rows}
-        preset = Plan((Member("replenish", "production", options=options),), repeat=False, production=False)
-        self.tab.set_plan(Plan((self.member,), production=False))
-        with (
-            patch("src.gui.super_queue_tab.legacy_presets", return_value=[("Mill", preset)]),
-            patch("src.gui.super_queue_tab.choose_plan_name", return_value="Mill"),
-            patch.object(Dialog, "exec", return_value=True),
-        ):
-            self.tab._import()
-        row = self.tab.plan.members[-1]
-        self.assertEqual(row.cooldown, 600)
-        self.assertFalse(row.from_start)
-        self.assertEqual(row.options, {"queue": rows})
-        self.assertEqual(preset.members[0].options, options)
+        children = second.members[1].children
+        self.assertEqual(children[1].depends_on, (children[0].id,))
 
     def test_parameter_choices_and_task_specific_retry_options(self):
         dialog = self.dialog()
@@ -362,23 +221,6 @@ class PresetEditorCase(QueueFixture):
             dlg.kind.setCurrentIndex(dlg.kind.findData("replenish"))
             self.assertTrue(dlg.validate(), dlg.error.text())
             self.assertEqual(dlg.member.options, {"queue": rows})
-
-    def test_editing_a_v1_daily_row_keeps_its_original_order_until_the_target_changes(self):
-        from src.tasks.onetime.daily_task import DailyTask
-
-        daily = DailyTask(self.executor, self.app)
-        daily.config = dict(daily.default_config)
-        self.executor.onetime_tasks.append(daily)
-        source = Plan((Member("task", f"{DailyTask.__module__}.DailyTask"),))
-        old = Plan.parse({**asdict(source), "version": 1})
-        self.assertTrue(old.members[0].legacy_home_order)
-        dialog = self.dialog(old.members[0])
-        dialog.label.setText("Renamed")
-        self.assertTrue(dialog.validate(), dialog.error.text())
-        self.assertTrue(dialog.member.legacy_home_order)
-        dialog.target.setCurrentIndex(dialog.target.findData(self.member.target))
-        self.assertTrue(dialog.validate(), dialog.error.text())
-        self.assertFalse(dialog.member.legacy_home_order)
 
     def test_protection_changes_require_confirmation_and_preserve_new_events(self):
         def choose_settings(dialog):

@@ -144,8 +144,7 @@ def migrate_minigame_config() -> None:
 
 def migrate_hatch_config() -> None:
     """Move the two legacy refill switches before the framework drops unknown keys."""
-    from src.account import store
-    from src.home.hatch_config import HATCH_KEYS, HOME_KEYS, hatch_overrides
+    from src.home.hatch_config import hatch_overrides
 
     target = Path(get_relative_path(Config.config_folder, "HomeHatchTask.json"))
     daily = read_json_file(target.with_name("HomeDailyTask.json")) or {}
@@ -154,26 +153,6 @@ def migrate_hatch_config() -> None:
     if not all(isinstance(row, dict) for row in (daily, incubate, current)):
         return
 
-    def migrate_accounts(data):
-        for tasks in data["accounts"].values():
-            home = tasks.get("HomeDailyTask", {})
-            old = tasks.get("HomeIncubateTask", {})
-            updates = hatch_overrides(home, old, base_home=daily)
-            if updates:
-                tasks["HomeHatchTask"] = {**updates, **tasks.get("HomeHatchTask", {})}
-            for source, dest in HOME_KEYS.items():
-                if source in home:
-                    home.setdefault(dest, home.pop(source))
-            for key in ("孵蛋", "自动孵蛋"):
-                home.pop(key, None)
-            for key in HATCH_KEYS:
-                old.pop(key, None)
-            if not old:
-                tasks.pop("HomeIncubateTask", None)
-        return data
-
-    if store.load_overrides()["accounts"]:
-        store.update_overrides(migrate_accounts)
     merged = {**hatch_overrides(daily, incubate), **current}
     if merged != current:
         with TemporaryDirectory(dir=target.parent) as folder:

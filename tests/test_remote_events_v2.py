@@ -12,11 +12,14 @@ from unittest.mock import Mock, patch
 import numpy as np
 from PIL import Image
 
+from src.account.context import AccountScope
+from src.account.session import active_account, bind_session
 from src.remote.events import StopEvents, account_tag, progress, safe_text, shiny_notice
 from src.route.base_scheduler import RoutePause
 from src.super_queue.model import Member, Plan
 from src.super_queue.scheduler import Scheduler, State
-from src.super_queue.shiny import ShinyGuard, active_account
+from src.super_queue.shiny import ShinyGuard
+from src.tasks.account_session import QueueEnvironment
 from src.tasks.onetime import super_queue_task
 from src.tasks.queue_members import MemberSession
 
@@ -26,17 +29,18 @@ class RemoteEventsTests(unittest.TestCase):
         root = Path(self.enterContext(TemporaryDirectory()))
         self.guard = ShinyGuard(root / "holds.json")
         self.enterContext(patch.object(super_queue_task, "shiny_guard", self.guard))
-        self.enterContext(patch("src.account.store.load_overrides", return_value={"account_registry": {}}))
+        self.accounts = root / "accounts.json"
+        self.enterContext(patch("src.account.store._STORE_PATH", str(self.accounts)))
         self.executor = Mock(current_task=None, pause_start=None)
         self.app = SimpleNamespace(tr=str, config={})
         self.runtime = SimpleNamespace(executor=self.executor, app=self.app)
         self.host = super_queue_task.SuperQueueTask(self.executor, self.app)
-        self.host._guard_account = "private-player"
         self.host.name = "超级队列"
         self.host.info = {"轮次": 3}
         self.host.running = True
         self.executor.current_task = self.host
         self.executor.onetime_tasks = [self.host]
+        bind_session(self.executor, "private-player")
         self.events = self.listen(self.guard)
         self.frame = Image.new("RGB", (320, 180), "red")
 
@@ -50,9 +54,13 @@ class RemoteEventsTests(unittest.TestCase):
         hold = self.guard.protect(account, policy, area)
         return shiny_notice(self.host, "发现闪光", hold=hold, account=account)
 
+    def dispatch(self, member):
+        self.host._queue = Scheduler(State(Plan((member,), production=False)))
+        self.host.queue_context = MemberSession(self.host, self.host.queue, self.host.queue.acquire(member.id, 1))
+
     def test_patrol_progress_uses_active_name_without_exposing_the_folder(self):
         key = "12345678-1234-4321-8123-123456789abc"
-        self.host.queue_context = SimpleNamespace(member=Member("patrol", key))
+        self.dispatch(Member("patrol", key))
         self.host.info.update({"当前成员": key, "巡游": "1/1 · 新芽山谷78m"})
         plan = SimpleNamespace(directory=Path(key), name="新芽山谷78m")
         self.host.progress = SimpleNamespace(plan=plan)
@@ -72,7 +80,7 @@ class RemoteEventsTests(unittest.TestCase):
         folder.mkdir()
         for kind in ("patrol", "route"):
             with self.subTest(kind=kind), patch(f"src.{kind}.store.{kind}_store.load") as load:
-                self.host.queue_context = SimpleNamespace(member=Member(kind, "new"))
+                self.dispatch(Member(kind, "new"))
                 load.return_value = SimpleNamespace(name="新路线", directory=folder, type_id="collect", runnable=True)
                 self.assertEqual(progress(self.host, self.host)["当前成员"], "新路线")
                 load.assert_called_once_with("new", initialize_meta=False)
@@ -82,7 +90,7 @@ class RemoteEventsTests(unittest.TestCase):
                 self.assertEqual(
                     progress(self.host, self.host)["当前成员"], "无效巡游" if kind == "patrol" else "无效路线"
                 )
-                self.host.queue_context.member = Member(kind, "new", label="指定名称")
+                self.dispatch(Member(kind, "new", label="指定名称"))
                 self.assertEqual(progress(self.host, self.host)["当前成员"], "指定名称")
 
     def test_local_freeze_preserves_original_member_without_recording_a_stop(self):
@@ -118,10 +126,11 @@ class RemoteEventsTests(unittest.TestCase):
 
     def test_missing_frame_does_not_lose_global_stop_or_reuse_previous_image(self):
         self.events.notification(self.notice("map"), frames=self.frame)
-        self.host._guard_account = ""
+        bind_session(self.executor, "")
         self.events.notification(self.notice("risky"))
         previous, stop = self.events.since(0)
         self.assertEqual((stop["kind"], stop["policy"]), ("shiny", "stop"))
+        self.assertEqual(stop["account"], "当前会话")
         self.assertFalse(stop["has_image"])
         self.assertIsNone(self.events.image(stop["seq"]))
         self.assertIsNotNone(self.events.image(previous["seq"]))
@@ -177,7 +186,7 @@ class RemoteEventsTests(unittest.TestCase):
     def test_history_rollover_does_not_replace_the_recent_stop_with_a_freeze(self):
         self.events.notification(self.notice("stop"), frames=self.frame)
         stop = self.events.latest()
-        self.host._guard_account = "another-player"
+        bind_session(self.executor, "another-player")
         for _ in range(34):
             self.events.notification(self.notice())
         self.assertEqual(len(self.events.since(0)), 32)
@@ -257,41 +266,50 @@ class RemoteEventsTests(unittest.TestCase):
         self.assertIsNone(self.events.image(1))
         self.assertIsNone(self.events.holds()[0]["seq"])
 
-    def test_registered_labels_and_aliases_are_hidden_in_status_and_delayed_notifications(self):
+    def test_registered_names_are_hidden_in_status_and_delayed_notifications(self):
+        uid = "acc_00000000000b"
+        registry = {
+            uid: {"username": "BobExample"},
+            "acc_00000000000c": {"username": "小明"},
+            "acc_00000000000d": {"username": "AB"},
+        }
+        accounts = {"account_registry": registry, "inactive_account_ids": {"OldExample": "acc_00000000000a"}}
+        self.accounts.write_text(json.dumps(accounts), encoding="utf-8")
+        bind_session(self.executor, uid)
         row = Member("route", "first", label="Preparing BobExample")
-        plan = Plan((row,), account="idB", production=False)
-        self.host._guard_account = None
+        plan = Plan((row,), production=False)
         self.host.info = {"路线": "OldExample 正在运行", "轮次": 4, "详情": "正在为小明和AB准备 TABLE"}
-        registry = {"idB": {"username": "BobExample", "aliases": ["OldExample", "小明", "AB"]}}
-        with patch("src.account.store.load_overrides", return_value={"account_registry": registry}):
-            self.host.pending_plan = plan
-            self.assertEqual(progress(self.host)["路线"], "[已隐藏] 正在运行")
-            self.assertEqual(progress(self.host)["详情"], "正在为[已隐藏]和[已隐藏]准备 TABLE")
-            self.host.pending_plan = None
-            self.host._queue = Scheduler(State(plan))
-            self.host.queue_context = MemberSession(self.host, self.host.queue, self.host.queue.acquire(row.id, 1))
-            self.assertEqual(progress(self.host, self.host)["当前成员"], "Preparing [已隐藏]")
-            hold = self.guard.protect("idB", "map", 100000)
-            notice = shiny_notice(self.host, "BobExample OldExample idB", hold=hold, account="idB")
-            self.host.queue_context = None
-            self.host.snapshot = self.host.queue.state
-            self.host._guard_account = None
-            self.host._queue = None
-            self.events.notification("BobExample OldExample idB", error=True, frames=self.frame)
-            self.host.snapshot = None
-            self.host.info.clear()
+        self.host.pending_plan = plan
+        self.assertEqual(progress(self.host)["路线"], "[已隐藏] 正在运行")
+        self.assertEqual(progress(self.host)["详情"], "正在为[已隐藏]和[已隐藏]准备 TABLE")
+        self.host.pending_plan = None
+        self.host.environment = QueueEnvironment(AccountScope(uid, "BobExample"))
+        self.host._queue = Scheduler(State(plan))
+        self.host.queue_context = MemberSession(self.host, self.host.queue, self.host.queue.acquire(row.id, 1))
+        self.assertEqual(progress(self.host, self.host)["当前成员"], "Preparing [已隐藏]")
+        hold = self.guard.protect(uid, "map", 100000)
+        notice = shiny_notice(self.host, f"BobExample OldExample {uid}", hold=hold, account=uid)
+        self.host.queue_context = None
+        self.host.snapshot = self.host.queue.state
+        self.host.environment = None
+        self.host._queue = None
+        bind_session(self.executor, "")
+        self.events.notification(f"BobExample OldExample {uid}", error=True, frames=self.frame)
+        self.host.snapshot = None
+        self.host.info.clear()
         self.events.notification(notice, frames=self.frame)
         error, freeze = self.events.since(0)
+        self.assertEqual(freeze["account"], account_tag(uid))
         self.assertEqual(freeze["info"]["当前成员"], "Preparing [已隐藏]")
         self.assertEqual(error["info"]["轮次"], "4")
         for payload in (error, freeze):
-            for value in ("BobExample", "OldExample", "idB", "小明", "和AB准备"):
+            for value in ("BobExample", "OldExample", uid, "小明", "和AB准备"):
                 self.assertNotIn(value, json.dumps(payload, ensure_ascii=False))
 
     def test_registry_error_hides_labels_but_preserves_protection_and_notifications(self):
-        self.host._guard_account = "idB"
+        bind_session(self.executor, "idB")
         self.host.info["路线"] = "Preparing BobExample"
-        with patch("src.account.store.load_overrides", side_effect=OSError("registry unavailable")):
+        with patch("src.remote.events.read_account_snapshot", side_effect=OSError("registry unavailable")):
             self.assertNotIn("BobExample", json.dumps(progress(self.host)))
             hold = self.guard.protect("idB", "stop", 100000)
             notice = shiny_notice(self.host, "BobExample idB", hold=hold, account="idB")
@@ -333,4 +351,4 @@ class RemoteEventsTests(unittest.TestCase):
         self.assertIn("2/6", result)
         for message in ("Bearer abc", "bob@example.org", r"\\fileserver\private", "token=1234", "acc_15e8dd94522d"):
             self.assertEqual(safe_text(message), "[已隐藏]")
-        self.assertEqual(safe_text("prefix\nline"), "prefix line")
+        self.assertEqual(safe_text("first\nline"), "first line")

@@ -4,10 +4,7 @@ from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 
-from src.account.store import account_key, load_overrides
-
-# These control which account is selected. A selected account cannot redefine them.
-ACCOUNT_CONTROLS = frozenset({"账号列表", "多账户模式", "多账户独立配置"})
+from src.account.store import AccountOverridesStore, is_account_id, read_account_snapshot, resolve_registered_account
 
 
 def coerce_value(base_value, override_value):
@@ -65,19 +62,27 @@ class AccountScope:
     username: str = ""
     lookup: Callable[[str], dict | None] | None = None
 
+    def __post_init__(self):
+        if self.account_id == "":
+            if self.username or self.lookup is not None:
+                raise ValueError("Account settings require a registered ID")
+        elif not is_account_id(self.account_id):
+            raise ValueError("Invalid account ID")
+
     @classmethod
-    def load(cls, account: str, *, username="", independent=True):
-        if not account:
+    def load(cls, account_id: str):
+        return cls.from_snapshot(account_id, read_account_snapshot()) if account_id != "" else cls()
+
+    @classmethod
+    def from_snapshot(cls, account_id: str, data: AccountOverridesStore, *, use_overrides: bool = True):
+        """Bind an execution to one registered ID and an isolated copy of its settings."""
+        if account_id == "":
             return cls()
-        data = load_overrides()
-        key = account_key(account, data)
-        record = data["account_registry"].get(key)
-        if record:
-            if username and record["username"] != username:
-                raise ValueError("Account identity changed during login")
-            username = record["username"]
-        overrides = data["accounts"].get(key, {})
-        return cls(key, username, overrides.get if independent else None)
+        uid = resolve_registered_account(account_id, data)
+        if uid != account_id:
+            raise ValueError("Execution requires an account ID")
+        lookup = deepcopy(data["accounts"].get(uid, {})).get if use_overrides else None
+        return cls(uid, data["account_registry"][uid]["username"], lookup)
 
     def config_for(self, task, options=None):
         """Member parameters > account values > framework settings > defaults."""
@@ -85,7 +90,7 @@ class AccountScope:
         settings = deepcopy({**defaults, **(task.config or {})})
         if self.lookup is not None:
             overrides = self.lookup(type(task).__name__) or {}
-            forbidden = ACCOUNT_CONTROLS.union(getattr(task, "account_config_blacklist", ()))
+            forbidden = getattr(task, "account_config_blacklist", ())
             for key, value in overrides.items():
                 if key in defaults and key not in forbidden and not key.startswith("_"):
                     settings[key] = deepcopy(coerce_value(settings[key], value))

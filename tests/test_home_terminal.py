@@ -20,6 +20,7 @@ from ok.ui.qt.tasks.tasks_page import task_status, visible_tasks
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtWidgets import QApplication, QLineEdit, QMenu
 
+from src.account.session import bind_session
 from src.config import config
 from src.data.home_buildings import HomeBuilding
 from src.data.home_forging import (
@@ -36,6 +37,7 @@ from src.data.home_forging import (
 from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, ITEM_RECIPES, TERMINAL_RECIPES, output_ids
 from src.gui.home_item_grid import KEY, item_icon, matches_item
 from src.gui.home_terminal_tab import HomeTerminalTab
+from src.home.account_ledger import ledger_for
 from src.home.forge import ForgeRunner, ForgeRunResult, ForgeStatus
 from src.home.orders.board import BoardScan
 from src.home.planner import Batch, Order, plan_items
@@ -49,7 +51,6 @@ from src.home.terminal import (
     Slot,
     TerminalState,
     TerminalStore,
-    terminal_store,
 )
 from src.home.workshop import Running, Workshop
 from src.image.home_recipes import product_grade
@@ -61,6 +62,7 @@ from src.tasks.onetime.home_order_task import HomeOrderTask
 from src.tasks.queue_members import MemberSession
 
 WOOD, BOARD, CARVING = 300000, 350000, 1200001
+A, B = "acc_00000000000a", "acc_00000000000b"
 STONE, BRICK = 301000, 351000
 MEATBALLS = 9004201
 HIGH, LOW = (
@@ -307,7 +309,7 @@ class TerminalPlanningTests(unittest.TestCase):
         self.assertTrue(matches_item("Golden Wheat", "WHE", chinese=False))
         self.assertFalse(matches_item("软木板", "rmz", chinese=True))
 
-    def test_equipment_requests_preserve_progress_decouple_snapshots_and_guard_rebind(self):
+    def test_equipment_requests_preserve_progress_and_block_local_handoff_until_cancelled(self):
         state = TerminalState()
         state.equip_stock[CLOUD_RING] = 15
         state.request_equipment(CLOUD_RING, 2)
@@ -334,17 +336,11 @@ class TerminalPlanningTests(unittest.TestCase):
         state.request_equipment(CLOUD_RING, 1)
         self.assertEqual((req.quantity, req.done, req.baseline), (1, 0, None))
 
-        # Pending equipment requests block account rebind
-        with self.assertRaisesRegex(ValueError, "Unsettled home requests"):
-            state.rebind("account_b")
-
-        # Cancel clears equip_requests while keeping observed equip_stock; rebind clears equip_stock
+        self.assertTrue(state.handoff_blocked)
         state.cancel_pending()
         self.assertEqual(state.equip_requests, [])
         self.assertEqual(state.equip_stock, {CLOUD_RING: 15})
-        state.rebind("account_b")
-        self.assertEqual(state.equip_stock, {})
-        self.assertEqual(state.account, "account_b")
+        self.assertFalse(state.handoff_blocked)
 
 
 class StoreTests(unittest.TestCase):
@@ -371,14 +367,14 @@ class StoreTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.store = TerminalStore(Path(folder.name) / "home/terminal.json")
 
-    def test_legacy_completed_requests_disappear_without_changing_partial_progress(self):
+    def test_completed_requests_disappear_without_changing_partial_progress(self):
         with self.store.edit() as state:
             state.snapshot({BOARD: 8})
             state.rules[BOARD] = Rule(5, 2)
             state.request(BOARD, 4)
             state.snapshot({BOARD: 9})
         data = json.loads(self.store.path.read_text(encoding="utf8"))
-        data["requests"].insert(0, {"item": BRICK, "quantity": 2, "source": "rule", "done": 2})
+        data["requests"].insert(0, {"id": "complete", "item": BRICK, "quantity": 2, "source": "rule", "done": 2})
         self.store.path.write_text(json.dumps(data), encoding="utf8")
         self.assertEqual(self.store.read(), state)
         with self.store.edit() as update:
@@ -387,14 +383,14 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(saved["requests"], [])
         self.assertEqual(self.store.read().rules, state.rules)
 
-    def test_legacy_delivery_count_is_not_permission_to_click_an_unknown_card(self):
+    def test_delivery_count_is_not_permission_to_click_an_unknown_card(self):
         with self.store.edit() as state:
             state.order({BRICK: 70}, kiln=False, followup=[Order(BRICK, 70)])
         data = json.loads(self.store.path.read_text(encoding="utf8"))
         data.pop("delivery_orders")
         self.store.path.write_text(json.dumps(data), encoding="utf8")
-        self.assertEqual(self.store.read().deliver_after, 0)
-        self.assertEqual(self.store.read().delivery, {BRICK: 70})
+        with self.assertRaises(ValueError):
+            self.store.read()
         data["delivery_orders"] = [{"item": BRICK, "quantity": 71}]
         self.store.path.write_text(json.dumps(data), encoding="utf8")
         with self.assertRaises(ValueError):
@@ -444,7 +440,7 @@ class StoreTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.store.read()
 
-    def test_equipment_roundtrip_and_legacy_file_compatibility(self):
+    def test_equipment_roundtrip_and_cancellation_preserve_observed_stock(self):
         with self.store.edit() as state:
             state.snapshot({WOOD: 10})
             state.equip_stock[SWORD] = 3
@@ -461,14 +457,11 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(loaded.equip_requests[0].done, 1)
         self.assertEqual(loaded.equip_requests[0].remaining, 1)
 
-        # Legacy v2 file without equip_stock / equip_requests keys loads cleanly
-        raw = json.loads(self.store.path.read_text(encoding="utf8"))
-        raw.pop("equip_stock")
-        raw.pop("equip_requests")
-        self.store.path.write_text(json.dumps(raw), encoding="utf8")
-        legacy = self.store.read()
-        self.assertEqual(legacy.equip_stock, {})
-        self.assertEqual(legacy.equip_requests, [])
+        with self.store.edit() as state:
+            state.cancel_pending()
+        cancelled = self.store.read()
+        self.assertEqual(cancelled.equip_stock, {SWORD: 3})
+        self.assertFalse(cancelled.equip_requests)
 
 
 class RunnerTests(unittest.TestCase):
@@ -476,7 +469,7 @@ class RunnerTests(unittest.TestCase):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.store = TerminalStore(Path(temp.name) / "state.json")
-        self.task = Mock(config={}, tr=str)
+        self.task = Mock(config={}, tr=str, current_account_id="")
         self.task.loop.side_effect = lambda *a, **k: range(100)
         self.task.active_time.return_value = 1.0
         self.runner = TerminalRunner(self.task, self.store)
@@ -681,7 +674,7 @@ class RunnerTests(unittest.TestCase):
         task = HomeInventoryTask(Mock(), Mock(tr=str))
         with (
             patch("src.tasks.onetime.home_inventory_task.TerminalRunner", return_value=self.runner) as runner,
-            patch("src.tasks.onetime.home_inventory_task.terminal_store", self.store),
+            patch("src.tasks.onetime.home_inventory_task.home_store_for", return_value=self.store),
             patch("src.tasks.onetime.home_inventory_task.pending_conflicts", return_value=(set(), set())),
         ):
             task.run()
@@ -744,31 +737,19 @@ class RunnerTests(unittest.TestCase):
         self.scan.assert_not_called()
         self.worker.enqueue.assert_called_once()
 
-    def _legacy_progress(self, version):
-        data = {
-            "version": version,
-            "updated": 1,
-            "stale": False,
-            "rules": {},
-            "stock": {WOOD: 9},
-            "delta": {},
-            "requests": [{"item": BOARD, "quantity": 3, "source": "manual"}],
-            "running": {BOARD: 3} if version == 2 else {},
-            "uncertain": {BOARD: 3} if version == 1 else {},
-            "delivery": {},
-        }
-        if version == 2:
-            data["slots"] = [
-                {"building": "workbench", "index": 0, "item": BOARD, "quantity": 3, "started": 2, "baseline": 1}
-            ]
-        self.store.path.write_text(json.dumps(data), encoding="utf8")
+    def _untracked_progress(self, *, uncertain):
+        with self.store.edit() as state:
+            state.snapshot({WOOD: 9})
+            state.request(BOARD, 3)
+            active = state.uncertain if uncertain else state.running
+            active[BOARD] = 3
 
-    def test_legacy_v1_interrupted_start_and_v2_slots_require_manual_inventory_evidence(self):
-        for version in (1, 2):
-            with self.subTest(version=version):
-                self.store = TerminalStore(self.store.path.parent / f"legacy-{version}.json")
+    def test_untracked_batches_require_manual_inventory_evidence(self):
+        for uncertain in (True, False):
+            with self.subTest(uncertain=uncertain):
+                self.store = TerminalStore(self.store.path.parent / f"untracked-{uncertain}.json")
                 self.runner = TerminalRunner(self.task, self.store)
-                self._legacy_progress(version)
+                self._untracked_progress(uncertain=uncertain)
                 self.scan.reset_mock()
                 self.scan.side_effect = [Counter({WOOD: 9}), Counter({BOARD: 3})]
                 with self.assertRaises(HomeReadError):
@@ -800,7 +781,7 @@ class RunnerTests(unittest.TestCase):
         with (
             patch("src.tasks.onetime.home_order_task.claim_home") as initial,
             patch("src.tasks.onetime.home_order_task.OrderBoard", return_value=board),
-            patch("src.tasks.onetime.home_order_task.terminal_store", self.store),
+            patch("src.tasks.onetime.home_order_task.home_store_for", return_value=self.store),
             patch("src.tasks.onetime.home_order_task.TerminalRunner", return_value=self.runner),
         ):
             HomeOrderTask.run(self.task)
@@ -816,7 +797,7 @@ class RunnerTests(unittest.TestCase):
         self.assertFalse(self.store.read().stock)
         self.assertEqual(self.store.read().delivery, {BRICK: 70})
 
-    def _legacy_order_run(self):
+    def _manual_order_run(self):
         self.task.queue_context = SimpleNamespace(
             host=SimpleNamespace(home_store=self.store, preset_owner=self.task),
             checkpoint={},
@@ -829,7 +810,7 @@ class RunnerTests(unittest.TestCase):
         return self.enterContext(patch("src.tasks.onetime.home_order_task.OrderBoard")).return_value
 
     def test_manual_order_defers_then_only_delivers_its_own_reservation(self):
-        board = self._legacy_order_run()
+        board = self._manual_order_run()
         needed = Order(BRICK, 70)
         with self.store.edit() as state:
             state.request(BOARD, 3)
@@ -864,7 +845,7 @@ class RunnerTests(unittest.TestCase):
         self.task.info_set.assert_called_with("已提交订单", 2)
 
     def test_manual_order_partial_delivery_retries_remaining_cards_only(self):
-        board = self._legacy_order_run()
+        board = self._manual_order_run()
         card = Order(BRICK, 70)
         self.task.queue_context.checkpoint.update(board_followup=[card, card], submitted=0, account="")
         with self.store.edit() as state:
@@ -889,7 +870,7 @@ class RunnerTests(unittest.TestCase):
         self.assertFalse(self.started)
 
     def test_manual_order_rejects_changed_reservation_without_new_inputs(self):
-        board = self._legacy_order_run()
+        board = self._manual_order_run()
         self.task.queue_context.checkpoint.update(board_followup=[Order(BRICK, 70)], submitted=0, account="")
         with self.assertRaises(HomeReadError):
             HomeOrderTask.run(self.task)
@@ -897,7 +878,7 @@ class RunnerTests(unittest.TestCase):
         self.assertFalse(self.task.queue_context.retry_allowed)
 
     def test_empty_manual_board_never_dispatches_independent_terminal_requests(self):
-        board = self._legacy_order_run()
+        board = self._manual_order_run()
         with self.store.edit() as state:
             state.request(BOARD, 10)
         board.scan.return_value = BoardScan([], 1)
@@ -907,7 +888,7 @@ class RunnerTests(unittest.TestCase):
         self.assertFalse(self.started)
 
     def test_manual_board_reports_unfulfillable_card_without_waiting(self):
-        board = self._legacy_order_run()
+        board = self._manual_order_run()
         board.scan.return_value = BoardScan([Order(BRICK, 70)], 0, {BRICK: 0})
         self.assertEqual(HomeOrderTask.run(self.task).result, "materials")
         self.assertFalse(self.started)
@@ -917,11 +898,12 @@ class RunnerTests(unittest.TestCase):
         self.task.log_warning.assert_called_once()
 
     def test_manual_order_rejects_same_card_after_owner_changes(self):
-        board = self._legacy_order_run()
+        self.store = ledger_for(B, root=self.store.path.parent)
+        bind_session(self.task, B)
+        board = self._manual_order_run()
         card = Order(BRICK, 70)
-        self.task.queue_context.checkpoint.update(board_followup=[card], submitted=0, account="original")
+        self.task.queue_context.checkpoint.update(board_followup=[card], submitted=0, account=A)
         with self.store.edit() as state:
-            state.bind_empty("other")
             state.snapshot({BRICK: 70})
             state.order({BRICK: 70}, kiln=False, followup=[card])
         with self.assertRaises(HomeReadError):
@@ -998,8 +980,8 @@ class RunnerTests(unittest.TestCase):
         self.worker.collect_ready.assert_called_once()
         self.scan.assert_not_called()
 
-    def test_legacy_v2_ambiguous_delta_after_a_deferred_visit_needs_review(self):
-        self._legacy_progress(2)
+    def test_ambiguous_delta_for_untracked_batch_after_a_deferred_visit_needs_review(self):
+        self._untracked_progress(uncertain=False)
         self.scan.return_value = Counter({BOARD: 4})
         self.runner.refresh(verified_only=True)
         state = self.store.read()
@@ -1105,7 +1087,7 @@ class RunnerTests(unittest.TestCase):
         with (
             patch("src.tasks.onetime.home_order_task.claim_home"),
             patch("src.tasks.onetime.home_order_task.OrderBoard") as board,
-            patch("src.tasks.onetime.home_order_task.terminal_store", self.store),
+            patch("src.tasks.onetime.home_order_task.home_store_for", return_value=self.store),
         ):
             board.return_value.scan.return_value = BoardScan([], 0)
             HomeOrderTask.run(self.task)
@@ -1149,7 +1131,7 @@ class RunnerTests(unittest.TestCase):
         self.read_counts.assert_not_called()
         self.assertEqual(self.started, [])
 
-    def test_uncertain_legacy_output_does_not_recreate_any_of_its_ingredients(self):
+    def test_uncertain_output_does_not_recreate_any_of_its_ingredients(self):
         with self.store.edit() as state:
             state.request(1200005, 1)
         visit = self.runner.advance(conflicts=({"smeltery"}, {353005}))
@@ -1341,12 +1323,13 @@ class TerminalGuiTests(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication(["terminal-test", "-platform", "offscreen"])
 
     def setUp(self):
-        temp = TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.store = TerminalStore(Path(temp.name) / "state.json")
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch("src.home.account_ledger.HOME_LEDGER_DIR", root / "home"))
+        self.enterContext(patch("src.gui.home_terminal_tab.registered_accounts", return_value={B: "second"}))
+        self.store = ledger_for("")
         with self.store.edit() as state:
             state.snapshot({WOOD: 60})
-        self.tab = HomeTerminalTab(self.store)
+        self.tab = HomeTerminalTab()
         self.tab.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
         self.tab.resize(860, 630)
         self.tab.show()
@@ -1373,7 +1356,6 @@ class TerminalGuiTests(unittest.TestCase):
         self.tab.executor = executor
         self.enterContext(patch.object(og, "app", app))
         self.enterContext(patch.object(og, "executor", executor))
-        self.enterContext(patch.object(terminal_store, "path", self.store.path))
         return task, controller
 
     def queue_pending_task(self, controller):
@@ -1780,7 +1762,7 @@ class TerminalGuiTests(unittest.TestCase):
             self.assertFalse(state.slots or state.running or state.starting or state.uncertain)
             self.assertEqual(state.pending[0].remaining, 2)
 
-    def test_legacy_unconfirmed_batch_requires_explicit_scan(self):
+    def test_unconfirmed_batch_requires_explicit_scan(self):
         with self.store.edit() as state:
             state.uncertain[BOARD] = 2
             state.request(BOARD, 2)
@@ -1962,18 +1944,20 @@ class TerminalGuiTests(unittest.TestCase):
         self.assertTrue(all(EQUIPMENT_TARGETS_BY_ID[k].group_name == "金色武器" for k in found_group))
 
     def test_account_change_cancels_open_dialog_and_preserves_new_owners_requests(self):
+        other = ledger_for(B)
+
         def change_owner():
-            with self.store.edit() as ledger:
-                ledger.rebind("other")
+            with other.edit() as ledger:
                 ledger.snapshot({WOOD: 60})
                 ledger.request(BOARD, 2)
-            self.tab._tick(force=True)
+            self.tab.account_picker.setCurrentIndex(self.tab.account_picker.findData(B))
             return True
 
         with patch.object(Dialog, "exec", side_effect=change_owner):
             self.tab._plan_dialog(BOARD, 1)
-        self.assertEqual([req.quantity for req in self.store.read().pending], [2])
-        self.assertEqual(self.store.read().account, "other")
+        self.assertFalse(self.store.read().pending)
+        self.assertEqual([req.quantity for req in other.read().pending], [2])
+        self.assertEqual(self.tab.state.account, B)
 
     def test_equipment_edits_respect_active_production_and_recheck_after_dialog(self):
         self.inventory_task()

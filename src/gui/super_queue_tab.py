@@ -15,13 +15,10 @@ from ok.ui.qt.kit.table import Table
 from ok.ui.qt.kit.tabs import TabStrip
 from ok.ui.qt.tasks.tasks_page import start_pending, start_task, stop_task
 from ok.ui.qt.widget.CustomTab import CustomTab
-from ok.util.config import Config
-from ok.util.file import get_relative_path
 from PySide6.QtCore import QDate, QEvent, QSignalBlocker, Qt, QTime, QTimer
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
-    QCompleter,
     QDateEdit,
     QFormLayout,
     QHBoxLayout,
@@ -32,40 +29,29 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QTableWidgetItem,
     QTimeEdit,
+    QVBoxLayout,
     QWidget,
 )
 
-from src.account.store import account_key, account_label, get_account_list_text, parse_account_list_text
+from src.account.session import session_account
+from src.account.store import account_label
 from src.core import queue_plans
 from src.core.user_data import PRODUCTION_PLANS_FILE, QUEUE_PLANS_FILE
 from src.data.home_orders import BACKPACK_ITEMS, ITEM_RECIPES
-from src.data.home_products import BUILDINGS, CONTINUOUS, HOME_PRODUCTS
+from src.gui.account_batch_editor import AccountBatchEditor, PlanDraft
 from src.gui.home_item_grid import priority_names
 from src.gui.queue_group_editor import GroupEditor
 from src.gui.queue_plan_dialogs import choose_plan_name, confirm_overwrite
-from src.home.hatch_config import (
-    COLLECT,
-    FILTERED,
-    HATCH_TASK,
-    MODE,
-    ORDERED,
-    REFILL,
-    SPECIAL,
-    STRATEGY,
-    hatch_step,
-    is_hatch,
-)
-from src.home.terminal import terminal_store
+from src.home.hatch_config import COLLECT, FILTERED, MODE, ORDERED, REFILL, SPECIAL, STRATEGY, is_hatch
 from src.patrol.store import patrol_store
 from src.route.registry import route_labels
 from src.route.store import DIFFICULTIES, MAP_DIFFICULTY_KEYS, RouteStore, difficulty_options, route_store
-from src.super_queue.control import cancel_start, prepare_start, set_paused
+from src.super_queue.control import cancel_start, prepare_batch_start, prepare_start, set_paused
 from src.super_queue.model import PRODUCTION, Member, Plan, Schedule, new_id, prepare_wakes
 from src.super_queue.scheduler import History
 from src.super_queue.shiny import shiny_guard
 from src.super_queue.store import (
     TimingStore,
-    legacy_presets,
     load_plan,
     plan_names,
     plan_revision,
@@ -73,10 +59,9 @@ from src.super_queue.store import (
     select_plan,
     selected_plan,
 )
-from src.super_queue.wake import scheduled_slots, wake_account
-from src.tasks.account_session import resolve_ledger_accounts
+from src.super_queue.wake import scheduled_slots
 from src.tasks.onetime.super_queue_task import SuperQueueTask
-from src.tasks.queue_members import registered, task_options
+from src.tasks.queue_members import registered, validated_options
 
 _COMPOSITE_TASKS = {"DailyTask", "HomeDailyTask", "ClaimDailyTask", "CommissionDailyTask"}
 
@@ -117,31 +102,6 @@ def _folders(store):
     return choices
 
 
-def _unused_difficulties(steps):
-    """A later declaration replaces the current one for the same map."""
-    if not any(m.kind == "difficulty" and m.enabled for m in steps):
-        return set()
-    areas = {}
-    reachable = set()
-    unused = set()
-    for step in reversed(steps):
-        if not step.enabled:
-            continue
-        if step.kind == "route":
-            if step.target not in areas:
-                try:
-                    areas[step.target] = route_store.load(step.target, initialize_meta=False).areas
-                except (OSError, ValueError, KeyError, SyntaxError):
-                    areas[step.target] = ()
-            reachable.update(areas[step.target])
-        elif step.kind == "difficulty":
-            area = int(step.target)
-            if area not in reachable:
-                unused.add(step.id)
-            reachable.discard(area)
-    return unused
-
-
 class _MemberPages(QScrollArea):
     """Keep the action buttons visible when the form outgrows the window."""
 
@@ -159,9 +119,6 @@ class _MemberPages(QScrollArea):
 class MemberDialog(Dialog):
     def __init__(self, page, member=None, *, timed=False, group_dialog=None):
         self.page = page
-        self._source_member = member
-        if member is not None:
-            member = hatch_step(member)
         self.member = member
         self.is_step = group_dialog is not None
         super().__init__(
@@ -187,7 +144,7 @@ class MemberDialog(Dialog):
         self.group = None
         self.level = ComboBox()
         self.locate = _check(self.tr("超视距定位"), m.kind == "patrol" and m.options.get("超视距定位", False))
-        hatch = m.options["settings"] if is_hatch(m) else {}
+        hatch = m.options.get("settings", {}) if is_hatch(m) else {}
         inherit = self.tr("跟随任务设置")
         self.hatch_mode = _choices(
             {"": inherit, COLLECT: self.tr("仅领取"), REFILL: self.tr("领取并补蛋")}, hatch.get(MODE, "")
@@ -216,9 +173,8 @@ class MemberDialog(Dialog):
         form.addRow(self.tr("参数覆盖（JSON）"), self.options)
         form.addRow("", self.enabled)
         form.addRow(self.hint)
-        self.options.setPlainText(
-            json.dumps(m.options, ensure_ascii=False, indent=2) if m.kind == "task" and m.options else ""
-        )
+        if m.kind == "task" and m.options:
+            self.options.setPlainText(json.dumps(m.options, ensure_ascii=False, indent=2))
         form = self.strategy = self._form("strategy", self.tr("执行策略"))
         self.cooldown = _number(m.cooldown)
         self.origin = _choices({0: self.tr("从结束起算"), 1: self.tr("从开始起算")}, int(m.from_start))
@@ -271,11 +227,10 @@ class MemberDialog(Dialog):
         self.interval = _number(s.interval, 1)
         self.grace = _number(s.grace)
         self.wake = _check(self.tr("允许定时拉起 ok-ap"), s.wake)
-        self.wake_help = Label(
-            self.tr("保存后从下次触发开始生效。需运行 Telegram 守护程序，空闲时只执行到期成员。副本默认关闭。"),
-            "secondary",
-            word_wrap=True,
-        )
+        wake_help = self.tr("保存后从下次触发开始生效。需运行 Telegram 守护程序，空闲时只执行到期成员。副本默认关闭。")
+        if page.in_batch:
+            wake_help += "\n" + self.tr("定时拉起只在当前会话执行，不会启动账号编排。")
+        self.wake_help = Label(wake_help, "secondary", word_wrap=True)
         self.wake.setEnabled(m.enabled)
         self.enabled.toggled.connect(self.wake.setEnabled)
         form.addRow(self.tr("触发方式"), self.mode)
@@ -464,13 +419,6 @@ class MemberDialog(Dialog):
                         if strategy == ORDERED and (special := self.hatch_special.currentData()):
                             settings[SPECIAL] = special == "on"
                 options["settings"] = settings
-                # Editing a label or schedule alone must not change a legacy timing key.
-                if previous and self._source_member and is_hatch(self._source_member) and options == previous.options:
-                    kind, target, options = (
-                        self._source_member.kind,
-                        self._source_member.target,
-                        self._source_member.options,
-                    )
             elif kind == "replenish" and not previous:
                 from src.tasks.home_production.models import production_entries
 
@@ -482,7 +430,7 @@ class MemberDialog(Dialog):
                 options = json.loads(self.options.toPlainText().strip() or "{}")
                 if not isinstance(options, dict):
                     raise ValueError(self.tr("参数覆盖（JSON）"))
-                task_options(registered(self.page.executor)[target], options, self.page.plan.account)
+                validated_options(registered(self.page.executor)[target], options)
             schedule = (
                 None
                 if self.is_step or mode == "loop"
@@ -510,7 +458,6 @@ class MemberDialog(Dialog):
                 children=children,
                 min_cycle_ms=self.min_cycle.value() if kind == "group" else 0,
                 depends_on=self.member.depends_on if self.member else (),
-                legacy_home_order=previous.legacy_home_order if previous else False,
                 cooldown=self.cooldown.value(),
                 from_start=bool(self.origin.currentData()),
                 retries=self.retries.value(),
@@ -536,12 +483,10 @@ class SuperQueueTab(CustomTab):
     icon = Icon.SYNC
     add_after_default_tabs = False
 
-    def __init__(self, plans=QUEUE_PLANS_FILE):
+    def __init__(self, plans=QUEUE_PLANS_FILE, *, batches=None, accounts=None):
         super().__init__()
-        self.plan = Plan()
         self.plans = plans
-        self._saved_name = ""
-        self._saved_plan: Plan | None = None
+        self.single = self.draft = PlanDraft()
         self._restore_on_show = True
         self.host = None
         self.preview = None
@@ -593,27 +538,43 @@ class SuperQueueTab(CustomTab):
             "done": self.tr("已完成"),
             "materials": self.tr("原料不足，已保留请求。"),
         }
-        self.vBoxLayout.setSpacing(10)
+        self.vBoxLayout.setSpacing(8)
+        self.mode = TabStrip()
+        self.mode.add_tab("single", self.tr("单账号"))
+        self.mode.add_tab("batch", self.tr("账号编排"))
+        self.batch_editor = AccountBatchEditor(self, batches, accounts)
+        header = QHBoxLayout()
+        self.addLayout(header)
+        header.addWidget(self.mode)
+        header.addWidget(self.batch_editor.toolbar, 1)
+        header.addStretch()
         row = QHBoxLayout()
         self.title = Label(self.tr("新方案"), "strong")
         row.addWidget(self.title, 1)
         self.addLayout(row)
-        self._button(row, self.tr("新建"), lambda: self.set_plan(Plan()))
-        self._button(row, self.tr("读取方案"), self._open)
-        self._button(row, self.tr("保存方案"), self._save)
-        self._button(row, self.tr("导入旧方案"), self._import)
-        self._button(row, self.tr("队列设置"), self._settings)
+        self.single_actions = (
+            self._button(row, self.tr("新建"), lambda: self.set_plan(Plan())),
+            self._button(row, self.tr("读取方案"), self._open),
+            self._button(row, self.tr("保存方案"), self._save),
+        )
+        self.shared = self._button(row, self.tr("修改共享方案"), self.batch_editor.save_shared)
+        self.fork = self._button(row, self.tr("另存为独立方案"), self.batch_editor.save_as)
+        self.settings = self._button(row, self.tr("队列设置"), self._settings)
         bar = QHBoxLayout()
         self.addLayout(bar)
         self.start = self._button(bar, self.tr("启动"), self._start, "primary")
+        self.start_selected = self._button(bar, self.tr("启动选中块"), lambda: self._start(selected=True))
         self.trial = self._button(bar, self.tr("试跑一轮"), lambda: self._start(trial=True))
         bar.addStretch()
-        self.clear_protection = self._button(bar, self.tr("解除闪光保护"), self._clear_protection)
         self.pause = self._button(bar, self.tr("暂停"), self._pause)
         self.skip = self._button(bar, self.tr("跳过当前"), self._skip)
         self.stop = self._button(bar, self.tr("停止"), self._stop, "danger")
         self.status = Label("", "secondary", word_wrap=True)
-        self.add_widget(self.status)
+        status_row = QHBoxLayout()
+        self.addLayout(status_row)
+        status_row.addWidget(self.status, 1)
+        self.results = self._button(status_row, self.tr("编排结果"), self.batch_editor.show_results)
+        self.clear_protection = self._button(status_row, self.tr("解除闪光保护"), self._clear_protection)
         self.tabs = TabStrip("underline")
         for key, label in (
             ("loop", self.tr("循环队列")),
@@ -622,7 +583,12 @@ class SuperQueueTab(CustomTab):
             ("events", self.tr("最近记录")),
         ):
             self.tabs.add_tab(key, label)
-        self.add_widget(self.tabs)
+        body = QHBoxLayout()
+        self.addLayout(body, 1)
+        body.addWidget(self.batch_editor)
+        queue = QVBoxLayout()
+        body.addLayout(queue, 1)
+        queue.addWidget(self.tabs)
         self.table = Table(0, 6)
         self.table.setMinimumHeight(210)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -634,12 +600,13 @@ class SuperQueueTab(CustomTab):
         self.table.verticalHeader().setDefaultSectionSize(40)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        self.add_widget(self.table, 1)
+        queue.addWidget(self.table, 1)
         row = QHBoxLayout()
         self.addLayout(row)
         self.add = self._button(row, self.tr("添加成员"), lambda: self._edit(True), "primary")
         self.change = self._button(row, self.tr("编辑"), self._edit)
         self.copy = self._button(row, self.tr("复制"), lambda: self._move("copy"))
+        self.copy_between = self._button(row, self.tr("复制到其他块"), self.batch_editor.copy_to_block)
         self.up = self._button(row, self.tr("上移"), lambda: self._move(-1))
         self.down = self._button(row, self.tr("下移"), lambda: self._move(1))
         self.remove = self._button(row, self.tr("删除"), lambda: self._move("delete"))
@@ -654,11 +621,45 @@ class SuperQueueTab(CustomTab):
         self.tabs.current_changed.connect(lambda *_: self._render())
         self.table.cellDoubleClicked.connect(lambda *_: self._edit())
         self.table.itemSelectionChanged.connect(self._selected)
+        self.mode.current_changed.connect(self._switch_mode)
         self.timer = QTimer(self)
         self.timer.setInterval(500)
         self.timer.timeout.connect(self._tick)
-        self._render()
+        self._switch_mode()
+
+    @property
+    def plan(self):
+        return self.draft.plan
+
+    @plan.setter
+    def plan(self, value):
+        self.draft.plan = value
+
+    @property
+    def in_batch(self):
+        return self.mode.current_key() == "batch"
+
+    def _switch_mode(self, *_):
+        batch = self.in_batch
+        self.message.clear()
+        for button in self.single_actions:
+            button.setVisible(not batch)
+        for widget in (self.batch_editor, self.batch_editor.toolbar, self.shared, self.fork, self.start_selected):
+            widget.setVisible(batch)
+        self.start.setText(self.tr("启动全部") if batch else self.tr("启动"))
+        if batch:
+            self.batch_editor.activate()
+        else:
+            self.show_draft(self.single)
         self._tick()
+
+    def show_draft(self, draft):
+        self.draft = draft or PlanDraft()
+        self.title.setText(self.draft.name or (self.tr("账号块") if self.in_batch else self.tr("新方案")))
+        for button in (self.settings, self.shared, self.fork, self.add):
+            button.setEnabled(draft is not None)
+        self._names = {}
+        self._render()
 
     def _button(self, row, text, fn, variant=None):
         button = Button(text, variant=variant) if variant else Button(text)
@@ -685,7 +686,6 @@ class SuperQueueTab(CustomTab):
                     else self.tr(t.name)
                 )
                 for key, t in registered(self.executor).items()
-                if key != HATCH_TASK
             }
         if kind == "difficulty":
             return {str(area): self.tr(key) for area, key in MAP_DIFFICULTY_KEYS.items()}
@@ -709,14 +709,11 @@ class SuperQueueTab(CustomTab):
             return choices
         return _folders(route_store if kind == "route" else patrol_store)
 
-    def set_plan(self, plan, name="", *, imported=False):
+    def set_plan(self, plan, name=""):
         self._restore_on_show = False
-        self.plan = plan
-        self._saved_name = name
-        self._saved_plan = deepcopy(plan) if name and not imported else None
-        self.title.setText(name or self.tr("新方案"))
-        self._names = {}
-        self._render()
+        self.single = PlanDraft(name, plan, deepcopy(plan) if name else None)
+        if not self.in_batch:
+            self.show_draft(self.single)
 
     def _restore_plan(self):
         try:
@@ -743,18 +740,23 @@ class SuperQueueTab(CustomTab):
         if not name:
             return
         plan = self.plan
-        if self._saved_name and self._saved_name != name:
+        if self.draft.name and self.draft.name != name:
             plan = replace(plan, id=new_id(), members=tuple(row.copy_row() for row in plan.members))
         if saved := self._write_plan(name, plan, name in names):
             self.set_plan(saved, name)
             select_plan(name, self.plans)
 
-    def _write_plan(self, name, plan, existing):
+    def _write_plan(self, name, plan, existing, *, previous=None):
         # Compare with what the user opened, not a newer copy fetched when saving.
-        previous = self._saved_plan if self._saved_name == name else None
-        if existing:
+        if not existing and self.draft.name == name and self.draft.original is not None:
+            self.message.setText(self.tr("方案已变更，请重新读取或另存为新方案。"))
+            return None
+        if existing and previous is None:
+            previous = self.draft.original if self.draft.name == name else None
             if previous is None:
                 previous = load_plan(name, self.plans)
+            if not self.batch_editor.confirm_references(previous.id, replacing=previous.id != plan.id):
+                return None
             if not confirm_overwrite(self, name):
                 return None
         revision = plan_revision(previous) if previous is not None else None
@@ -763,13 +765,11 @@ class SuperQueueTab(CustomTab):
         for row in prepared.members:
             if not (row.enabled and row.schedule and row.schedule.wake):
                 continue
-            if wake_account(prepared, row) is None:
-                raise ValueError(self.tr("定时拉起需要可确认的单一账号，请核对队列设置和任务参数。"))
             for step in row.children or (row,):
                 if step.enabled and step.kind == "task":
                     task = tasks.get(step.target)
-                    if task and task_options(task, step.options, prepared.account).get("多账户模式"):
-                        raise ValueError(self.tr("多账户任务必须单独运行。"))
+                    if task:
+                        validated_options(task, step.options)
         if not save_plan(name, prepared, self.plans, overwrite=existing, expected_revision=revision):
             self.message.setText(self.tr("方案已变更，请重新读取或另存为新方案。"))
             return None
@@ -788,78 +788,6 @@ class SuperQueueTab(CustomTab):
         if self._write_plan(name, preset, name in names):
             self.message.setText(self.tr("已保存方案「{name}」。").format(name=name))
 
-    def _import(self):
-        skipped = []
-        plans = dict(legacy_presets(get_relative_path(Config.config_folder), skipped=skipped))
-        warning = self.tr("已跳过无效的旧配置或空行：{items}").format(items="、".join(skipped)) if skipped else ""
-        if not plans:
-            self.message.setText(warning or self.tr("暂无方案。"))
-            return
-        self.message.setText(warning)
-        name = choose_plan_name(self, list(plans), saving=False, load_prompt=self.tr("只读导入，原配置不会更改。"))
-        if not name:
-            return
-        draft = plans[name]
-        row = draft.members[0]
-        if row.kind == "group":
-            row = replace(row, target=name)
-        description = [name, self.tr("循环运行") if draft.repeat else self.tr("一次")]
-        if row.min_cycle_ms:
-            description.append(f"{self.tr('最短循环时间 (ms)')} {row.min_cycle_ms}")
-        if settings := row.options.get("replenish"):
-            description.append(f"{self.tr('单轮补产')} · {settings['plan']} · {settings['interval']} s")
-        info = Dialog(
-            self,
-            self.tr("导入预览"),
-            "   ·   ".join(description),
-            ok_text=self.tr("导入旧方案"),
-            cancel_text=self.tr("取消"),
-            width=580,
-        )
-        info.message_label.setTextFormat(Qt.TextFormat.PlainText)
-        preview = QPlainTextEdit()
-        preview.setReadOnly(True)
-        self._names.clear()
-        lines = []
-        unused = _unused_difficulties(row.children)
-        for i, m in enumerate(row.children or (row,), 1):
-            lines.append(f"{i}. {self._name(m)}")
-            if m.kind == "task":
-                lines.append(self.tr("启动时按所选账号读取手动任务设置。请核对购种和删除已读邮件选项。"))
-            if m.id in unused:
-                lines.append("    ⚠ " + self.tr("没有后续路线抵达该地图。"))
-            if m.kind == "replenish":
-                for entry in m.options["queue"]:
-                    product = HOME_PRODUCTS[entry["product"]]
-                    building = self.tr(BUILDINGS[entry["building"]][0])
-                    item = f"    {building} · {self.tr(product.name)} × {entry.get('quantity') or 'MAX'}"
-                    if product.selectable_quality:
-                        item += " · " + (
-                            self.tr("优先低品质") if entry.get("quality") == "low" else self.tr("优先高品质")
-                        )
-                    lines.append(item)
-        preview.setPlainText("\n".join(lines))
-        info.body.addWidget(preview)
-        append = _check(self.tr("追加到当前方案，每次调度执行一轮"), bool(self.plan.members))
-        info.body.addWidget(append)
-        try:
-            if not info.exec():
-                return
-            if append.isChecked():
-                # Reimport selects the same placement. The Copy action deliberately allocates a new one.
-                if row.id not in {m.id for m in self.plan.members}:
-                    if row.kind == "replenish" and row.options.get("standalone"):
-                        seconds = row.options["minutes"] * 60 if row.options["mode"] == CONTINUOUS else 0
-                        row = replace(row, options={"queue": row.options["queue"]}, cooldown=seconds)
-                    self.plan = replace(self.plan, members=(*self.plan.members, row))
-                self.tabs.set_current("loop")
-                self._render(row.id)
-            else:
-                self.set_plan(replace(draft, members=(row,)), name, imported=True)
-            self.message.setText(self.tr("只读导入，原配置不会更改。") + warning)
-        finally:
-            info.deleteLater()
-
     def _settings(self):
         plan = self.plan
         dialog = Dialog(
@@ -876,10 +804,6 @@ class SuperQueueTab(CustomTab):
         repeat = _check(self.tr("循环运行"), plan.repeat)
         shiny_policy = _choices(self.shiny_policies, plan.shiny_policy)
         threshold = _number(plan.threshold)
-        account = QLineEdit(account_label(plan.account))
-        names = [entry["username"] for entry in parse_account_list_text(get_account_list_text())]
-        account.setCompleter(QCompleter(names, account))
-        rebind = _check(self.tr("同时重新绑定家园终端"), False)
         offset = _number(plan.offset or 0, -720, 840)
         local = _check(self.tr("跟随系统时区"), plan.offset is None)
         offset.setDisabled(local.isChecked())
@@ -890,8 +814,6 @@ class SuperQueueTab(CustomTab):
         form.addRow(self.tr("闪光保护"), shiny_policy)
         form.addRow(production)
         form.addRow(self.tr("等待超过此秒数就挂起"), threshold)
-        form.addRow(self.tr("账号标识"), account)
-        form.addRow(rebind)
         form.addRow(local)
         form.addRow(self.tr("UTC 偏移（分钟）"), offset)
         form.addRow(self.tr("连续失败次数"), limit)
@@ -904,13 +826,10 @@ class SuperQueueTab(CustomTab):
                     shiny_policy=shiny_policy.currentData(),
                     production=production.isChecked(),
                     threshold=threshold.value(),
-                    account=account_key(account.text()),
                     offset=None if local.isChecked() else offset.value(),
                     failure_limit=limit.value(),
                     isolate_seconds=delay.value(),
                 )
-                if rebind.isChecked() and not self._rebind(updated.account):
-                    return
                 self.plan = updated
                 self._render()
         finally:
@@ -934,7 +853,8 @@ class SuperQueueTab(CustomTab):
             cancel_text=self.tr("取消"),
             danger=True,
         )
-        account = _choices(choices, account_key(self.plan.account))
+        block = self.batch_editor.current if self.in_batch else None
+        account = _choices(choices, block.account_id if block else session_account(self.executor))
         dialog.body.addWidget(account)
         try:
             if dialog.exec():
@@ -961,39 +881,6 @@ class SuperQueueTab(CustomTab):
             )
         ):
             raise ValueError(self.tr("请先停止正在运行的任务。"))
-
-    def _rebind(self, account):
-        self._require_idle()
-        account = account_key(account)
-        ledger = terminal_store.read()
-        old = ledger.account
-        if old == account:
-            return True
-        dialog = Dialog(
-            self,
-            self.tr("重新绑定家园终端"),
-            self.tr(
-                "请确认游戏账号。家园终端将从「{old}」切换到「{new}」。各账号使用独立补货规则，切换后请重新盘点。"
-            ).format(old=account_label(old) or self.tr("当前账号"), new=account_label(account) or self.tr("当前账号")),
-            ok_text=self.tr("确认"),
-            cancel_text=self.tr("取消"),
-            danger=True,
-        )
-        try:
-            if not dialog.exec():
-                return False
-        finally:
-            dialog.deleteLater()
-        with terminal_store.edit() as current:
-            try:
-                resolve_ledger_accounts(current)
-            except ValueError as exc:
-                raise ValueError(self.tr("请核对账号与家园终端的归属。")) from exc
-            try:
-                current.rebind(account)
-            except ValueError as exc:
-                raise ValueError(self.tr("请先完成或取消家园待办再重新绑定。")) from exc
-        return True
 
     def _key(self):
         item = self.table.item(self.table.currentRow(), 0)
@@ -1050,14 +937,11 @@ class SuperQueueTab(CustomTab):
         if m == PRODUCTION:
             return self.tr("随队制作")
         if is_hatch(m):
-            try:
-                config = hatch_step(m).options["settings"]
-            except ValueError:
-                return "⚠ " + self.tr("自动孵化")
+            config = m.options.get("settings", {})
             label = self.tr("自动孵化")
             if config.get(MODE):
                 label += " · " + self.tr(config.get(STRATEGY, REFILL) if config[MODE] == REFILL else COLLECT)
-            if m.label and m.label not in ("自动孵化", "自动孵蛋", self.tr("自动孵化"), m.options.get("section")):
+            if m.label and m.label not in ("自动孵化", self.tr("自动孵化"), m.options.get("section")):
                 return f"{m.label} · {label}"
             return label
         if m.kind == "group":
@@ -1084,15 +968,33 @@ class SuperQueueTab(CustomTab):
         editing = page in ("loop", "timed")
         for button in (self.add, self.change, self.copy, self.remove, self.up, self.down):
             button.setVisible(editing)
+        self.copy_between.setVisible(editing and self.in_batch)
+        if self.in_batch:
+            self.batch_editor.refresh_labels()
         self.tabs.set_count("loop", sum(m.schedule is None for m in self.plan.members) or None)
         self.tabs.set_count("timed", sum(m.schedule is not None for m in self.plan.members) or None)
         active = self._alive()
         state = self.preview
         if editing:
-            plan = replace(self.plan, account=account_key(self.plan.account))
-            if not active or (state and state.plan != plan):
+            block = self.batch_editor.current if self.in_batch else None
+            account = block.account_id if block else session_account(self.executor)
+            plan = self.plan
+            progress = getattr(self.host, "batch_progress", None)
+            live_block = progress.block_id if progress else None
+            if (
+                not active
+                or live_block != (block.id if block else None)
+                or (progress and (progress.phase != "running" or progress.account_id != account))
+                or (not progress and self.host and self.host.last_plan_account != account)
+                or (state and state.plan != plan)
+            ):
                 state = None
-            history = state.history if state else TimingStore(plan).load()
+            if state:
+                history = state.history
+            elif self.host and self.host.trial:
+                history = {}
+            else:
+                history = TimingStore(plan, account_id=account).load()
         else:
             plan = state.plan if state else self.plan
             history = state.history if state else {}
@@ -1170,6 +1072,7 @@ class SuperQueueTab(CustomTab):
         key = self._key()
         for button in (self.change, self.copy, self.remove, self.up, self.down):
             button.setEnabled(bool(key))
+        self.copy_between.setEnabled(bool(key and len(self.batch_editor.batch.blocks) > 1))
         state = self.preview
         h = state.history.get(key) if state else None
         run = state.runs.get(key) if state else None
@@ -1200,18 +1103,40 @@ class SuperQueueTab(CustomTab):
         t = self.host
         return bool(t and not t.single_kind and (start_pending(t) or t.enabled or t.running))
 
-    def _start(self, *, trial=False):
+    def _start(self, *, trial=False, selected=False):
         if not self.executor:
             return
-        plan = self.plan
         self._require_idle()
         t = self.host = self.get_task(SuperQueueTask)
-        self._launching = prepare_start(t, plan, trial=trial, pending=start_pending)
-        self._started_plan = plan
+        if self.in_batch:
+            editor = self.batch_editor
+            block_id = editor.current.id if selected and editor.current else None
+            if selected and block_id is None:
+                return
+            prepared = editor.confirm_start(trial=trial, block_id=block_id)
+            if prepared is None:
+                return
+            self._launching = prepare_batch_start(
+                t,
+                prepared.batch,
+                trial=trial,
+                block_id=block_id,
+                plans_path=self.plans,
+                accounts_path=editor.accounts_path,
+                pending=start_pending,
+                expected_revision=prepared.revision,
+            )
+            self._started_plan = None
+        else:
+            self._launching = prepare_start(t, self.plan, trial=trial, pending=start_pending)
+            self._started_plan = self.plan
         try:
             self.preview = None
             self._render()
             start_task(t, self)
+        except Exception:
+            cancel_start(t, self._launching)
+            raise
         finally:
             self.timer.start()
             self._tick()
@@ -1254,17 +1179,27 @@ class SuperQueueTab(CustomTab):
         paused = bool(t and self.executor and active and ((t.preset_owner or t).paused or self.executor.paused))
         self.start.setEnabled(not active)
         self.trial.setEnabled(not active)
+        block = self.batch_editor.current
+        self.start_selected.setEnabled(bool(not active and block and block.enabled))
         self.stop.setEnabled(active)
         self.pause.setEnabled(bool(t and active and t.running))
         self.pause.setText(self.tr("继续") if paused else self.tr("暂停"))
         s = self.preview
         current = next((k for k, r in s.runs.items() if r.phase == "running"), None) if s else None
         token = s.action_token if s and current and active and not paused else ""
-        self.skip.setEnabled(bool(t and token and t.current_action_token() == token))
+        progress = getattr(t, "batch_progress", None)
+        result = getattr(t, "batch_result", None)
+        self.results.setVisible(bool(progress and result))
+        executing = not progress or progress.phase == "running"
+        skippable = bool(t and token and executing and t.current_action_token() == token)
+        self.skip.setEnabled(skippable)
+        self.skip.setVisible(bool(not progress or not active or skippable))
         status = self.tr("已停止")
         if active and t:
             status = self.tr("排队中") if not t.running else self.tr("已暂停") if paused else self.tr("运行中")
-        if active and t and s:
+        if progress:
+            status = (status + "   ·   " if paused else "") + self.batch_editor.progress_text(progress, result)
+        if active and t and s and executing:
             if t.wake_active:
                 status += "   ·   " + self.tr("定时拉起")
             m = next((m for m in s.plan.members if m.id == current), PRODUCTION)
@@ -1274,7 +1209,11 @@ class SuperQueueTab(CustomTab):
                 action = next((step for step in m.children if step.id == run.action_id), None)
                 if action:
                     label += " → " + self._name(action)
-            status += f"   ·   {s.plan.account or self.tr('当前账号')}   ·   {self.tr('轮次')} {s.cycle}   ·   {label}"
+            if not progress:
+                environment = t.environment
+                username = environment.scope.username if environment else ""
+                status += "   ·   " + (username or self.tr("本机会话"))
+            status += f"   ·   {self.tr('轮次')} {s.cycle}   ·   {label}"
             if current and not paused:
                 now = time.time()
                 priority = 2 if s.runs[current].entry == "wake" else int(bool(m.schedule))
@@ -1286,7 +1225,7 @@ class SuperQueueTab(CustomTab):
                 status += "   ·   " + t.wait_message
             if s.plan.production:
                 status += "   ·   " + self.tr("随队制作")
-            if not t.trial and not t.preset_owner and self._started_plan and self._started_plan != self.plan:
+            if not t.trial and not t.preset_owner and self._started_plan and self._started_plan != self.single.plan:
                 status += "   ·   " + self.tr("当前方案已修改，下次启动时生效。")
         self.status.setText(status)
         if not active and not self.isVisible():
@@ -1296,6 +1235,8 @@ class SuperQueueTab(CustomTab):
         super().showEvent(event)
         if self._restore_on_show:
             self._restore_plan()
+        elif self.in_batch:
+            self.batch_editor.activate()
         else:
             self._names = {}
             self._render()

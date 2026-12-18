@@ -183,9 +183,6 @@ msgstr "Filtering checks egg names and traits. List order selects available eggs
 msgid "按「自动孵化」任务的设置领取奇波或补蛋。"
 msgstr "Use the Auto hatch task settings to collect Kibo or refill eggs."
 
-msgid "未找到自动孵化任务"
-msgstr "Auto hatch task not found"
-
 msgid "跟随任务设置"
 msgstr "Use task settings"
 
@@ -216,9 +213,6 @@ msgstr ""
 
 msgid "未能确认孵化领取结果。"
 msgstr "Could not confirm that the hatched Kibo was collected."
-
-msgid "未找到自动买种子任务"
-msgstr "Could not find the “Buy seeds” task."
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "自动小游戏"
@@ -413,8 +407,8 @@ msgid "角色"
 msgstr "Character"
 
 #: src/tasks/daily/daily_summary.py
-msgid "未知"
-msgstr "Unknown"
+msgid "完成"
+msgstr "Completed"
 
 #: src/gui/character_tab.py
 msgid "置信度 {score}"
@@ -1341,14 +1335,6 @@ msgstr ""
 msgid "已中止"
 msgstr "Stopped"
 
-#: src/tasks/daily/daily_task_runner.py
-msgid "已中止的任务列表"
-msgstr "Stopped tasks"
-
-#: src/tasks/daily/daily_task_runner.py
-msgid "当前中止的任务"
-msgstr "Task stopped"
-
 #: src/tasks/daily/daily_summary.py
 msgid "中断时的任务:"
 msgstr "Task at interruption:"
@@ -1364,6 +1350,10 @@ msgstr ""
 #: src/tasks/daily/daily_summary.py
 msgid "已中止任务:"
 msgstr "Stopped tasks:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "跳过任务:"
+msgstr "Skipped tasks:"
 
 #: src/tasks/daily/daily_summary.py
 msgid "未处理任务:"
@@ -2876,8 +2866,9 @@ msgstr "Auto-launch"
 msgid "当前步骤已变化或无法跳过。"
 msgstr "The current step has changed or cannot be skipped."
 
-msgid "定时拉起需要可确认的单一账号，请核对队列设置和任务参数。"
-msgstr "Scheduled launch requires a single identifiable account. Check the queue and task settings."
+#: src/gui/super_queue_tab.py
+msgid "定时拉起只在当前会话执行，不会启动账号编排。"
+msgstr "Scheduled launches run only in the current session and won’t start an account batch."
 
 msgid "允许迟到（秒）"
 msgstr "Grace period (s)"
@@ -2900,9 +2891,6 @@ msgstr "Overrides (JSON)"
 msgid "只写需要覆盖的参数。"
 msgstr "Enter only the settings to override."
 
-msgid "只读导入，原配置不会更改。"
-msgstr "Read-only import. Your original settings are kept."
-
 msgid "启动"
 msgstr "Start"
 
@@ -2918,17 +2906,11 @@ msgstr "Duplicate"
 msgid "定时队列"
 msgstr "Scheduled queue"
 
-msgid "导入旧方案"
-msgstr "Import old plan"
-
 msgid "已下单，待制作后再次交付。"
 msgstr "Order placed. Deliver again after crafting."
 
 msgid "已合并"
 msgstr "Merged"
-
-msgid "已导入草稿。试跑只执行一轮，启动后持续循环。"
-msgstr "Draft imported. A test runs once. Start repeats continuously."
 
 msgid "已暂停"
 msgstr "Paused"
@@ -2956,9 +2938,6 @@ msgstr "Start date"
 
 msgid "当前成员"
 msgstr "Current member"
-
-msgid "当前账号"
-msgstr "Current account"
 
 msgid "待核对"
 msgstr "Needs review"
@@ -3069,9 +3048,6 @@ msgstr "Add and enable a member first."
 msgid "请核对账号与家园终端的归属。"
 msgstr "Check which account owns the home terminal."
 
-msgid "账号标识"
-msgstr "Account ID"
-
 msgid "超级队列"
 msgstr "Super Queue"
 
@@ -3129,37 +3105,14 @@ msgstr "Expected backpack check at {time}"
 msgid "已到期，等待安全位置。"
 msgstr "Due. Waiting for a safe point."
 
-msgid "已跳过无效的旧配置或空行：{items}"
-msgstr "Skipped invalid legacy settings or empty rows: {items}"
-
 msgid "订单未全部确认交付，请核对看板和终端预留。"
 msgstr ""
 "Some deliveries are unconfirmed. Check the board and the items reserved in "
 "the Home Terminal."
 
-msgid "同时重新绑定家园终端"
-msgstr "Also link the Home Terminal to this account"
-
-msgid "重新绑定家园终端"
-msgstr "Change the Home Terminal account"
-
-msgid "请确认游戏账号。家园终端将从「{old}」切换到「{new}」。各账号使用独立补货规则，切换后请重新盘点。"
-msgstr ""
-"Confirm the game account. The Home Terminal will switch from “{old}” to "
-"“{new}”. Each account has its own restock rules. Scan the inventory again "
-"after switching."
-
-msgid "请先完成或取消家园待办再重新绑定。"
-msgstr "Complete or cancel pending home requests before changing accounts."
-
-msgid "账号格式错误，已跳过: {line}"
-msgstr "Skipped an invalid account entry: {line}"
-
-msgid "开始第 {idx}/{total} 个账号({suffix}){log_suffix}"
-msgstr "Starting account {idx}/{total} ({suffix}){log_suffix}"
-
-msgid "第 {idx}/{total} 个账号为空，已跳过"
-msgstr "Skipped empty account {idx}/{total}"
+#: src/tasks/account_session.py
+msgid "请先核对家园待办，再切换账号。"
+msgstr "Review pending home tasks before switching accounts."
 
 msgid "订单预留 {count}"
 msgstr "Reserved for orders: {count}"
@@ -4006,17 +3959,6 @@ msgstr "The last forging batch may have started. Check the forging queue in the 
 msgid "已核对"
 msgstr "I’ve checked"
 
-msgid "未能确认切换账号，已停止日常任务。"
-msgstr "Could not verify the account switch. Daily tasks stopped."
-
-msgid "请返回游戏登录页，等待切换账号。"
-msgstr "Return to the game login screen and wait for the account switch."
-
-msgid "保存当前账号的完整任务配置快照。任务默认值变化不会影响已保存账号。"
-msgstr ""
-"Save a full snapshot of task settings for this account. Changes to task "
-"defaults will not affect saved accounts."
-
 #: cloud/launcher.py
 msgid "云游戏"
 msgstr "Cloud Gaming"
@@ -4652,14 +4594,6 @@ msgstr "Refill interval (minutes)"
 msgid "补产间隔应为 1 到 1440 分钟。"
 msgstr "The interval must be 1–1440 minutes."
 
-msgid "进度标识"
-msgstr "Progress ID"
-
-msgid "多账号手动切换时，为每个账号填写不同的标识以分开保存进度。"
-msgstr ""
-"When switching accounts manually, use a different ID for each account to "
-"keep progress separate."
-
 msgid "定量生产需要为每项填写件数，不能使用 MAX。"
 msgstr "Enter a number for each target. MAX is unavailable in this mode."
 
@@ -4806,20 +4740,6 @@ msgstr "Daily and weekly activity"
 msgid "大月卡"
 msgstr "Monthly card"
 
-msgid "导入预览"
-msgstr "Import preview"
-
-msgid "启动时按所选账号读取手动任务设置。请核对购种和删除已读邮件选项。"
-msgstr ""
-"At startup, the selected account’s manual task settings apply. Check the "
-"options for buying seeds and deleting read mail."
-
-msgid "没有后续路线抵达该地图。"
-msgstr "No later route reaches this map."
-
-msgid "追加到当前方案，每次调度执行一轮"
-msgstr "Append to this plan and run one round per turn"
-
 msgid "没有生效中的闪光保护。"
 msgstr "No shiny protection is active."
 
@@ -4847,9 +4767,6 @@ msgid "家园每日和一键日常不能同时启用自动买种子。"
 msgstr ""
 "Enable Buy seeds in either Home Daily or Daily Routine. Only one can buy "
 "seeds."
-
-msgid "多账户任务必须单独运行。"
-msgstr "Run multi-account tasks on their own."
 
 msgid "发现闪光，已冻结相关任务。"
 msgstr "Shiny Kibo spotted. Affected tasks are on hold."
@@ -4881,20 +4798,9 @@ msgstr "Idle"
 msgid "一键日常"
 msgstr "Daily Routine"
 
-msgid "多账户模式"
-msgstr "Multi-account mode"
-
-msgid "多账户独立配置"
-msgstr "Per-account settings"
-
-msgid "开启后按账号列表逐个切换账号执行"
-msgstr "Switch accounts and run tasks in the order shown in the account list."
-
-msgid "每行一个账号，切换顺序即执行顺序"
-msgstr "Enter one account per line in execution order."
-
-msgid "日常任务编排：多账户 + 任务清单 + 汇总报告"
-msgstr "Plan daily tasks for multiple accounts and get a summary report."
+#: src/tasks/onetime/daily_task.py
+msgid "按当前账号的设置执行已勾选的日常任务，完成后可生成汇总报告。"
+msgstr "Run the selected daily tasks using the current account’s settings. You can generate a summary report afterward."
 
 msgid "生成汇总后自动用系统默认程序打开它"
 msgstr "Open the report in the default app when it is ready."
@@ -4913,60 +4819,20 @@ msgstr ""
 "Claim mail, daily surprise boxes, daily and weekly activity rewards, then "
 "monthly card missions and rewards."
 
-msgid "以下任务未完成或失败: {failed}"
-msgstr "Incomplete or failed tasks: {failed}"
-
-msgid "任务 {key} 执行失败"
-msgstr "Task {key} failed"
-
-msgid "任务执行"
-msgstr "Task execution"
-
 msgid "任务返回 False"
 msgstr "Task returned False"
-
-msgid "多账户模式已开启，但账号列表为空，日常任务结束"
-msgstr ""
-"The account list is empty in multi-account mode. Daily tasks have stopped."
 
 msgid "失败任务:"
 msgstr "Failed tasks:"
 
-msgid "失败任务统计:"
-msgstr "Failure summary:"
-
 msgid "失败消息:"
 msgstr "Failure message:"
-
-msgid "开始任务: {key}"
-msgstr "Starting task: {key}"
-
-msgid "开始执行日常任务..."
-msgstr "Starting daily tasks…"
-
-msgid "开始第 {idx}/{total} 轮任务执行"
-msgstr "Starting round {idx} of {total}"
-
-msgid "异常: {err}"
-msgstr "Error: {err}"
-
-msgid "异常信息:"
-msgstr "Error details:"
-
-msgid "当前正在执行的任务:"
-msgstr "Current task:"
 
 msgid "成功任务:"
 msgstr "Successful tasks:"
 
-msgid "所有任务均成功完成!"
-msgstr "All tasks completed successfully!"
-
 msgid "所有任务执行成功！"
 msgstr "All tasks succeeded!"
-
-msgid "执行完成，失败统计: {failed}"
-msgstr "Run complete. Failures: {failed}"
 
 msgid "执行情况汇总"
 msgstr "Run summary"
@@ -4976,31 +4842,6 @@ msgstr "Status: {status}"
 
 msgid "无"
 msgstr "None"
-
-msgid "日常完成!"
-msgstr "Daily tasks complete!"
-
-msgid "未设置失败消息"
-msgstr "No failure message provided"
-
-msgid "--- 第 {round} 轮 (账号: {account}) ---"
-msgstr "--- Round {round} (Account: {account}) ---"
-
-msgid "任务失败标记 | {name}: {message}"
-msgstr "Task marked failed | {name}: {message}"
-
-msgid "第 {idx} 轮 | 失败任务: {failed}"
-msgstr "Round {idx} | Failed tasks: {failed}"
-
-msgid "第 {idx} 轮 | 日常完成!"
-msgstr "Round {idx} | Daily tasks complete!"
-
-msgid ""
-"开启后同一任务可为不同账号使用不同参数\n"
-"在「账号配置」页为每个账号设置要覆盖的项"
-msgstr ""
-"Use different settings for each account.\n"
-"Choose each account’s overrides in Account settings."
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "活动"
@@ -5017,3 +4858,267 @@ msgstr "Event commissions use the stage selected in the game. Clear it with thre
 #: src/tasks/onetime/commission_daily_task.py
 msgid "未能确认活动入口、关卡或体力，已停止委托。"
 msgstr "Commission stopped. Could not confirm the event, stage, or stamina."
+
+#: src/gui/account_config_tab.py
+msgid "只保存修改过的参数。其余参数沿用任务设置。"
+msgstr "Only your changes are saved. All other values follow the task settings."
+
+#: src/gui/account_config_tab.py
+msgid "按账号和任务配置独立参数。先保存账号列表，再选择账号和任务。"
+msgstr "Customize task settings for each account. Save the account list first, then select an account and a task."
+
+#: src/gui/account_config_tab.py
+msgid "从已保存的账号列表中选择"
+msgstr "Choose from the saved account list"
+
+#: src/gui/account_config_tab.py
+msgid ""
+"账号A\n"
+"账号B"
+msgstr ""
+"Account A\n"
+"Account B"
+
+#: src/gui/super_queue_tab.py
+msgid "单账号"
+msgstr "Single account"
+
+#: src/gui/super_queue_tab.py
+msgid "账号编排"
+msgstr "Account batches"
+
+#: src/gui/super_queue_tab.py
+msgid "账号块"
+msgstr "Account block"
+
+#: src/gui/super_queue_tab.py
+msgid "修改共享方案"
+msgstr "Edit shared plan"
+
+#: src/gui/super_queue_tab.py
+msgid "另存为独立方案"
+msgstr "Save as separate plan"
+
+#: src/gui/super_queue_tab.py
+msgid "复制到其他块"
+msgstr "Copy to another block"
+
+#: src/gui/super_queue_tab.py
+msgid "启动全部"
+msgstr "Start all"
+
+#: src/gui/super_queue_tab.py
+msgid "启动选中块"
+msgstr "Start selected block"
+
+#: src/tasks/account_batch_store.py
+msgid "方案 ID 重复。"
+msgstr "Duplicate plan ID."
+
+#: src/tasks/account_batch_store.py
+msgid "方案格式或成员依赖无效。"
+msgstr "The plan format or member dependencies are invalid."
+
+#: src/tasks/account_batch_store.py
+msgid "请添加账号块。"
+msgstr "Add an account block."
+
+#: src/tasks/account_batch_store.py
+msgid "账号未登记或标识不唯一。"
+msgstr "The account is unregistered or its ID matches more than one account."
+
+#: src/tasks/account_batch_store.py
+msgid "找不到引用的方案。"
+msgstr "The referenced plan could not be found."
+
+#: src/tasks/account_batch_store.py
+msgid "所选账号块不存在或已禁用。"
+msgstr "The selected account block is missing or disabled."
+
+#: src/tasks/account_batch_store.py
+msgid "请至少启用一个账号块。"
+msgstr "Enable at least one account block."
+
+#: src/gui/account_batch_editor.py
+msgid "编排名"
+msgstr "Batch name"
+
+#: src/gui/account_batch_editor.py
+msgid "新建编排"
+msgstr "New batch"
+
+#: src/gui/account_batch_editor.py
+msgid "读取编排"
+msgstr "Load batch"
+
+#: src/gui/account_batch_editor.py
+msgid "保存编排"
+msgstr "Save batch"
+
+#: src/gui/account_batch_editor.py
+msgid "删除编排"
+msgstr "Delete batch"
+
+#: src/gui/account_batch_editor.py
+msgid "预览"
+msgstr "Preview"
+
+#: src/gui/account_batch_editor.py
+msgid "添加账号块"
+msgstr "Add block"
+
+#: src/gui/account_batch_editor.py
+msgid "复制账号块"
+msgstr "Duplicate block"
+
+#: src/gui/account_batch_editor.py
+msgid "折叠"
+msgstr "Collapse"
+
+#: src/gui/account_batch_editor.py
+msgid "展开"
+msgstr "Expand"
+
+#: src/gui/account_batch_editor.py
+msgid "共享方案"
+msgstr "Shared plan"
+
+#: src/gui/account_batch_editor.py
+msgid "请先登记账号并保存单账号方案。"
+msgstr "Register an account and save a single-account plan first."
+
+#: src/gui/home_terminal_tab.py
+msgid "查看账号"
+msgstr "Viewing account"
+
+#: src/gui/home_terminal_tab.py
+msgid "执行账号"
+msgstr "Task account"
+
+#: src/gui/home_terminal_tab.py
+msgid "本机会话"
+msgstr "Local session"
+
+#: src/gui/home_terminal_tab.py
+msgid "跟随执行账号"
+msgstr "Follow task account"
+
+#: src/gui/home_terminal_tab.py
+msgid "查看其他账号不会切换游戏账号。请切回执行账号后再运行任务。"
+msgstr "Viewing another account doesn’t switch accounts in the game. Return to the task account before running tasks."
+
+#: src/gui/account_batch_editor.py
+msgid "放弃未保存的编排和方案修改？"
+msgstr "Discard unsaved changes to the batch and its plans?"
+
+#: src/gui/account_batch_editor.py
+msgid "暂无编排。"
+msgstr "No batches yet."
+
+#: src/gui/account_batch_editor.py
+msgid "编排已变更或名称重复，请重新读取或改名。"
+msgstr "The batch has changed or its name is already in use. Reload it or choose a different name."
+
+#: src/gui/account_batch_editor.py
+msgid "删除编排「{name}」？账号、方案和历史记录将保留。"
+msgstr "Delete the batch “{name}”? Accounts, plans, and history will be kept."
+
+#: src/gui/account_batch_editor.py
+msgid "请输入编排名。"
+msgstr "Enter a batch name."
+
+#: src/gui/account_batch_editor.py
+msgid "已保存编排「{name}」。"
+msgstr "Saved batch “{name}”."
+
+#: src/gui/account_batch_editor.py
+msgid "此方案已被引用，请另存为新方案。"
+msgstr "This plan is already in use. Save it as a new plan."
+
+#: src/gui/account_batch_editor.py
+msgid "以下账号块将使用修改后的方案。"
+msgstr "The following account blocks will use the updated plan."
+
+#: src/gui/account_batch_editor.py
+msgid "请填写未使用的方案名称。"
+msgstr "Enter a plan name that isn’t already in use."
+
+#: src/gui/account_batch_editor.py
+msgid "成员参数"
+msgstr "Member settings"
+
+#: src/gui/account_batch_editor.py
+msgid "应用账号配置"
+msgstr "Apply account settings"
+
+#: src/gui/account_batch_editor.py
+msgid "任务设置"
+msgstr "Task settings"
+
+#: src/gui/account_batch_editor.py
+msgid "默认值"
+msgstr "Default value"
+
+#: src/gui/account_batch_editor.py
+msgid "正在登录"
+msgstr "Signing in"
+
+#: src/gui/account_batch_editor.py
+msgid "正在收尾"
+msgstr "Finishing up"
+
+#: src/gui/account_batch_editor.py
+msgid "试跑也会真实登录，可能发生购买和交付。"
+msgstr "A test run signs in to the game and may make purchases or deliver items."
+
+#: src/gui/account_batch_editor.py
+msgid "无法读取账号编排，请检查账号和方案。"
+msgstr "Could not load the account batch. Check the accounts and plans."
+
+#: src/gui/account_batch_editor.py
+msgid "未应用账号配置。"
+msgstr "Account settings are not applied."
+
+#: src/gui/account_batch_editor.py
+msgid "预览不会登录或操作游戏。"
+msgstr "Previewing won’t sign in or perform any actions in the game."
+
+#: src/gui/account_batch_editor.py
+msgid "请先保存修改过的方案。"
+msgstr "Save the modified plans first."
+
+#: src/gui/account_batch_editor.py
+msgid "请核对登录顺序。当前方案结束后才会进入下一块。"
+msgstr "Check the sign-in order. The next block starts only after the current plan ends."
+
+#: src/gui/account_batch_editor.py
+msgid "方案"
+msgstr "Plan"
+
+#: src/tasks/onetime/claim_daily_task.py
+msgid "删除已读邮件"
+msgstr "Delete read mail"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "选择委托"
+msgstr "Select commission"
+
+#: src/gui/account_batch_editor.py src/gui/super_queue_tab.py
+msgid "编排结果"
+msgstr "Batch results"
+
+#: src/gui/account_batch_editor.py
+msgid "未执行"
+msgstr "Not run"
+
+#: src/gui/account_batch_editor.py
+msgid "部分失败"
+msgstr "Partially failed"
+
+#: src/account/session.py src/tasks/account_batch.py
+msgid "登录状态已变化，请重新核对账号。"
+msgstr "The sign-in status has changed. Verify the account again."
+
+#: src/tasks/account_batch.py
+msgid "未能确认切换账号，已停止当前编排。"
+msgstr "Could not verify the account switch. The current batch has stopped."

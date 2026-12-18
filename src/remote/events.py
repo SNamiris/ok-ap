@@ -14,6 +14,8 @@ from typing import Any
 
 from PIL import Image
 
+from src.account.session import active_account
+from src.account.store import read_account_snapshot
 from src.super_queue import shiny
 
 SHINY_MESSAGE = "发现闪光奇波！已停止操作，请前往捕捉。"
@@ -49,9 +51,9 @@ def safe_text(value, limit=180, *, private=()) -> str:
 
 
 def account_tag(account: str) -> str:
-    """Pseudonymous account label shared with the plan and status views."""
+    """Pseudonymous account label shared by status, account blocks and notifications."""
     if not isinstance(account, str) or not account.strip():
-        return "未绑定账号"
+        return "当前会话"
     digest = hashlib.sha256(("ok-ap/account-tag/" + account.strip()).encode()).hexdigest()
     return "账号 " + digest[:8].upper()
 
@@ -103,36 +105,72 @@ def active_queue(executor):
     return None, None
 
 
-def private_identities(task, host=None, *, account="") -> tuple[str, ...] | None:
+def current_batch(host):
+    """Use the frozen launch for pending requests and the host's immutable snapshot afterwards."""
+    pending = getattr(host, "pending_batch", None)
+    if pending is not None:
+        from src.tasks.account_batch import batch_progress
+
+        return batch_progress(pending, selected_block_id=getattr(host, "pending_block_id", "") or "")
+    return getattr(host, "batch_progress", None)
+
+
+def registry_names(accounts) -> tuple[str, ...]:
+    registry = accounts["account_registry"]
+    inactive = accounts["inactive_account_ids"]
+    names = {entry["username"] for entry in registry.values()}
+    names.update(inactive)
+    private = names.union(registry, inactive.values())
+    return tuple(sorted(private, key=len, reverse=True))
+
+
+def batch_identities(path=None, *, expected=()) -> tuple[str, ...] | None:
+    """Shared labels may mention another block's login."""
+    try:
+        accounts = read_account_snapshot(path)
+        if any(uid and uid not in accounts["account_registry"] for uid in expected):
+            return None
+        return registry_names(accounts)
+    except (OSError, ValueError, RuntimeError, TypeError, KeyError):
+        return None
+
+
+def batch_fields(batch, *, private):
+    """Only public IDs, pseudonyms and presentation fields cross the bridge."""
+    if batch is None:
+        return {}
+    return {
+        "batch_id": batch.batch_id,
+        "batch_name": safe_text(batch.batch_name, private=private),
+        "batch_revision": batch.revision,
+        "selected_block_id": batch.selected_block_id,
+        "block_id": batch.block_id,
+        "block_index": batch.block_index,
+        "block_count": batch.block_count,
+        "phase": batch.phase,
+        "plan_id": batch.plan_id,
+        "plan_name": safe_text(batch.plan_name, private=private),
+        "account": account_tag(batch.account_id),
+    }
+
+
+def private_identities(task, host=None, *, account="", accounts_path=None) -> tuple[str, ...] | None:
     """Include the registered display name even when the queue stores only its ID."""
-    values = [account]
+    values = [account, active_account(host or task)]
     for source in (task, host):
         if source is None:
             continue
-        values.extend(getattr(source, key, None) for key in ("current_user", "current_account_id", "_guard_account"))
-        active = getattr(getattr(source, "_queue", None), "state", None)
-        snapshot = getattr(source, "snapshot", None)
-        for plan in (
-            getattr(source, "pending_plan", None),
-            getattr(active, "plan", None),
-            getattr(snapshot, "plan", None),
-        ):
-            values.append(getattr(plan, "account", None))
+        values.append(getattr(source, "current_user", None))
+        scope = getattr(getattr(source, "environment", None), "scope", None)
+        values.extend((getattr(scope, "account_id", None), getattr(scope, "username", None)))
     identities = {value.strip() for value in values if isinstance(value, str) and value.strip()}
-    if not identities:
-        return ()
-    from src.account.store import load_overrides
-
-    try:
-        registry = load_overrides()["account_registry"]
-        for uid, entry in registry.items():
-            names = {uid, entry["username"], *entry.get("aliases", ())}
-            if names & identities:
-                identities.update(names)
-    except (OSError, ValueError, RuntimeError, TypeError, KeyError):
-        # Never expose labels just because account storage is temporarily unavailable.
+    batch = current_batch(host or task)
+    names = batch_identities(accounts_path, expected=batch.account_ids if batch else ())
+    if names is None:
         return None
-    return tuple(sorted(identities, key=len, reverse=True))
+    if batch is not None:
+        identities.update((batch.account_id, *batch.private_names))
+    return tuple(sorted(identities.union(names), key=len, reverse=True))
 
 
 def _member_name(member, host):
@@ -152,9 +190,14 @@ def _member_name(member, host):
 
 
 def progress(task, host=None, *, private=()):
+    batch = current_batch(host or task)
+    if batch is not None and batch.phase != "running":
+        # Login diagnostics and stale member fields from the preceding block stay local.
+        return {}
     fields = getattr(task, "info", {}).copy()
     if host is not None:
         fields.update(getattr(host, "info", {}))
+    if host is not None:
         session = getattr(host, "queue_context", None)
         member = getattr(session, "member", None)
         if member is not None:
@@ -188,9 +231,18 @@ def shiny_notice(host, message: str, *, hold: shiny.ShinyHold | None = None, acc
     notice.task_name = safe_text(owner.name, private=private)
     notice.info = progress(owner, host, private=private)
     notice.summary = safe_text(message, 500, private=private)
-    notice.fields = {}
+    notice.fields = {
+        "kind": "shiny",
+        "timestamp": timestamp(),
+        "account": account_tag(account or active_account(host)),
+        "hold_id": None,
+        "policy": "stop",
+        "areas": [],
+        **batch_fields(current_batch(host), private=private),
+    }
     if hold is not None:
         notice.fields = {
+            **notice.fields,
             **_hold_fields(account, hold),
             "timestamp": hold.timestamp or timestamp(),
             "kind": "shiny" if hold.policy == "stop" else "shiny_freeze",
@@ -211,8 +263,9 @@ class Stop:
 
 
 class StopEvents:
-    def __init__(self, runtime, *, guard: shiny.ShinyGuard | None = None):
+    def __init__(self, runtime, *, guard: shiny.ShinyGuard | None = None, accounts_path=None):
         self.runtime = runtime
+        self.accounts_path = accounts_path
         self.guard = guard if guard is not None else shiny.shiny_guard
         self.lock = threading.Lock()
         self.history: deque[Stop] = deque(maxlen=32)
@@ -266,7 +319,11 @@ class StopEvents:
             self.history.append(event)
             if data["kind"] in ("shiny", "error"):
                 self._last_stop = event
-        if frame is not None:
+        if data.get("phase", "running") != "running":
+            # A login failure frame can contain the entire account picker. Also
+            # reject the framework's separate late error screenshot for this event.
+            event.ready.set()
+        elif frame is not None:
             self._attach(event, frame)
         elif data["kind"] != "error":
             event.ready.set()
@@ -283,15 +340,22 @@ class StopEvents:
         frame = (
             next((item for item in frames if item is not None), None) if isinstance(frames, (list, tuple)) else frames
         )
+        if isinstance(message, _ShinyNotice):
+            # Qt may deliver this after the next login. Never merge two blocks' fields.
+            self._record(
+                {"task": message.task_name, "info": message.info, "summary": message.summary, **message.fields},
+                message.task_id,
+                frame,
+            )
+            return
         task_list = getattr(self.runtime.executor, "onetime_tasks", ())
         owner, host = active_queue(self.runtime.executor)
         if not error:
-            if frame is None and not isinstance(message, _ShinyNotice):
+            if frame is None:
                 return
             translate = getattr(self.runtime.app, "tr", str)
             if (
-                not isinstance(message, _ShinyNotice)
-                and "发现闪光奇波" not in str(message)
+                "发现闪光奇波" not in str(message)
                 and str(message) != translate(SHINY_MESSAGE)
                 and "RoutePause" not in str(message)
                 and type(message).__name__ != "RoutePause"
@@ -313,7 +377,10 @@ class StopEvents:
         if owner is not None and task is host:
             task = owner
         summary = str(message)
-        private = private_identities(task, host)
+        if host is None and type(task).__name__ == "SuperQueueTask":
+            host = task
+        batch = current_batch(host)
+        private = private_identities(task, host, accounts_path=self.accounts_path)
         if params:
             if isinstance(params, dict) and private is not None:
                 private += tuple(str(value) for key, value in params.items() if _PRIVATE_KEY.search(str(key)))
@@ -326,13 +393,13 @@ class StopEvents:
             "summary": safe_text(summary, 500, private=private),
             "timestamp": timestamp(),
             "info": progress(task, host if owner is task else None, private=private),
+            **batch_fields(batch, private=private),
         }
+        if error and batch is not None and batch.phase != "running":
+            data["summary"] = "账号编排已中止，请在桌面核对"
         if not error:
-            data.update(hold_id=None, account=account_tag(shiny.active_account(owner or task)), policy="stop", areas=[])
+            data.update(hold_id=None, account=account_tag(active_account(host or task)), policy="stop", areas=[])
         task_id = type(task).__name__ if task else ""
-        if isinstance(message, _ShinyNotice):
-            data.update(task=message.task_name, info=message.info, summary=message.summary, **message.fields)
-            task_id = message.task_id
         self._record(data, task_id, frame)
 
     def screenshot(self, frame, name, *_args):
@@ -342,6 +409,9 @@ class StopEvents:
         with self.lock:
             for stop in reversed(self.history):
                 if time.monotonic() > stop.deadline:
+                    return
+                if stop.data.get("phase", "running") != "running":
+                    # Do not pair a login screenshot with a previous block's still-open error.
                     return
                 if (
                     stop.data["kind"] == "error"

@@ -100,25 +100,13 @@ class DesktopWakeTests(QueueFixture):
         self.assertTrue(dlg.validate())
         self.assertEqual(dlg.member.options, {"settings": {}})
 
-    def test_legacy_incubator_keeps_its_saved_identity_on_label_edit(self):
-        old = Member("daily_step", "incubate", options={"selective": True}, schedule=Schedule(clock="04:05"))
-        dlg = self.dialog(old)
-        self.assertEqual(dlg.target.currentData(), "hatch")
-        self.assertEqual(dlg.hatch_mode.currentData(), REFILL)
-        self.assertEqual(dlg.hatch_strategy.currentData(), FILTERED)
-        dlg.label.setText("筛选")
-        self.assertTrue(dlg.validate())
-        assert old.schedule and dlg.member.schedule
-        self.assertEqual(dlg.member.schedule.timing_rule(None), old.schedule.timing_rule(None))
-        self.assertEqual(dlg.member, replace(old, label="筛选", schedule=dlg.member.schedule))
-
-    def test_legacy_home_preset_can_still_be_edited_and_armed(self):
+    def test_home_preset_can_be_edited_and_armed_without_registering_an_account(self):
         home = HomeDailyTask(self.executor, self.app)
         self.executor.onetime_tasks.append(home)
         row = Member(
             "task",
             f"{HomeDailyTask.__module__}.HomeDailyTask",
-            options={"自动孵化桩": True, "孵蛋": True},
+            options={"自动孵化": True},
             schedule=Schedule(clock="04:05", wake=True),
         )
         dlg = self.dialog(row)
@@ -259,17 +247,10 @@ class DesktopWakeTests(QueueFixture):
         self.assertEqual(load_plan("Daily", self.path), remote)
         self.assertIn("另存", self.tab.message.text())
 
-    def test_invalid_wake_account_cannot_arm_a_schedule(self):
-        self.tab.set_plan(self.plan)
-        with (
-            patch("src.gui.super_queue_tab.wake_account", return_value=None),
-            self.assertRaisesRegex(ValueError, "单一账号"),
-        ):
-            self.tab._save()
-        self.assertFalse(self.path.exists())
-        self.child.default_config["多账户模式"] = True
-        self.child.config["多账户模式"] = True
-        with self.assertRaisesRegex(ValueError, "多账户"):
+    def test_invalid_task_options_cannot_arm_a_schedule(self):
+        invalid = replace(self.timed, options={"count": "four"})
+        self.tab.set_plan(replace(self.plan, members=(invalid,)))
+        with self.assertRaises(ValueError):
             self.tab._save()
         self.assertFalse(self.path.exists())
 

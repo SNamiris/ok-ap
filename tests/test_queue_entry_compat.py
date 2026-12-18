@@ -15,6 +15,7 @@ from ok.task.TaskExecutor import TaskExecutor
 import main
 from cloud.launcher import WindowChoiceApp
 from cloud.window_route import SuperQueueTask as DeviceHost
+from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
 from src.tasks.onetime.run_route_task import RunRouteTask
 from src.tasks.onetime.super_queue_task import SuperQueueTask
@@ -78,6 +79,17 @@ class QueueEntryCompatibility(unittest.TestCase):
         self.assertIsInstance(host, DeviceHost)
         self.assertIs(route.get_task_by_class(SuperQueueTask), host)
         self.assertEqual(sum(isinstance(task, SuperQueueTask) for task in executor.onetime_tasks), 1)
+        daily = app.get_onetime_task(1)
+        self.assertIsInstance(daily, DailyTask)
+        executor.current_task = daily
+        with patch.object(host, "run_preset") as submit:
+            daily.run()
+        submit.assert_called_once()
+        self.assertEqual(submit.call_args.kwargs, {"owner": daily})
+        plan = submit.call_args.args[0]
+        self.assertFalse(plan.repeat or plan.production)
+        (member,) = plan.members
+        self.assertEqual((member.kind, member.target, member.options), ("task", old_ids[0], {}))
         hatch = app.get_onetime_task(3)
         self.assertIsInstance(hatch, HomeHatchTask)
         self.assertTrue(hatch.visible)

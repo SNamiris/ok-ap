@@ -1,14 +1,15 @@
 from collections import Counter
 from time import time
 
+from src.account.session import session_account
 from src.core.base_game_task import BaseGameTask
 from src.home.harvest import claim_home
 from src.home.orders.board import BoardScan, OrderBoard
 from src.home.reading import HomeReadError
 from src.home.scheduler import TerminalRunner
-from src.home.terminal import terminal_store
 from src.icons import Icons
 from src.super_queue.scheduler import Defer, Done
+from src.tasks.account_session import home_store_for
 from src.tasks.home_production.conflicts import pending_conflicts
 from src.tasks.queue_members import run_as_preset
 
@@ -31,7 +32,7 @@ class HomeOrderTask(BaseGameTask):
         if run_as_preset(self):
             return
         ctx = vars(self).get("queue_context")
-        store = ctx.host.home_store if ctx else terminal_store
+        store = home_store_for(self, ctx)
         ledger = store.read()
         standalone = ctx is not None and getattr(ctx.host, "preset_owner", None) is self
         if standalone:
@@ -102,11 +103,14 @@ def _process_orders(task, store, ledger, *, standalone=False):
 
 
 def _check_reservation(task, state, expected, account):
-    current = getattr(task, "current_account_id", "")
+    current = getattr(task, "current_account_id", None)
+    if current == "":
+        environment = vars(task).get("environment")
+        current = environment.scope.account_id if environment else session_account(task)
     if (
         state.account != account
         or state.delivery_orders != expected
-        or (account and isinstance(current, str) and current and account != current)
+        or (isinstance(current, str) and account != current)
     ):
         if ctx := vars(task).get("queue_context"):
             ctx.retry_allowed = False

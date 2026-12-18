@@ -9,13 +9,15 @@ from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from src.core.user_data import ACCOUNT_OVERRIDES_FILE, QUEUE_PLANS_FILE, QUEUE_PLANS_V2_FILE, QUEUE_TIMING_FILE
+from src.account.session import bind_session
+from src.core.user_data import ACCOUNT_BATCHES_FILE, ACCOUNT_OVERRIDES_FILE, QUEUE_PLANS_FILE, QUEUE_TIMING_FILE
 from src.super_queue.model import Member, Plan, Schedule, digest, prepare_wakes
 from src.super_queue.scheduler import History
 from src.super_queue.store import TimingStore, load_plan, plan_revision, save_plan, saved_plans
-from src.super_queue.wake import next_wakes, resolve_wake, scheduled_slots, wake_account
+from src.super_queue.wake import next_wakes, resolve_wake, scheduled_slots
 
 ROOT = Path(__file__).resolve().parents[1]
 DAY = 86400
@@ -24,12 +26,11 @@ DAY = 86400
 class WakeTimeTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
-        self.path = self.root / QUEUE_PLANS_V2_FILE
+        self.path = self.root / QUEUE_PLANS_FILE
         self.path.parent.mkdir(parents=True)
         self.timing = self.root / QUEUE_TIMING_FILE
-        self.accounts = self.root / ACCOUNT_OVERRIDES_FILE
         self.enterContext(patch("src.super_queue.store.QUEUE_TIMING_FILE", self.timing))
-        self.paths = {"path": self.path, "timing_path": self.timing, "accounts_path": self.accounts}
+        self.paths = {"path": self.path, "timing_path": self.timing}
         self.now = datetime(2026, 12, 17, 20, 5, tzinfo=UTC).timestamp()
         self.schedule = Schedule(clock="04:05", wake=True)
         self.member = Member("route", "never-import", schedule=self.schedule)
@@ -75,7 +76,7 @@ class WakeTimeTests(unittest.TestCase):
         self.assertEqual(unchanged.members[0].schedule, replace(self.schedule, wake_since=self.now - 60))
         for previous in (
             None,
-            replace(initial, account="other"),
+            replace(initial, id=Plan().id),
             replace(initial, offset=420),
             replace(initial, members=(replace(self.member, enabled=False),)),
             replace(initial, members=(replace(self.member, schedule=None),)),
@@ -172,51 +173,40 @@ class WakeTimeTests(unittest.TestCase):
         self.assertEqual(scheduled_slots(off, History(), self.now, 480, wake=True), (None, None))
         self.assertEqual(scheduled_slots(off, History(), self.now, 480)[0], self.now)
 
-    def test_registered_names_match_formal_account_keys_and_ambiguous_names_are_rejected(self):
-        self.assertEqual(wake_account(self.plan, self.member, accounts_path=self.accounts), "")
-        plan = replace(self.plan, account="Alice")
-        self.save(plan)
-        self.assertEqual(self.wakes(), [])
-        registry = {"uid": {"username": "Alice", "aliases": ["Old"]}}
-        self.accounts.write_text(json.dumps({"account_registry": registry}))
-        self.assertEqual(wake_account(plan, self.member, accounts_path=self.accounts), "uid")
-        self.assertIsNone(wake_account(replace(plan, account="Old"), self.member, accounts_path=self.accounts))
+    def test_offline_tokens_are_shared_but_online_claims_use_only_the_current_session(self):
+        self.save(self.plan)
+        owner = SimpleNamespace(onetime_tasks=[])
         token = self.wakes()[0]["token"]
-        self.assertEqual(self.resolve(token), (plan, {self.member.id: self.now}))
-        TimingStore(replace(plan, account="uid")).save({self.member.id: History(last_slot=self.now)})
-        self.assertIsNone(self.resolve(token))
-        self.assertEqual(self.wakes()[0]["due"], self.now + DAY)
-        registry["other"] = {"username": "Alice", "aliases": []}
-        self.accounts.write_text(json.dumps({"account_registry": registry}))
-        self.assertEqual(self.wakes(), [])
+        TimingStore(self.plan, account_id="first").save({self.member.id: History(last_slot=self.now)})
+        bind_session(owner, "first")
+        self.assertIsNone(resolve_wake(token, self.now, owner=owner, **self.paths))
+        bind_session(owner, "second")
+        expected = (self.plan, {self.member.id: self.now})
+        self.assertEqual(resolve_wake(token, self.now, owner=owner, **self.paths), expected)
+        self.assertEqual(self.resolve(token), expected)
+        self.assertEqual([w["token"] for w in self.wakes() if w["due"] == self.now], [token])
 
-    def test_bad_plan_and_login_dependent_settings_do_not_activate_or_hide_other_plans(self):
-        bad_login = Member("task", "DailyTask", options={"多账户模式": True})
-        login_group = Member("group", "login", children=(bad_login,), schedule=self.schedule)
-        bad_options = Member("daily_step", "bad", options={"settings": None}, schedule=self.schedule)
-        plan = replace(self.plan, members=(login_group, bad_options, self.member))
-        self.assertIsNone(wake_account(plan, login_group, accounts_path=self.accounts))
+    def test_bad_plans_do_not_activate_or_hide_an_eligible_plan(self):
         bad = Plan((replace(self.member, options={"amount": float("nan")}),))
-        raw = {"broken": {}, "nan": asdict(bad), "test": asdict(plan)}
+        raw = {
+            "broken": {},
+            "nan": asdict(bad),
+            "invalid": asdict(self.plan) | {"version": 1},
+            "test": asdict(self.plan),
+        }
         self.path.write_text(json.dumps(raw), encoding="utf-8")
-        self.assertEqual(list(saved_plans(self.path)), [("test", plan)])
-        self.assertEqual(self.resolve(self.wakes()[0]["token"]), (plan, {self.member.id: self.now}))
+        self.assertEqual(list(saved_plans(self.path)), [("test", self.plan)])
+        self.assertEqual(self.resolve(self.wakes()[0]["token"]), (self.plan, {self.member.id: self.now}))
 
-    def test_revision_checked_inside_writer_lock_even_when_replacing_a_legacy_plan(self):
-        legacy = self.root / QUEUE_PLANS_FILE
-        raw = asdict(self.plan)
-        raw["version"] = 1
-        legacy.write_text(json.dumps({"old": raw}))
-        before = legacy.read_bytes()
-        read = load_plan("old", legacy)
-        version = plan_revision(read)
-        edited = replace(read, threshold=42)
-        self.assertTrue(save_plan("old", edited, legacy, overwrite=True, expected_revision=version))
-        self.assertEqual(legacy.read_bytes(), before)
+    def test_revision_checked_inside_writer_lock(self):
+        self.save(self.plan)
+        version = plan_revision(self.plan)
+        edited = replace(self.plan, threshold=42)
+        self.assertTrue(save_plan("home", edited, self.path, overwrite=True, expected_revision=version))
         self.assertNotEqual(version, plan_revision(edited))
-        self.assertFalse(save_plan("old", self.plan, legacy, overwrite=True, expected_revision=version))
-        self.assertFalse(save_plan("absent", self.plan, legacy, overwrite=True, expected_revision=version))
-        self.assertEqual(load_plan("old", legacy), edited)
+        self.assertFalse(save_plan("home", self.plan, self.path, overwrite=True, expected_revision=version))
+        self.assertFalse(save_plan("absent", self.plan, self.path, overwrite=True, expected_revision=version))
+        self.assertEqual(load_plan("home", self.path), edited)
         self.assertEqual(list(self.path.parent.glob("*.lock")), [])
 
     def test_switch_and_arming_time_do_not_reset_the_original_timing_key(self):
@@ -246,7 +236,7 @@ class WakeTimeTests(unittest.TestCase):
 
     def run_helper(self):
         return subprocess.run(
-            [sys.executable, "-S", "-m", "src.super_queue.wake", "--next"],
+            [sys.executable, "-B", "-S", "-m", "src.super_queue.wake", "--next"],
             cwd=self.root,
             env=dict(os.environ, PYTHONPATH=str(ROOT)),
             capture_output=True,
@@ -256,6 +246,9 @@ class WakeTimeTests(unittest.TestCase):
 
     def test_cli_never_runs_user_metadata_or_requires_qt_or_writes_runtime_data(self):
         self.save(self.plan)
+        # Offline discovery neither loads the login registry nor expands account blocks.
+        for path in (ACCOUNT_BATCHES_FILE, ACCOUNT_OVERRIDES_FILE):
+            (self.root / path).write_text("unreadable-private-data")
         directory = self.root / "user_data" / "route" / "never-import"
         directory.mkdir(parents=True)
         (directory / "meta.py").write_text("raise AssertionError('metadata imported')")

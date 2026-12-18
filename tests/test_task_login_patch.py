@@ -18,14 +18,18 @@ from ok.task.exceptions import ExecutorBusyException
 from ok.task.TaskExecutor import TaskExecutor
 
 from cloud.route import SuperQueueTask as CloudSuperQueueTask
+from src.account import store as accounts
+from src.account.session import bind_session, session_account
 from src.config import config
 from src.core import game_window
 from src.core.base_game_task import BaseGameTask
 from src.data.page import page_claim_popup, page_home, page_login, page_main, page_small_month_card
-from src.home.terminal import TerminalStore
 from src.patches import startup_patches, task_login_patch
+from src.super_queue.control import prepare_batch_start
 from src.super_queue.model import Member, Plan
-from src.tasks.daily.daily_feature import DailyFeature
+from src.super_queue.shiny import ShinyGuard, shiny_guard
+from src.super_queue.store import save_plan
+from src.tasks.account_batch_store import AccountBatch, AccountBlock
 from src.tasks.onetime.claim_daily_task import ClaimDailyTask
 from src.tasks.onetime.commission_daily_task import CommissionDailyTask
 from src.tasks.onetime.daily_task import DailyTask
@@ -124,27 +128,27 @@ def _make_executor(*, onetime_tasks=(), trigger_tasks=(), paused=False):
 
 
 class TestStartupProtection(unittest.TestCase):
-    def test_only_a_registered_unambiguous_account_can_start_during_a_partial_hold(self):
-        from src.super_queue import shiny
-
-        directory = Path(self.enterContext(TemporaryDirectory()))
-        guard = shiny.ShinyGuard(directory / "holds.json")
-        guard.protect("acc_a", "risky", 1)
-        guard.protect("acc_b", "stop", 1)
-        registry = {
-            "acc_a": {"username": "A", "aliases": ["A", "Old"]},
-            "acc_b": {"username": "B", "aliases": ["B", "Old"]},
-        }
-        with (
-            patch.object(shiny, "shiny_guard", guard),
-            patch("src.account.store.load_overrides", return_value={"account_registry": registry}),
-        ):
+    def test_startup_protection_follows_the_verified_session_and_rejects_device_changes(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(accounts, "_STORE_PATH", str(root / "accounts.json")))
+        self.enterContext(patch.object(accounts, "_CACHE_MTIME", accounts._UNSET))
+        self.enterContext(patch.object(accounts, "_CACHE_DATA", accounts._new_store()))
+        first = accounts.resolve_account_id("first", create_if_missing=True)
+        second = accounts.resolve_account_id("second", create_if_missing=True)
+        guard = ShinyGuard(root / "holds.json")
+        guard.protect(first, "risky", 1)
+        guard.protect(second, "stop", 1)
+        executor = _make_executor()
+        task = SimpleNamespace(executor=executor, pending_plan=Plan())
+        with patch("src.super_queue.shiny.shiny_guard", guard):
             self.assertTrue(task_login_patch._blocked_by_shiny(None))
-            for account in ("", "nonexistent", "Old", "B", "acc_b", "A", "acc_a"):
-                task = SimpleNamespace(pending_plan=Plan(account=account))
-                self.assertEqual(task_login_patch._blocked_by_shiny(task), account not in ("A", "acc_a"), account)
-            mismatch = SimpleNamespace(pending_plan=Plan(account="acc_a"), current_account_id="acc_b")
-            self.assertTrue(task_login_patch._blocked_by_shiny(mismatch))
+            self.assertTrue(task_login_patch._blocked_by_shiny(task))
+            bind_session(executor, second)
+            self.assertTrue(task_login_patch._blocked_by_shiny(task))
+            bind_session(executor, first)
+            self.assertFalse(task_login_patch._blocked_by_shiny(task))
+            executor.device_manager.interaction = Mock()
+            self.assertTrue(task_login_patch._blocked_by_shiny(task))
 
 
 class TestTaskLoginPatch(unittest.TestCase):
@@ -258,14 +262,10 @@ class TestTaskLoginPatch(unittest.TestCase):
 
     def test_daily_task_startup_policy(self):
         task = self._build_task(DailyTask)
-        task.config = {"多账户模式": True, "家园每日": False, "委托每日": False, "每日收菜": False}
-        self.assertFalse(task.should_ensure_main_on_start())
-
-        task.config = {"多账户模式": False, "家园每日": True, "委托每日": False, "每日收菜": False}
-        self.assertFalse(task.should_ensure_main_on_start())
-
-        task.config = {"多账户模式": False, "家园每日": False, "委托每日": False, "每日收菜": False}
-        self.assertTrue(task.should_ensure_main_on_start())
+        for enabled in (True, False):
+            with self.subTest(home=enabled):
+                task.config.update({"家园每日": enabled, "委托每日": False, "每日收菜": False})
+                self.assertFalse(task.should_ensure_main_on_start())
 
     def test_any_onetime_task_handles_login_month_card_and_claim_before_run(self):
         timeline = [
@@ -349,64 +349,79 @@ class TestTaskLoginPatch(unittest.TestCase):
 
         self.assertEqual(task.logged_in_when_ran, [True, True])
 
-    def test_daily_task_multi_account_preserves_login_page_and_resets_each_round(self):
-        class _ConfigDict(dict):
-            pass
+    def _isolate_queue(self):
+        directory = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(accounts, "_STORE_PATH", str(directory / "accounts.json")))
+        self.enterContext(patch.object(accounts, "_CACHE_MTIME", accounts._UNSET))
+        self.enterContext(patch.object(accounts, "_CACHE_DATA", accounts._new_store()))
+        self.enterContext(patch("src.home.account_ledger.HOME_LEDGER_DIR", directory / "home"))
+        self.enterContext(patch("src.tasks.home_production.progress.PRODUCTION_PROGRESS_DIR", directory / "progress"))
+        self.enterContext(patch("src.super_queue.store.QUEUE_TIMING_FILE", directory / "timing.json"))
+        self.enterContext(patch.object(shiny_guard, "path", directory / "holds.json"))
+        self.enterContext(patch.object(shiny_guard, "_data", None))
+        return directory
 
+    def test_explicit_batch_preserves_login_page_and_resets_each_block(self):
+        directory = self._isolate_queue()
         executor = _make_executor()
         task = self._build_task(DailyTask, executor)
-        task._logged_in = True  # 模拟上一轮遗留状态
-        task.config = _ConfigDict(
-            {
-                **task.default_config,
-                "多账户模式": True,
-                "账号列表": "13800001111\n13800002222",
-                "家园每日": False,
-                "委托每日": False,
-                "每日收菜": False,
-                "生成汇总文件": False,
-            }
-        )
-        task.resolve_account_id = lambda username: f"acc_{username}"
+        task.config.update({"家园每日": True, "委托每日": False, "每日收菜": False, "生成汇总文件": False})
         host = self._build_task(SuperQueueTask, executor)
-        executor.onetime_tasks = [task, host]
-        directory = Path(self.enterContext(TemporaryDirectory()))
-        self.enterContext(
-            patch("src.tasks.onetime.super_queue_task.terminal_store", TerminalStore(directory / "home.json"))
-        )
+        host._logged_in = True
+        home = self._build_task(HomeDailyTask, executor)
+        home.config["自动孵化"] = False
+        home.ui_ensure = Mock(return_value=True)
+        executor.onetime_tasks = [task, host, home]
+        first = accounts.resolve_account_id("first", create_if_missing=True)
+        second = accounts.resolve_account_id("second", create_if_missing=True)
+        plan = Plan((Member("task", "src.tasks.onetime.daily_task.DailyTask"),), production=False, repeat=False)
+        plans = directory / "plans.json"
+        self.assertTrue(save_plan("daily", plan, plans))
+        batch = AccountBatch("daily", (AccountBlock(first, plan.id), AccountBlock(second, plan.id)))
+        prepare_batch_start(host, batch, plans_path=plans, accounts_path=Path(accounts.get_store_path()))
         executor.next_frame = Mock(return_value=np.zeros((1080, 1920, 3), dtype=np.uint8))
 
-        seen_logged_in = []
-        ensure_timeouts = []
+        events = []
 
-        self.enterContext(patch("src.tasks.daily.account_mixin.prepare_account_switch"))
-
-        def fake_login_flow(username):
-            seen_logged_in.append((username, task._logged_in))
+        def login(owner, username):
+            events.append(("login", username, owner._logged_in, session_account(owner)))
+            owner._logged_in = True
             return True
 
-        def fake_ensure_main(*, time_out=90, **kwargs):
-            ensure_timeouts.append(time_out)
-            task._logged_in = True
-
-        task.login_flow = fake_login_flow
-        task.ensure_main = fake_ensure_main
-        orig_run = task.run
+        self.enterContext(patch("src.tasks.account_batch.login_account", side_effect=login))
+        host.ensure_main = Mock(side_effect=AssertionError("login must precede automatic navigation"))
+        task.ensure_main = Mock(side_effect=AssertionError("login must precede automatic navigation"))
+        home.ensure_main = Mock(
+            side_effect=lambda **kw: events.append(("ensure", home.current_account_id, kw["time_out"]))
+        )
+        home.claim = Mock(side_effect=lambda: events.append(("claim", home.current_account_id)))
+        orig_run = host.run
 
         def run_then_exit():
             try:
                 return orig_run()
             finally:
-                if getattr(task, "queue_context", None) is None:
-                    executor.exit_event.set()
+                executor.exit_event.set()
 
-        task.run = run_then_exit
-        task._enabled = True
-        executor.enqueue_onetime_task(task)
+        host.run = run_then_exit
+        host._enabled = True
+        executor.enqueue_onetime_task(host)
         executor.execute()
 
-        self.assertEqual(seen_logged_in, [("13800001111", False), ("13800002222", False)])
-        self.assertEqual(ensure_timeouts, [600, 600])
+        self.assertEqual(
+            events,
+            [
+                ("login", "first", False, ""),
+                ("ensure", first, 90),
+                ("claim", first),
+                ("login", "second", False, ""),
+                ("ensure", second, 90),
+                ("claim", second),
+            ],
+        )
+        host.ensure_main.assert_not_called()
+        task.ensure_main.assert_not_called()
+        self.assertEqual(host.batch_result.status, "completed")
 
     def test_debug_inspection_tasks_skip_pre_run_ensure_main(self):
         for cls in (TestScreenshotTask, TestInteractionTask, TestTreasureBandTask, TestUINavigateTask):
@@ -430,16 +445,26 @@ class TestTaskLoginPatch(unittest.TestCase):
                 task.ensure_main.assert_not_called()
                 self.assertEqual(ran, [True])
 
-    def test_daily_feature_subtask_call_does_not_run_startup_ensure_main(self):
+    def test_shared_home_visit_does_not_repeat_startup_navigation_for_hatching(self):
+        self._isolate_queue()
         executor = _make_executor()
-        host = self._build_task(HomeDailyTask, executor)
+        host = self._build_task(SuperQueueTask, executor)
+        home = self._build_task(HomeDailyTask, executor)
+        home.config["自动孵化"] = True
+        home.ensure_main = Mock()
+        home.claim = Mock()
         hatch = self._build_task(HomeHatchTask, executor)
         hatch.ensure_main = Mock()
         hatch.run = Mock(return_value="hatched")
-        executor.onetime_tasks = [host, hatch]
-
-        result = DailyFeature(host, HomeHatchTask, switch_key="自动孵化").run()
-        self.assertEqual(result, "hatched")
+        executor.onetime_tasks = [host, home, hatch]
+        executor.current_task = home
+        home._enabled = True
+        host.sleep = Mock()
+        with patch("src.tasks.account_batch.login_account") as login:
+            home.run()
+        login.assert_not_called()
+        home.ensure_main.assert_called_once()
+        home.claim.assert_called_once_with()
         hatch.ensure_main.assert_not_called()
         hatch.run.assert_called_once_with()
 
@@ -932,6 +957,7 @@ class TestTaskLoginPatch(unittest.TestCase):
                 self.assertEqual(executor.onetime_task_queue, [daily])
 
     def test_run_bar_pause_keeps_the_same_live_queue(self):
+        self._isolate_queue()
         ex = _make_executor()
         host = self._build_task(SuperQueueTask, ex)
         ex.current_task = host

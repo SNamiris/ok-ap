@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from src.account import store as accounts
+from src.account.session import bind_session
 from src.super_queue import wake
 from src.super_queue.model import PRODUCTION, Member, Plan, Schedule
 from src.super_queue.scheduler import Defer, Done, Entry, Scheduler, State
@@ -15,7 +16,7 @@ from src.super_queue.shiny import ShinyGuard
 from src.super_queue.store import TimingStore, plan_revision, save_plan
 from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
-from src.tasks.queue_members import InvalidMember, ReviewRequired
+from src.tasks.queue_members import ReviewRequired
 from tests.test_super_queue_host import QueueFixture
 
 AT = datetime(2026, 12, 18, 4, 5, tzinfo=UTC).timestamp()
@@ -93,9 +94,8 @@ class WakeHostTests(QueueFixture):
     def setUp(self):
         super().setUp()
         self.plans = self.root / "plans.json"
-        self.enterContext(patch.object(wake, "QUEUE_PLANS_V2_FILE", self.plans))
+        self.enterContext(patch.object(wake, "QUEUE_PLANS_FILE", self.plans))
         self.enterContext(patch.object(wake, "QUEUE_TIMING_FILE", self.timing))
-        self.enterContext(patch.object(wake, "ACCOUNT_OVERRIDES_FILE", self.root / "accounts.json"))
         self.guard = ShinyGuard(self.root / "holds.json")
         self.enterContext(patch("src.tasks.onetime.super_queue_task.shiny_guard", self.guard))
         self.now = AT
@@ -125,7 +125,7 @@ class WakeHostTests(QueueFixture):
 
     def test_mixed_plan_excludes_ordinary_unrelated_timers_and_automatic_production(self):
         # A stale, unrelated configuration must not block today's eligible work.
-        bad = Member("task", "missing.LegacyDailyTask")
+        bad = Member("task", "missing.DailyTask")
         unrelated = Member("replenish", "no-such-plan")
         not_armed = replace(self.member.copy_row(), schedule=replace(DUE, wake=False))
         later = replace(self.member.copy_row(), schedule=replace(DUE, clock="04:06"))
@@ -232,30 +232,32 @@ class WakeHostTests(QueueFixture):
         self.assertFalse(self.host.wake_active)
         self.assertFalse(self.host.current_action_token())
 
-    def test_live_multi_account_switch_cannot_implicitly_log_in(self):
-        daily = DailyTask(self.executor, self.app)
-        daily.config = dict(daily.default_config)
-        daily.login_flow = Mock()
-        self.executor.onetime_tasks.append(daily)
-        row = Member("task", f"{DailyTask.__module__}.DailyTask", schedule=DUE)
-        self._arm(replace(self.plan, members=(row,)))
-        daily.config["多账户模式"] = True
-        with self.assertRaises(InvalidMember):
-            self.host.run()
-        daily.login_flow.assert_not_called()
-        self.assertFalse(self.host.wake_active)
-        self.assertFalse(self.timing.exists())
-
-    def test_global_hold_and_other_active_account_reject_wake_without_consuming(self):
-        uid = accounts.resolve_account_id("one", create_if_missing=True)
-        plan = replace(self.plan, account=uid)
-        token = self._arm(plan)
-        self.host.current_account_id = "another"
+    def test_current_session_wake_reuses_verified_block_timing_without_creating_more_tokens(self):
+        first, second = (accounts.resolve_account_id(name, create_if_missing=True) for name in ("one", "two"))
+        token = self._arm(self.plan)
+        bind_session(self.host, first)
+        self.host.run()
+        self.child.run.assert_called_once()
+        self.assertEqual(TimingStore(self.plan, account_id=first).load()[self.timed.id].last_slot, AT)
+        self.assertIsNone(wake.resolve_wake(token, self.now, owner=self.executor))
+        self.assertEqual([w["token"] for w in wake.next_wakes(self.now) if w["due"] == AT], [token])
+        self.host.pending_plan = self.plan
+        self.host.pending_wake_token = token
         with self.assertRaises(ReviewRequired):
             self.host.run()
-        self.host.current_account_id = uid
+        self.child.run.assert_called_once()
+        bind_session(self.host, second)
+        self.assertIsNotNone(wake.resolve_wake(token, self.now, owner=self.executor))
+        self.assertNotIn(self.timed.id, TimingStore(self.plan, account_id=second).load())
+
+    def test_unverified_and_blocked_sessions_reject_wake_without_consuming(self):
+        uid = accounts.resolve_account_id("one", create_if_missing=True)
+        token = self._arm(self.plan)
         self.guard.protect(uid, "stop", 100000)
-        self.host.pending_plan = plan
+        with self.assertRaises(ReviewRequired):
+            self.host.run()
+        bind_session(self.host, uid)
+        self.host.pending_plan = self.plan
         self.host.pending_wake_token = token
         with self.assertRaises(ReviewRequired):
             self.host.run()
@@ -264,6 +266,7 @@ class WakeHostTests(QueueFixture):
 
     def test_partial_shiny_hold_finishes_safe_steps_without_waiting_on_frozen_ones(self):
         uid = accounts.resolve_account_id("one", create_if_missing=True)
+        bind_session(self.host, uid)
         self.guard.protect(uid, "risky", 100000)
         shop = SeedShopTask(self.executor, self.app)
         shop.config = dict(shop.default_config)
@@ -271,14 +274,14 @@ class WakeHostTests(QueueFixture):
         shop.run = Mock()
         self.executor.onetime_tasks.append(shop)
         safe = Member("daily_step", "seed", schedule=DUE)
-        plan = replace(self.plan, account=uid, members=(self.timed, safe))
+        plan = replace(self.plan, members=(self.timed, safe))
         self._arm(plan)
         self.host.run()
         self.child.run.assert_not_called()
         shop.run.assert_called_once()
         self.assertEqual(self.host.snapshot.history[self.timed.id].result, "frozen")
         self.assertEqual(self.host.snapshot.history[safe.id].result, "done")
-        self.assertEqual({h.last_slot for h in TimingStore(plan).load().values()}, {AT})
+        self.assertEqual({h.last_slot for h in TimingStore(plan, account_id=uid).load().values()}, {AT})
 
     def test_step_and_retry_require_fresh_tokens_even_within_one_run(self):
         a = replace(self.member, retry_interval=0)

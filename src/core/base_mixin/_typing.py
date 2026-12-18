@@ -25,8 +25,6 @@ if TYPE_CHECKING:
 
         config: dict[str, TaskConfigValue]
         default_config: dict[str, TaskConfigValue]
-        current_user: str
-        support_multi_account: bool
         default_config_group: dict[str, list[str]]
         box: ScreenPosition
         lang: LangAccessor

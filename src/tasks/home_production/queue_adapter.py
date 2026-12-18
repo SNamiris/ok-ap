@@ -1,4 +1,4 @@
-"""Compile the legacy production page and perform one bounded visit per dispatch."""
+"""Compile the production page and perform one bounded visit per dispatch."""
 
 from copy import deepcopy
 from time import time
@@ -10,7 +10,7 @@ from src.super_queue.model import Member, Plan
 from src.super_queue.scheduler import Defer, Done
 from src.tasks.home_production.models import production_entries
 from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask
-from src.tasks.queue_members import InvalidMember, task_settings
+from src.tasks.queue_members import InvalidMember
 
 
 def _validate(rows, mode, interval, tr):
@@ -24,7 +24,7 @@ def _validate(rows, mode, interval, tr):
     return entries
 
 
-def production_plan(config, *, account="", tr=str):
+def production_plan(config, *, tr=str):
     """Freeze the selected rows. Completion depends on the mode, not cursor wrap."""
     rows = deepcopy(config.get(QUEUE_KEY, []))
     mode = config.get(MODE_KEY, ONCE)
@@ -34,11 +34,10 @@ def production_plan(config, *, account="", tr=str):
         "queue": rows,
         "mode": mode,
         "minutes": minutes,
-        "scope": config.get("进度标识", ""),
         "standalone": True,
     }
     action = Member("replenish", "生产队列", options=options)
-    return Plan((action,), account=account, repeat=False, production=False)
+    return Plan((action,), repeat=False, production=False)
 
 
 def _visit(task, ctx, standalone):
@@ -95,7 +94,6 @@ def execute_replenish(host, ctx):
         and not ctx.member.schedule
         and not host.trial
     )
-    overrides = {"进度标识": ctx.member.options["scope"]} if standalone and "scope" in ctx.member.options else {}
-    scope, config = task_settings(task, overrides, plan.account)
+    scope, config = host.environment.settings(task, {})
     with ctx.bind_task(task, scope, config):
         return _visit(task, ctx, standalone)

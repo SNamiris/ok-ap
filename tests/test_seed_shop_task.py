@@ -1,19 +1,21 @@
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, call
+from unittest.mock import Mock, call, patch
 
 import cv2
 import numpy as np
 import polib
-from ok import WaitFailedException
+from ok import TaskDisabledException, WaitFailedException
 from ok.feature.FeatureSet import FeatureSet
 
 from src.config import config
 from src.data.lang import SUPPORTED_LOCALES, get_lang_accessor
 from src.image import seed_shop as shop
-from src.tasks.daily.daily_task_runner import DailyTaskRunner
+from src.super_queue.model import Member, Plan
 from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.seed_shop_task import SEEDS, SeedShopTask
+from src.tasks.queue_members import ReviewRequired
+from tests.test_daily_queue_adapter import DailyQueueFixture
 
 ROOT = Path(__file__).resolve().parents[1]
 TOMATO, PIE = shop.SLOTS[4], shop.SLOTS[9]
@@ -30,6 +32,51 @@ def paste(frame, name, x, y):
     height, width = crop.shape[:2]
     frame[y : y + height, x : x + width] = crop
     return frame
+
+
+class DailySeedEntryTests(DailyQueueFixture):
+    def test_unconfirmed_payment_cannot_start_another_member_or_replay_the_purchase(self):
+        order = Member("daily_step", "seed", retries=2, retry_interval=0)
+        self.host._load(Plan((order, Member("daily_step", "mail")), repeat=False, production=False))
+        self.host.loop = Mock(return_value=range(6))
+        cart = {TOMATO: ("红茄种子", None)}
+        self.seed.run = Mock(side_effect=lambda: self.seed._checkout(cart))
+        self.seed.loop = Mock(return_value=("cart", "empty", "cart"))
+        self.seed._cart_matches = lambda frame, _: frame == "cart"
+        self.seed._buy_button = Mock(return_value="buy")
+        self.seed._ui_page_appear_in_frame = Mock(return_value=False)
+        self.seed.click = Mock()
+        with patch.object(shop, "at_maximum", return_value=True), self.assertRaisesRegex(ReviewRequired, "未确认到账"):
+            self.host._dispatch()
+        self.seed.run.assert_called_once()
+        self.seed.click.assert_called_once_with("buy")
+        self.claims.claim_mail.assert_not_called()
+        self.assertIn("未确认到账", self.host.environment.review)
+
+    def test_daily_purchase_is_opt_in_and_reuses_standalone_selection(self):
+        daily = self.daily
+        seed_task = self.seed
+        self.host.loop = Mock(return_value=range(6))
+        self.garden.config["自动孵化"] = False
+        seed_task.config["红茄种子"] = True
+        seen = []
+        seed_task.run = Mock(side_effect=lambda: seen.append(seed_task._requested()))
+
+        daily.run()
+        self.report.assert_called_once()
+        self.assertIn("自动买种子", self.report.call_args.args[2]["skipped"])
+        seed_task.run.assert_not_called()
+        seed_task.ensure_main.assert_not_called()
+
+        daily.config["自动买种子"] = True
+        self.assertFalse(daily.should_ensure_main_on_start())
+        daily.run()
+        seed_task.ensure_main.assert_called_once_with(time_out=90)
+        seed_task.run.assert_called_once_with()
+        self.assertEqual(seen, [["红茄种子"]])
+        self.assertEqual(seed_task._requested(), ["红茄种子"])
+        self.assertEqual(self.report.call_count, 2)
+        self.assertEqual(self.report.call_args.args[2]["success"], ["家园每日", "自动买种子"])
 
 
 class SeedShopTests(unittest.TestCase):
@@ -89,35 +136,6 @@ class SeedShopTests(unittest.TestCase):
             catalog = polib.mofile(str(ROOT / "i18n" / locale / "LC_MESSAGES/ok.mo"))
             for key in (self.task.name, self.task.description, daily.config_description[self.task.name], *SEEDS):
                 self.assertTrue(catalog.find(key).msgstr, (locale, key))
-
-    def test_daily_purchase_is_opt_in_and_reuses_standalone_selection(self):
-        seed_task = self.task
-        seed_task.config["红茄种子"] = True
-        seed_task.executor.onetime_tasks = [seed_task]
-        seed_task.run = Mock()
-        daily = DailyTask(seed_task.executor, Mock())
-        daily.config = {"家园每日": False, "自动买种子": daily.default_config["自动买种子"]}
-        daily.ensure_main = Mock()
-        daily.log_info = Mock()
-        daily.tr = lambda message: message
-
-        plan = daily.build_task_plan()
-        seed_item = plan[-1]
-        self.assertEqual(seed_item[0], "自动买种子")
-        runner = DailyTaskRunner(daily, plan)
-        runner.execute_task(*seed_item)
-        self.assertEqual(runner.task_status["skipped"], ["自动买种子"])
-        seed_task.run.assert_not_called()
-        daily.ensure_main.assert_not_called()
-
-        daily.config["自动买种子"] = True
-        self.assertFalse(daily.should_ensure_main_on_start())
-        runner = DailyTaskRunner(daily, plan)
-        runner.execute_task(*seed_item)
-        daily.ensure_main.assert_called_once_with(time_out=90)
-        seed_task.run.assert_called_once_with()
-        self.assertEqual(seed_task._requested(), ["红茄种子"])
-        self.assertEqual(runner.task_status["success"], ["自动买种子"])
 
     def test_enter_or_reenter_before_moving(self):
         t = self.task
@@ -401,4 +419,44 @@ class SeedShopTests(unittest.TestCase):
         with self.assertRaisesRegex(WaitFailedException, "未确认到账"):
             self.task._checkout(self.cart())
         self.click.assert_called_once()
+        self.info.assert_not_called()
+
+    def test_pending_checkout_stops_queue_even_when_click_reported_failure(self):
+        ctx = vars(self.task)["queue_context"] = Mock(retry_allowed=True)
+        self.click.return_value = False
+        self.task.active_time = Mock(side_effect=range(0, 30, 3))
+        self.frames(self.batch, self.empty, self.batch)
+        with self.assertRaisesRegex(ReviewRequired, "未确认到账"):
+            self.task._checkout(self.cart())
+        self.click.assert_called_once()
+        self.assertFalse(ctx.retry_allowed)
+        ctx.host.environment.mark_review.assert_called_once()
+        self.info.assert_not_called()
+
+    def test_pre_checkout_cancellation_and_confirmed_payment_do_not_mark_review(self):
+        ctx = vars(self.task)["queue_context"] = Mock(retry_allowed=True)
+        self.frames(self.empty)
+        with self.assertRaisesRegex(WaitFailedException, "已取消付款"):
+            self.task._checkout(self.cart())
+        self.assertTrue(ctx.retry_allowed)
+        self.click.assert_not_called()
+        ctx.host.environment.mark_review.assert_not_called()
+
+        self.click.return_value = False
+        self.frames(self.batch, None, self.receipt)
+        self.task._checkout(self.cart())
+        self.assertFalse(ctx.retry_allowed)
+        self.click.assert_called_once()
+        self.info.assert_called_once()
+        ctx.host.environment.mark_review.assert_not_called()
+
+    def test_cancellation_after_payment_is_not_swallowed_or_retried(self):
+        ctx = vars(self.task)["queue_context"] = Mock(retry_allowed=True)
+        self.click.side_effect = TaskDisabledException()
+        self.frames(self.batch, self.batch)
+        with self.assertRaises(TaskDisabledException):
+            self.task._checkout(self.cart())
+        self.assertFalse(ctx.retry_allowed)
+        self.click.assert_called_once()
+        ctx.host.environment.mark_review.assert_called_once()
         self.info.assert_not_called()

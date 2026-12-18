@@ -11,6 +11,7 @@ from ok.ui.qt.tasks.config_editors import SwitchEditor
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QMenu, QPushButton, QSizePolicy, QSpinBox, QVBoxLayout, QWidget
 
+from src.account.session import session_account
 from src.account.store import account_label
 from src.core import queue_plans
 from src.core.user_data import PRODUCTION_PLANS_FILE
@@ -167,7 +168,7 @@ class ProductionModeEditor(QueueOptionEditor):
         self._refresh_reset()
 
     def _can_reset(self):
-        return self.config.get(self.key) == TARGET and not self.task.enabled and bool(self.config.get(QUEUE_KEY))
+        return self.config.get(self.key) == TARGET and self._can_review() and bool(self.config.get(QUEUE_KEY))
 
     def _refresh_reset(self, *_):
         self.reset_progress.setEnabled(self._can_reset())
@@ -185,7 +186,7 @@ class ProductionModeEditor(QueueOptionEditor):
 
     @staticmethod
     def _start_label(record: PendingStart):
-        account = account_label(record.account) or _tr("默认")
+        account = account_label(record.account) or _tr("本机会话")
         building = _tr(BUILDINGS[record.building][0]) if record.building in BUILDINGS else record.building
         if record.number is not None:
             building += f" #{record.number}"
@@ -246,16 +247,18 @@ class ProductionModeEditor(QueueOptionEditor):
     def _reset_target(self):
         if not self._can_reset():
             return
+        account = session_account(self.task)
+        label = account_label(account) or _tr("本机会话")
         dialog = Dialog(
             self,
             _tr("重置定量进度"),
-            _tr("确认已核对游戏内的批次？下次将从零排产。"),
+            label + "\n" + _tr("确认已核对游戏内的批次？下次将从零排产。"),
             ok_text=_tr("确认"),
             cancel_text=_tr("取消"),
             danger=True,
         )
         try:
-            if dialog.exec() and self._can_reset():
+            if dialog.exec() and self._can_reset() and session_account(self.task) == account:
                 self.task.clear_progress()
                 self._show_message(_tr("已重置当前队列的定量进度。"))
         except (HomeReadError, OSError, ValueError) as exc:

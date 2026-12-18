@@ -1,26 +1,26 @@
 """Compile the existing daily entry points into finite, account-scoped queue groups."""
 
 from collections import defaultdict
-from contextlib import suppress
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from ok import FinishedException, TaskDisabledException
 
-from src.account.context import AccountScope
 from src.data.home_products import AUTO_KEY, PLAN_KEY
 from src.data.page import page_main
-from src.home.hatch_config import hatch_overrides, hatch_step, is_hatch, validate_settings
-from src.super_queue.model import Member, Plan, digest
-from src.super_queue.scheduler import Done, Yield
-from src.tasks.daily.daily_task_runner import DailyTaskRunner
+from src.home.hatch import HatchClaimFailed
+from src.home.hatch_config import validate_settings
+from src.interaction.mouse import InputFocusError
+from src.super_queue.model import Member, digest
+from src.super_queue.scheduler import Done, Run, Yield
+from src.tasks.daily.daily_summary import summarize_group
 from src.tasks.onetime.claim_daily_task import ClaimDailyTask
-from src.tasks.onetime.commission_daily_task import COMMISSION_COSTS, COMMISSION_PAGES, CommissionDailyTask
+from src.tasks.onetime.commission_daily_task import CommissionDailyTask, CommissionUnconfirmed
 from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
 from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
-from src.tasks.queue_members import InvalidMember, task_settings
+from src.tasks.queue_members import InvalidMember, MemberSession, ReviewRequired
 
 _PRESETS = {
     f"{cls.__module__}.{cls.__name__}": cls for cls in (DailyTask, HomeDailyTask, ClaimDailyTask, CommissionDailyTask)
@@ -39,11 +39,13 @@ _STEPS = {
 }
 
 
-def _implementation(step):
+def daily_step_task(executor, step):
+    """Resolve the registered implementation without binding it or changing its settings."""
     try:
-        return _STEPS[step.target]
+        cls = _STEPS[step.target]
     except KeyError:
         raise InvalidMember(step.target) from None
+    return _registered(executor, cls)
 
 
 def _registered(executor, cls):
@@ -53,7 +55,7 @@ def _registered(executor, cls):
     return task
 
 
-def _compile(row, settings, home, *, tr=str, upstream=False):
+def _compile(row, settings, home, *, tr=str):
     """Derive steps from switches once. Never persist account overrides to the editor's row."""
     kind = _PRESETS[row.target]
     daily = kind is DailyTask
@@ -85,16 +87,15 @@ def _compile(row, settings, home, *, tr=str, upstream=False):
     if visit or production:
         harvest = add("harvest", "家园每日" if visit else AUTO_KEY)
         if visit:
-            # Local plans add seeds before the station. Imported plans can buy before adding.
-            add_last = upstream or buy_in_home
-            if home.get("自动添加种子") and not add_last:
+            if home.get("自动添加种子") and not buy_in_home:
                 add("add_seeds", "家园每日", after=harvest)
-            if home.get("自动孵化", home.get("孵化", home.get("自动孵化桩", True))):
-                add("hatch", "家园每日", after=harvest, settings=hatch_overrides(home, {}))
+            if home.get("自动孵化", True):
+                add("hatch", "家园每日", after=harvest)
             # The shop re-enters home from the main HUD and needs no harvest result.
-            shop = add("seed", "家园每日") if buy_in_home else None
-            if add_last and home.get("自动添加种子"):
-                add("add_seeds", "家园每日", after=shop or harvest)
+            if buy_in_home:
+                shop = add("seed", "家园每日")
+                if home.get("自动添加种子"):
+                    add("add_seeds", "家园每日", after=shop)
         if production:
             add("replenish", AUTO_KEY, after=harvest, name=settings.get(PLAN_KEY, ""))
     commission = None
@@ -116,48 +117,38 @@ def _compile(row, settings, home, *, tr=str, upstream=False):
     return replace(row, kind="group", children=tuple(steps), options=options)
 
 
-def daily_plan(config, *, account="", home_config=None):
-    """Create a standalone single round. Login-dependent plans remain exclusive."""
-    row = Member("task", _DAILY, options=dict(config))
-    if not config.get("多账户模式"):
-        row = _compile(row, config, home_config or {})
-    return Plan((row,), account=account, production=False, repeat=False)
+def _snapshot(step, task, config):
+    if step.target == "hatch":
+        validate_settings(config)
+    snapshot = {key: config[key] for key in task.default_config if key in config}
+    return replace(step, options={**step.options, "settings": snapshot})
 
 
-def _expand(row, plan, executor):
+def _expand(row, executor, environment):
     if row.kind != "task" or row.target not in _PRESETS or not row.enabled:
         return row
     task = _registered(executor, _PRESETS[row.target])
-    scope, settings = task_settings(task, row.options, plan.account)
-    if settings.get("多账户模式"):
-        return row
+    _, settings = environment.settings(task, row.options)
     home = settings if isinstance(task, HomeDailyTask) else {}
-    if isinstance(task, DailyTask) and settings.get("家园每日"):
-        home = scope.config_for(_registered(executor, HomeDailyTask))
-    group = _compile(row, settings, home, tr=task.tr, upstream=plan.version == 1 or row.legacy_home_order)
+    if isinstance(task, DailyTask) and settings.get("家园每日", True):
+        _, home = environment.settings(_registered(executor, HomeDailyTask), {})
+    group = _compile(row, settings, home, tr=task.tr)
     children = []
     for step in group.children:
-        impl = _registered(executor, _implementation(step))
-        config = settings if impl is task else scope.config_for(impl, step.options.get("settings"))
-        if step.target == "hatch":
-            validate_settings(config)
-        # Freeze exactly the options the implementing task exposes. Never publish the account list.
-        snapshot = {key: config[key] for key in impl.default_config if key in config}
-        children.append(replace(step, options={**step.options, "settings": snapshot}))
+        impl = daily_step_task(executor, step)
+        if impl is task:
+            config = settings
+        else:
+            _, config = environment.settings(impl)
+        children.append(_snapshot(step, impl, config))
     return replace(group, children=tuple(children))
 
 
-def _manual_step(step, plan, executor):
+def _manual_step(step, executor, environment):
     """Validate and snapshot a hand-inserted action just like a compiled preset action."""
-    if not step.enabled:
+    if not step.enabled or step.kind != "daily_step":
         return step
-    try:
-        step = hatch_step(step)
-    except ValueError as exc:
-        raise InvalidMember(str(exc)) from exc
-    if step.kind != "daily_step":
-        return step
-    task = _registered(executor, _implementation(step))
+    task = daily_step_task(executor, step)
     fields = {"section": str, "settings": dict}
     if step.target == "commission":
         fields["until_empty"] = bool
@@ -165,21 +156,22 @@ def _manual_step(step, plan, executor):
         fields.update(name=str, queue=list)
     if any(k not in fields or type(value) is not fields[k] for k, value in step.options.items()):
         raise InvalidMember(task.tr("任务参数已变化，请重新配置。"))
-    _, config = task_settings(task, step.options.get("settings", {}), plan.account)
-    if step.target == "hatch":
-        validate_settings(config)
-    snapshot = {key: config[key] for key in task.default_config if key in config}
-    return replace(step, options={**step.options, "settings": snapshot})
+    _, config = environment.settings(task, step.options.get("settings", {}))
+    return _snapshot(step, task, config)
 
 
-def expand_daily(plan, executor):
+def expand_daily(plan, executor, *, environment=None):
     """Keep the saved root ID, schedule, and cooldown. Do not nest a composite task in a group."""
+    if environment is None:
+        from src.tasks.account_session import QueueEnvironment
+
+        environment = QueueEnvironment.current(executor)
     rows = []
     for row in plan.members:
         if row.enabled and row.kind == "group":
             if any(s.enabled and s.kind == "task" and s.target in _PRESETS for s in row.children):
                 raise InvalidMember("Nested daily preset")
-            children = tuple(_manual_step(s, plan, executor) for s in row.children)
+            children = tuple(_manual_step(s, executor, environment) for s in row.children)
             if row.target == _DAILY and "daily_summary" in row.options:
                 flags = row.options["daily_summary"]
                 if (
@@ -192,45 +184,83 @@ def expand_daily(plan, executor):
                     raise InvalidMember("Invalid daily summary")
                 _registered(executor, DailyTask)
             row = replace(row, children=children)
-        elif row.kind == "daily_step" or is_hatch(row):
-            row = _manual_step(row, plan, executor)
+        elif row.kind == "daily_step":
+            row = _manual_step(row, executor, environment)
         else:
-            row = _expand(row, plan, executor)
+            row = _expand(row, executor, environment)
         rows.append(row)
     return replace(plan, members=tuple(rows))
 
 
+def _capture_failure(task, target):
+    try:
+        task.screenshot(f"DailyTask_FailTask_{target}")
+    except (FinishedException, TaskDisabledException, InputFocusError):
+        raise
+    except Exception:
+        # Diagnostics must not turn one failed step into a replay or hide a cancellation.
+        task.logger.exception("Could not save daily failure screenshot")
+
+
+@dataclass
+class CommissionVisit:
+    """A confirmed board left open until the next dispatch. Never stored in the checkpoint."""
+
+    run: Run
+    execution_id: str
+    step_id: str
+    target: str
+    pause_state: tuple[float | None, float]
+    reusable: bool = True
+
+    @staticmethod
+    def _pause_state(host):
+        # A pause can start and finish inside the executor's sleep between dispatches.
+        owner = host.preset_owner or host
+        return host.executor.pause_start, owner._active_time_paused_total
+
+    @classmethod
+    def from_session(cls, ctx):
+        target = ctx.member.options["settings"]["选择委托"]
+        host = ctx.host
+        return cls(ctx.run, host.execution_id, ctx.member.id, target, cls._pause_state(host))
+
+    def matches(self, host, run):
+        # Siblings share Run.id but own separate Run instances. A later cycle gets a new one.
+        if not self.reusable or run is not self.run or run.attempts:
+            return False
+        step = host.queue.action(run)
+        return (
+            host.execution_id == self.execution_id
+            and self._pause_state(host) == self.pause_state
+            and step.id == self.step_id
+            and step.options["settings"]["选择委托"] == self.target
+        )
+
+    def leave(self, host):
+        """Restore the previous task's input binding without acquiring the next timer."""
+        if host.execution_id != self.execution_id:
+            raise ReviewRequired(host.tr("运行记录已变化，请重新核对。"))
+        ctx = MemberSession(host, host.queue, self.run)
+        if ctx.member.id != self.step_id or ctx.member.options["settings"]["选择委托"] != self.target:
+            raise ReviewRequired(host.tr("运行记录已变化，请重新核对。"))
+        task = _registered(host.executor, CommissionDailyTask)
+        scope, config = host.environment.settings(task, ctx.member.options["settings"])
+        with ctx.bind_task(task, scope, config):
+            try:
+                task.leave_commission()
+            except ReviewRequired:
+                _capture_failure(task, "commission")
+                raise
+
+
 def _commission(task, ctx):
-    """One dispatched battle, including settlement. A later turn rechecks the actual balance."""
-    checkpoint = {"battles": ctx.checkpoint.get("battles", 0) + 1}
-    if task.commission_type == "event":
-        # A failed return from an event can mean the reward was already claimed.
-        ctx.retry_allowed = False
-        stage = task.run_once(ctx.checkpoint.get("event_stage"))
-        if stage is None:
-            return Done()
-        after = task.leave_event(stage)
-        cost = stage.cost
-        checkpoint["event_stage"] = stage
-    else:
-        if not task.ui_ensure(COMMISSION_PAGES[task.commission_type]):
-            raise TaskDisabledException()
-        cost = COMMISSION_COSTS[task.commission_type]
-        before = task._get_power()
-        if before is None:
-            return Done("failed", task.tr("任务执行失败"))
-        if before < cost:
-            return Done()
-        task.run_once()
-        after = task._get_power()
-        if after is None or after >= before:
-            return Done("failed", task.tr("任务执行失败"))
-    if ctx.member.options.get("until_empty") and after >= cost:
-        # The next battle gets a fresh retry budget, while keeping one daily occurrence.
-        ctx.progress()
-        ctx.run.attempts = 0
-        return Yield(checkpoint)
-    return Done()
+    checkpoint = task.advance_commission(ctx.checkpoint, until_empty=ctx.member.options.get("until_empty", False))
+    if checkpoint is None:
+        return Done()
+    ctx.progress()
+    ctx.run.attempts = 0
+    return Yield(checkpoint)
 
 
 def _perform(task, ctx, shared):
@@ -254,11 +284,11 @@ def _perform(task, ctx, shared):
 def execute_daily_step(host, ctx):
     """Use the same binding, pause budget and input owner as ordinary queue members."""
     step = ctx.member
-    task = _registered(host.executor, _implementation(step))
+    task = daily_step_task(host.executor, step)
     options = step.options.get("settings", {})
     if not isinstance(options, dict):
         raise InvalidMember(step.target)
-    scope, config = task_settings(task, options, ctx.queue.state.plan.account)
+    scope, config = host.environment.settings(task, options)
     # Only the whitelisted atomic methods in _STEPS get a default retry budget.
     ctx.retry_allowed = getattr(task, "queue_replay_safe", True) is True
     group = ctx.queue.members[ctx.run.member_id]
@@ -287,18 +317,37 @@ def execute_daily_step(host, ctx):
                 "failure_captured"
             ):
                 ctx.checkpoint["failure_captured"] = True
-                with suppress(Exception):
-                    task.screenshot(f"DailyTask_FailTask_{step.target}")
+                _capture_failure(task, step.target)
 
         try:
+            if step.target == "commission":
+                same_visit = host.commission_visit is not None and host.commission_visit.matches(host, ctx.run)
             event = step.target == "commission" and task.commission_type == "event"
             if (ctx.run.attempts or not same_visit) and (not event or task.should_ensure_main_on_start()):
                 task.ensure_main(time_out=90)
             result = _perform(task, ctx, shared)
             return_home = step.target in ("harvest", "add_seeds") and not shared
-            if (return_home or step.target in _CLAIMS or step.target == "commission") and not task.ui_ensure(page_main):
+            if (return_home or step.target in _CLAIMS) and not task.ui_ensure(page_main):
                 raise TaskDisabledException()
-        except (FinishedException, TaskDisabledException):
+        except CommissionUnconfirmed as exc:
+            # A safe exit can allow independent actions here, never a new login.
+            ctx.retry_allowed = False
+            host.environment.mark_review(str(exc))
+            capture_failure()
+            task.leave_commission()
+            return Done("failed", str(exc))
+        except HatchClaimFailed as exc:
+            ctx.retry_allowed = False
+            host.environment.mark_review(str(exc) or task.tr("待核对"))
+            capture_failure()
+            try:
+                task.ensure_main(time_out=30)
+            except (FinishedException, TaskDisabledException, InputFocusError):
+                raise
+            except Exception as error:
+                raise ReviewRequired(str(error)) from error
+            return Done("failed", str(exc))
+        except (FinishedException, TaskDisabledException, InputFocusError):
             raise
         except Exception:
             capture_failure()
@@ -310,9 +359,8 @@ def execute_daily_step(host, ctx):
 
 
 def finish_daily_group(host, ctx):
-    """Project all settled action results into the usual single-account report, exactly once."""
-    if ctx.run.member_id not in ctx.queue.state.runs:
-        _report(host, ctx.run, interrupted=False)
+    """The scheduler removed this completed group from the active runs."""
+    _report(host, ctx.run, interrupted=False)
 
 
 def abort_daily_groups(host):
@@ -326,21 +374,14 @@ def abort_daily_groups(host):
 
 def _report(host, run, *, interrupted):
     group = host.queue.members.get(run.member_id)
-    if (
-        not group
-        or group.target != _DAILY
-        or "daily_summary" not in group.options
-        or run.checkpoint.get("summary_sent")
-    ):
+    if not group or group.target != _DAILY or "daily_summary" not in group.options:
         return
-    run.checkpoint["summary_sent"] = True
     daily = _registered(host.executor, DailyTask)
-    scope = AccountScope(host.queue.state.plan.account)
     options = dict(group.options["daily_summary"])
-    if interrupted:
+    if host.environment.review:
         options["自动打开汇总文件"] = False
-    with daily.use_account(scope, options=options):
-        runner = daily.daily_runner = DailyTaskRunner(daily, daily.build_task_plan())
+    scope, config = host.environment.settings(daily, options)
+    with daily.use_account(scope, config=config):
         grouped = defaultdict(list)
         for child in group.children:
             if not child.enabled:
@@ -349,5 +390,11 @@ def _report(host, run, *, interrupted):
             grouped[child.options["section"]].append(
                 run.results.get(child.id, Done("aborted" if active else "pending"))
             )
-        runner.finish_group(grouped, interrupted=interrupted)
-        daily.run_daily_finally()
+        summary = summarize_group(
+            daily.summary_sections,
+            grouped,
+            account_id=scope.account_id,
+            account_user=scope.username,
+            interrupted=interrupted,
+        )
+        daily.write_summary(summary)

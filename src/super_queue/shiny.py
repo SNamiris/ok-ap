@@ -10,6 +10,7 @@ from threading import RLock
 from typing import TypeGuard
 from uuid import uuid4
 
+from src.account.session import _identity, active_account
 from src.core.strategies import builtin_strategy, uses_builtin
 from src.core.user_data import PATROL_DIR, ROUTE_DIR, SHINY_HOLDS_FILE
 from src.super_queue.model import Member
@@ -34,50 +35,6 @@ _SAFE_TASKS = {
         "chiyo_task.ChiyoTask",
     )
 }
-
-
-def _identity(value) -> str:
-    return value.strip() if isinstance(value, str) else ""
-
-
-def resolve_guard_account(plan_account: str, owner=None) -> str:
-    """Resolve an explicit launch once, without creating accounts or trusting arbitrary labels."""
-    from src.account.store import load_overrides
-
-    requested = _identity(plan_account)
-    current = _identity(getattr(owner, "current_account_id", ""))
-    if not (requested or current):
-        return ""
-    try:
-        registry = load_overrides()["account_registry"]
-    except (OSError, RuntimeError, ValueError):
-        logger.exception("Cannot resolve the shiny protection account")
-        return ""
-
-    def resolve(key, *, bound=False):
-        matches = {
-            uid
-            for uid, record in registry.items()
-            if key in (uid, record["username"]) or key in record.get("aliases", ())
-        }
-        if bound and not matches:
-            return key
-        return next(iter(matches)) if len(matches) == 1 else ""
-
-    # A verified account bound by the launching task is also valid for a temporary,
-    # unregistered session. An unbound plan cannot supply that identity itself.
-    if not current:
-        return resolve(requested)
-    verified = resolve(current, bound=True)
-    return verified if not requested or requested == current or resolve(requested) == verified else ""
-
-
-def active_account(task) -> str:
-    """An explicitly unresolved launch must not fall through to the plan's display label."""
-    resolved = getattr(task, "_guard_account", None)
-    if isinstance(resolved, str):
-        return _identity(resolved)
-    return _identity(getattr(task, "current_account_id", ""))
 
 
 def _valid_area(area: object) -> TypeGuard[int]:

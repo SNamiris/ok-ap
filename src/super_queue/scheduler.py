@@ -93,9 +93,7 @@ class State:
 
 
 class Scheduler:
-    def __init__(
-        self, state: State, *, monotonic=time.monotonic, grouped=(), due_slots: dict[str, float] | None = None
-    ):
+    def __init__(self, state: State, *, monotonic=time.monotonic, due_slots: dict[str, float] | None = None):
         self.state = state
         # Option dictionaries may still be edited in the UI while the launch is running.
         plan = state.plan = deepcopy(state.plan)
@@ -105,7 +103,7 @@ class Scheduler:
         self._timed = {m.id: m.schedule for m in self.members.values() if m.schedule}
         for key in self.members:
             state.history.setdefault(key, History())
-        self._groups = set(grouped) | {m.id for m in self.members.values() if m.kind == "group"}
+        self._groups = {m.id for m in self.members.values() if m.kind == "group"}
         self._steps = {c.id: c for m in self.members.values() for c in m.children if c.enabled}
         # One Run per pending step. Only the active step is published in state.runs.
         # Siblings share a group execution ID and results, never attempts or checkpoints.

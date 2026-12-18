@@ -1,4 +1,4 @@
-"""Per-recipe guards for standalone and embedded legacy production."""
+"""Per-recipe guards for standalone and embedded production."""
 
 import unittest
 from collections import Counter
@@ -13,37 +13,57 @@ from src.home.terminal import EquipRequest, Slot, TerminalState
 from src.tasks.home_production.conflicts import apply_terminal_limits, pending_conflicts, recipe_for
 from src.tasks.home_production.models import ProductionEntry
 from src.tasks.home_production.navigator import ObservedQueue, ProductionStation
-from src.tasks.home_production.progress import StartGuard, pending_starts
+from src.tasks.home_production.progress import PendingStart, ProductionProgress, StartGuard, pending_starts
 from src.tasks.home_production.reading import QueueSlot
 from src.tasks.home_production.scheduler import ProductionScheduler
 
 BOARD = 350000
 WOOD = 300000
 SALT = 353006
+A = "acc_00000000000a"
+B = "acc_00000000000b"
 
 
 class ProductionConflictTests(unittest.TestCase):
-    def test_unconfirmed_click_is_scoped_by_account_and_exact_slot(self):
+    def setUp(self):
         directory = Path(self.enterContext(TemporaryDirectory()))
         self.enterContext(patch("src.tasks.home_production.progress.PRODUCTION_PROGRESS_DIR", directory))
+
+    def test_unconfirmed_click_is_scoped_by_account_and_exact_slot(self):
         row = ProductionEntry("mill", "wheat_flour", None, quality="low")
         station = ProductionStation("mill", 3)
-        guard = StartGuard("first")
+        guard = StartGuard(A)
         guard.reserve(station, row, 2, None)
-        record = pending_starts("first")[0]
+        record = pending_starts(A)[0]
         self.assertEqual((record.quality, record.index, record.quantity), ("low", 2, None))
-        self.assertEqual(pending_conflicts("first"), ({"mill"}, set(range(1400101, 1400106))))
-        self.assertEqual(pending_conflicts("second"), (set(), set()))
+        self.assertEqual(pending_conflicts(A), ({"mill"}, set(range(1400101, 1400106))))
+        self.assertEqual(pending_conflicts(B), (set(), set()))
         with self.assertRaises(HomeReadError):
             guard.confirm(station, row, 1)
-        self.assertEqual(pending_starts("first"), [record])
+        self.assertEqual(pending_starts(A), [record])
         guard.confirm(station, row, 2)
         self.assertFalse(pending_starts())
         guard.reserve(station, row, 2, None)
         record.clear()
-        self.assertEqual(pending_starts("first"), [guard.pending])
+        self.assertEqual(pending_starts(A), [guard.pending])
 
-    def test_legacy_keys_resolve_by_recipe_and_building_including_exceptions(self):
+    def test_reset_of_the_same_fixed_target_on_another_account_keeps_the_first_start(self):
+        row = ProductionEntry("mill", "salt", 5)
+        first = ProductionProgress([row], A, str)
+        second = ProductionProgress([row], B, str)
+        first.save(start=PendingStart(A, "mill", 2, row.product, row.quality, 1, 5))
+        second.save()
+        second.restore()
+        second.clear()
+        with self.assertRaisesRegex(HomeReadError, "待核对"):
+            first.restore()
+        self.assertEqual(pending_conflicts(A), ({"mill"}, {SALT}))
+        self.assertEqual(pending_conflicts(B), (set(), set()))
+        self.assertEqual(pending_conflicts(""), (set(), set()))
+        first.clear()
+        self.assertEqual(pending_conflicts(A), (set(), set()))
+
+    def test_product_keys_resolve_by_recipe_and_building_including_exceptions(self):
         missing = set()
         mapped = set()
         for key, product in HOME_PRODUCTS.items():
@@ -119,7 +139,7 @@ class ProductionConflictTests(unittest.TestCase):
         self.assertFalse(apply_terminal_limits(state, rows, str))
         self.assertEqual([e.needs_batch for e in rows], [False, True])
 
-    def test_unmapped_legacy_recipe_remains_available_when_nothing_is_reserved(self):
+    def test_unmapped_recipe_remains_available_when_nothing_is_reserved(self):
         row = ProductionEntry("cooking_shop", "large_popo_cake", None)
         state = TerminalState()
         self.assertTrue(apply_terminal_limits(state, [row], str))

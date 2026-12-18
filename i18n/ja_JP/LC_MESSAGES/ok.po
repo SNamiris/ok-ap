@@ -170,9 +170,6 @@ msgstr "条件で絞り込む場合はタマゴの名前と特性を確認しま
 msgid "按「自动孵化」任务的设置领取奇波或补蛋。"
 msgstr "「自動孵化」タスクの設定に従ってキボの受け取りやタマゴの補充を行います。"
 
-msgid "未找到自动孵化任务"
-msgstr "自動孵化タスクが見つかりません。"
-
 msgid "跟随任务设置"
 msgstr "タスクの設定に従う"
 
@@ -199,9 +196,6 @@ msgstr "「種の自動購入」タスクで種を選んでください。選ん
 
 msgid "未能确认孵化领取结果。"
 msgstr "孵化したキボを受け取れたか確認できませんでした。"
-
-msgid "未找到自动买种子任务"
-msgstr "「種の自動購入」タスクが見つかりません。"
 
 #: src/tasks/trigger/auto_minigame_task.py
 msgid "自动小游戏"
@@ -378,8 +372,8 @@ msgid "角色"
 msgstr "キャラクター"
 
 #: src/tasks/daily/daily_summary.py
-msgid "未知"
-msgstr "不明"
+msgid "完成"
+msgstr "完了"
 
 #: src/gui/character_tab.py
 msgid "置信度 {score}"
@@ -1354,14 +1348,6 @@ msgstr ""
 msgid "已中止"
 msgstr "中止"
 
-#: src/tasks/daily/daily_task_runner.py
-msgid "已中止的任务列表"
-msgstr "中止したタスク一覧"
-
-#: src/tasks/daily/daily_task_runner.py
-msgid "当前中止的任务"
-msgstr "中止したタスク"
-
 #: src/tasks/daily/daily_summary.py
 msgid "中断时的任务:"
 msgstr "中断時のタスク:"
@@ -1377,6 +1363,10 @@ msgstr ""
 #: src/tasks/daily/daily_summary.py
 msgid "已中止任务:"
 msgstr "中止したタスク:"
+
+#: src/tasks/daily/daily_summary.py
+msgid "跳过任务:"
+msgstr "スキップしたタスク："
 
 #: src/tasks/daily/daily_summary.py
 msgid "未处理任务:"
@@ -2850,8 +2840,9 @@ msgstr "自動起動"
 msgid "当前步骤已变化或无法跳过。"
 msgstr "現在の手順が変更されたか、スキップできません。"
 
-msgid "定时拉起需要可确认的单一账号，请核对队列设置和任务参数。"
-msgstr "自動起動には特定可能なアカウントが 1 つ必要です。キューとタスクの設定を確認してください。"
+#: src/gui/super_queue_tab.py
+msgid "定时拉起只在当前会话执行，不会启动账号编排。"
+msgstr "自動起動時は現在のセッションでのみ実行し、アカウント一括実行は開始しません。"
 
 msgid "允许迟到（秒）"
 msgstr "遅延許容時間（秒）"
@@ -2874,9 +2865,6 @@ msgstr "個別設定（JSON）"
 msgid "只写需要覆盖的参数。"
 msgstr "変更する項目だけを入力してください。"
 
-msgid "只读导入，原配置不会更改。"
-msgstr "読み取り専用で取り込みます。元の設定は変更されません。"
-
 msgid "启动"
 msgstr "開始"
 
@@ -2892,17 +2880,11 @@ msgstr "複製"
 msgid "定时队列"
 msgstr "定時キュー"
 
-msgid "导入旧方案"
-msgstr "旧プラン取込"
-
 msgid "已下单，待制作后再次交付。"
 msgstr "発注しました。製作後に再度納品してください。"
 
 msgid "已合并"
 msgstr "統合済み"
-
-msgid "已导入草稿。试跑只执行一轮，启动后持续循环。"
-msgstr "下書きを取り込みました。試運転は1周、開始後は繰り返し実行します。"
 
 msgid "已暂停"
 msgstr "一時停止中"
@@ -2930,9 +2912,6 @@ msgstr "開始日"
 
 msgid "当前成员"
 msgstr "実行中の項目"
-
-msgid "当前账号"
-msgstr "現在のアカウント"
 
 msgid "待核对"
 msgstr "要確認"
@@ -3042,9 +3021,6 @@ msgstr "項目を追加して有効にしてください。"
 msgid "请核对账号与家园终端的归属。"
 msgstr "アカウントと農園端末の所有者を確認してください。"
 
-msgid "账号标识"
-msgstr "アカウント識別子"
-
 msgid "超级队列"
 msgstr "スーパーキュー"
 
@@ -3102,33 +3078,12 @@ msgstr "バッグ確認予定 {time}"
 msgid "已到期，等待安全位置。"
 msgstr "再開時刻です。安全に中断できるまで待ちます。"
 
-msgid "已跳过无效的旧配置或空行：{items}"
-msgstr "無効な旧設定または空行をスキップしました：{items}"
-
 msgid "订单未全部确认交付，请核对看板和终端预留。"
 msgstr "一部の納品を確認できません。掲示板と農園端末の確保分を確認してください。"
 
-msgid "同时重新绑定家园终端"
-msgstr "農園端末の連携先も変更する"
-
-msgid "重新绑定家园终端"
-msgstr "農園端末の連携先を変更"
-
-msgid "请确认游戏账号。家园终端将从「{old}」切换到「{new}」。各账号使用独立补货规则，切换后请重新盘点。"
-msgstr ""
-"ゲームアカウントを確認してください。農園端末を「{old}」から「{new}」に切り替えます。補充ルールはアカウントごとに管理されます。切り替え後に在庫を再確認してください。"
-
-msgid "请先完成或取消家园待办再重新绑定。"
-msgstr "農園の保留中の依頼を完了またはキャンセルしてから連携先を変更してください。"
-
-msgid "账号格式错误，已跳过: {line}"
-msgstr "形式が正しくないためアカウントをスキップしました：{line}"
-
-msgid "开始第 {idx}/{total} 个账号({suffix}){log_suffix}"
-msgstr "アカウント {idx}/{total}（{suffix}）を開始します{log_suffix}"
-
-msgid "第 {idx}/{total} 个账号为空，已跳过"
-msgstr "アカウント {idx}/{total} は空のためスキップしました"
+#: src/tasks/account_session.py
+msgid "请先核对家园待办，再切换账号。"
+msgstr "農園の未完了タスクを確認してから、アカウントを切り替えてください。"
 
 msgid "订单预留 {count}"
 msgstr "注文用に確保：{count}"
@@ -3937,15 +3892,6 @@ msgstr "前回の鍛造が開始されたか確認できませんでした。ゲ
 
 msgid "已核对"
 msgstr "確認済み"
-
-msgid "未能确认切换账号，已停止日常任务。"
-msgstr "アカウントの切り替えを確認できなかったため、デイリータスクを停止しました。"
-
-msgid "请返回游戏登录页，等待切换账号。"
-msgstr "ゲームのログイン画面に戻り、アカウントの切り替えをお待ちください。"
-
-msgid "保存当前账号的完整任务配置快照。任务默认值变化不会影响已保存账号。"
-msgstr "現在のアカウントのタスク設定をすべて保存します。初期設定が変わっても、保存済みの設定には影響しません。"
 
 #: cloud/launcher.py
 msgid "云游戏"
@@ -5535,11 +5481,8 @@ msgid "safe_back 超时（{time_out}s），目标未出现"
 msgstr "safe_back がタイムアウトしました（{time_out}秒）。対象が表示されませんでした。"
 
 #: src/gui/account_config_tab.py
-msgid ""
-"按账号和任务配置独立参数。先选账号，再选任务，下面会自动出现该任务的属性控件。账号页只需要填写账号名，无需填写密码。系统兼容旧格式 `账号,密码` "
-"但不会保存密码。"
-msgstr ""
-"アカウントとタスクごとに設定を変更できます。アカウントを選んでからタスクを選ぶと、下に設定項目が表示されます。アカウント欄には名前だけを入力してください。従来の「アカウント,パスワード」形式にも対応していますが、パスワードは保存しません。"
+msgid "按账号和任务配置独立参数。先保存账号列表，再选择账号和任务。"
+msgstr "アカウントごとに各タスクの設定を変更できます。先にアカウントリストを保存してから、アカウントとタスクを選択してください。"
 
 #: src/gui/account_config_tab.py
 msgid ""
@@ -5550,32 +5493,8 @@ msgstr ""
 "アカウントB"
 
 #: src/gui/account_config_tab.py
-msgid "从账号列表或已有覆盖中选择"
-msgstr "アカウント一覧または設定済みのアカウントから選択"
-
-#: src/tasks/daily/account_mixin.py
-msgid "多账户模式"
-msgstr "複数アカウントモード"
-
-#: src/tasks/daily/account_mixin.py
-msgid "多账户独立配置"
-msgstr "アカウント別設定"
-
-#: src/tasks/daily/account_mixin.py
-msgid "开启后按账号列表逐个切换账号执行"
-msgstr "オンにすると、一覧の順にアカウントを切り替えて実行します。"
-
-#: src/tasks/daily/account_mixin.py
-msgid ""
-"开启后同一任务可为不同账号使用不同参数\n"
-"在「账号配置」页为每个账号设置要覆盖的项"
-msgstr ""
-"同じタスクでもアカウントごとに異なる設定を使えます。\n"
-"「アカウント設定」で各アカウントの設定を上書きしてください。"
-
-#: src/tasks/daily/account_mixin.py
-msgid "每行一个账号，切换顺序即执行顺序"
-msgstr "1行につき1つのアカウントを入力します。上から順に切り替えて実行します。"
+msgid "从已保存的账号列表中选择"
+msgstr "保存したアカウントリストから選択"
 
 #: src/tasks/onetime/claim_daily_task.py
 msgid "按顺序领取邮件、每日惊喜盒子、日常活跃、周常活跃、大月卡任务、大月卡奖励。"
@@ -5586,8 +5505,8 @@ msgid "一键日常"
 msgstr "デイリー一括実行"
 
 #: src/tasks/onetime/daily_task.py
-msgid "日常任务编排：多账户 + 任务清单 + 汇总报告"
-msgstr "複数のアカウントでデイリータスクを順番に実行し、結果をレポートにまとめます。"
+msgid "按当前账号的设置执行已勾选的日常任务，完成后可生成汇总报告。"
+msgstr "現在のアカウントの設定で、選択したデイリータスクを実行します。完了後にレポートを作成できます。"
 
 #: src/tasks/onetime/daily_task.py
 msgid "生成汇总文件"
@@ -6465,12 +6384,6 @@ msgstr "補充間隔（分）"
 msgid "补产间隔应为 1 到 1440 分钟。"
 msgstr "補充間隔は1～1440分で設定してください。"
 
-msgid "进度标识"
-msgstr "進捗ID"
-
-msgid "多账号手动切换时，为每个账号填写不同的标识以分开保存进度。"
-msgstr "手動でアカウントを切り替える場合は、進捗を個別に保存するために別のIDを指定してください。"
-
 msgid "定量生产需要为每项填写件数，不能使用 MAX。"
 msgstr "指定数量モードでは各行に個数を入力してください。MAX は使用できません。"
 
@@ -6618,18 +6531,6 @@ msgstr "デイリー・ウィークリー活躍度"
 msgid "大月卡"
 msgstr "月間カード"
 
-msgid "导入预览"
-msgstr "インポートのプレビュー"
-
-msgid "启动时按所选账号读取手动任务设置。请核对购种和删除已读邮件选项。"
-msgstr "開始時に選択したアカウントの手動タスク設定を読み込みます。種の購入と既読メール削除の設定を確認してください。"
-
-msgid "没有后续路线抵达该地图。"
-msgstr "後続のルートはこのマップを通りません。"
-
-msgid "追加到当前方案，每次调度执行一轮"
-msgstr "現在のプランに追加し、呼び出しごとに1周実行"
-
 msgid "没有生效中的闪光保护。"
 msgstr "現在、輝くキボの保護は有効になっていません。"
 
@@ -6654,9 +6555,6 @@ msgstr "デイリータスクを1つ以上有効にしてください。"
 msgid "家园每日和一键日常不能同时启用自动买种子。"
 msgstr "「農園デイリー」と「デイリー一括実行」の両方で種の自動購入を有効にすることはできません。"
 
-msgid "多账户任务必须单独运行。"
-msgstr "複数アカウントのタスクは単独で実行してください。"
-
 msgid "发现闪光，已冻结相关任务。"
 msgstr "輝くキボを発見したため、関連タスクを保留しました。"
 
@@ -6666,59 +6564,20 @@ msgstr "別の操作がゲームを使用中です"
 msgid "启动请求被拒绝，请检查其他任务和闪光保护"
 msgstr "開始要求が拒否されました。他のタスクと輝くキボの保護を確認してください"
 
-msgid "以下任务未完成或失败: {failed}"
-msgstr "未完了または失敗したタスク：{failed}"
-
-msgid "任务 {key} 执行失败"
-msgstr "タスク {key} に失敗しました"
-
-msgid "任务执行"
-msgstr "タスク実行"
-
 msgid "任务返回 False"
 msgstr "タスクが False を返しました"
-
-msgid "多账户模式已开启，但账号列表为空，日常任务结束"
-msgstr "複数アカウントモードの一覧が空のため、デイリーを終了しました。"
 
 msgid "失败任务:"
 msgstr "失敗したタスク："
 
-msgid "失败任务统计:"
-msgstr "失敗したタスクの集計："
-
 msgid "失败消息:"
 msgstr "失敗メッセージ："
-
-msgid "开始任务: {key}"
-msgstr "タスクを開始：{key}"
-
-msgid "开始执行日常任务..."
-msgstr "デイリータスクを開始します…"
-
-msgid "开始第 {idx}/{total} 轮任务执行"
-msgstr "{idx}/{total} 周目を開始します"
-
-msgid "异常: {err}"
-msgstr "エラー：{err}"
-
-msgid "异常信息:"
-msgstr "エラー情報："
-
-msgid "当前正在执行的任务:"
-msgstr "実行中のタスク："
 
 msgid "成功任务:"
 msgstr "成功したタスク："
 
-msgid "所有任务均成功完成!"
-msgstr "すべてのタスクが完了しました！"
-
 msgid "所有任务执行成功！"
 msgstr "すべてのタスクに成功しました！"
-
-msgid "执行完成，失败统计: {failed}"
-msgstr "実行完了。失敗の集計：{failed}"
 
 msgid "执行情况汇总"
 msgstr "実行結果の概要"
@@ -6728,24 +6587,6 @@ msgstr "実行状況：{status}"
 
 msgid "无"
 msgstr "なし"
-
-msgid "日常完成!"
-msgstr "デイリー完了！"
-
-msgid "未设置失败消息"
-msgstr "失敗メッセージがありません"
-
-msgid "--- 第 {round} 轮 (账号: {account}) ---"
-msgstr "--- {round} 周目（アカウント：{account}）---"
-
-msgid "任务失败标记 | {name}: {message}"
-msgstr "タスク失敗記録 | {name}：{message}"
-
-msgid "第 {idx} 轮 | 失败任务: {failed}"
-msgstr "{idx} 周目 | 失敗したタスク：{failed}"
-
-msgid "第 {idx} 轮 | 日常完成!"
-msgstr "{idx} 周目 | デイリー完了！"
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "活动"
@@ -6762,3 +6603,247 @@ msgstr "イベント依頼ではゲーム内で選択中のステージに挑戦
 #: src/tasks/onetime/commission_daily_task.py
 msgid "未能确认活动入口、关卡或体力，已停止委托。"
 msgstr "イベントの入口、ステージ、またはスタミナを確認できなかったため、依頼を停止しました。"
+
+#: src/gui/account_config_tab.py
+msgid "只保存修改过的参数。其余参数沿用任务设置。"
+msgstr "変更した項目だけを保存します。ほかの項目にはタスクの設定が適用されます。"
+
+#: src/gui/super_queue_tab.py
+msgid "单账号"
+msgstr "単一アカウント"
+
+#: src/gui/super_queue_tab.py
+msgid "账号编排"
+msgstr "アカウント一括実行"
+
+#: src/gui/super_queue_tab.py
+msgid "账号块"
+msgstr "アカウントブロック"
+
+#: src/gui/super_queue_tab.py
+msgid "修改共享方案"
+msgstr "共有プランを編集"
+
+#: src/gui/super_queue_tab.py
+msgid "另存为独立方案"
+msgstr "別のプランとして保存"
+
+#: src/gui/super_queue_tab.py
+msgid "复制到其他块"
+msgstr "別のブロックにコピー"
+
+#: src/gui/super_queue_tab.py
+msgid "启动全部"
+msgstr "すべて開始"
+
+#: src/gui/super_queue_tab.py
+msgid "启动选中块"
+msgstr "選択したブロックを開始"
+
+#: src/tasks/account_batch_store.py
+msgid "方案 ID 重复。"
+msgstr "プラン ID が重複しています。"
+
+#: src/tasks/account_batch_store.py
+msgid "方案格式或成员依赖无效。"
+msgstr "プランの形式または項目の依存関係が無効です。"
+
+#: src/tasks/account_batch_store.py
+msgid "请添加账号块。"
+msgstr "アカウントブロックを追加してください。"
+
+#: src/tasks/account_batch_store.py
+msgid "账号未登记或标识不唯一。"
+msgstr "アカウントが未登録か、同じ識別子に複数のアカウントが一致しています。"
+
+#: src/tasks/account_batch_store.py
+msgid "找不到引用的方案。"
+msgstr "参照先のプランが見つかりません。"
+
+#: src/tasks/account_batch_store.py
+msgid "所选账号块不存在或已禁用。"
+msgstr "選択したアカウントブロックが存在しないか、無効になっています。"
+
+#: src/tasks/account_batch_store.py
+msgid "请至少启用一个账号块。"
+msgstr "アカウントブロックを1つ以上有効にしてください。"
+
+#: src/gui/account_batch_editor.py
+msgid "编排名"
+msgstr "実行リスト名"
+
+#: src/gui/account_batch_editor.py
+msgid "新建编排"
+msgstr "実行リストを作成"
+
+#: src/gui/account_batch_editor.py
+msgid "读取编排"
+msgstr "実行リストを読み込む"
+
+#: src/gui/account_batch_editor.py
+msgid "保存编排"
+msgstr "実行リストを保存"
+
+#: src/gui/account_batch_editor.py
+msgid "删除编排"
+msgstr "実行リストを削除"
+
+#: src/gui/account_batch_editor.py
+msgid "预览"
+msgstr "プレビュー"
+
+#: src/gui/account_batch_editor.py
+msgid "添加账号块"
+msgstr "ブロックを追加"
+
+#: src/gui/account_batch_editor.py
+msgid "复制账号块"
+msgstr "ブロックを複製"
+
+#: src/gui/account_batch_editor.py
+msgid "折叠"
+msgstr "折りたたむ"
+
+#: src/gui/account_batch_editor.py
+msgid "展开"
+msgstr "展開"
+
+#: src/gui/account_batch_editor.py
+msgid "共享方案"
+msgstr "共有プラン"
+
+#: src/gui/account_batch_editor.py
+msgid "请先登记账号并保存单账号方案。"
+msgstr "先にアカウントを登録し、単一アカウントのプランを保存してください。"
+
+#: src/gui/home_terminal_tab.py
+msgid "查看账号"
+msgstr "表示中のアカウント"
+
+#: src/gui/home_terminal_tab.py
+msgid "执行账号"
+msgstr "実行アカウント"
+
+#: src/gui/home_terminal_tab.py
+msgid "本机会话"
+msgstr "ローカルセッション"
+
+#: src/gui/home_terminal_tab.py
+msgid "跟随执行账号"
+msgstr "実行アカウントに合わせる"
+
+#: src/gui/home_terminal_tab.py
+msgid "查看其他账号不会切换游戏账号。请切回执行账号后再运行任务。"
+msgstr "別のアカウントを表示しても、ゲーム内のアカウントは切り替わりません。実行アカウントに表示を戻してからタスクを開始してください。"
+
+#: src/gui/account_batch_editor.py
+msgid "放弃未保存的编排和方案修改？"
+msgstr "実行リストとプランの未保存の変更を破棄しますか？"
+
+#: src/gui/account_batch_editor.py
+msgid "暂无编排。"
+msgstr "実行リストはまだありません。"
+
+#: src/gui/account_batch_editor.py
+msgid "编排已变更或名称重复，请重新读取或改名。"
+msgstr "実行リストが変更されたか、名前が重複しています。再読み込みするか、名前を変更してください。"
+
+#: src/gui/account_batch_editor.py
+msgid "删除编排「{name}」？账号、方案和历史记录将保留。"
+msgstr "実行リスト「{name}」を削除しますか？アカウント、プラン、履歴は残ります。"
+
+#: src/gui/account_batch_editor.py
+msgid "请输入编排名。"
+msgstr "実行リスト名を入力してください。"
+
+#: src/gui/account_batch_editor.py
+msgid "已保存编排「{name}」。"
+msgstr "実行リスト「{name}」を保存しました。"
+
+#: src/gui/account_batch_editor.py
+msgid "此方案已被引用，请另存为新方案。"
+msgstr "このプランはすでに参照されています。新しいプランとして保存してください。"
+
+#: src/gui/account_batch_editor.py
+msgid "以下账号块将使用修改后的方案。"
+msgstr "次のアカウントブロックに変更後のプランが適用されます。"
+
+#: src/gui/account_batch_editor.py
+msgid "请填写未使用的方案名称。"
+msgstr "まだ使われていないプラン名を入力してください。"
+
+#: src/gui/account_batch_editor.py
+msgid "成员参数"
+msgstr "項目の設定"
+
+#: src/gui/account_batch_editor.py
+msgid "应用账号配置"
+msgstr "アカウント設定を適用"
+
+#: src/gui/account_batch_editor.py
+msgid "任务设置"
+msgstr "タスク設定"
+
+#: src/gui/account_batch_editor.py
+msgid "默认值"
+msgstr "既定値"
+
+#: src/gui/account_batch_editor.py
+msgid "正在登录"
+msgstr "ログイン中"
+
+#: src/gui/account_batch_editor.py
+msgid "正在收尾"
+msgstr "終了処理中"
+
+#: src/gui/account_batch_editor.py
+msgid "试跑也会真实登录，可能发生购买和交付。"
+msgstr "試運転でも実際にゲームにログインし、アイテムを購入したり納品したりすることがあります。"
+
+#: src/gui/account_batch_editor.py
+msgid "无法读取账号编排，请检查账号和方案。"
+msgstr "実行リストを読み込めません。アカウントとプランを確認してください。"
+
+#: src/gui/account_batch_editor.py
+msgid "未应用账号配置。"
+msgstr "アカウント設定は適用されません。"
+
+#: src/gui/account_batch_editor.py
+msgid "预览不会登录或操作游戏。"
+msgstr "プレビューではゲームへのログインや操作は行いません。"
+
+#: src/gui/account_batch_editor.py
+msgid "请先保存修改过的方案。"
+msgstr "先に変更したプランを保存してください。"
+
+#: src/gui/account_batch_editor.py
+msgid "请核对登录顺序。当前方案结束后才会进入下一块。"
+msgstr "ログイン順を確認してください。現在のプランが終了してから次のブロックに進みます。"
+
+#: src/gui/account_batch_editor.py
+msgid "方案"
+msgstr "プラン"
+
+#: src/tasks/onetime/claim_daily_task.py
+msgid "删除已读邮件"
+msgstr "既読メールを削除"
+
+#: src/gui/account_batch_editor.py src/gui/super_queue_tab.py
+msgid "编排结果"
+msgstr "一括実行結果"
+
+#: src/gui/account_batch_editor.py
+msgid "未执行"
+msgstr "未実行"
+
+#: src/gui/account_batch_editor.py
+msgid "部分失败"
+msgstr "一部失敗"
+
+#: src/account/session.py src/tasks/account_batch.py
+msgid "登录状态已变化，请重新核对账号。"
+msgstr "ログイン状態が変わりました。アカウントをもう一度確認してください。"
+
+#: src/tasks/account_batch.py
+msgid "未能确认切换账号，已停止当前编排。"
+msgstr "アカウントの切り替えを確認できなかったため、今回の一括実行を停止しました。"

@@ -128,7 +128,6 @@ class Member:
     depends_on: tuple[str, ...] = ()
     retry_interval: int | None = None
     on_failure: str = "skip"
-    legacy_home_order: bool = False
 
     def __post_init__(self):
         if (
@@ -153,9 +152,7 @@ class Member:
             or not isinstance(self.children, tuple)
             or not isinstance(self.depends_on, tuple)
             or not all(valid_id(uid) for uid in self.depends_on)
-            or not all(
-                type(b) is bool for b in (self.enabled, self.from_start, self.pause_on_failure, self.legacy_home_order)
-            )
+            or not all(type(b) is bool for b in (self.enabled, self.from_start, self.pause_on_failure))
             or (self.schedule is not None and not isinstance(self.schedule, Schedule))
         ):
             raise ValueError("Invalid member")
@@ -250,11 +247,12 @@ PRODUCTION = Member("production", "production", id="production")
 
 @dataclass(frozen=True)
 class Plan:
+    """A reusable queue definition. Each launch supplies its own settings and timing history."""
+
     members: tuple[Member, ...] = ()
     id: str = field(default_factory=new_id)
     production: bool = True
     threshold: int = 120
-    account: str = ""
     offset: int | None = None
     failure_limit: int = 3
     isolate_seconds: int = 1800
@@ -265,12 +263,11 @@ class Plan:
     def __post_init__(self):
         if (
             type(self.version) is not int
-            or self.version not in (1, 2)
+            or self.version != 2
             or not valid_id(self.id)
             or type(self.production) is not bool
             or type(self.repeat) is not bool
             or self.shiny_policy not in ("stop", "risky", "map")
-            or not isinstance(self.account, str)
             or (self.offset is not None and (type(self.offset) is not int or not -720 <= self.offset <= 840))
             or not all(
                 type(n) is int and 0 <= n <= 2147483647
@@ -290,37 +287,17 @@ class Plan:
         if not isinstance(raw, dict) or not {"id", "version", "members"} <= raw.keys():
             raise ValueError("Invalid plan header")
         data = raw.copy()
-        data.pop("auto_resume", None)  # Older saved plans included this option.
-        legacy = type(data["version"]) is int and data["version"] == 1
-        if legacy:
-            data["version"] = 2
         rows = data.pop("members")
         if not isinstance(rows, (list, tuple)):
             raise ValueError("Invalid queue members")
-        members = tuple(Member.parse(row) for row in rows)
-        if legacy:
-            # Preserve the upstream hatch-before-seeding order after saving as v2.
-            # Keep migration metadata out of task options (validated against user settings).
-            home_presets = {
-                "src.tasks.onetime.daily_task.DailyTask",
-                "src.tasks.onetime.home_daily_task.HomeDailyTask",
-            }
-            members = tuple(
-                replace(m, legacy_home_order=True) if m.kind == "task" and m.target in home_presets else m
-                for m in members
-            )
-        return cls(members, **data)
+        return cls(tuple(Member.parse(row) for row in rows), **data)
 
 
 def prepare_wakes(plan: Plan, previous: Plan | None, *, now: float | None = None) -> Plan:
     """Arm newly enabled wakeups from the next occurrence, never the previous grace window."""
     now = timestamp() if now is None else now
     prior = {}
-    if previous is not None and (plan.id, plan.account, plan.offset) == (
-        previous.id,
-        previous.account,
-        previous.offset,
-    ):
+    if previous is not None and plan.id == previous.id and plan.offset == previous.offset:
         prior = {row.id: row for row in previous.members}
     rows = []
     for row in plan.members:

@@ -247,6 +247,10 @@ class UIMixin(TaskMixinBase):
                     logger.info(f"Page arrived: {dest_page}")
                     return True
 
+                if current_page is page_login:
+                    from src.account.session import check_login_page
+
+                    check_login_page(self)
                 if current_page in (page_login, page_small_month_card):
                     self._logged_in = False
                     settling_login = True

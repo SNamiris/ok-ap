@@ -1,6 +1,5 @@
 import unittest
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest.mock import Mock, call, patch
 
 import cv2
@@ -8,16 +7,16 @@ import numpy as np
 from ok import TaskDisabledException, WaitFailedException
 from ok.feature.FeatureSet import FeatureSet
 
+from src.account import store as accounts
+from src.account.session import bind_session
 from src.config import config
 from src.data.feature_list import FeatureList
 from src.data.page import Page, page_home, page_home_farm_hut, page_home_seed_storage, page_main
 from src.home.harvest import claim_home
 from src.home.hatch import HatchClaimFailed
-from src.home.terminal import TerminalStore
-from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
-from src.tasks.onetime.home_hatch_task import HomeHatchTask
-from src.tasks.onetime.seed_shop_task import SeedShopTask
+from src.tasks.queue_members import InvalidMember, ReviewRequired
+from tests.test_daily_queue_adapter import DailyQueueFixture
 
 SCREENSHOTS = Path(__file__).resolve().parents[1] / "ok_templates"
 MEDAL = np.s_[160:281, 900:1021]
@@ -29,106 +28,129 @@ def _imread(path: Path) -> np.ndarray:
     return frame
 
 
-class TestHomeDailyFlow(unittest.TestCase):
+class TestHomeDailyFlow(DailyQueueFixture):
     def setUp(self):
-        root = Path(self.enterContext(TemporaryDirectory()))
-        self.enterContext(patch("src.tasks.home_production.progress.PRODUCTION_PROGRESS_DIR", root / "progress"))
-        self.enterContext(patch("src.tasks.onetime.home_daily_task.terminal_store", TerminalStore(root / "home.json")))
-        self.executor = Mock()
-        self.app = Mock(tr=lambda message: message)
-        self.home = HomeDailyTask(self.executor, self.app)
-        self.hatch = HomeHatchTask(self.executor, self.app)
-        self.shop = SeedShopTask(self.executor, self.app)
-        self.executor.onetime_tasks = [self.home, self.hatch, self.shop]
-        self.home.config = dict(self.home.default_config)
-        self.hatch.config = dict(self.hatch.default_config)
-        self.shop.config = dict(self.shop.default_config)
+        super().setUp()
         self.steps = Mock()
-        self.enterContext(patch("src.tasks.onetime.home_daily_task.claim_home", self.steps.claim))
-        self.hatch.run = self.steps.hatch
-        self.home.ui_ensure = self.steps.ui_ensure
+        self.garden.claim = self.steps.claim
+        self.garden.add_seeds = self.steps.add_seeds
+        self.garden.ui_ensure = self.steps.ui_ensure
         self.steps.ui_ensure.return_value = True
+        self.collect.run = self.steps.hatch
+        self.seed.run = self.steps.buy
+        self.host.loop = Mock(return_value=range(16))
 
-    def test_default_only_harvests_and_hatches_even_with_seeds_selected(self):
-        self.shop.config["红茄种子"] = True
-        self.shop.run = self.steps.buy
-        self.assertIs(self.home.config["自动买种子"], False)
-        self.assertIs(self.home.config["自动孵化"], True)
-        self.assertEqual(self.hatch.config["孵化模式"], "仅领取")
-        self.home.run()
-        self.assertEqual(self.steps.mock_calls, [call.claim(self.home), call.hatch(), call.ui_ensure(page_main)])
+    def test_default_harvests_and_hatches_through_one_host_even_with_seeds_selected(self):
+        self.seed.config["红茄种子"] = True
+        self.assertIs(self.garden.config["自动买种子"], False)
+        self.assertIs(self.garden.config["自动孵化"], True)
+        self.assertEqual(self.collect.config["孵化模式"], "仅领取")
+        with patch.object(self.host, "run_preset", wraps=self.host.run_preset) as start:
+            self.garden.run()
+        start.assert_called_once()
+        self.assertIs(start.call_args.kwargs["owner"], self.garden)
+        self.assertEqual(self.steps.mock_calls, [call.claim(), call.hatch()])
+        self.report.assert_not_called()
 
-    def test_local_flow_adds_seeds_before_hatch_without_buying(self):
-        self.home.config["自动添加种子"] = True
-        self.home._add_seeds = self.steps.add_seeds
-        self.home.run()
-        self.assertEqual(
-            self.steps.mock_calls,
-            [
-                call.claim(self.home),
-                call.add_seeds(),
-                call.ui_ensure(page_home),
-                call.hatch(),
-                call.ui_ensure(page_main),
-            ],
-        )
+    def test_adds_seeds_before_hatch_when_not_buying(self):
+        self.garden.config["自动添加种子"] = True
+        self.garden.run()
+        self.assertEqual(self.steps.mock_calls, [call.claim(), call.add_seeds(), call.hatch()])
 
-    def test_disabled_station_overrides_both_incubation_options(self):
-        self.home.config["自动孵化"] = False
-        self.hatch.config["孵化模式"] = "领取并补蛋"
-        self.home.run()
-        self.assertEqual(self.steps.mock_calls, [call.claim(self.home), call.ui_ensure(page_main)])
+    def test_disabled_station_skips_incubation(self):
+        self.garden.config["自动孵化"] = False
+        self.collect.config["孵化模式"] = "领取并补蛋"
+        self.garden.run()
+        self.assertEqual(self.steps.mock_calls, [call.claim(), call.ui_ensure(page_main)])
 
-    def test_local_station_settings_and_account_overrides(self):
-        self.assertFalse({"自动孵化桩", "孵蛋", "自动孵蛋"}.intersection(self.home.default_config))
-        self.home.config["自动孵化"] = False
-        self.home._account_override_provider = lambda key: {"自动孵化": "开启"} if key == "HomeDailyTask" else {}
-        self.home.run_home_daily(shared_visit=True)
-        self.assertEqual(self.steps.mock_calls, [call.claim(self.home), call.hatch(shared_visit=True)])
+    def test_standalone_uses_the_verified_session_for_home_overrides(self):
+        (owner,) = self.prepare_accounts("first")
+        self.garden.config["自动孵化"] = False
+        accounts.set_account_task_overrides(owner, "HomeDailyTask", {"自动孵化": "开启"})
+        bind_session(self.host, owner)
+        self.garden.run()
+        self.assertEqual(self.steps.mock_calls, [call.claim(), call.hatch()])
+        self.assertFalse(self.garden.config["自动孵化"])
+        self.login.assert_not_called()
 
     def test_seed_storage_timeout_never_clicks_add(self):
-        self.home.config["自动添加种子"] = True
-        self.home.loop = Mock(side_effect=WaitFailedException("storage"))
-        self.home.click = Mock()
+        self.garden.loop = Mock(side_effect=WaitFailedException("storage"))
+        self.garden.click = Mock()
         with self.assertRaises(WaitFailedException):
-            self.home.run()
-        self.home.click.assert_not_called()
+            self.garden._add_seeds()
+        self.garden.click.assert_not_called()
 
-    def test_incubation_replaces_claim_only_visit_before_shop(self):
-        self.shop.run = self.steps.buy
-        self.home._add_seeds = self.steps.add_seeds
-        self.home.config.update({"自动买种子": True, "自动添加种子": True})
-        self.hatch.config.update({"孵化模式": "领取并补蛋", "选蛋策略": "按列表顺序"})
-        self.home.run()
+    def test_buying_moves_seeding_after_station_and_shop(self):
+        self.garden.config.update({"自动买种子": True, "自动添加种子": True})
+        self.collect.config.update({"孵化模式": "领取并补蛋", "选蛋策略": "按列表顺序"})
+        self.garden.run()
         self.assertEqual(
             self.steps.mock_calls,
-            [call.claim(self.home), call.hatch(), call.ui_ensure(page_main), call.buy(), call.add_seeds()],
+            [call.claim(), call.hatch(), call.buy(), call.add_seeds(), call.ui_ensure(page_main)],
         )
 
-    def test_missing_incubator_does_not_silently_fall_back_to_collection(self):
-        self.home.log_info = Mock()
-        self.executor.onetime_tasks.remove(self.hatch)
-        with self.assertRaisesRegex(RuntimeError, "自动孵化"):
-            self.home.run()
+    def test_missing_incubator_stops_before_harvest(self):
+        self.executor.onetime_tasks.remove(self.collect)
+        with self.assertRaisesRegex(InvalidMember, "HomeHatchTask"):
+            self.garden.run()
+        self.steps.claim.assert_not_called()
         self.steps.hatch.assert_not_called()
 
+    def test_empty_seed_selection_skips_the_shop(self):
+        self.garden.config["自动买种子"] = True
+        self.seed._open_shop = Mock()
+        del self.seed.run
+        self.garden.run()
+        self.assertEqual(self.steps.mock_calls, [call.claim(), call.hatch()])
+        self.seed._open_shop.assert_not_called()
+
+    def test_cancelled_navigation_does_not_start_purchase(self):
+        self.garden.config.update({"自动买种子": True, "自动孵化": False})
+        self.steps.ui_ensure.return_value = False
+        with self.assertRaises(TaskDisabledException):
+            self.garden.run()
+        self.steps.buy.assert_not_called()
+
+    def test_missing_enabled_shop_stops_before_harvest(self):
+        self.garden.config["自动买种子"] = True
+        self.executor.onetime_tasks.remove(self.seed)
+        with self.assertRaisesRegex(InvalidMember, "SeedShopTask"):
+            self.garden.run()
+        self.steps.claim.assert_not_called()
+
+    def test_uncertain_purchase_cannot_bypass_member_review(self):
+        self.garden.config["自动买种子"] = True
+
+        def pending():
+            self.assertIs(self.seed.queue_context.host, self.host)
+            raise ReviewRequired("未确认到账")
+
+        self.steps.buy.side_effect = pending
+        with self.assertRaisesRegex(ReviewRequired, "未确认到账"):
+            self.garden.run()
+        self.steps.buy.assert_called_once_with()
+        self.assertNotIn("queue_context", vars(self.seed))
+
+    def test_another_owner_cannot_enter_the_home_flow(self):
+        self.executor.current_task = self.child
+        with self.assertRaises(InvalidMember):
+            self.garden.run()
+        self.steps.claim.assert_not_called()
+
+
+class TestHomeDailyQueue(DailyQueueFixture):
     def test_daily_applies_both_incubation_options_per_account(self):
-        daily = DailyTask(self.executor, self.app)
-        daily.running = True
-        daily.config = {"多账户独立配置": True}
+        first, second, _ = self.prepare_accounts("first", "second", "third")
+        accounts.set_account_task_overrides(
+            first, "HomeHatchTask", {"孵化模式": "领取并补蛋", "选蛋策略": "按列表顺序", "允许特殊标志蛋": "true"}
+        )
+        accounts.set_account_task_overrides(second, "HomeHatchTask", {"孵化模式": "领取并补蛋"})
+        task = self.collect
         selections = []
-        task = self.hatch
-        task.run = lambda *, shared_visit=False: selections.append(
+        task.run = lambda **_: selections.append(
             (task.current_user, task.config["孵化模式"], task.config["选蛋策略"], task.config["允许特殊标志蛋"])
         )
-        overrides = {
-            ("first", "HomeHatchTask"): {"孵化模式": "领取并补蛋", "选蛋策略": "按列表顺序", "允许特殊标志蛋": "true"},
-            ("second", "HomeHatchTask"): {"孵化模式": "领取并补蛋"},
-        }
-        with patch("src.account.override_mixin.get_account_task_overrides") as lookup:
-            lookup.side_effect = lambda account, name, **kwargs: overrides.get((account, name))
-            for daily.current_user in ("first", "second", "third"):
-                daily.home_daily.run()
+        self.run_blocks()
         self.assertEqual(
             selections,
             [
@@ -137,121 +159,87 @@ class TestHomeDailyFlow(unittest.TestCase):
                 ("third", "仅领取", "按条件筛选", False),
             ],
         )
-        self.assertIsNone(task._account_override_provider)
+        self.assertEqual(task.current_account_id, "")
         self.assertFalse(task.config["允许特殊标志蛋"])
 
-    def test_buy_after_returning_to_main_skips_shop_when_selection_is_empty(self):
-        self.home.config["自动买种子"] = True
-        self.shop._open_shop = Mock()
-        self.shop.log_info = Mock()
-        self.steps.buy.side_effect = self.shop.run
-        self.shop.run = self.steps.buy
-        self.home.run()
-        self.assertEqual(
-            self.steps.mock_calls, [call.claim(self.home), call.hatch(), call.ui_ensure(page_main), call.buy()]
-        )
-        self.shop._open_shop.assert_not_called()
-
-    def test_cancelled_navigation_does_not_start_purchase(self):
-        self.home.config["自动买种子"] = True
-        self.steps.ui_ensure.return_value = False
-        self.shop.run = Mock()
-        with self.assertRaises(TaskDisabledException):
-            self.home.run()
-        self.shop.run.assert_not_called()
-
-    def test_missing_enabled_shop_fails_home_daily(self):
-        self.home.config["自动买种子"] = True
-        self.home.log_info = Mock()
-        self.executor.onetime_tasks.remove(self.shop)
-        with self.assertRaisesRegex(RuntimeError, "自动买种子"):
-            self.home.run()
-
-    def test_daily_forwards_account_switch_and_seed_selection_without_leaking(self):
-        daily = DailyTask(self.executor, self.app)
-        daily.running = True
-        daily.config = {"多账户独立配置": True}
-        self.shop.config["红茄种子"] = True
+    def test_seed_selection_follows_each_block_without_leaking(self):
+        first, second, _ = self.prepare_accounts("first", "second", "third")
+        self.seed.config["红茄种子"] = True
         purchases = []
-        self.shop.run = lambda: purchases.append((self.shop.current_user, self.shop._requested()))
-        overrides = {
-            ("first", "HomeDailyTask"): {"自动买种子": "true"},
-            ("first", "SeedShopTask"): {"红茄种子": "false", "派派种子": True},
-            ("second", "HomeDailyTask"): {"自动买种子": True},
-        }
-        with patch("src.account.override_mixin.get_account_task_overrides") as lookup:
-            lookup.side_effect = lambda account, name, **kwargs: overrides.get((account, name))
-            for user in ("first", "second", "third"):
-                daily.current_user = user
-                daily.home_daily.run()
+        self.seed.run = lambda: purchases.append((self.seed.current_user, self.seed._requested()))
+        accounts.set_account_task_overrides(first, "HomeDailyTask", {"自动买种子": "true"})
+        accounts.set_account_task_overrides(first, "SeedShopTask", {"红茄种子": "false", "派派种子": True})
+        accounts.set_account_task_overrides(second, "HomeDailyTask", {"自动买种子": True})
+        self.run_blocks()
         self.assertEqual(purchases, [("first", ["派派种子"]), ("second", ["红茄种子"])])
-        self.assertIsNone(self.shop._account_override_provider)
-        self.assertEqual(self.shop._requested(), ["红茄种子"])
-
-    def test_purchase_error_propagates_to_scheduler_without_internal_replay(self):
-        self.home.config["自动买种子"] = True
-        self.shop.run = Mock(side_effect=WaitFailedException("未确认到账"))
-        with self.assertRaisesRegex(WaitFailedException, "未确认到账"):
-            self.home.run()
-        self.shop.run.assert_called_once_with()
+        self.assertEqual(self.seed.current_account_id, "")
+        self.assertEqual(self.seed._requested(), ["红茄种子"])
 
     def _daily_with_followup(self):
-        class Config(dict):
-            """与框架配置一致，允许账号覆盖绑定 get。"""
-
-        daily = DailyTask(self.executor, self.app)
-        daily.config = Config({"家园每日": True, "每日收菜": True, "生成汇总文件": False})
-        daily.ensure_main = self.steps.ensure_main
-        daily.claim_daily.run = self.steps.followup
-        daily.screenshot = self.steps.screenshot
-        daily.log_info = Mock()
-        self.home.config["自动买种子"] = True
-        self.shop.run = self.steps.buy
-        return daily
+        self.daily.config.update({"家园每日": True, "每日收菜": True})
+        self.garden.config["自动买种子"] = True
+        self.host.loop = Mock(return_value=range(16))
+        self.steps = Mock()
+        self.garden.claim = self.steps.claim
+        self.garden.ensure_main = self.steps.ensure_main
+        self.collect.run = self.steps.hatch
+        self.collect.screenshot = self.steps.screenshot
+        self.collect.ensure_main = self.steps.recover
+        self.seed.run = self.steps.buy
+        self.claims.claim_mail = self.steps.followup
 
     def test_hatch_failure_records_screenshot_then_recovers_and_continues_daily(self):
-        daily = self._daily_with_followup()
+        self._daily_with_followup()
         self.steps.hatch.side_effect = HatchClaimFailed("孵化未确认")
-        daily.run()
+        self.daily.run()
         self.assertEqual(
             self.steps.mock_calls,
             [
                 call.ensure_main(time_out=90),
-                call.claim(self.home),
+                call.claim(),
                 call.hatch(),
-                call.screenshot("DailyTask_HatchClaimFailed"),
-                call.ensure_main(time_out=30),
-                call.ensure_main(time_out=90),
+                call.screenshot("DailyTask_FailTask_hatch"),
+                call.recover(time_out=30),
+                call.buy(),
                 call.followup(),
             ],
         )
-        summary = daily.daily_runner.final_summary
+        self.report.assert_called_once()
+        summary = self.report.call_args.args[2]
         self.assertEqual(summary["status"], "部分失败")
-        self.assertEqual(summary["failure_details"][""]["家园每日"], "孵化未确认")
-        self.assertEqual(summary["per_round"][0]["success"], ["每日收菜"])
+        self.assertEqual(summary["failure_details"]["家园每日"], "孵化未确认")
+        self.assertEqual(summary["success"], ["每日收菜"])
 
     def test_failed_return_to_main_stops_daily(self):
-        daily = self._daily_with_followup()
+        self._daily_with_followup()
         self.steps.hatch.side_effect = HatchClaimFailed()
-        self.steps.ensure_main.side_effect = [None, WaitFailedException("归位失败")]
-        with self.assertRaisesRegex(WaitFailedException, "归位失败"):
-            daily.run()
+        self.steps.recover.side_effect = WaitFailedException("归位失败")
+        with self.assertRaisesRegex(ReviewRequired, "归位失败"):
+            self.daily.run()
+        self.steps.followup.assert_not_called()
+        self.steps.buy.assert_not_called()
+        self.steps.hatch.assert_called_once()
+
+    def test_cancellation_and_unrelated_errors_are_not_recovered_as_hatch_failures(self):
+        self._daily_with_followup()
+        self.steps.hatch.side_effect = TaskDisabledException()
+        with self.assertRaises(TaskDisabledException):
+            self.daily.run()
+        self.steps.ensure_main.assert_called_once_with(time_out=90)
+        self.steps.recover.assert_not_called()
         self.steps.followup.assert_not_called()
         self.steps.buy.assert_not_called()
 
-    def test_cancellation_and_unrelated_errors_are_not_recovered_as_hatch_failures(self):
-        daily = self._daily_with_followup()
-        for error in (TaskDisabledException(), WaitFailedException("进入建筑超时")):
-            with self.subTest(error=type(error)):
-                self.steps.reset_mock()
-                self.steps.hatch.side_effect = error
-                with self.assertRaises(type(error)):
-                    daily.run()
-                self.steps.ensure_main.assert_called_once_with(time_out=90)
-                self.steps.followup.assert_not_called()
-        self.steps.hatch.side_effect = HatchClaimFailed()
-        with self.assertRaises(HatchClaimFailed):
-            self.home.run()
+        self.steps.reset_mock()
+        self.steps.hatch.side_effect = WaitFailedException("进入建筑超时")
+        self.host._recover_bond_level_up = Mock()
+        self.load(每日收菜=True)
+        self.dispatch("harvest")
+        run = self.dispatch("hatch")
+        self.assertEqual(run.phase, "retry")
+        self.steps.recover.assert_not_called()
+        self.steps.followup.assert_not_called()
+        self.assertFalse(self.host.environment.review)
 
 
 class TestHomeHarvest(unittest.TestCase):

@@ -21,6 +21,8 @@ from ok.task.exceptions import FinishedException, TaskDisabledException
 from PIL import Image, ImageColor
 from PySide6.QtWidgets import QApplication
 
+from src.account import store as accounts
+from src.account.session import bind_session
 from src.gui.patrol_tab import PatrolTab
 from src.image.kibo_hunt import special_kibo_badges
 from src.image.route_navigation import MinimapLocator
@@ -867,30 +869,36 @@ class PatrolIntegrationTest(unittest.TestCase):
         task.executor.sleep.assert_called_once_with(1)
 
     def test_queue_identity_is_shared_across_groups_but_never_across_accounts_or_launches(self):
+        self.enterContext(patch.object(accounts, "_STORE_PATH", str(Path.cwd() / "accounts.json")))
+        self.enterContext(patch.object(accounts, "_CACHE_MTIME", accounts._UNSET))
+        self.enterContext(patch.object(accounts, "_CACHE_DATA", accounts._new_store()))
+        accounts.sync_account_list_text("A\nB")
+        first, second = accounts.registered_accounts()
         task = patrol_host()
         task.ensure_main = Mock()
         member = patrol_plan({"巡游队列": [self.plan.directory.name], "超视距定位": True}).members[0]
         plan = Plan((member, member.copy_row(), member.copy_row()), repeat=False, production=False)
-        sessions, checkpoints = [], []
+        sessions, checkpoints, owners = [], [], []
 
         def visit(folder):
+            owners.append(task.current_account_id)
             sessions.append(task._target_session)
             checkpoints.append(task._checkpoint)
-            # Simulate the next verified account binding, never a display label.
-            task._guard_account = "B" if len(sessions) % 3 == 1 else "A"
 
-        task.current_account_id = "A"
         task.run_patrol = visit
-        for _ in range(2):
+        for identity in (first, second, first):
+            # Each launch has one fixed identity. Even a return to A starts new tracking.
+            bind_session(task, identity)
             task.pending_plan = plan
             task.run()
             self.assertIsNone(task._patrol_context)
-        self.assertEqual(len(sessions), 6)
-        self.assertEqual(len(set(map(id, checkpoints))), 6)
-        self.assertIs(sessions[0], sessions[2])
-        self.assertIsNot(sessions[0], sessions[1])
-        self.assertIsNot(sessions[0], sessions[3])
-        self.assertIs(sessions[3], sessions[5])
+        self.assertEqual(owners, [first] * 3 + [second] * 3 + [first] * 3)
+        self.assertEqual(len(sessions), 9)
+        self.assertEqual(len(set(map(id, checkpoints))), 9)
+        for offset in (0, 3, 6):
+            self.assertIs(sessions[offset], sessions[offset + 1])
+            self.assertIs(sessions[offset], sessions[offset + 2])
+        self.assertEqual(len(set(map(id, sessions))), 3)
 
     def test_capture_change_invalidates_votes_not_world_targets(self):
         tracker = self.session.tracker(self.plan.area_id)

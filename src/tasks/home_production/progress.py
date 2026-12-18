@@ -11,18 +11,19 @@ from src.home.reading import HomeReadError
 
 
 class ProductionProgress:
-    def __init__(self, entries, account, tr):
+    def __init__(self, entries, account: str, tr):
         self.entries = entries
+        self.account = account
         self.tr = tr
-        identity = [account, [entry.selection for entry in entries]]
+        identity = [entry.selection for entry in entries]
         key = hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()
-        self.path = PRODUCTION_PROGRESS_DIR / f"{key}.json"
+        self.path = PRODUCTION_PROGRESS_DIR / f"{_owner_key(account)}_{key}.json"
 
     def restore(self):
         record = queue_plans.read_plans(self.path).get("progress")
         if record is None:
             return
-        if not isinstance(record, dict) or record.get("pending") is not None:
+        if not isinstance(record, dict) or "start" in record:
             raise HomeReadError(self.tr("上次开工结果待核对，请检查游戏后重置此队列进度。"))
         counts = record.get("counts")
         if not isinstance(counts, list) or len(counts) != len(self.entries):
@@ -32,11 +33,9 @@ class ProductionProgress:
                 raise HomeReadError(self.tr("生产进度无效，请检查后重置。"))
             entry.scheduled = count
 
-    def save(self, pending=None, *, start=None):
-        record = {"counts": [entry.scheduled for entry in self.entries], "pending": pending}
+    def save(self, *, start=None):
+        record = {"counts": [entry.scheduled for entry in self.entries]}
         if start is not None:
-            # Keep the original pending pair for existing readers. The progress
-            # label used in the filename is not necessarily the login account.
             record["start"] = asdict(start)
         queue_plans.save_plan(self.path, "progress", record, overwrite=True)
 
@@ -107,34 +106,21 @@ def pending_starts(account: str | None = None):
 
 
 def pending_targets(account: str):
-    """Read unresolved fixed-target clicks at business boundaries, never on each frame.
-
-    Old files contain no owner, building or slot. Preserve them verbatim and
-    report their possible product for every account until the original reset.
-    """
-    for path in PRODUCTION_PROGRESS_DIR.glob("*.json"):
-        if len(path.stem) != 64 or any(c not in "0123456789abcdef" for c in path.stem):
-            continue
+    """Only inspect fixed targets belonging to this session."""
+    for path in PRODUCTION_PROGRESS_DIR.glob(f"{_owner_key(account)}_*.json"):
         record = queue_plans.read_plans(path).get("progress")
         if record is None:
             continue
         if not isinstance(record, dict):
             raise ValueError("Invalid production progress")
-        pending = record.get("pending")
-        if pending is None:
-            continue
         if "start" in record:
             try:
                 start = PendingStart(**record["start"])
             except TypeError as exc:
                 raise ValueError("Invalid pending start") from exc
-            if pending != [start.product, start.quantity]:
-                raise ValueError("Pending product changed")
-            if start.account == account:
-                yield start.building, start.product
-        else:
-            product = pending[0] if isinstance(pending, list) and pending else None
-            yield None, product if isinstance(product, str) else None
+            if start.account != account:
+                raise ValueError("Invalid pending start identity")
+            yield start
 
 
 class StartGuard:

@@ -1,15 +1,4 @@
-"""日常任务执行情况汇总文件的生成。
-
-移植自 ok-gf2 的 ``src/tasks/daily_summary.py``，适配 ok-ap 的结构和约定。
-
-核心功能：
-- 把 runner 的 final_summary 渲染成汇总文本行
-- 创建 txt 报告文件并返回文件路径
-- 支持多账户失败明细
-- 自动清理超过保留天数的旧文件
-
-目录结构：``{base_dir}/{app_name}/{task_name}/{task_name}_YYYYmmdd_HHMMSS.txt``
-"""
+"""把一次日常任务组的结果写入文本报告。"""
 
 from __future__ import annotations
 
@@ -46,145 +35,99 @@ def iter_summary_candidates(base_name: str):
         index += 1
 
 
-def _build_account_id_to_user(per_round) -> dict[str, str]:
-    """从 per_round 构建 account_id -> account_user 的映射，用于报告中显示账号名。"""
-    id_to_user: dict[str, str] = {}
-    if not isinstance(per_round, list):
-        return id_to_user
-    for item in per_round:
-        account_id = str(item.get("account_id", "") or "").strip()
-        account_user = str(item.get("account_user", "") or "").strip()
-        if account_id:
-            id_to_user[account_id] = account_user
-    return id_to_user
+def summarize_group(sections, grouped, *, account_id="", account_user="", interrupted=False) -> dict:
+    """Count each section once, keeping its first failure and any interrupted step."""
+    statuses = {"success": [], "failed": [], "aborted": [], "skipped": [], "pending": []}
+    failures = {}
+    current = ""
+    for section in sections:
+        results = grouped.get(section, ())
+        states = {item.result for item in results}
+        if "aborted" in states:
+            current = section
+        if "failed" in states:
+            state = "failed"
+            failure = next(item for item in results if item.result == "failed")
+            failures[section] = failure.detail or "任务返回 False"
+        elif "aborted" in states:
+            state = "aborted"
+        elif "pending" in states:
+            state = "pending"
+        elif not results or "skipped" in states:
+            state = "skipped"
+        else:
+            state = "success"
+        statuses[state].append(section)
+
+    return {
+        "account_id": account_id,
+        "account_user": account_user,
+        "status": "已中止" if interrupted else ("部分失败" if failures else "完成"),
+        "current_task": current,
+        "failure_details": failures,
+        **statuses,
+    }
 
 
-def format_failure_details_by_account(per_round, failure_details: dict, translate=None) -> list[str]:
-    """格式化按账号分组的失败明细。
-
-    ``failure_details`` 结构为 ``{account_id: {任务名: 失败消息}}``；
-    单账户模式下 ``account_id`` 为空字符串，此时不显示账号分组标题。
-    """
-    if not isinstance(failure_details, dict) or not failure_details:
-        return []
-
-    _tr = translate or (lambda s: s)
-    id_to_user = _build_account_id_to_user(per_round)
-
-    lines = [_tr("失败消息:")]
-    for account_id, tasks_map in failure_details.items():
-        if not isinstance(tasks_map, dict) or not tasks_map:
-            continue
-        if account_id:
-            account_user = id_to_user.get(str(account_id), "")
-            account_display = account_user or f"id:{account_id}"
-            lines.append(f"  === {_tr('账号')}: {account_display} ===")
-        for task_name, message in tasks_map.items():
-            message_text = str(message).strip() if message is not None else ""
-            lines.append(f"  - {_tr(task_name)} : {_tr(message_text) or _tr('未设置失败消息')}")
-    lines.append("")
-    return lines
-
-
-def build_summary_lines(task, summary_info: dict) -> list[str]:
-    """把 runner 的 final_summary 渲染成汇总文本行。"""
-    task_name = getattr(task, "name", "未知任务")
-    _tr = getattr(task, "tr", None) or (lambda s: s)
-
-    status = summary_info.get("status", "")
-    exception_text = summary_info.get("exception", "")
-    current_task = summary_info.get("current_task", "")
-    all_fail_tasks = summary_info.get("all_fail_tasks", [])
-    per_round = summary_info.get("per_round") or []
-    failure_details = summary_info.get("failure_details") or {}
-
+def build_summary_lines(task, summary: dict) -> list[str]:
+    """Render the completed sections of this one group, including interruptions."""
+    tr = task.tr
+    status = summary["status"]
     lines = [
-        f"{_tr(task_name)}{_tr('执行情况汇总')} - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+        f"{tr(task.name)}{tr('执行情况汇总')} - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
         "=" * 50,
-        _tr("执行状态: {status}").format(status=_tr(status) if status else _tr("未知")),
+        tr("执行状态: {status}").format(status=tr(status)),
         "",
     ]
-
-    if exception_text:
-        lines.extend([_tr("异常信息:"), f"  {exception_text}", ""])
-
-    if current_task:
-        label = _tr("中断时的任务:") if status in ("异常结束", "已中止") else _tr("当前正在执行的任务:")
-        lines.extend([label, f"  {_tr(current_task)}", ""])
-
-    lines.extend(format_failure_details_by_account(per_round, failure_details, translate=_tr))
-
-    # 总体结论：per_round 在正常结束时必然非空，因此不能放在 else 分支里，否则永远不显示
-    if all_fail_tasks:
-        lines.append("❌ " + _tr("失败任务统计:"))
-        for entry in all_fail_tasks:
-            # 多轮时元素为 (轮次, [任务名])，兼容旧的纯列表形式
-            round_no, failed_tasks = entry if isinstance(entry, tuple) else (None, entry)
-            prefix = f"  第{round_no}轮: " if round_no is not None else "  "
-            lines.append(prefix + ", ".join(_tr(t) for t in failed_tasks))
+    if account := summary["account_user"] or summary["account_id"]:
+        lines.extend([f"{tr('账号')}: {account}", ""])
+    if current := summary["current_task"]:
+        lines.extend([tr("中断时的任务:"), f"  {tr(current)}", ""])
+    if failures := summary["failure_details"]:
+        lines.append(tr("失败消息:"))
+        for section, message in failures.items():
+            lines.append(f"  - {tr(section)} : {tr(message)}")
         lines.append("")
-    elif status == "完成":
-        lines.append("✅ " + _tr("所有任务执行成功！"))
-        lines.append("")
+    elif status == "完成" and not summary["pending"]:
+        lines.extend(["✅ " + tr("所有任务执行成功！"), ""])
 
-    for round_item in per_round:
-        success = round_item.get("success", [])
-        failed = round_item.get("failed", [])
-        aborted = round_item.get("aborted", [])
-        skipped = round_item.get("skipped", [])
-        pending = round_item.get("all", [])
-        total = sum(map(len, (success, failed, aborted, skipped, pending)))
-
-        # 多轮或存在账号上下文时才打印轮次表头，单账户单轮保持简洁
-        if len(per_round) > 1 or round_item.get("account_user") or round_item.get("account_id"):
-            account_display = round_item.get("account_user") or (
-                f"id:{round_item.get('account_id')}" if round_item.get("account_id") else _tr("无")
-            )
-            lines.append(
-                _tr("--- 第 {round} 轮 (账号: {account}) ---").format(
-                    round=round_item.get("round", ""), account=account_display
-                )
-            )
-
-        lines.append(
-            _tr(
-                "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}"
-            ).format(
-                total=total,
-                success=len(success),
-                failed=len(failed),
-                aborted=len(aborted),
-                skipped=len(skipped),
-                pending=len(pending),
-            )
+    sections = (
+        ("成功任务:", summary["success"]),
+        ("失败任务:", summary["failed"]),
+        ("已中止任务:", summary["aborted"]),
+        ("跳过任务:", summary["skipped"]),
+        ("未处理任务:", summary["pending"]),
+    )
+    lines.append(
+        tr(
+            "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}"
+        ).format(
+            total=sum(len(items) for _, items in sections),
+            success=len(summary["success"]),
+            failed=len(summary["failed"]),
+            aborted=len(summary["aborted"]),
+            skipped=len(summary["skipped"]),
+            pending=len(summary["pending"]),
         )
-        lines.append("")
-        lines.append(_tr("成功任务:"))
-        lines.append(f"  {', '.join(_tr(t) for t in success) if success else _tr('无')}")
-        lines.append("")
-        lines.append(_tr("失败任务:"))
-        lines.append(f"  {', '.join(_tr(t) for t in failed) if failed else _tr('无')}")
-        lines.append("")
-        for label, items in (("已中止任务:", aborted), ("跳过任务:", skipped), ("未处理任务:", pending)):
-            lines.append(_tr(label))
-            lines.append(f"  {', '.join(_tr(t) for t in items) if items else _tr('无')}")
-            lines.append("")
-
+    )
+    lines.append("")
+    for label, items in sections:
+        lines.extend([tr(label), f"  {', '.join(tr(item) for item in items) if items else tr('无')}", ""])
     return lines
 
 
 def create_task_summary_report(
     task,
     base_dir: Path,
-    summary_info: dict,
+    summary: dict,
     keep_days: int = DEFAULT_KEEP_DAYS,
 ) -> Path:
     """把执行汇总写成 txt 并返回文件路径。
 
     Args:
-        task: 任务实例（需要 ``.name``，可选 ``.tr``）。
+        task: 提供任务名和翻译的任务实例。
         base_dir: 报告根目录，默认从任务传入 ``user_data/reports``。
-        summary_info: ``DailyTaskRunner.final_summary``。
+        summary: ``summarize_group`` 生成的一组日常结果。
         keep_days: 保留历史文件的天数。
 
     Returns:
@@ -193,7 +136,7 @@ def create_task_summary_report(
     Raises:
         RuntimeError: 候选文件名全部冲突，无法创建文件。
     """
-    task_name = getattr(task, "name", "未知任务")
+    task_name = task.name
     app_name = get_software_name()
 
     target_dir = Path(base_dir) / app_name / task_name
@@ -210,7 +153,7 @@ def create_task_summary_report(
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     base_name = f"{task_name}_{timestamp}.txt"
-    content = "\n".join(build_summary_lines(task, summary_info))
+    content = "\n".join(build_summary_lines(task, summary))
 
     for candidate_name in iter_summary_candidates(base_name):
         candidate_path = target_dir / candidate_name

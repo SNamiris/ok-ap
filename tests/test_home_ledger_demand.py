@@ -7,9 +7,11 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from src.data.home_orders import FOOD_PRIORITIES, output_ids
+from src.home.account_ledger import ledger_for
 from src.home.planner import Order
-from src.home.terminal import Rule, Slot, TerminalState, TerminalStore
+from src.home.terminal import Rule, Slot, TerminalState
 
+A, B = "acc_00000000000a", "acc_00000000000b"
 BOARD = 350000
 BRICK = 351000
 WOOD = 300000
@@ -23,7 +25,7 @@ def board_slot(amount, index=0):
 
 class DemandAllocationTests(unittest.TestCase):
     def test_manual_ten_also_supplies_board_five_without_duplicating_production(self):
-        state = TerminalState(account="temp")
+        state = TerminalState(account=A)
         state.snapshot({BOARD: 99, WOOD: 10})
         state.request(BOARD, 10)
         request = state.pending[0]
@@ -160,15 +162,14 @@ class ReceiptStorageTests(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.path = Path(directory.name) / "terminal.json"
-        self.store = TerminalStore(self.path)
+        self.store = ledger_for(A, root=Path(directory.name))
+        self.path = self.store.path
 
     def test_pending_click_survives_a_restart_and_cannot_be_discarded_with_a_different_id(self):
         with self.store.edit() as state:
-            state.account = "test-account"
             state.request(BOARD, 5)
             orig = state.reserve_start(BOARD, 3, building="workbench", index=0)
-        with self.assertRaises(ValueError), self.store.edit(account="different"):
+        with self.assertRaises(ValueError), self.store.edit(account=B):
             self.fail("Should not open another owner's pending click")
         with self.assertRaises(ValueError), self.store.edit() as state:
             state.start_slot(board_slot(3, 1))
@@ -241,12 +242,11 @@ class ReceiptStorageTests(unittest.TestCase):
         self.assertFalse(result.running or result.starting or result.slots)
         self.assertEqual(result.pending[0].remaining, 9)
 
-    def test_cancelled_legacy_slot_cannot_credit_future_orders_from_an_old_baseline(self):
+    def test_cancelled_slot_cannot_credit_future_orders_from_an_old_baseline(self):
         with self.store.edit() as state:
             state.snapshot({BOARD: 3})
             state.request(BOARD, 2)
-            state.slots.append(Slot("workbench", 0, BOARD, 2, 100, state.updated))
-            state.running[BOARD] = 2
+            state.start_slot(Slot("workbench", 0, BOARD, 2, 100, state.updated))
             state.cancel_pending()
         with self.store.edit() as state:
             state.queue_order("other", BOARD, 2)
@@ -273,67 +273,55 @@ class ReceiptStorageTests(unittest.TestCase):
         state.credit_slots({first.id: 2}, positions={second.id: 1, third.id: 2})
         self.assertEqual([r.index for r in state.slots], [1, 2])
 
-    def test_read_only_legacy_preview_and_first_successful_migration_backup(self):
+    def test_read_and_failed_edit_preserve_receipts_until_confirmed_collection(self):
         with self.store.edit() as state:
-            state.account = "old"
             state.snapshot({BOARD: 8})
             state.request(BOARD, 5)
-            state.running[BOARD] = 2
-            state.slots.append(Slot("workbench", 0, BOARD, 2, 1234.0, state.updated))
-        data = json.loads(self.path.read_bytes())
-        data["version"] = 2
-        for key in ("last_verified", "delivered", "starting", "delivery_kiln"):
-            data.pop(key)
-        data["requests"][0].pop("id")
-        for key in ("source", "allocations", "kiln", "review", "id"):
-            data["slots"][0].pop(key)
-        raw = json.dumps(data, indent=3).encode()
-        backup = self.path.with_name("terminal.json.pre-v3.bak")
-        self.path.write_bytes(raw)
+            state.start_slot(board_slot(2))
+        raw = self.path.read_bytes()
         preview = self.store.read()
         self.assertEqual(preview, self.store.read())
-        self.assertFalse(backup.exists())
         self.assertEqual(self.path.read_bytes(), raw)
         with self.assertRaises(ValueError), self.store.edit() as state:
             state.requests[0].done = 7
-        self.assertFalse(backup.exists())
         self.assertEqual(self.path.read_bytes(), raw)
         with self.store.edit() as state:
             state.snapshot({BOARD: 10}, reconcile_only=True)
-        self.assertEqual(backup.read_bytes(), raw)
-        self.assertEqual(json.loads(self.path.read_bytes())["version"], 3)
+            self.assertEqual(state.pending[0].remaining, 5)
+            state.credit_slots({preview.slots[0].id: 2})
         self.assertEqual(self.store.read().pending[0].id, preview.pending[0].id)
         self.assertEqual(self.store.read().pending[0].remaining, 3)
         with self.store.edit() as state:
             state.snapshot({BOARD: 25}, reconcile_only=True)
         self.assertEqual(self.store.read().pending[0].remaining, 3)
-        self.assertEqual(backup.read_bytes(), raw)
+        self.assertEqual(list(self.path.parent.iterdir()), [self.path])
 
-    def test_failed_migration_does_not_overwrite_original_document(self):
+    def test_failed_write_does_not_overwrite_original_document(self):
         with self.store.edit() as state:
             state.request(BOARD, 3)
-        old = json.loads(self.path.read_bytes()) | {"version": 1}
-        self.path.write_text(json.dumps(old), encoding="utf-8")
+        old = self.path.read_bytes()
         with (
             patch.object(self.store, "_replace", side_effect=OSError("full")),
             self.assertRaises(OSError),
             self.store.edit() as state,
         ):
             state.request(BOARD, 1)
-        self.assertEqual(json.loads(self.path.read_bytes()), old)
+        self.assertEqual(self.path.read_bytes(), old)
         self.assertEqual(len(self.store.read().pending), 1)
 
-    def test_legacy_board_preserves_only_a_known_kiln_permission(self):
+    def test_board_persists_only_explicit_kiln_permission(self):
         card = Order(BOARD, 5)
         with self.store.edit() as state:
             state.order({BOARD: 5}, kiln=True, followup=[card])
-        data = json.loads(self.path.read_bytes()) | {"version": 2}
+        self.assertTrue(self.store.read().delivery_kiln)
+        with self.store.edit() as state:
+            state.order({BOARD: 5}, kiln=False, followup=[card])
+        self.assertFalse(self.store.read().delivery_kiln)
+        data = json.loads(self.path.read_bytes())
         data.pop("delivery_kiln")
         self.path.write_text(json.dumps(data), encoding="utf-8")
-        self.assertTrue(self.store.read().delivery_kiln)
-        data["requests"][0]["source"] = "manual"
-        self.path.write_text(json.dumps(data), encoding="utf-8")
-        self.assertFalse(self.store.read().delivery_kiln)
+        with self.assertRaises(ValueError):
+            self.store.read()
 
     def test_dropped_card_cannot_transfer_a_pending_click_to_a_new_request(self):
         card = Order(BOARD, 5)
@@ -360,7 +348,7 @@ class ReceiptStorageTests(unittest.TestCase):
                 state.slots[0].allocations = bad
             self.assertEqual(self.path.read_bytes(), original)
         with self.assertRaises(ValueError), self.store.edit() as state:
-            state.slots[0].source = "corrupt"
+            state.slots[0].id = ""
         with self.assertRaises(ValueError), self.store.edit() as state:
             state.reserve_start(BOARD, 1, building="workbench", index=1)
             state.uncertain.clear()

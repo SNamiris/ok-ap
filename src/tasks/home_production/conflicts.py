@@ -1,14 +1,14 @@
 """Share home workshops without spending reserved goods or collecting another request's batch."""
 
 from src.data.home_orders import TERMINAL_RECIPES, output_ids
-from src.data.home_products import BUILDINGS, HOME_PRODUCTS
+from src.data.home_products import HOME_PRODUCTS
 from src.data.home_recipe_ids import RECIPE_IDS
 from src.data.home_recipes import RECIPES_BY_ID, HomeRecipe
 from src.home.terminal import TerminalState
 from src.tasks.home_production.models import ProductionEntry
-from src.tasks.home_production.progress import pending_starts, pending_targets
+from src.tasks.home_production.progress import PendingStart, pending_starts, pending_targets
 
-# These legacy names lack keys in the upstream extractor. Recipe IDs and backpack
+# These names lack keys in the upstream extractor. Recipe IDs and backpack
 # IDs are different namespaces. The medium and large cakes have no matching recipe.
 _EXTRA_RECIPES = {
     "hardwood": 301001,
@@ -22,7 +22,7 @@ _EXTRA_RECIPES = {
 }
 
 
-def recipe_for(entry: ProductionEntry) -> HomeRecipe | None:
+def recipe_for(entry: ProductionEntry | PendingStart) -> HomeRecipe | None:
     key = entry.product
     recipe_id = RECIPE_IDS.get(key) or _EXTRA_RECIPES.get(key)
     recipe = RECIPES_BY_ID.get(recipe_id) if recipe_id is not None else None
@@ -37,17 +37,12 @@ def recipe_for(entry: ProductionEntry) -> HomeRecipe | None:
 
 
 def pending_conflicts(account: str) -> tuple[set[str], set[int]]:
-    """Unconfirmed legacy starts must also be visible to terminal visits."""
+    """Protect the buildings and outputs of this account's unconfirmed starts."""
     buildings: set[str] = set()
     products: set[int] = set()
-    starts = [(record.building, record.product) for record in pending_starts(account)]
-    for building, product in (*starts, *pending_targets(account)):
-        if not product or product not in HOME_PRODUCTS:
-            buildings.update(BUILDINGS)
-            continue
-        possible = (building,) if building else HOME_PRODUCTS[product].buildings
-        buildings.update(possible)
-        recipe = recipe_for(ProductionEntry(possible[0], product, None))
+    for start in (*pending_starts(account), *pending_targets(account)):
+        buildings.add(start.building)
+        recipe = recipe_for(start)
         if recipe:
             products.update(p.item.item_id for p in recipe.products if p.item.item_type == 3)
     return buildings, products
@@ -64,7 +59,7 @@ def apply_terminal_limits(
         return True
 
     # A slot identifies its building type, but not which numbered instance.
-    # Older records without a slot may have used any building for the recipe.
+    # For unlocated terminal batches, protect each building that can make the recipe.
     occupied = pending_buildings | {s.building for s in state.slots}
     unknown = state.running.keys() - {s.item for s in state.slots}
     starting = state.starting

@@ -7,6 +7,10 @@ from unittest.mock import Mock, patch
 
 from ok import TaskDisabledException
 
+from src.account import store as accounts
+from src.account.session import bind_session
+from src.home.account_ledger import ledger_for
+from src.home.scheduler import Visit
 from src.route.base_scheduler import RoutePause
 from src.route.navigation import RouteInputReleaseError
 from src.super_queue.model import Member, Plan, Schedule
@@ -203,19 +207,45 @@ class DispatchIntegration(QueueFixture):
         task.ensure_main = Mock()
         self.executor.onetime_tasks.append(task)
         self.executor.current_task = task
-        with self.home.edit() as ledger:
-            ledger.account = "home"
+        uid = accounts.resolve_account_id("home", create_if_missing=True)
+        bind_session(self.executor, uid)
+        home = ledger_for(uid)
+        with home.edit() as ledger:
             ledger.stale = True
-        with (
-            patch("src.tasks.onetime.home_inventory_task.terminal_store", self.home),
-            patch("src.tasks.onetime.home_inventory_task.TerminalRunner") as runner,
-        ):
+        task.requested_store = home
+        with patch("src.tasks.onetime.home_inventory_task.TerminalRunner") as runner:
             task.run()
-        runner.assert_called_once_with(task, self.home)
+        runner.assert_called_once_with(task, home)
         runner.return_value.refresh.assert_called_once()
         self.assertEqual(task.completed_runs, 1)
-        self.assertEqual(self.host.snapshot.plan.account, "home")
+        self.assertEqual(self.host.last_plan_account, uid)
+        self.assertFalse(hasattr(self.host.snapshot.plan, "account"))
+        self.assertIsNone(task.requested_store)
+        self.assertIsNone(task.active_store)
         self.assertFalse(self.host.snapshot.plan.repeat)
+
+    def test_terminal_production_uses_the_verified_account_for_progress_and_conflicts(self):
+        accounts.sync_account_list_text("first")
+        owner = accounts.resolve_account_id("first")
+        bind_session(self.executor, owner)
+        home = ledger_for(owner)
+        self.production.requested_store = home
+        self.production.ensure_main = Mock()
+        self.executor.current_task = self.production
+        conflicts = ({"workshop"}, {ITEM})
+        with (
+            patch("src.tasks.onetime.home_inventory_task.pending_conflicts", return_value=conflicts) as check,
+            patch("src.tasks.onetime.home_inventory_task.TerminalRunner") as runner,
+        ):
+            runner.return_value.manual_visit.return_value = Visit()
+            self.production.run()
+        check.assert_called_once_with(owner)
+        runner.assert_called_once_with(self.production, home)
+        self.assertEqual(runner.return_value.manual_visit.call_args.kwargs["conflicts"], conflicts)
+        self.assertEqual(self.production.completed_runs, 1)
+        self.assertIsNone(self.production.requested_store)
+        self.assertIsNone(self.production.active_store)
+        self.assertFalse(self.home.path.exists())
 
     def test_event_entry_uses_a_single_action_and_reports_progress(self):
         task = ChiyoTask(self.executor, self.app)

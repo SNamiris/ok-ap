@@ -2,6 +2,7 @@
 
 from ok import WaitFailedException
 
+from src.account.session import session_account
 from src.core import queue_plans
 from src.core.base_game_task import BaseGameTask
 from src.core.user_data import PRODUCTION_PLANS_FILE
@@ -19,9 +20,9 @@ from src.data.home_products import (
 from src.data.page import page_main
 from src.home.buildings import BuildingNavigator
 from src.home.reading import HomeReadError
-from src.home.terminal import TerminalState, terminal_store
 from src.icons import Icons
 from src.super_queue.scheduler import Done
+from src.tasks.account_session import home_store_for
 from src.tasks.home_production.conflicts import apply_terminal_limits, pending_conflicts
 from src.tasks.home_production.interface import ProductionInterface
 from src.tasks.home_production.models import production_entries
@@ -60,7 +61,6 @@ class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
         self.default_config = {
             MODE_KEY: ONCE,
             INTERVAL_KEY: 15,
-            "进度标识": "",
             QUEUE_KEY: [],
             "灰卡用相对亮度判定": False,
         }
@@ -68,7 +68,7 @@ class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
             MODE_KEY: {
                 "type": "drop_down",
                 "options": [ONCE, TARGET, CONTINUOUS],
-                "sub_configs": {CONTINUOUS: [INTERVAL_KEY], TARGET: ["进度标识"]},
+                "sub_configs": {CONTINUOUS: [INTERVAL_KEY]},
             },
             INTERVAL_KEY: {"min": 1, "max": 1440, "step": 1},
             QUEUE_KEY: {"type": "home_production_queue"},
@@ -76,7 +76,6 @@ class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
         self.config_description = {
             MODE_KEY: "单轮只补空位。定量按件数续排。循环按间隔重复补产。",
             QUEUE_KEY: "先选建筑，再按优先顺序添加配方。MAX 补满空位，定量生产请填写件数。",
-            "进度标识": "多账号手动切换时，为每个账号填写不同的标识以分开保存进度。",
         }
         self.production_progress: list[tuple] = []
 
@@ -91,8 +90,8 @@ class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
         return self.production_entries(self.config.get(QUEUE_KEY, []))
 
     def _progress(self, entries):
-        scope = self.config_str("进度标识").strip() or getattr(self, "current_account_id", "")
-        return ProductionProgress(entries, scope, self.tr)
+        # The editor resets progress outside the worker's temporary task binding.
+        return ProductionProgress(entries, self.current_account_id or session_account(self), self.tr)
 
     def clear_progress(self):
         self._progress(self._configured_entries()).clear()
@@ -144,20 +143,15 @@ class HomeProductionQueueTask(ProductionInterface, BaseGameTask):
         from src.tasks.home_production.queue_adapter import production_plan
         from src.tasks.onetime.super_queue_task import SuperQueueTask
 
-        plan = production_plan(self.config, account=self.current_account_id, tr=self.tr)
+        plan = production_plan(self.config, tr=self.tr)
         return self.get_task_by_class(SuperQueueTask).run_preset(plan, owner=self)
 
     def _prepare_terminal(self, entries):
-        context = vars(self).get("queue_context")
-        store = context.host.home_store if context else terminal_store
+        store = home_store_for(self, vars(self).get("queue_context"))
         ledger = store.read()
-        pending = pending_conflicts(self.current_account_id)
         if ledger.account != self.current_account_id:
-            if context or ledger.unsettled:
-                raise ProductionUnavailable(self.tr("请核对账号与家园终端的归属。"))
-            # A multi-account daily can visit another home with its own scoped
-            # settings. The independent recipe reads live slots, never that owner's stock.
-            return apply_terminal_limits(TerminalState(), entries, self.tr, pending=pending)
+            raise ProductionUnavailable(self.tr("请核对账号与家园终端的归属。"))
+        pending = pending_conflicts(ledger.account)
         collect = apply_terminal_limits(ledger, entries, self.tr, pending=pending)
         if ledger.updated and not ledger.stale and any(e.needs_batch for e in entries):
             with store.edit(account=ledger.account) as state:

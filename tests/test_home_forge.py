@@ -1413,7 +1413,7 @@ class TerminalEquipmentBackendTests(unittest.TestCase):
         self.assertEqual([c[0] for c in visits.mock_calls], ["claim", "leave", "claim", "leave"])
         self.assertEqual(self.store.read().equip_stock, {50016: 0, 50144: 5})
 
-    def test_terminal_state_equipment_requests_plus_n_semantics_rebind_and_cancel(self) -> None:
+    def test_terminal_state_equipment_requests_plus_n_semantics_and_cancel(self) -> None:
         self.assertEqual(MIN_EQUIP_QUANTITY, 1)
         self.assertEqual(MAX_EQUIP_QUANTITY, 999)
         self.assertEqual(MIN_EQUIP_TARGET, MIN_EQUIP_QUANTITY)
@@ -1422,7 +1422,7 @@ class TerminalEquipmentBackendTests(unittest.TestCase):
         wood, board = 300000, 350000
         bracelet = 50045  # 云霞涌
         sword = 50144  # 无瑕重刃
-        state = TerminalState(account="acc_1")
+        state = TerminalState(account="acc_000000000001")
         state.rules[board] = Rule(5, 2)
 
         for bad_item, bad_qty in (
@@ -1490,12 +1490,14 @@ class TerminalEquipmentBackendTests(unittest.TestCase):
         self.assertEqual(state.equip_stock, {bracelet: 15, sword: 6})
         self.assertEqual([r.item for r in state.equip_requests], [bracelet, sword])
 
-        # Account rebind is blocked while equip_requests is non-empty
-        with self.assertRaises(ValueError):
-            state.rebind("acc_2")
+        self.assertTrue(state.unsettled)
+        self.assertFalse(state.handoff_blocked)
+        state.equip_requests[0].status = ForgeStatus.UNCONFIRMED.value
+        self.assertTrue(state.handoff_blocked)
 
         state.remove_equipment_request(bracelet)
         self.assertEqual([r.item for r in state.equip_requests], [sword])
+        self.assertFalse(state.handoff_blocked)
 
         # cancel_pending clears equip_requests while preserving observed equip_stock and rules
         state.cancel_pending()
@@ -1504,13 +1506,10 @@ class TerminalEquipmentBackendTests(unittest.TestCase):
         self.assertIn(board, state.rules)
         self.assertTrue(state.stale)
 
-        # Once requests are cleared, rebind clears both equip_stock and equip_requests
-        state.rebind("acc_2")
-        self.assertEqual(state.account, "acc_2")
-        self.assertEqual(state.equip_stock, {})
-        self.assertEqual(state.equip_requests, [])
+        self.assertFalse(state.unsettled)
+        self.assertEqual(state.account, "acc_000000000001")
 
-    def test_terminal_store_backward_compatibility_and_strict_equipment_validation(self) -> None:
+    def test_terminal_store_preserves_equipment_progress_and_rejects_invalid_data(self) -> None:
         bracelet = 50045
         sword = 50144
         with self.store.edit() as state:
@@ -1532,13 +1531,13 @@ class TerminalEquipmentBackendTests(unittest.TestCase):
         )
         self.assertEqual(reloaded.equip_requests[0].remaining, 2)
 
-        # Legacy v2 file without equip_stock / equip_requests loads seamlessly
         raw = json.loads(self.store.path.read_text(encoding="utf-8"))
-        legacy = {k: v for k, v in raw.items() if k not in ("equip_stock", "equip_requests")}
-        self.store.path.write_text(json.dumps(legacy), encoding="utf-8")
-        legacy_state = self.store.read()
-        self.assertEqual(legacy_state.equip_stock, {})
-        self.assertEqual(legacy_state.equip_requests, [])
+        for key in ("equip_stock", "equip_requests"):
+            incomplete = raw.copy()
+            del incomplete[key]
+            self.store.path.write_text(json.dumps(incomplete), encoding="utf-8")
+            with self.subTest(missing=key), self.assertRaises(ValueError):
+                self.store.read()
 
         invalid_payloads = (
             {"equip_stock": []},
@@ -1629,8 +1628,9 @@ class TerminalEquipmentBackendTests(unittest.TestCase):
             # Intercept first store edit to verify checked=False preserves cached stock=10 and baseline=None
             orig_edit = self.store.edit
 
-            def spy_edit():
-                cm = orig_edit()
+            def spy_edit(*, account=None):
+                self.assertEqual(account, "")
+                cm = orig_edit(account=account)
                 if len(observed_before_count) == 1:
                     snap = self.store.read()
                     observed_before_count.append((dict(snap.equip_stock), snap.equip_requests[0]))

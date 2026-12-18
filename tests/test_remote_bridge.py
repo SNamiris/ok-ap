@@ -21,8 +21,9 @@ from ok.util.handler import ExitEvent
 from PIL import Image
 from PySide6.QtWidgets import QApplication
 
+from src.account.session import bind_session
 from src.config import config
-from src.remote.events import SHINY_MESSAGE, jpeg, shiny_notice
+from src.remote.events import SHINY_MESSAGE, account_tag, jpeg, shiny_notice
 from src.remote.local_bridge import LocalBridge
 from src.super_queue.shiny import ShinyGuard
 
@@ -43,6 +44,7 @@ def manual(module, key):
 class RemoteTests(unittest.TestCase):
     def setUp(self):
         root = self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch("src.account.store._STORE_PATH", str(root / "accounts.json")))
         self.guard = ShinyGuard(root / "holds.json")
         self.tasks = [manual(*spec) for spec in config["onetime_tasks"]]
         self.route = next(t for t in self.tasks if type(t).__name__ == "RunRouteTask")
@@ -66,9 +68,15 @@ class RemoteTests(unittest.TestCase):
         self.runtime = SimpleNamespace(executor=self.executor, app=app)
         self.bus: Any = EventBus()
         self.exit = ExitEvent()
-        self.bridge = LocalBridge(self.runtime, self.bus, root, guard=self.guard, plans_path=root / "plans.json").start(
-            self.exit
-        )
+        self.bridge = LocalBridge(
+            self.runtime,
+            self.bus,
+            root,
+            guard=self.guard,
+            plans_path=root / "plans.json",
+            batches_path=root / "batches.json",
+            accounts_path=root / "accounts.json",
+        ).start(self.exit)
         self.addCleanup(self.bridge.stop)
 
     def request(self, path, body=None, auth=True, *, versioned=True):
@@ -120,12 +128,14 @@ class RemoteTests(unittest.TestCase):
             "/status",
             "/events?since=0",
             "/events/1/image",
+            "/batches",
+            "/batches/start",
             "/tasks/start",
             "/queue/control",
             "/quit",
         ):
             for auth in (None, "Bearer wrong", record["token"]):
-                body = {} if path in ("/tasks/start", "/queue/control", "/quit") else None
+                body = {} if path in ("/tasks/start", "/batches/start", "/queue/control", "/quit") else None
                 self.assertEqual(self.request(path, body, auth)[0], 401)
         self.assertTrue(self.request("/health")[1]["ready"])
         for method in ("HEAD", "OPTIONS", "DELETE"):
@@ -193,12 +203,12 @@ class RemoteTests(unittest.TestCase):
             "repeat": True,
             "difficulty": 3,
             "production": True,
-            "账号列表": "private login",
+            "备注": "private route",
         }
         before = self.route.config.copy()
         self.executor.current_task = self.trigger
         data = self.task_data(8)
-        self.assertNotIn("private login", str(self.request("/tasks")))
+        self.assertNotIn("private route", str(self.request("/tasks")))
         self.route.config["repeat"] = False
         self.assertEqual(self.request("/tasks/start", data)[0], 409)
         self.route.config.update(before)
@@ -232,22 +242,24 @@ class RemoteTests(unittest.TestCase):
             self.assertEqual(self.request("/tasks/start", request)[0], 409)
         self.controller.start.assert_called_once()
 
-    def test_account_aliases_are_hidden_in_the_catalog_status_and_control_receipts(self):
-        account = "hidden-id"
-        registry = {account: {"username": "hidden-name", "aliases": ["old-nickname"]}}
-        self.route.current_account_id = account
-        self.route.name = "路线 hidden-name old-nickname"
-        self.route.info["步骤"] = "等待 old-nickname"
-        with patch("src.account.store.load_overrides", return_value={"account_registry": registry}):
-            rows = self.request("/tasks")[1]["tasks"]
-            row = next(r for r in rows if r["name"].startswith("路线 "))
-            start = self.request("/tasks/start", {"task_id": row["id"], "revision": row["revision"]})[1]
-            current = self.request("/status")[1]["current"]
-            stop = self.request("/queue/control", {"op": "stop", "run_id": current["run_id"]})[1]
-            self.assertEqual(stop["state"], "stopped")
+    def test_registered_names_are_hidden_in_the_catalog_status_and_control_receipts(self):
+        account = "acc_00000000000a"
+        registry = {account: {"username": "hidden-name"}, "acc_00000000000b": {"username": "other-player"}}
+        (self.root / "accounts.json").write_text(json.dumps({"account_registry": registry}), encoding="utf-8")
+        bind_session(self.executor, account)
+        self.route.name = "路线 hidden-name other-player"
+        self.route.info["步骤 hidden-name"] = "等待 other-player"
+        rows = self.request("/tasks")[1]["tasks"]
+        row = next(r for r in rows if r["name"].startswith("路线 "))
+        start = self.request("/tasks/start", {"task_id": row["id"], "revision": row["revision"]})[1]
+        current = self.request("/status")[1]["current"]
+        self.assertEqual(current["account"], account_tag(account))
+        self.assertIn("等待", str(current["info"]))
+        stop = self.request("/queue/control", {"op": "stop", "run_id": current["run_id"]})[1]
+        self.assertEqual(stop["state"], "stopped")
         for response in (row, start, current, stop):
             self.assertIn("[已隐藏]", response["name"])
-            for private in ("hidden-name", "old-nickname", account):
+            for private in ("hidden-name", "other-player", account):
                 self.assertNotIn(private, str(response))
 
     def test_hold_requires_exact_confirmation_and_keeps_current_discovery(self):

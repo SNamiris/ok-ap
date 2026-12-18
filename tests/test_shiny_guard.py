@@ -10,6 +10,7 @@ from ok import TaskDisabledException
 from PIL import Image
 
 from src.account import store as accounts
+from src.account.session import active_account, bind_session, session_account
 from src.combat.flash_defense import FlashDefenseSettings, StandaloneFlashDefense
 from src.core import strategies
 from src.data.game_map import map_catalog
@@ -21,7 +22,8 @@ from src.route.store import RoutePose, RouteStore
 from src.super_queue import shiny
 from src.super_queue.model import PRODUCTION, Member, Plan
 from src.super_queue.scheduler import Done, Scheduler, State
-from src.super_queue.shiny import ShinyGuard, active_account, background_blocked, resolve_guard_account
+from src.super_queue.shiny import ShinyGuard, background_blocked
+from src.tasks.account_session import QueueEnvironment
 from src.tasks.onetime import super_queue_task
 from src.tasks.queue_members import ReviewRequired
 from src.tasks.trigger.auto_combat_task import FORCE_ON_KEY, AutoCombatTask
@@ -30,6 +32,11 @@ from src.tasks.trigger.auto_combat_task import FORCE_ON_KEY, AutoCombatTask
 class TestShinyGuard(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(accounts, "_STORE_PATH", str(self.root / "accounts.json")))
+        self.enterContext(patch.object(accounts, "_CACHE_MTIME", accounts._UNSET))
+        self.enterContext(patch.object(accounts, "_CACHE_DATA", accounts._new_store()))
+        self.first = accounts.resolve_account_id("first", create_if_missing=True)
+        self.second = accounts.resolve_account_id("second", create_if_missing=True)
         self.path = self.root / "holds.json"
         self.guard = ShinyGuard(self.path)
         self.enterContext(patch.object(shiny, "ROUTE_DIR", self.root / "route"))
@@ -37,18 +44,19 @@ class TestShinyGuard(unittest.TestCase):
         self.enterContext(patch.object(shiny, "shiny_guard", self.guard))
         self.enterContext(patch.object(super_queue_task, "shiny_guard", self.guard))
 
-    def host(self, *members, policy, account="a"):
+    def host(self, *members, policy, account=None):
         executor = Mock(current_task=None, paused=False, pause_start=None)
         host = super_queue_task.SuperQueueTask(executor, SimpleNamespace(tr=str))
-        host._guard_account = account
+        executor.onetime_tasks = [host]
+        bind_session(host, self.first if account is None else account)
+        host.environment = QueueEnvironment.current(host)
+        host.environment.attach(host, self.guard)
         host.reset_route_state()
         host.active_time = Mock(return_value=1.0)
         host.sleep = Mock()
         host.log_info = Mock()
         host.info_set = Mock()
-        host._queue = Scheduler(
-            State(Plan(members, production=False, repeat=False, account=account, shiny_policy=policy))
-        )
+        host._queue = Scheduler(State(Plan(members, production=False, repeat=False, shiny_policy=policy)))
         return host
 
     def route(self, name, *areas, type_id="shiny"):
@@ -66,7 +74,7 @@ class TestShinyGuard(unittest.TestCase):
         first = self.route("first", 100000)
         second = Member("daily_step", "mail")
         group = Member("group", "preset", children=(first, second))
-        plan = Plan((group,), account="acc_a")
+        plan = Plan((group,))
         self.assertEqual(plan.shiny_policy, "stop")
         self.assertFalse(self.guard.frozen("acc_a", plan.members))
         self.assertFalse(self.path.exists())
@@ -225,7 +233,7 @@ class TestShinyGuard(unittest.TestCase):
         route = self.recorded_route("shiny")
         member = Member("route", route.directory.name)
         host = self.host(member, policy="map")
-        host.ensure_main = Mock(side_effect=lambda **kwargs: self.guard.protect("a", "map", 100000))
+        host.ensure_main = Mock(side_effect=lambda **kwargs: self.guard.protect(self.first, "map", 100000))
         run = host.queue.acquire(member.id, 1)
         with (
             patch.object(super_queue_task, "route_store", RouteStore(self.root / "route")),
@@ -248,8 +256,8 @@ class TestShinyGuard(unittest.TestCase):
         first = Member("route", route.directory.name)
         second = Member("patrol", patrol.directory.name)
         host = self.host(first, second, policy="map")
-        self.guard.protect("a", "map", 100000)
-        self.assertFalse(self.guard.frozen("a", (first, second)))
+        self.guard.protect(self.first, "map", 100000)
+        self.assertFalse(self.guard.frozen(self.first, (first, second)))
         for folder in (route.directory, patrol.directory):
             (folder / "meta.py").write_text("raise AssertionError('unexpected custom code')", encoding="utf-8")
         with patch("src.core.local_meta._load", side_effect=AssertionError("script load attempted")) as load:
@@ -258,7 +266,7 @@ class TestShinyGuard(unittest.TestCase):
             with self.assertRaises(ReviewRequired):
                 host.run_patrol(patrol.directory)
             load.assert_not_called()
-        self.assertEqual(self.guard.frozen("a", (first, second)), {first.id, second.id})
+        self.assertEqual(self.guard.frozen(self.first, (first, second)), {first.id, second.id})
 
     def test_legacy_stock_route_is_map_scoped_until_custom_code_is_added(self):
         self.guard.protect("a", "map", 100000)
@@ -317,7 +325,7 @@ class TestShinyGuard(unittest.TestCase):
 
     def test_host_pauses_and_reports_only_once_even_when_watch_and_dispatch_handle_same_event(self):
         hunt = self.route("hunt", 100000)
-        for account, policy in (("a", "stop"), ("", "risky")):
+        for account, policy in ((self.first, "stop"), ("", "risky")):
             with self.subTest(account=account, policy=policy):
                 host = self.host(hunt, policy=policy, account=account)
                 event = RoutePause("shiny", object(), notification_frame=object(), area_id=100000)
@@ -354,7 +362,7 @@ class TestShinyGuard(unittest.TestCase):
         with self.assertRaises(RouteInputReleaseError) as caught:
             host._run_member(run)
         self.assertIs(caught.exception.__context__, event)
-        self.assertTrue(self.guard.stopped("a"))
+        self.assertTrue(self.guard.stopped(self.first))
         self.assertEqual(run.attempts, 0)
         host.executor.pause.assert_called_once_with()
         host.log_info.assert_called_once_with("shiny", notify=True, images=event.notification_frame)
@@ -366,7 +374,7 @@ class TestShinyGuard(unittest.TestCase):
         safe = Member("group", "safe", children=(collect,))
         host = self.host(hunts, safe, policy="map")
         event = RoutePause("shiny", object(), area_id=100000)
-        self.guard.protect("b", "stop", 101000)
+        self.guard.protect(self.second, "stop", 101000)
         order = []
 
         def execute(ctx):
@@ -384,14 +392,14 @@ class TestShinyGuard(unittest.TestCase):
             yield 3
             self.assertFalse(host.queue.finished)
             self.assertIn("闪光保护", host.wait_message)
-            self.assertTrue(self.guard.clear("a", expected=event.shiny_hold))
+            self.assertTrue(self.guard.clear(self.first, expected=event.shiny_hold))
             yield 4
 
         host._execute = execute
         host.loop = ticks
         host._dispatch()
         self.assertTrue(host.queue.finished)
-        self.assertTrue(self.guard.stopped("b"))
+        self.assertTrue(self.guard.stopped(self.second))
         self.assertEqual(order, ["hunt", "collect", "hunt"])
         host.executor.pause.assert_not_called()
         host.log_info.assert_called_once()
@@ -414,7 +422,7 @@ class TestShinyGuard(unittest.TestCase):
         run = host.queue.acquire(hunt.id, 1)
         with self.assertRaises(RouteInputReleaseError):
             host._run_member(run)
-        self.assertTrue(ShinyGuard(self.path).stopped("a"))
+        self.assertTrue(ShinyGuard(self.path).stopped(self.first))
         self.assertEqual(run.attempts, 0)
         host.executor.pause.assert_called_once_with()
         host.log_info.assert_called_once()
@@ -432,89 +440,73 @@ class TestShinyGuard(unittest.TestCase):
         self.assertTrue(self.guard.stopped("a"))
 
     def test_background_uses_active_identity_and_never_reads_disk_per_frame(self):
-        self.guard.protect("a", "map", 100000)
-        task = SimpleNamespace(pending_plan=Plan(account="b"))
+        self.guard.protect(self.first, "map", 100000)
+        task = SimpleNamespace(executor=SimpleNamespace(current_task=None), pending_plan=Plan())
         self.assertEqual(active_account(task), "")
         self.assertTrue(background_blocked(task))
-        task._queue = SimpleNamespace(state=SimpleNamespace(plan=Plan(account="a")))
-        task._guard_account = "a"
+        bind_session(task, self.first)
         with patch.object(Path, "read_bytes", side_effect=AssertionError("unexpected disk read")):
             self.assertFalse(background_blocked(task))
             self.assertTrue(background_blocked(task, dangerous=True))
-            task.current_account_id = "b"
-            self.assertTrue(background_blocked(task, dangerous=True))
-            task._guard_account = ""
+            bind_session(task, "")
             self.assertTrue(background_blocked(task))
-            task._guard_account = None
+            bind_session(task, self.second)
             self.assertFalse(background_blocked(task, dangerous=True))
 
-    def test_guard_identity_accepts_only_registered_plans_or_verified_launchers(self):
-        registry = {
-            "acc_a": {"username": "alice", "aliases": ["oldname", "shared"]},
-            "acc_b": {"username": "bob", "aliases": ["shared"]},
-        }
-        with patch("src.account.store.load_overrides", return_value={"account_registry": registry}):
-            self.assertEqual(resolve_guard_account("acc_a"), "acc_a")
-            self.assertEqual(resolve_guard_account(" alice "), "acc_a")
-            self.assertEqual(resolve_guard_account("oldname"), "acc_a")
-            self.assertEqual(resolve_guard_account("shared"), "")
-            self.assertEqual(resolve_guard_account("acc_spoofed"), "")
-            self.assertEqual(resolve_guard_account(""), "")
-            owner = SimpleNamespace(current_account_id="acc_a")
-            self.assertEqual(resolve_guard_account("bob", owner), "")
-            self.assertEqual(resolve_guard_account("oldname", owner), "acc_a")
-            self.assertEqual(resolve_guard_account("acc_a", owner), "acc_a")
-            self.assertEqual(resolve_guard_account("", owner), "acc_a")
-            owner.current_account_id = "temporary"
-            self.assertEqual(resolve_guard_account("temporary", owner), "temporary")
-            self.assertEqual(resolve_guard_account("temporary"), "")
-            registry["acc_b"]["username"] = "acc_a"
-            self.assertEqual(resolve_guard_account("acc_a"), "")
-
-    def test_unverified_label_cannot_bypass_another_accounts_protection(self):
+    def test_replaced_capture_invalidates_session_before_a_protected_dispatch(self):
         hunt = self.route("hunt", 100000)
-        self.guard.protect("acc_a", "risky", 100000)
-        with patch("src.account.store.load_overrides", return_value={"account_registry": {}}):
-            host = self.host(hunt, policy="map", account="unverified-label")
-            host._guard_account = resolve_guard_account(host.queue.state.plan.account)
-            host._execute = Mock()
-            run = host.queue.acquire(hunt.id, 1)
-            host._run_member(run)
-            host._execute.assert_not_called()
-            self.assertEqual(run.phase, "frozen")
-            host.on_shiny_found(RoutePause("shiny", object(), area_id=100000))
-            self.assertTrue(self.guard.stopped("acc_a"))
-            self.assertTrue(self.guard.stopped("acc_b"))
-            self.assertNotIn("unverified-label", self.guard.holds())
+        self.guard.protect(self.second, "stop", 100000)
+        host = self.host(hunt, policy="map")
+        host._execute = Mock()
+        self.assertEqual(session_account(host), self.first)
+        host.executor.method = object()
+        with self.assertRaises(ReviewRequired):
+            host._dispatch()
+        self.assertEqual(session_account(host), "")
+        host._execute.assert_not_called()
+        self.assertFalse(host.queue.state.runs)
 
-    def test_loading_legacy_usernames_binds_the_same_protection_as_registered_ids(self):
+    def test_unbound_session_cannot_bypass_another_accounts_protection(self):
+        hunt = self.route("hunt", 100000)
+        self.guard.protect(self.first, "risky", 100000)
+        host = self.host(hunt, policy="map", account="")
+        host._execute = Mock()
+        run = host.queue.acquire(hunt.id, 1)
+        host._run_member(run)
+        host._execute.assert_not_called()
+        self.assertEqual(run.phase, "frozen")
+        host.on_shiny_found(RoutePause("shiny", object(), area_id=100000))
+        self.assertTrue(self.guard.stopped(self.first))
+        self.assertTrue(self.guard.stopped(self.second))
+        self.assertIn("", self.guard.holds())
+
+    def test_loading_the_same_plan_follows_only_the_current_session(self):
         store = self.root / "accounts.json"
-        store.write_text(json.dumps({"accounts": {"alice": {"DailyTask": {"old": True}}}}), encoding="utf-8")
         before = store.read_bytes()
-        self.enterContext(patch.object(accounts, "_STORE_PATH", str(store)))
-        self.enterContext(patch.object(accounts, "_LEGACY_STORE_PATH", str(self.root / "absent.json")))
-        self.enterContext(patch.object(accounts, "_CACHE_MTIME", accounts._UNSET))
-        self.enterContext(patch.object(accounts, "_CACHE_DATA", accounts._new_store()))
-        registered_id = accounts.resolve_account_id("alice")
-        self.assertTrue(registered_id)
-        self.guard.protect(registered_id, "risky", 100000)
+        self.guard.protect(self.first, "risky", 100000)
         hunt = self.route("hunt", 100000)
         host = self.host(hunt, policy="map")
         host.trial = True
-        for label in ("alice", registered_id, "new local label", ""):
-            host._load(Plan((hunt,), production=False, account=label))
-            with self.subTest(label=label):
-                known = label in ("alice", registered_id)
-                self.assertEqual(active_account(host), registered_id if known else "")
-                self.assertEqual(self.guard.stopped(active_account(host)), not known)
-                self.assertTrue(self.guard.blocks(active_account(host), hunt))
+        plan = Plan((hunt,), production=False)
+        for uid in (self.first, self.second, "", self.first):
+            with self.subTest(uid=uid):
+                bind_session(host, uid)
+                host._load(plan)
+                self.assertEqual(active_account(host), uid)
+                self.assertEqual(self.guard.stopped(active_account(host)), not uid)
+                self.assertEqual(self.guard.blocks(active_account(host), hunt), uid != self.second)
         self.assertEqual(store.read_bytes(), before)
 
     def test_framework_gets_cancellation_and_one_remote_event_on_stop_even_if_release_fails(self):
-        hunt = self.route("hunt", 100000)
+        routes = RouteStore(self.root / "route")
+        area = map_catalog()[100000]
+        point = area.waypoint(1000003)
+        route = routes.create("hunt", area, point, point.spawn_xz, type_id="shiny")
+        hunt = Member("route", route.directory.name)
+        self.enterContext(patch("src.route.store.route_store", routes))
         for failed_release in (False, True):
             with self.subTest(failed_release=failed_release):
-                host = self.host(hunt, policy="stop")
+                host = self.host(hunt, policy="stop", account="")
                 host.trial = True
                 host.executor.current_task = host
                 host.executor.onetime_tasks = [host]

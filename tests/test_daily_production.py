@@ -1,13 +1,12 @@
 """Production uses the same queue from direct, daily, account and route entry points."""
 
-import unittest
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch, sentinel
 
 from ok import TaskDisabledException
 
+from src.account import store as accounts
+from src.account.session import bind_session
 from src.config import config
 from src.core import queue_plans
 from src.data.home_products import AUTO_KEY, CONTINUOUS, INTERVAL_KEY, MODE_KEY, ONCE, PLAN_KEY, QUEUE_KEY, TARGET
@@ -15,8 +14,11 @@ from src.data.page import page_home, page_main
 from src.home.buildings import BuildingNavigator
 from src.home.incubate import SelectiveIncubator
 from src.home.reading import HomeReadError
+from src.super_queue.model import Member
 from src.super_queue.scheduler import Defer
+from src.tasks.account_session import QueueEnvironment
 from src.tasks.home_production.navigator import ProductionStation
+from src.tasks.home_production.progress import PendingStart
 from src.tasks.home_production.queue_adapter import execute_replenish
 from src.tasks.home_production.scheduler import ProductionScheduler
 from src.tasks.onetime.daily_task import DailyTask
@@ -29,24 +31,22 @@ from src.tasks.onetime.home_production_queue_task import (
 )
 from src.tasks.onetime.run_route_task import RunRouteTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
+from tests.test_daily_queue_adapter import run_daily_blocks
+from tests.test_super_queue_host import ITEM, QueueFixture
 
 page_home_building = sentinel.home_building
 
 
-class Settings(dict):
-    """The account mixin binds get on the config instance."""
-
-
-class DailyProductionTests(unittest.TestCase):
+class DailyProductionTests(QueueFixture):
     def setUp(self):
+        super().setUp()
         self.events = []
-        self.executor = Mock(onetime_tasks=[], trigger_tasks=[])
         self.page = page_main
         self.daily = self.task(DailyTask)
-        self.daily.config["生成汇总文件"] = False
-        self.home = self.task(HomeDailyTask)
-        self.home.claim = Mock(side_effect=self.harvest)
-        self.home.add_seeds = Mock(side_effect=lambda: self.events.append("seeds"))
+        self.report = self.enterContext(patch("src.tasks.onetime.daily_task.create_task_summary_report"))
+        self.garden = self.task(HomeDailyTask)
+        self.garden.claim = Mock(side_effect=self.harvest)
+        self.garden.add_seeds = Mock(side_effect=lambda: self.events.append("seeds"))
         self.hatch = self.task(HomeHatchTask)
         self.incubate = self.enterContext(patch.object(SelectiveIncubator, "run", side_effect=self.hatch_eggs))
         self.hatch.run = Mock(wraps=self.hatch.run)
@@ -61,8 +61,9 @@ class DailyProductionTests(unittest.TestCase):
         self.queue._discover_stations = Mock(side_effect=self.discover)
         self.queue.loop = Mock(return_value=[None, None])
         self.queue.sleep = Mock(side_effect=AssertionError("Embedded production cannot wait"))
-        self.path = Path(self.enterContext(TemporaryDirectory()))
+        self.path = self.root
         self.plans = self.path / "plans.json"
+        self.enterContext(patch("src.super_queue.store.PRODUCTION_PLANS_FILE", self.plans))
         self.enterContext(patch("src.tasks.onetime.home_production_queue_task.PRODUCTION_PLANS_FILE", self.plans))
         self.enterContext(patch("src.tasks.home_production.progress.PRODUCTION_PROGRESS_DIR", self.path / "progress"))
         self.rows = [
@@ -74,12 +75,14 @@ class DailyProductionTests(unittest.TestCase):
             self.plans, "mill", {"queue": [{"building": "mill", "product": "salt", "quantity": None}]}
         )
         self.daily.config[PLAN_KEY] = "day"
-        self.dispatch = self.enterContext(patch.object(ProductionScheduler, "_dispatch", side_effect=self.production))
+        self.dispatch = self.enterContext(
+            patch.object(ProductionScheduler, "_dispatch", side_effect=self.record_production)
+        )
 
     def task(self, cls):
-        task = cls(self.executor, Mock())
+        task = cls(self.executor, self.app)
         self.executor.onetime_tasks.append(task)
-        task.config = Settings(task.default_config)
+        task.config = dict(task.default_config)
         task.tr = str
         task.info_set = Mock()
         task.log_info = Mock()
@@ -110,13 +113,20 @@ class DailyProductionTests(unittest.TestCase):
         self.navigate(page_home_building)
         return {b: [ProductionStation(b, 1)] for b in buildings}
 
-    def production(self, row, stations):
+    def record_production(self, row, stations):
         self.events.append((row.product, row.quantity, row.quality))
 
     def run_daily(self, *enabled):
-        self.daily.config.update({key: key in enabled for key, _ in self.daily.build_task_plan()})
+        self.daily.config.update({key: key in enabled for key in self.daily.summary_sections})
+        self.executor.current_task = self.daily
+        self.daily.running = self.daily._enabled = True
+        self.daily._paused = False
+        self.host.loop = Mock(return_value=range(60))
+        self.host._recover_bond_level_up = Mock()
+        self.executor.get_task_by_class.side_effect = {type(t): t for t in self.executor.onetime_tasks}.__getitem__
         self.daily.run()
-        return self.daily.daily_runner.final_summary["per_round"][0]
+        self.report.assert_called_once()
+        return self.report.call_args.args[2]
 
     def test_only_one_public_task_and_daily_defaults_off(self):
         names = [cls for _, cls in config["onetime_tasks"]]
@@ -137,7 +147,7 @@ class DailyProductionTests(unittest.TestCase):
         host.active_time = self.queue.active_time
         self.queue.get_task_by_class = Mock(return_value=host)
         self.enterContext(
-            patch("src.tasks.home_production.queue_adapter.claim_home", side_effect=lambda _: self.home.claim())
+            patch("src.tasks.home_production.queue_adapter.claim_home", side_effect=lambda _: self.garden.claim())
         )
         self.enterContext(patch("src.tasks.home_production.queue_adapter.time", return_value=100))
         self.wakeups = []
@@ -145,6 +155,7 @@ class DailyProductionTests(unittest.TestCase):
         def run(plan, *, owner):
             self.assertIs(owner, self.queue)
             self.assertFalse(plan.repeat or plan.production)
+            host.environment = QueueEnvironment.current(owner)
             host.queue = queue = Scheduler(State(plan))
             now = 100
             for _ in range(3):
@@ -163,19 +174,25 @@ class DailyProductionTests(unittest.TestCase):
 
     def test_standalone_harvests_before_production_without_seeding_or_hatching(self):
         self._standalone_production()
-        self.home.config.update({"自动添加种子": True, "自动孵化": True})
+        self.garden.config.update({"自动添加种子": True, "自动孵化": True})
         self.hatch.config["孵化模式"] = "领取并补蛋"
         self.queue.config[MODE_KEY] = ONCE
         self.queue.run()
-        self.home.claim.assert_called_once_with()
+        self.garden.claim.assert_called_once_with()
         self.assertEqual(
             self.events, [page_home, "harvest", page_home_building, ("salt", 10, "high"), page_home, page_main]
         )
 
     def test_one_visit_for_harvest_hatch_production_then_shop(self):
-        self.home.config.update({"自动添加种子": True})
+        # Exercise the stale-inventory write even on machines without an installed ledger.
+        with self.home.edit() as ledger:
+            ledger.snapshot({ITEM: 7})
+        self.assertFalse(self.home.read().stale)
+        self.garden.config.update({"自动添加种子": True})
         self.hatch.config["孵化模式"] = "领取并补蛋"
         status = self.run_daily("家园每日", AUTO_KEY, "自动买种子")
+        self.assertTrue(self.home.read().stale)
+        self.assertEqual(self.home.read().stock[ITEM], 7)
         self.assertEqual(
             self.events,
             [
@@ -194,56 +211,61 @@ class DailyProductionTests(unittest.TestCase):
             ],
         )
         self.assertEqual(status["success"], ["家园每日", AUTO_KEY, "自动买种子"])
-        self.assertEqual(self.daily.ensure_main.call_count, 2)
+        self.garden.ensure_main.assert_called_once_with(time_out=90)
+        self.hatch.ensure_main.assert_not_called()
+        self.queue.ensure_main.assert_not_called()
+        self.seed.ensure_main.assert_called_once_with(time_out=90)
         self.assertEqual(self.queue.config[MODE_KEY], TARGET)
         self.assertEqual(self.queue.config[QUEUE_KEY][0]["product"], "salt")
         self.assertFalse((self.path / "progress").exists())
 
-    def test_production_alone_and_missing_plan_do_not_run_hatch(self):
-        self.daily.config[PLAN_KEY] = "missing"
+    def test_production_alone_includes_harvest_but_no_hatch(self):
         status = self.run_daily(AUTO_KEY, "自动买种子")
-        self.assertEqual(status["failed"], [AUTO_KEY])
-        self.assertEqual(status["success"], ["自动买种子"])
-        self.home.claim.assert_called_once()
+        self.assertEqual(status["success"], [AUTO_KEY, "自动买种子"])
+        self.garden.claim.assert_called_once()
+        self.hatch.run.assert_not_called()
+        self.incubate.assert_not_called()
+        self.assertEqual(self.events[:2], [page_home, "harvest"])
+        self.assertEqual(self.events[-2:], [page_main, "shop"])
+
+    def test_missing_plan_is_rejected_before_harvest_or_purchase(self):
+        self.daily.config[PLAN_KEY] = "missing"
+        with self.assertRaisesRegex(ValueError, "生产方案"):
+            self.run_daily(AUTO_KEY, "自动买种子")
+        self.garden.claim.assert_not_called()
         self.hatch.run.assert_not_called()
         self.incubate.assert_not_called()
         self.queue._discover_stations.assert_not_called()
-        self.assertEqual(self.events, [page_home, "harvest", page_main, "shop"])
+        self.seed.run.assert_not_called()
+        self.assertEqual(self.events, [])
 
-    def test_account_choice_is_resolved_inside_each_round(self):
-        daily = self.daily
-        daily.config.update({"多账户模式": True, "多账户独立配置": True})
-        daily.get_account_list = Mock(
-            return_value=[{"account_id": "a", "username": "first"}, {"account_id": "b", "username": "second"}]
-        )
-        daily.login_flow = Mock(return_value=True)
-        overrides = {
-            "account_registry": {},
-            "accounts": {
-                "a": {"DailyTask": {AUTO_KEY: True, PLAN_KEY: "mill"}},
-                "b": {"DailyTask": {AUTO_KEY: True, PLAN_KEY: "day"}},
-            },
-        }
-        with (
-            patch("src.account.context.load_overrides", return_value=overrides),
-            patch("src.tasks.daily.account_mixin.prepare_account_switch") as prepare,
-        ):
-            daily.running = True
-            self.run_daily()
-        self.assertEqual(prepare.call_count, 2)
-        self.assertEqual(self.home.claim.call_count, 2)
+    def test_daily_production_uses_the_plan_of_each_account_block(self):
+        names = "first\nsecond"
+        accounts.sync_account_list_text(names)
+        accounts.set_account_task_overrides("first", "DailyTask", {AUTO_KEY: True, PLAN_KEY: "mill"})
+        accounts.set_account_task_overrides("second", "DailyTask", {AUTO_KEY: True, PLAN_KEY: "day"})
+        self.daily.config["家园每日"] = False
+        self.executor.get_task_by_class.side_effect = {type(t): t for t in self.executor.onetime_tasks}.__getitem__
+        row = Member("task", f"{DailyTask.__module__}.DailyTask")
+        ids = [accounts.resolve_account_id(name) for name in names.splitlines()]
+        with patch("src.tasks.account_batch.login_account", return_value=True) as login:
+            run_daily_blocks(self.host, self.root / "daily.json", row, ids)
+        self.assertEqual(login.call_args_list, [call(self.host, "first"), call(self.host, "second")])
+        self.assertEqual(self.garden.claim.call_count, 2)
         self.assertEqual(
             [x[0] for x in self.events if isinstance(x, tuple)], ["salt", "spirit_horn_ornament", "tomato_juice"]
         )
-        self.assertIsNone(self.queue._account_override_provider)
+        reports = [entry.args[2] for entry in self.report.call_args_list]
+        self.assertEqual([r["account_user"] for r in reports], ["first", "second"])
+        self.assertEqual([r["success"] for r in reports], [[AUTO_KEY], [AUTO_KEY]])
+        self.assertEqual(self.queue.current_account_id, "")
 
     def _route_entry(self, names, *, interval=15):
-        from src.home.terminal import TerminalStore
         from src.super_queue.shiny import ShinyGuard
         from src.tasks.onetime.super_queue_task import SuperQueueTask
 
         task = self.task(RunRouteTask)
-        host = self.task(SuperQueueTask)
+        host = self.host
         task.config.update({"路线队列": names, AUTO_KEY: True, PLAN_KEY: "mill", INTERVAL_KEY: interval})
         self.executor.current_task = task
         self.executor.device_manager.config = {}
@@ -253,11 +275,7 @@ class DailyProductionTests(unittest.TestCase):
             HomeProductionQueueTask: self.queue,
             SuperQueueTask: host,
         }.__getitem__
-        self.enterContext(
-            patch("src.tasks.onetime.super_queue_task.terminal_store", TerminalStore(self.path / "ledger"))
-        )
         self.enterContext(patch("src.tasks.onetime.super_queue_task.shiny_guard", ShinyGuard(self.path / "holds")))
-        self.enterContext(patch("src.super_queue.store.PRODUCTION_PLANS_FILE", self.plans))
         store = self.enterContext(patch("src.tasks.onetime.super_queue_task.route_store"))
         store.load.side_effect = lambda key: SimpleNamespace(name=key, runnable=True)
         clock = SimpleNamespace(now=100.0)
@@ -283,7 +301,7 @@ class DailyProductionTests(unittest.TestCase):
             ["a", ("salt", None, "high"), "b", "c", ("salt", None, "high")],
         )
         self.assertEqual(self.queue.ui_ensure.call_args_list, [call(page_main)] * 2)
-        self.home.claim.assert_not_called()
+        self.garden.claim.assert_not_called()
         task.single_route_key = "test"
         task.run()
         self.assertEqual(host.run_route.call_args.args[0].name, "test")
@@ -291,7 +309,12 @@ class DailyProductionTests(unittest.TestCase):
 
     def test_production_navigation_failure_does_not_stop_daily_tasks(self):
         self.queue._discover_stations.side_effect = HomeReadError("unreadable building list")
-        status = self.run_daily(AUTO_KEY, "自动买种子")
+        with patch("src.tasks.onetime.super_queue_task.time") as clock:
+            clock.time.side_effect = range(0, 600, 5)
+            status = self.run_daily(AUTO_KEY, "自动买种子")
+        self.assertEqual(self.queue._discover_stations.call_count, 3)
+        self.garden.claim.assert_called_once()
+        self.seed.run.assert_called_once()
         self.assertEqual(status["failed"], [AUTO_KEY])
         self.assertEqual(status["success"], ["自动买种子"])
         self.assertEqual(self.events[-1], "shop")
@@ -336,20 +359,21 @@ class DailyProductionTests(unittest.TestCase):
         self.dispatch.side_effect = finish
         self.navigate(page_main)  # The executor returns to main before restarting a standalone task.
         self.queue.run()
-        self.assertEqual(self.home.claim.call_count, 2)
+        self.assertEqual(self.garden.claim.call_count, 2)
         self.assertFalse(self.queue._progress(self.queue._configured_entries()).path.exists())
 
     def test_unverified_click_blocks_replay_only_for_identical_target(self):
         self._standalone_production()
         checkpoint = self.queue._progress(self.queue._configured_entries())
-        checkpoint.save(pending=["salt", 4])
+        checkpoint.save(start=PendingStart("", "mill", 1, "salt", "high", 0, 4))
         with self.assertRaisesRegex(HomeReadError, "核对"):
             self.queue.run()
-        self.home.claim.assert_not_called()
+        self.garden.claim.assert_not_called()
         self.queue._discover_stations.assert_not_called()
-        self.queue.config["进度标识"] = "second"
+        other = accounts.resolve_account_id("second", create_if_missing=True)
+        bind_session(self.executor, other)
         self.assertFalse(self.queue._progress(self.queue._configured_entries()).path.exists())
-        self.queue.config["进度标识"] = ""
+        bind_session(self.executor, "")
         self.queue.clear_progress()
         self.assertFalse(checkpoint.path.exists())
 
@@ -358,7 +382,7 @@ class DailyProductionTests(unittest.TestCase):
         self.queue.config[QUEUE_KEY] = self.rows
         with self.assertRaisesRegex(ValueError, "MAX"):
             self.queue.run()
-        self.home.claim.assert_not_called()
+        self.garden.claim.assert_not_called()
         self.queue._discover_stations.assert_not_called()
 
     def test_loop_waits_only_between_rounds_and_stops_when_out(self):
@@ -374,6 +398,6 @@ class DailyProductionTests(unittest.TestCase):
         self.dispatch.side_effect = dispatch
         self.queue.run()
         self.assertEqual(self.dispatch.call_count, 2)
-        self.home.claim.assert_called_once_with()
+        self.garden.claim.assert_called_once_with()
         self.assertEqual(self.wakeups, [640])
         self.queue.sleep.assert_not_called()

@@ -1,4 +1,4 @@
-"""Read per-slot counts and material labels for legacy production plans."""
+"""Read per-slot counts and material labels for manual production queues."""
 
 import re
 from dataclasses import dataclass

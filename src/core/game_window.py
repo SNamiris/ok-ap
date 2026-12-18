@@ -1,6 +1,6 @@
 import time
 from collections.abc import Callable, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 import numpy as np
 import psutil
@@ -19,6 +19,13 @@ from src.interaction.cloud_game import CloudCapture
 
 class ManualCaptureError(RuntimeError):
     """本次截图未取得当前游戏窗口的可用画面。"""
+
+
+def discard_frames(executor) -> None:
+    """A new window or login cannot reuse a capture, failure frame, or remote preview."""
+    with vars(executor).get("lock") or nullcontext():
+        executor._frame = executor._last_frame = executor._frame_snapshot = None
+        executor._last_frame_time = 0
 
 
 def prepare_task_window(hwnd: int) -> None:

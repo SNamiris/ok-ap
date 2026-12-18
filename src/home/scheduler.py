@@ -18,7 +18,7 @@ from src.home.materials import read_recipe_counts
 from src.home.planner import PARTICLES, Batch, Order
 from src.home.production import InsufficientMaterials, ProductionPanel, RecipeNotFoundError
 from src.home.reading import HomeReadError
-from src.home.terminal import MAX_QUANTITY, EquipRequest, Slot, terminal_store
+from src.home.terminal import MAX_QUANTITY, EquipRequest, Slot
 from src.home.workshop import Running, Workshop
 
 
@@ -60,7 +60,7 @@ def _depends_on(item, materials, seen=None):
 
 
 class TerminalRunner:
-    def __init__(self, task, store=terminal_store):
+    def __init__(self, task, store):
         self.store = store
         self.issued = set()
         self.task = task
@@ -125,17 +125,17 @@ class TerminalRunner:
 
     def refresh(self, *, collected=False, replenish=True, verified_only=False):
         """Only an explicit inventory operation is allowed to replace the complete snapshot."""
-        with self.store.edit() as state:
+        account = self.store.read().account
+        with self.store.edit(account=account) as state:
             if (
                 state.starting
-                or any(s.source != "legacy" for s in state.slots)
+                or state.slots
                 or any(
                     r.needs_review or r.in_flight or r.status == ForgeStatus.IN_PROGRESS.value
                     for r in state.equip_requests
                 )
             ):
                 raise HomeReadError(self.task.tr("请先核对在制工位，再更新库存。"))
-            account = state.account
             state.stale = True
             self.issued.update(r.item for r in state.pending if r.source == "rule")
         if not collected:
@@ -576,11 +576,7 @@ class TerminalRunner:
         state = self.store.read()
         if refresh:
             state = self.refresh(replenish=delivery_kiln is None)
-        if (
-            (state.uncertain and not state.starting)
-            or (state.running and not state.slots)
-            or any(slot.source == "legacy" for slot in state.slots)
-        ):
+        if (state.uncertain and not state.starting) or (state.running and not state.slots):
             raise HomeReadError(self.task.tr("有批次尚未核实入包，请检查游戏后更新库存。"))
         resumed = bool(state.slots or state.starting)
         if resumed:
@@ -608,13 +604,13 @@ class TerminalRunner:
         self._finish_visit()
         return visit
 
-    def _forge_one(self, req: EquipRequest, reserved: Counter[int], *, single_wave=False) -> ForgeRunResult:
+    def _forge_one(self, req: EquipRequest, reserved: Counter[int], *, account, single_wave=False) -> ForgeRunResult:
         target = EQUIPMENT_TARGETS_BY_ID[req.item]
         expected = req
 
         def save(result: ForgeRunResult, *, final: bool = False) -> None:
             nonlocal expected
-            with self.store.edit() as state:
+            with self.store.edit(account=account) as state:
                 entry = next((r for r in state.equip_requests if r.item == req.item), None)
                 if entry is None or entry != expected or state.delivery != reserved:
                     raise HomeReadError(self.task.tr("运行记录已变化，请重新核对。"))
@@ -652,7 +648,7 @@ class TerminalRunner:
             return result
         finally:
             if result is None and expected.status == ForgeStatus.IN_PROGRESS.value:
-                with self.store.edit() as state:
+                with self.store.edit(account=account) as state:
                     for entry in state.equip_requests:
                         if entry == expected:
                             entry.in_flight = 0
@@ -689,7 +685,7 @@ class TerminalRunner:
                 continue
             if state.running or state.uncertain or any(r.needs_review for r in state.equip_requests):
                 raise HomeReadError(self.task.tr("批次待核对"))
-            result = self._forge_one(req, state.delivery, single_wave=single_wave)
+            result = self._forge_one(req, state.delivery, account=state.account, single_wave=single_wave)
             if result.status is ForgeStatus.IN_PROGRESS:
                 return Visit(check_at=time.time(), progressed=True)
             if result.status in (ForgeStatus.OUT_OF_MATERIALS, ForgeStatus.RECIPE_LOCKED, ForgeStatus.RECIPE_NOT_FOUND):

@@ -12,6 +12,8 @@ from src.account import store as accounts
 from src.config import config
 from src.core.user_data import ACCOUNT_OVERRIDES_FILE
 from src.data.char_templates import CharTemplateStore
+from src.super_queue.scheduler import Done
+from src.tasks.daily.daily_summary import summarize_group
 from src.tasks.onetime.daily_task import DailyTask
 
 
@@ -25,7 +27,6 @@ class TestUserData(unittest.TestCase):
             patch.multiple(
                 accounts,
                 _STORE_PATH=str(self.stored),
-                _LEGACY_STORE_PATH=str(self.legacy),
                 _CACHE_MTIME=object(),
                 _CACHE_DATA={},
             )
@@ -47,36 +48,40 @@ class TestUserData(unittest.TestCase):
 
         accounts.sync_account_list_text("demo")
         (key,) = templates.add([(np.zeros((56, 56, 3), dtype=np.uint8), "Starborn")])
-        runner = Mock(final_summary={"status": "完成"})
         task = object.__new__(DailyTask)
         task.name = "DailyTask"
         task.config = {}
-        task.daily_runner = runner
         task.log_info = Mock()
         task.tr = Mock(side_effect=str)
-        self.assertTrue(task.run_daily_finally())
+        task.write_summary(summarize_group(task.summary_sections, {"家园每日": [Done()]}, account_user="demo"))
 
         data = Path("user_data")
         self.assertEqual({p.name for p in data.iterdir()}, {"char", "configs", "reports"})
         self.assertEqual({p.name for p in (data / "configs").iterdir()}, {"account_scoped_overrides.json"})
         self.assertTrue((data / "char" / f"{key}.png").is_file())
         self.assertEqual(json.loads((data / "char/bindings.json").read_bytes()), {key: "Starborn"})
-        self.assertEqual(len(list((data / "reports").rglob("*.txt"))), 1)
+        (report,) = (data / "reports").rglob("*.txt")
+        content = report.read_text("utf-8")
+        self.assertIn("账号: demo", content)
+        self.assertIn("成功任务:\n  家园每日", content)
         self.assertTrue(Path("configs/DailyTask.json").is_file())
         for folder in folders:
             self.assertFalse(Path(folder).is_symlink() or Path(folder).is_junction())
             self.assertEqual((Path(folder) / "existing").read_bytes(), b"keep")
 
-    def test_first_account_update_preserves_legacy_overrides_and_sibling_files(self):
+    def test_account_registration_never_reads_or_moves_framework_files(self):
         self.legacy.parent.mkdir()
         self.legacy.write_text('{"accounts":{"alice":{"DailyTask":{"size":3}}}}', encoding="utf-8")
+        original = self.legacy.read_bytes()
         sibling = self.legacy.with_name("devices.json")
         sibling.write_bytes(b"original")
+        self.assertEqual(accounts.read_account_snapshot(), accounts._new_store())
+        self.assertEqual(accounts.load_overrides(), accounts._new_store())
         accounts.sync_account_list_text("alice\nbob")
-        self.assertEqual(accounts.get_account_task_overrides("alice", "DailyTask"), {"size": 3})
-        self.assertEqual(accounts.load_overrides(force=True)["account_list_text"], "alice\nbob")
+        self.assertEqual(accounts.get_account_task_overrides("alice", "DailyTask"), {})
+        self.assertEqual(list(accounts.registered_accounts().values()), ["alice", "bob"])
         self.assertTrue(self.stored.is_file())
-        self.assertFalse(self.legacy.exists())
+        self.assertEqual(self.legacy.read_bytes(), original)
         self.assertEqual(sibling.read_bytes(), b"original")
 
     def test_default_char_store_migrates_portraits_and_bindings_together(self):
@@ -108,11 +113,3 @@ class TestUserData(unittest.TestCase):
         (old_key,) = old.add([(portrait, None)])
         self.assertEqual([t.uuid for t in CharTemplateStore().templates()], [new_key])
         self.assertEqual([t.uuid for t in old.templates()], [old_key])
-
-    def test_existing_project_file_takes_precedence_and_preserves_legacy_copy(self):
-        self.legacy.parent.mkdir()
-        self.legacy.write_bytes(b'{"account_list_text":"old"}')
-        self.stored.parent.mkdir(parents=True)
-        self.stored.write_bytes(b'{"account_list_text":"new"}')
-        self.assertEqual(accounts.get_account_list_text(), "new")
-        self.assertEqual(self.legacy.read_bytes(), b'{"account_list_text":"old"}')

@@ -11,11 +11,10 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import RLock
-from uuid import NAMESPACE_OID, uuid4, uuid5
+from uuid import uuid4
 
 from PySide6.QtCore import QLockFile
 
-from src.core.user_data import HOME_TERMINAL_FILE
 from src.data.home_buildings import HomeBuilding
 from src.data.home_forging import EQUIPMENT_TARGETS_BY_ID
 from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, TERMINAL_RECIPES, output_ids, stock_count
@@ -85,7 +84,6 @@ class Slot:
     baseline: float
     observed: int = 0
     id: str = field(default_factory=lambda: uuid4().hex)
-    source: str = "legacy"
     allocations: dict[str, int] = field(default_factory=dict)
     kiln: bool | None = None
     review: bool = False
@@ -107,7 +105,6 @@ class TerminalState:
     next_check: float = 0
     issued: list[int] = field(default_factory=list)
     account: str = ""
-    saved_rules: dict[str, dict[int, Rule]] = field(default_factory=dict)
     deliver_after: int = 0
     delivery_orders: list[Order] = field(default_factory=list)
     equip_stock: dict[int, int] = field(default_factory=dict)
@@ -131,33 +128,20 @@ class TerminalState:
             or self.equip_requests
         )
 
-    def bind_empty(self, account):
-        """Only a pristine ledger may acquire an owner without confirmation."""
-        if self != TerminalState() or not account:
-            raise ValueError("Home ledger already in use")
-        self.account = account
-
-    def rebind(self, account):
-        if account == self.account:
-            return
-        if self.unsettled:
-            raise ValueError("Unsettled home requests")
-        if self.rules:
-            self.saved_rules[self.account] = self.rules
-        self.rules = self.saved_rules.pop(account, {})
-        self.account = account
-        self.updated = 0
-        self.last_verified = 0
-        self.delivered.clear()
-        self.delivery_kiln = False
-        self.stale = True
-        self.stock.clear()
-        self.delta.clear()
-        self.requests.clear()
-        self.equip_stock.clear()
-        self.equip_requests.clear()
-        self.issued.clear()
-        self.next_check = 0
+    @property
+    def handoff_blocked(self) -> bool:
+        """Confirmed slots and ordinary requests can stay in their owner's durable ledger."""
+        return bool(
+            (not self.account and self.unsettled)
+            or self.starting
+            or self.uncertain
+            or self.delivery
+            or self.delivery_orders
+            or self.deliver_after
+            or (self.running and not self.slots)
+            or any(slot.review for slot in self.slots)
+            or any(request.needs_review for request in self.equip_requests)
+        )
 
     def queue_order(self, member, item, quantity, *, kiln=False):
         if any(r.owner == member for r in self.pending):
@@ -238,7 +222,7 @@ class TerminalState:
         """Bind the observed amount once, before any later request can claim it."""
         if (
             self.uncertain
-            or any(s.source == "legacy" or s.review for s in self.slots)
+            or any(s.review for s in self.slots)
             or (self.running and not self.slots)
             or any((s.building, s.index) == (slot.building, slot.index) or s.id == slot.id for s in self.slots)
         ):
@@ -252,7 +236,6 @@ class TerminalState:
             or (kiln is not None and type(kiln) is not bool)
         ):
             raise ValueError("Invalid starting slot")
-        slot.source = "terminal"
         slot.kiln = kiln
         slot.allocations.clear()
         allocated = Counter()
@@ -301,7 +284,6 @@ class TerminalState:
                 raise ValueError("The occupied slot does not match the pending start")
             self.discard_start(saved.id)
             slot.id = saved.id
-            slot.source = saved.source
             slot.allocations = saved.allocations
             slot.kiln = saved.kiln
         else:
@@ -322,7 +304,7 @@ class TerminalState:
     def discard_review(self, slot_id: str):
         """A user verified the slot is gone, but cannot attest to any received units."""
         slot = next((s for s in self.slots if s.id == slot_id), None)
-        if slot is None or not slot.review or slot.source != "terminal":
+        if slot is None or not slot.review:
             raise ValueError("Unconfirmed slot has changed")
         slot.allocations.clear()
         self.credit_slots({slot_id: slot.quantity})
@@ -337,7 +319,7 @@ class TerminalState:
             n = credits.get(slot.id, 0)
             if not n:
                 continue
-            if n > slot.quantity or slot.source == "legacy":
+            if n > slot.quantity:
                 raise ValueError("Collection does not match a confirmed slot")
             matched = True
             if n == slot.quantity:
@@ -404,7 +386,7 @@ class TerminalState:
         self.updated = time.time()
         self.last_verified = self.updated
         self.stale = False
-        if self.starting or any(s.source != "legacy" for s in self.slots):
+        if self.starting or self.slots:
             # On-demand receipts must be proved at their own slots. A global
             # inventory change cannot identify a batch or confirm a missed click.
             return
@@ -429,11 +411,6 @@ class TerminalState:
             credits.update(gains)
         # Attribute each unit to at most one request, in confirmation order.
         if not self.running:
-            self.slots.clear()
-            self.next_check = 0
-        elif self.slots:
-            # A new inventory baseline invalidates the old slot evidence.
-            self.slots.clear()
             self.next_check = 0
         for request in self.requests:
             n = min(request.remaining, credits[request.item])
@@ -490,7 +467,7 @@ class TerminalState:
         if (
             self.uncertain
             or (self.running and (not self.slots or counts is None))
-            or any(slot.source == "legacy" or slot.review for slot in self.slots)
+            or any(slot.review for slot in self.slots)
         ):
             raise ValueError("Reconcile active batches before replacing board orders")
         cards = list(followup)
@@ -603,9 +580,6 @@ class TerminalState:
             self.running.clear()
             self.next_check = 0
         for slot in self.slots:
-            # Detached legacy slots also need slot-based confirmation, otherwise
-            # the next snapshot could credit a newly added request of the same item.
-            slot.source = "terminal"
             slot.allocations.clear()
         if self.starting:
             self.starting.allocations.clear()
@@ -632,35 +606,18 @@ def _valid_amount(n):
     return type(n) is int and 0 < n <= MAX_QUANTITY
 
 
-def _records(data, name):
-    """Older files have no request IDs. Re-reading a preview must not change its identity."""
-    for index, row in enumerate(data.get(name, ())):
-        if "id" not in row:
-            if data["version"] == TERMINAL_VERSION and not (
-                name == "requests" and row.get("done") == row.get("quantity")
-            ):
-                raise ValueError("Missing terminal record ID")
-            seed = json.dumps([data.get("account", ""), name, index, row], sort_keys=True)
-            row = dict(row, id=uuid5(NAMESPACE_OID, seed).hex)
-        yield row
-
-
 def _validate_receipts(state: TerminalState):
     requests = {req.id: req for req in state.requests}
     if len(requests) != len(state.requests) or any(not isinstance(k, str) or not k for k in requests):
         raise ValueError("Invalid terminal request IDs")
     slots = list(state.slots)
     if state.starting:
-        if (
-            state.starting.source != "terminal"
-            or state.starting.review
-            or state.uncertain != {state.starting.item: state.starting.quantity}
-        ):
+        if state.starting.review or state.uncertain != {state.starting.item: state.starting.quantity}:
             raise ValueError("Invalid pending start")
         slots.append(state.starting)
     allocated = Counter()
     positions = set()
-    if len({row.id for row in slots}) != len(slots) or len({row.source for row in slots}) > 1:
+    if len({row.id for row in slots}) != len(slots):
         raise ValueError("Invalid terminal batch identities")
     for row in slots:
         if (
@@ -668,8 +625,6 @@ def _validate_receipts(state: TerminalState):
             or not row.id
             or type(row.review) is not bool
             or (row.kiln is not None and type(row.kiln) is not bool)
-            or row.source not in ("legacy", "terminal")
-            or (row.source == "legacy" and (row.baseline != state.updated or row.allocations))
             or type(row.item) is not int
             or row.item not in TERMINAL_RECIPES
             or not _valid_amount(row.quantity)
@@ -682,7 +637,7 @@ def _validate_receipts(state: TerminalState):
             or not isinstance(row.allocations, dict)
         ):
             raise ValueError("Invalid terminal slot")
-        if row.source == "terminal" and (row.building, row.index) in positions:
+        if (row.building, row.index) in positions:
             raise ValueError("Duplicate terminal slot position")
         positions.add((row.building, row.index))
         for key, qty in row.allocations.items():
@@ -701,25 +656,50 @@ def _validate_receipts(state: TerminalState):
             raise ValueError("Allocated more than started")
 
 
+class LedgerConflictError(ValueError):
+    """The checked ledger changed owner or content while an operation was in flight."""
+
+
 class TerminalStore:
     """Short transactions shared between the Qt thread and executor. Never hold a lock during game I/O."""
 
-    def __init__(self, path: Path = HOME_TERMINAL_FILE):
+    def __init__(self, path: Path, *, owner: str = ""):
         self.path = path
+        self._owner = owner
         self._lock = RLock()
 
     def read(self) -> TerminalState:
         with self._lock:
             return self._read_current()[0]
 
-    def _read_current(self):
+    @staticmethod
+    def _read_bytes(path: Path) -> bytes | None:
         try:
-            raw = self.path.read_bytes()
+            return path.read_bytes()
         except FileNotFoundError:
-            return TerminalState(), None
-        data = json.loads(raw.decode("utf-8"))
-        state = self._decode(data)
-        return state, raw if data["version"] < TERMINAL_VERSION else None
+            return None
+
+    @staticmethod
+    def _parse(raw: bytes):
+        def fields(pairs):
+            values = dict(pairs)
+            if len(pairs) != len(values):
+                raise ValueError("Duplicate home ledger field")
+            return values
+
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=fields)
+
+    def _read_current(self):
+        raw = self._read_bytes(self.path)
+        if raw is None:
+            return TerminalState(account=self._owner), None
+        state = self._decode(self._parse(raw))
+        self._check_owner(state.account)
+        return state, raw
+
+    def _check_owner(self, account: str):
+        if account != self._owner:
+            raise LedgerConflictError("Home ledger account mismatch")
 
     @staticmethod
     def _decode(data):
@@ -727,11 +707,11 @@ class TerminalStore:
             if (
                 not isinstance(data, dict)
                 or type(data.get("version")) is not int
-                or data["version"] not in (1, 2, TERMINAL_VERSION)
+                or data["version"] != TERMINAL_VERSION
             ):
                 raise ValueError("Invalid terminal file")
-            raw_equip_stock = data.get("equip_stock", {})
-            raw_equip_requests = data.get("equip_requests", [])
+            raw_equip_stock = data["equip_stock"]
+            raw_equip_requests = data["equip_requests"]
             if not isinstance(raw_equip_stock, dict) or not isinstance(raw_equip_requests, list):
                 raise ValueError("Invalid terminal data")
             try:
@@ -741,29 +721,27 @@ class TerminalStore:
                 raise ValueError("Invalid terminal data") from error
             if len(equip_requests) != len(raw_equip_requests) or len(equip_stock) != len(raw_equip_stock):
                 raise ValueError("Invalid terminal data")
-            if data.get("starting") is not None and not data["starting"].get("id"):
-                raise ValueError("Missing pending start ID")
+            if any("id" not in row for key in ("slots", "requests") for row in data[key]) or (
+                data["starting"] is not None and not data["starting"].get("id")
+            ):
+                raise ValueError("Missing terminal record ID")
             state = TerminalState(
                 updated=data["updated"],
-                slots=[Slot(**row) for row in _records(data, "slots")],
-                starting=Slot(**data["starting"]) if data.get("starting") is not None else None,
-                last_verified=data.get("last_verified", data["updated"]),
-                delivered=_counts(data.get("delivered", {})),
-                delivery_kiln=data.get("delivery_kiln", False),
-                next_check=data.get("next_check", 0),
-                issued=data.get("issued", []),
-                account=data.get("account", ""),
-                saved_rules={
-                    owner: {int(key): Rule(**value) for key, value in rules.items()}
-                    for owner, rules in data.get("saved_rules", {}).items()
-                },
-                deliver_after=data.get("deliver_after", 0),
-                delivery_orders=[Order(**row) for row in data.get("delivery_orders", [])],
+                slots=[Slot(**row) for row in data["slots"]],
+                starting=Slot(**data["starting"]) if data["starting"] is not None else None,
+                last_verified=data["last_verified"],
+                delivered=_counts(data["delivered"]),
+                delivery_kiln=data["delivery_kiln"],
+                next_check=data["next_check"],
+                issued=data["issued"],
+                account=data["account"],
+                deliver_after=data["deliver_after"],
+                delivery_orders=[Order(**row) for row in data["delivery_orders"]],
                 equip_stock=equip_stock,
                 equip_requests=equip_requests,
                 stale=data["stale"],
                 rules={int(key): Rule(**value) for key, value in data["rules"].items()},
-                requests=[Request(**r) for r in _records(data, "requests")],
+                requests=[Request(**r) for r in data["requests"]],
                 **{key: _counts(data[key]) for key in ("stock", "delta", "running", "uncertain", "delivery")},
             )
             try:
@@ -789,9 +767,8 @@ class TerminalStore:
                 or state.deliver_after < 0
                 or len(state.delivery_orders) > 15
                 or (state.delivery_orders and reserved != state.delivery)
-                or ("delivery_orders" in data and state.deliver_after not in (0, len(state.delivery_orders)))
+                or state.deliver_after not in (0, len(state.delivery_orders))
                 or not isinstance(state.account, str)
-                or state.account in state.saved_rules
                 or not isinstance(state.issued, list)
                 or any(k not in TERMINAL_RECIPES for k in state.issued)
                 or type(state.next_check) not in (int, float)
@@ -810,8 +787,7 @@ class TerminalStore:
                     or not _valid_amount(v.quantity)
                     or type(v.enabled) is not bool
                     or type(v.kiln) is not bool
-                    for rules in (state.rules, *state.saved_rules.values())
-                    for k, v in rules.items()
+                    for k, v in state.rules.items()
                 )
                 or any(
                     type(r.item) is not int
@@ -865,15 +841,7 @@ class TerminalStore:
             ):
                 raise ValueError("Invalid terminal data")
             _validate_receipts(state)
-            # Older files also stored completed requests. Drop them after validation.
             state.requests = state.pending
-            if data["version"] < TERMINAL_VERSION and state.delivery and "delivery_kiln" not in data:
-                modes = {req.kiln for req in state.pending if req.source == "board" and req.item in state.delivery}
-                state.delivery_kiln = modes == {True}
-            if not state.delivery_orders:
-                # Legacy v2 only recorded a count. Keep the reservation for a
-                # manual board scan, never spend it on unidentified cards.
-                state.deliver_after = 0
             return state
         except (TypeError, KeyError, AttributeError, OverflowError) as error:
             raise ValueError("Invalid terminal data") from error
@@ -889,48 +857,48 @@ class TerminalStore:
         finally:
             lock.unlock()
 
+    @staticmethod
+    def _encode(state: TerminalState) -> bytes:
+        data = {
+            "version": TERMINAL_VERSION,
+            "account": state.account,
+            "issued": state.issued,
+            "slots": [asdict(row) for row in state.slots],
+            "starting": asdict(state.starting) if state.starting else None,
+            "last_verified": state.last_verified,
+            "delivered": state.delivered,
+            "delivery_kiln": state.delivery_kiln,
+            "next_check": state.next_check,
+            "deliver_after": state.deliver_after,
+            "delivery_orders": [asdict(order) for order in state.delivery_orders],
+            "updated": state.updated,
+            "stale": state.stale,
+            "rules": {k: asdict(v) for k, v in state.rules.items()},
+            "requests": [asdict(r) for r in state.requests],
+            "stock": state.stock,
+            "delta": state.delta,
+            "running": state.running,
+            "uncertain": state.uncertain,
+            "delivery": state.delivery,
+            "equip_stock": state.equip_stock,
+            "equip_requests": [asdict(r) for r in state.equip_requests],
+        }
+        encoded = json.dumps(data, separators=(",", ":"), allow_nan=False).encode()
+        # Never replace a readable ledger with a document we cannot reopen.
+        TerminalStore._decode(json.loads(encoded))
+        return encoded
+
     @contextmanager
-    def edit(self, *, account=None):
+    def edit(self, *, account: str | None = None):
+        if account is not None:
+            self._check_owner(account)
         with self._lock, self._write_lock():
             state, previous = self._read_current()
-            if account is not None and state.account != account:
-                raise ValueError("Home account confirmation required")
             yield state
-            self.path.parent.mkdir(exist_ok=True, parents=True)
-            data = {
-                "version": TERMINAL_VERSION,
-                "account": state.account,
-                "saved_rules": {
-                    owner: {k: asdict(v) for k, v in rules.items()} for owner, rules in state.saved_rules.items()
-                },
-                "issued": state.issued,
-                "slots": [asdict(row) for row in state.slots],
-                "starting": asdict(state.starting) if state.starting else None,
-                "last_verified": state.last_verified,
-                "delivered": state.delivered,
-                "delivery_kiln": state.delivery_kiln,
-                "next_check": state.next_check,
-                "deliver_after": state.deliver_after,
-                "delivery_orders": [asdict(order) for order in state.delivery_orders],
-                "updated": state.updated,
-                "stale": state.stale,
-                "rules": {k: asdict(v) for k, v in state.rules.items()},
-                "requests": [asdict(r) for r in state.requests],
-                "stock": state.stock,
-                "delta": state.delta,
-                "running": state.running,
-                "uncertain": state.uncertain,
-                "delivery": state.delivery,
-                "equip_stock": state.equip_stock,
-                "equip_requests": [asdict(r) for r in state.equip_requests],
-            }
-            encoded = json.dumps(data, separators=(",", ":"), allow_nan=False).encode()
-            # Never replace a readable ledger with a document we cannot reopen.
-            self._decode(json.loads(encoded))
-            if previous is not None:
-                backup = self.path.with_name(self.path.name + ".pre-v3.bak")
-                if not backup.exists():
-                    self._replace(backup, previous)
+            self._check_owner(state.account)
+            encoded = self._encode(state)
+            if self._read_bytes(self.path) != previous:
+                raise LedgerConflictError("Home ledger changed during edit")
             self._replace(self.path, encoded)
 
     @staticmethod
@@ -942,10 +910,9 @@ class TerminalStore:
                 output.write(contents)
                 output.flush()
                 os.fsync(output.fileno())
+            if temp.read_bytes() != contents:
+                raise OSError("Home ledger failed verification")
             temp.replace(path)
         finally:
             if temp is not None:
                 temp.unlink(missing_ok=True)
-
-
-terminal_store = TerminalStore()

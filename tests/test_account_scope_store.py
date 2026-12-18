@@ -11,28 +11,110 @@ from src.account.context import AccountScope
 
 class TestAccountScopeStore(unittest.TestCase):
     def setUp(self):
-        self._tmpdir = tempfile.mkdtemp()
-        self._store_path = str(Path(self._tmpdir) / "account_scoped_overrides.json")
-        self._patcher = mock.patch.object(store, "_STORE_PATH", self._store_path)
-        self._patcher.start()
-        self.enterContext(mock.patch.object(store, "_LEGACY_STORE_PATH", str(Path(self._tmpdir) / "old.json")))
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self._store_path = str(root / "account_scoped_overrides.json")
+        self.enterContext(mock.patch.object(store, "_STORE_PATH", self._store_path))
         self.enterContext(mock.patch.object(store, "_CACHE_MTIME", store._UNSET))
         self.enterContext(mock.patch.object(store, "_CACHE_DATA", store._new_store()))
-
-    def tearDown(self):
-        self._patcher.stop()
-        import shutil
-
-        shutil.rmtree(self._tmpdir, ignore_errors=True)
 
     def _write_store(self, data):
         Path(self._store_path).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
     def test_load_overrides_empty(self):
         result = store.load_overrides()
-        self.assertEqual(result["account_list_text"], "")
-        self.assertEqual(result["account_registry"], {})
-        self.assertEqual(result["accounts"], {})
+        self.assertEqual(result, store._new_store())
+        self.assertEqual(store.registered_accounts(), {})
+        self.assertFalse(Path(self._store_path).exists())
+
+    def test_read_only_snapshot_uses_only_its_path_and_registered_ids(self):
+        path = Path(self._store_path).with_name("other.json")
+        uid = "acc_0123456789ab"
+        data = {
+            "account_registry": {uid: {"username": "first", "aliases": ["before"]}},
+            "accounts": {
+                uid: {"Task": {"count": 2}},
+                "first": {"Task": {"count": 7}},
+                "before": {"Task": {"count": 9}},
+            },
+        }
+        original = json.dumps(data).encode("utf-8-sig")
+        path.write_bytes(original)
+        with (
+            mock.patch.object(store, "_register", side_effect=AssertionError),
+            mock.patch.object(store, "_write_lock", side_effect=AssertionError),
+        ):
+            self.assertEqual(store.read_account_snapshot(), store._new_store())
+            snapshot = store.read_account_snapshot(path)
+            self.assertEqual(snapshot["accounts"], {uid: {"Task": {"count": 2}}})
+            self.assertEqual(snapshot["account_registry"], {uid: {"username": "first"}})
+            with self.assertRaises(store.UnregisteredAccountError):
+                store.resolve_registered_account("before", snapshot)
+            snapshot["account_registry"].clear()
+            self.assertEqual(store.registered_accounts(path), {uid: "first"})
+            self.assertEqual(list(path.parent.iterdir()), [path])
+            self.assertEqual(path.read_bytes(), original)
+            self.assertIs(store._CACHE_MTIME, store._UNSET)
+
+    def test_snapshot_invalid_input_does_not_move_or_repair(self):
+        path = Path(self._store_path)
+        for invalid in (b"not json", b"\xff", b"[]", b'{"account_registry": []}', b'{"accounts": null}'):
+            with self.subTest(invalid=invalid):
+                path.write_bytes(invalid)
+                with self.assertRaises(ValueError):
+                    store.read_account_snapshot()
+                self.assertEqual(path.read_bytes(), invalid)
+                self.assertFalse(list(path.parent.glob("*.corrupt*")))
+        with (
+            mock.patch.object(store, "open", side_effect=PermissionError("locked"), create=True),
+            self.assertRaises(PermissionError),
+        ):
+            store.read_account_snapshot()
+
+    def test_snapshot_matches_fresh_overrides_and_does_not_share_nested_data(self):
+        uid = store.resolve_account_id("first", create_if_missing=True)
+        store.set_account_task_overrides(uid, "Task", {"items": ["a"]})
+        expected = store.load_overrides()
+        actual = store.read_account_snapshot()
+        self.assertEqual(actual, expected)
+        actual["accounts"][uid]["Task"]["items"] = ["b"]
+        self.assertEqual(store.load_overrides(), expected)
+        self.assertEqual(store.read_account_snapshot(), expected)
+
+    def test_snapshot_cannot_repair_or_overwrite_a_broken_identity(self):
+        uid = "acc_00000000000a"
+        for record in ({"aliases": ["old"]}, {"username": 123}, {"username": " "}, "name", {"username": "a,b"}):
+            self._write_store({"account_registry": {uid: record}})
+            with self.subTest(record=record), self.assertRaises(ValueError):
+                store.read_account_snapshot()
+        Path(self._store_path).write_text(f'{{"account_registry":{{"{uid}":"a","{uid}":"b"}}}}', encoding="utf-8")
+        with self.assertRaises(ValueError):
+            store.read_account_snapshot()
+
+    def test_only_unique_current_names_and_safe_ids_can_be_selected(self):
+        first, second, third = "acc_00000000000a", "acc_00000000000b", "acc_00000000000c"
+        self._write_store(
+            {
+                "account_registry": {
+                    first: {"username": "first"},
+                    second: {"username": "same"},
+                    third: {"username": "same"},
+                }
+            }
+        )
+        data = store.read_account_snapshot()
+        for key in (first, " first "):
+            self.assertEqual(store.resolve_registered_account(key, data), first)
+        for key in (second, third, "same"):
+            with self.subTest(key=key), self.assertRaises(ValueError) as error:
+                store.resolve_registered_account(key, data)
+            self.assertNotIsInstance(error.exception, store.UnregisteredAccountError)
+        self.assertEqual(store.registered_accounts(), {first: "first"})
+        for uid in ("../bad", "acc_00000000000F", "acc_1", first + " ", None):
+            with self.subTest(uid=uid):
+                self.assertFalse(store.is_account_id(uid))
+                self._write_store({"account_registry": {uid: {"username": "name"}}})
+                with self.assertRaises(ValueError):
+                    store.read_account_snapshot()
 
     def test_sync_account_list_text_creates_accounts(self):
         summary = store.sync_account_list_text("user1\nuser2\nuser3")
@@ -45,27 +127,55 @@ class TestAccountScopeStore(unittest.TestCase):
         self.assertEqual(summary["created_count"], 1)
         self.assertEqual(summary["reused_count"], 2)
 
-    def test_roster_is_not_the_identity_registry(self):
+    def test_removal_revokes_selection_and_readding_reuses_id_and_settings(self):
         store.sync_account_list_text("first\nfirst\nsecond")
-        uid = store.account_key("first")
-        self.assertEqual(store.get_account_list_text(), "first\nsecond")
+        uid = store.resolve_account_id("first")
+        second = store.resolve_account_id("second")
+        store.set_account_task_overrides(uid, "Task", {"count": 2})
+        self.assertEqual(list(store.registered_accounts().values()), ["first", "second"])
         store.sync_account_list_text("second")
-        self.assertEqual(store.get_account_list_text(), "second")
-        self.assertEqual(store.account_label(uid), "first")
-        store.sync_account_list_text("first")
-        self.assertEqual(store.account_key("first"), uid)
+        self.assertEqual(store.registered_accounts(), {second: "second"})
+        self.assertEqual(store.resolve_account_id("first"), "")
+        self.assertEqual(store.read_account_snapshot()["inactive_account_ids"], {"first": uid})
+        self.assertEqual(store.get_account_task_overrides(uid, "Task"), {})
+        for key in ("first", uid):
+            with self.assertRaises(store.UnregisteredAccountError):
+                store.resolve_registered_account(key, store.read_account_snapshot())
+        with self.assertRaises(store.UnregisteredAccountError):
+            AccountScope.load(uid)
+        summary = store.sync_account_list_text("first")
+        self.assertEqual(summary["reused_count"], 1)
+        self.assertEqual(store.resolve_account_id("first"), uid)
+        self.assertEqual(store.get_account_task_overrides(uid, "Task"), {"count": 2})
+        self.assertEqual(store.registered_accounts(), {uid: "first"})
 
-    def test_legacy_identity_survives_reloads_and_missing_id_never_reads_another_account(self):
-        self._write_store({"accounts": {"first": {"HomeDailyTask": {"自动孵蛋": True}}}})
-        uid = store.account_key("first", store.load_overrides(force=True))
-        self.assertEqual(store.account_key("first", store.load_overrides(force=True)), uid)
-        self.assertEqual(store.get_account_task_overrides("unknown-id", "HomeDailyTask", account_name="first"), {})
-        self.assertEqual(store.get_account_task_overrides(uid, "HomeDailyTask"), {"自动孵蛋": True})
+    def test_reordering_the_only_roster_is_persisted_without_changing_ids(self):
+        store.sync_account_list_text("first\nsecond")
+        before = store.registered_accounts()
+        store.sync_account_list_text("second\nfirst")
+        self.assertEqual(list(store.registered_accounts()), list(reversed(before)))
+        self.assertEqual(list(store.registered_accounts().values()), ["second", "first"])
+        self.assertNotIn("account_list_text", json.loads(Path(self._store_path).read_bytes()))
 
-    def test_ambiguous_name_is_never_resolved_by_sort_order(self):
-        self._write_store({"account_registry": {"one": "same", "two": "same"}})
-        with self.assertRaises(ValueError):
-            store.account_key("same", store.load_overrides(force=True))
+    def test_only_plain_usernames_are_registered(self):
+        summary = store.sync_account_list_text("first,secret\nsecond，secret\nacc_0123456789ab\n valid ")
+        self.assertEqual(summary["invalid_count"], 3)
+        self.assertEqual(list(store.registered_accounts().values()), ["valid"])
+        self.assertNotIn("secret", Path(self._store_path).read_text("utf-8"))
+
+    def test_name_keyed_overrides_and_labels_never_create_accounts(self):
+        self._write_store({"accounts": {"first": {"Task": {"count": 3}}}})
+        original = Path(self._store_path).read_bytes()
+        self.assertEqual(store.load_overrides(force=True), store._new_store())
+        for key in ("first", "acc_0123456789ab"):
+            with self.assertRaises(store.UnregisteredAccountError):
+                store.set_account_task_overrides(key, "Task", {"count": 2})
+            with self.assertRaises(store.UnregisteredAccountError):
+                store.remove_account_task_overrides(key, "Task")
+            with self.assertRaises(ValueError):
+                AccountScope.load(key)
+        self.assertEqual(Path(self._store_path).read_bytes(), original)
+        self.assertEqual(store.registered_accounts(), {})
 
     def test_resolve_account_id(self):
         store.sync_account_list_text("testuser")
@@ -76,43 +186,41 @@ class TestAccountScopeStore(unittest.TestCase):
     def test_resolve_account_id_not_found(self):
         self.assertEqual(store.resolve_account_id("nonexistent"), "")
 
-    def test_login_snapshot_checks_identity_even_when_overrides_are_disabled(self):
-        uid = store.resolve_account_id("first", create_if_missing=True)
-        store.set_account_task_overrides(uid, "Task", {"count": 4})
-        with self.assertRaisesRegex(ValueError, "identity changed"):
-            AccountScope.load(uid, username="second", independent=False)
-        scope = AccountScope.load(uid, username="first", independent=False)
-        self.assertEqual((scope.account_id, scope.username), (uid, "first"))
-        self.assertIsNone(scope.lookup)
-
-    def test_account_cannot_change_which_login_or_global_controls_are_used(self):
+    def test_execution_requires_a_stable_id_and_freezes_one_snapshot(self):
         class Task:
-            default_config = {
-                "多账户模式": True,
-                "多账户独立配置": True,
-                "账号列表": "first",
-                "生成汇总文件": False,
-                "_private": False,
-                "count": 1,
-            }
+            default_config = {"count": 1, "items": []}
+            config = {"count": 2}
+
+        uid = store.resolve_account_id("first", create_if_missing=True)
+        store.set_account_task_overrides(uid, "Task", {"count": 4, "items": ["a"]})
+        with self.assertRaises(ValueError):
+            AccountScope.load("first")
+        data = store.read_account_snapshot()
+        scope = AccountScope.from_snapshot(uid, data)
+        items = data["accounts"][uid]["Task"]["items"]
+        assert isinstance(items, list)
+        items.append("b")
+        self.assertEqual((scope.account_id, scope.username), (uid, "first"))
+        self.assertEqual(scope.config_for(Task()), {"count": 4, "items": ["a"]})
+        self.assertEqual(scope.config_for(Task(), {"count": 5})["count"], 5)
+        self.assertEqual(AccountScope.load("").config_for(Task()), {"count": 2, "items": []})
+        with mock.patch("src.account.context.deepcopy", side_effect=AssertionError):
+            plain = AccountScope.from_snapshot(uid, data, use_overrides=False)
+        self.assertEqual((plain.account_id, plain.username), (uid, "first"))
+        self.assertIsNone(plain.lookup)
+        self.assertEqual(plain.config_for(Task()), {"count": 2, "items": []})
+
+    def test_account_overrides_skip_private_unknown_and_excluded_settings(self):
+        class Task:
+            default_config = {"生成汇总文件": False, "_private": False, "count": 1}
             account_config_blacklist = {"生成汇总文件"}
             config = {"count": 2}
 
+        uid = store.resolve_account_id("first", create_if_missing=True)
         store.set_account_task_overrides(
-            "first",
-            "Task",
-            {
-                "多账户模式": False,
-                "多账户独立配置": False,
-                "账号列表": "second",
-                "生成汇总文件": True,
-                "_private": True,
-                "unknown": True,
-                "count": "3",
-            },
+            uid, "Task", {"生成汇总文件": True, "_private": True, "unknown": True, "count": "3"}
         )
-        scope = AccountScope.load("first")
-        self.assertEqual(scope.config_for(Task()), {**Task.default_config, "count": 3})
+        self.assertEqual(AccountScope.load(uid).config_for(Task()), {**Task.default_config, "count": 3})
 
     def test_set_and_get_task_overrides(self):
         store.sync_account_list_text("user1")
@@ -143,7 +251,7 @@ class TestAccountScopeStore(unittest.TestCase):
         task = MappingProxyType(expected["accounts"][key]["TestTask"])
         data = MappingProxyType(
             {
-                "account_list_text": expected["account_list_text"],
+                "inactive_account_ids": MappingProxyType(expected["inactive_account_ids"]),
                 "account_registry": MappingProxyType({key: MappingProxyType(expected["account_registry"][key])}),
                 "accounts": MappingProxyType({key: MappingProxyType({"TestTask": task})}),
             }
@@ -167,10 +275,11 @@ class TestAccountScopeStore(unittest.TestCase):
 
     def test_load_overrides_accepts_utf8_bom_without_moving_valid_file(self):
         path = Path(self._store_path)
-        raw = json.dumps({"account_list_text": "测试用户"}, ensure_ascii=False).encode("utf-8-sig")
+        data = {"account_registry": {"acc_0123456789ab": {"username": "测试用户"}}}
+        raw = json.dumps(data, ensure_ascii=False).encode("utf-8-sig")
         path.write_bytes(raw)
 
-        self.assertEqual(store.load_overrides(force=True)["account_list_text"], "测试用户")
+        self.assertEqual(store.load_overrides(force=True)["account_registry"], data["account_registry"])
         self.assertEqual(path.read_bytes(), raw)
         self.assertFalse(path.with_suffix(".json.corrupt").exists())
         store.set_account_task_overrides("测试用户", "TestTask", {"count": 2})

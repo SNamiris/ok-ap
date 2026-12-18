@@ -32,11 +32,24 @@ class _Request:
 
 
 class LocalBridge:
-    def __init__(self, runtime, bus, root: Path, *, dispatch=None, guard=None, plans_path=None):
+    def __init__(
+        self,
+        runtime,
+        bus,
+        root: Path,
+        *,
+        dispatch=None,
+        guard=None,
+        plans_path=None,
+        batches_path=None,
+        accounts_path=None,
+    ):
         self.runtime = runtime
         self.bus = bus
-        self.events = StopEvents(runtime, guard=guard)
-        self.control = RemoteControl(runtime, guard=guard, plans_path=plans_path)
+        self.events = StopEvents(runtime, guard=guard, accounts_path=accounts_path)
+        self.control = RemoteControl(
+            runtime, guard=guard, plans_path=plans_path, batches_path=batches_path, accounts_path=accounts_path
+        )
         self._requests: OrderedDict[str, _Request] = OrderedDict()
         self._retired: set[str] = set()
         self._request_lock = threading.Lock()
@@ -166,6 +179,10 @@ class LocalBridge:
             return {"plans": self.control.plans.plans()}
         if match := re.fullmatch(r"/v2/plans/([0-9a-f]{32})", path):
             return {"plan": self.control.plans.detail(match[1])}
+        if path == "/v2/batches":
+            return {"batches": self.control.plans.batches()}
+        if match := re.fullmatch(r"/v2/batches/([0-9a-f]{32})", path):
+            return {"batch": self.control.plans.batch_detail(match[1])}
         if path == "/v2/schedules":
             if query and not re.fullmatch(r"plan_id=[0-9a-f]{32}", query):
                 raise BridgeError(400, "无效方案编号")
@@ -186,6 +203,8 @@ class LocalBridge:
             return self.control.start_task(data)
         if path == "/v2/queue/start":
             return self.control.start_plan(data)
+        if path == "/v2/batches/start":
+            return self.control.start_batch(data)
         if path == "/v2/queue/control":
             return self.control.control(data)
         if path == "/v2/queue/wake":

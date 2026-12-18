@@ -5,18 +5,18 @@ import time
 from copy import deepcopy
 from dataclasses import replace
 from threading import Lock
+from typing import TYPE_CHECKING
 
 from ok import CannotFindException, FinishedException, TaskDisabledException, WaitFailedException
 from ok.task.exceptions import CaptureBusyException, CaptureException
 
-from src.account.store import account_key
+from src.account.session import SessionLost, active_account
 from src.core.base_mixin.map_mixin import MapLockedError, MapUnavailableError, WaypointLockedError
 from src.core.game_window import capture_manual_frame
 from src.data.page import PageNotFoundError
-from src.home.hatch_config import is_hatch
 from src.home.reading import HomeReadError
 from src.home.scheduler import TerminalRunner
-from src.home.terminal import terminal_store
+from src.home.terminal import LedgerConflictError
 from src.image.map_location import locate_player
 from src.interaction.mouse import InputFocusError
 from src.patrol import PatrolPoint
@@ -27,14 +27,17 @@ from src.route.store import route_store
 from src.route.task import BaseRouteTask
 from src.super_queue.model import PRODUCTION, Member, Plan, digest, new_id
 from src.super_queue.scheduler import Defer, Done, Entry, Scheduler, State, Yield
-from src.super_queue.shiny import active_account, resolve_guard_account, shiny_guard
-from src.super_queue.store import TimingStore, plan_revision, snapshot_production
-from src.tasks.account_session import resolve_ledger_accounts
+from src.super_queue.shiny import shiny_guard
+from src.super_queue.store import TimingStore, plan_revision
+from src.tasks.account_session import QueueEnvironment
 from src.tasks.home_production.conflicts import pending_conflicts
 from src.tasks.onetime.home_inventory_task import HomeProductionTask
 from src.tasks.onetime.home_order_task import deliver_reserved, recheck_reserved
 from src.tasks.onetime.seed_shop_task import SeedShopTask
 from src.tasks.queue_members import InvalidMember, MemberSession, ReviewRequired, _temporary, registered
+
+if TYPE_CHECKING:
+    from src.tasks.daily.queue_adapter import CommissionVisit
 
 _SCREEN_ERRORS = (
     PageNotFoundError,
@@ -95,6 +98,15 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         self.visible = False
         self.single_kind = ""
         self.pending_plan: Plan | None = None
+        self.pending_batch = None
+        self.pending_environments = None
+        self.pending_block_id = ""
+        self.pending_accounts_path = None
+        self.batch_progress = None
+        self.batch_result = None
+        self.last_plan_account = ""
+        self.environment: QueueEnvironment | None = None
+        self._launch_environment: QueueEnvironment | None = None
         self.pending_wake_token: str | None = None
         self._wake_batch: tuple[Plan, dict[str, float]] | None = None
         self.execution_id = ""
@@ -112,6 +124,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         self._parents: dict[str, str] = {}
         self._guard_account: str | None = None
         self.last_completed_step: str | None = None
+        self.commission_visit: CommissionVisit | None = None
         self._patrol_context = None
         self.preset_owner = None
         self.blocked = set()
@@ -192,12 +205,11 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
     def _skip_token(self, ctx):
         m = ctx.member
         task = self._tasks.get(m.id)
-        # Never turn a physical settlement or a login into a skipped queue action.
+        # A physical settlement cannot be skipped safely.
         if (
             m.kind in ("production", "order", "replenish")
             or (m.kind == "daily_step" and m.target in ("seed", "commission", "replenish", "hatch"))
             or getattr(task, "uses_home", False)
-            or self._multi_account(m, task)
         ):
             return ""
         return digest([self.execution_id, ctx.run.id, m.id, self.dispatch_seq])
@@ -213,10 +225,14 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         self.queue.dirty = False
 
     @property
+    def session(self) -> QueueEnvironment:
+        if self.environment is None:
+            raise RuntimeError("Queue session not initialized")
+        return self.environment
+
+    @property
     def home_store(self):
-        if isinstance(self.preset_owner, HomeProductionTask) and self.preset_owner.active_store is not None:
-            return self.preset_owner.active_store
-        return terminal_store
+        return self.session.home_store
 
     def _member_tasks(self):
         if not any(m.kind == "task" for m in self._actions.values()):
@@ -239,10 +255,8 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         state = self.queue.state
         if not self._uses_home():
             return False
-        ledger = self.home_store.read()
+        ledger = self.session.checked_home(self.tr)
         self.blocked.clear()
-        if ledger.account != state.plan.account:
-            raise ReviewRequired(self.tr("请核对账号与家园终端的归属。"))
         if isinstance(self.preset_owner, HomeProductionTask):
             return False
         if ledger.running or ledger.uncertain:
@@ -255,21 +269,13 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             ):
                 continue
             if (
-                (
-                    (ledger.running or ledger.uncertain)
-                    and getattr(task, "uses_home", False)
-                    and not getattr(task, "refreshes_inventory", False)
-                    and not isinstance(task, SeedShopTask)
-                )
-                or (state.plan.production and ledger.deliver_after and getattr(task, "submits_home_orders", False))
-                or ((ledger.unsettled or state.runs.keys() - {m.id}) and self._multi_account(m, task))
-            ):
+                (ledger.running or ledger.uncertain)
+                and getattr(task, "uses_home", False)
+                and not getattr(task, "refreshes_inventory", False)
+                and not isinstance(task, SeedShopTask)
+            ) or (state.plan.production and ledger.deliver_after and getattr(task, "submits_home_orders", False)):
                 self.blocked.add(m.id)
-        if (
-            ledger.uncertain
-            or (ledger.running and not ledger.slots)
-            or any(s.review or s.source == "legacy" for s in ledger.slots)
-        ):
+        if ledger.uncertain or (ledger.running and not ledger.slots) or any(s.review for s in ledger.slots):
             self.blocked.add(PRODUCTION.id)
             if state.plan.production:
                 if ledger.starting or any(s.review for s in ledger.slots):
@@ -286,44 +292,20 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                         self.queue.note(req.owner, time.time(), "pending")
         return bool(ledger.pending or ledger.slots or ledger.deliver_after)
 
-    @staticmethod
-    def _multi_account(member, task):
-        if task is None or not getattr(task, "support_multi_account", False):
-            return False
-        return member.options.get("多账户模式", (task.config or task.default_config).get("多账户模式", False))
-
     def _load(self, plan):
         self.last_completed_step = None
-        self.execution_id = new_id()
+        self.commission_visit = None
+        if self._launch_environment is None:
+            self.execution_id = new_id()
         self.plan_revision = plan_revision(self._wake_batch[0] if self._wake_batch else plan)
-        self._guard_account = resolve_guard_account(plan.account, self.preset_owner or self)
-        if self.trial:
-            plan = replace(
-                plan, production=False, repeat=False, members=tuple(m for m in plan.members if not m.schedule)
-            )
-        plan = replace(plan, account=account_key(plan.account))
-        if self.wake_active:
-            if plan.account and self._guard_account != plan.account:
-                raise ReviewRequired(self.tr("请核对账号与家园终端的归属。"))
-            if shiny_guard.stopped(self._guard_account):
-                raise ReviewRequired(self.tr("请先解除闪光保护。"))
-        # Trigger identity follows the saved row even when a legacy task compiles to a group.
-        self._timing = None if self.trial else TimingStore(plan)
+        self.environment = self._launch_environment or QueueEnvironment.current(self.preset_owner or self)
+        env = self.session
+        env.attach(self, shiny_guard)
+        runtime = env.runtime or env.compile(plan, self.executor, trial=self.trial, tr=self.tr)
+        self._timing = None if self.trial else env.timing(plan)
         history = self._timing.load() if self._timing else {}
-        if any(
-            action.kind == "daily_step"
-            or is_hatch(action)
-            or (action.kind == "task" and action.target.endswith("DailyTask"))
-            for m in plan.members
-            for action in m.children or (m,)
-        ):
-            from src.tasks.daily.queue_adapter import expand_daily
-
-            plan = expand_daily(plan, self.executor)
-        plan = snapshot_production(plan, trial=self.trial, tr=self.tr)
-        grouped = {m.id for m in plan.members if m.kind == "task" and m.target.endswith("DailyTask")}
         slots = self._wake_batch[1] if self._wake_batch else None
-        self._queue = Scheduler(State(plan, history=history), grouped=grouped, due_slots=slots)
+        self._queue = Scheduler(State(runtime, history=history), due_slots=slots)
         actions = [
             (row.id, action)
             for row in self.queue.members.values()
@@ -339,27 +321,32 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         for key, task in self._tasks.items():
             if task is None:
                 raise InvalidMember(self._actions[key].target)
-            if (self.wake_active or self._parents[key] != key) and self._multi_account(self._actions[key], task):
-                raise InvalidMember(self.tr("多账户任务必须单独运行。"))
-        if self._uses_home() and self.home_store.read().account != plan.account:
-            try:
-                with self.home_store.edit() as ledger:
-                    resolve_ledger_accounts(ledger)
-                    if ledger.account != plan.account:
-                        ledger.bind_empty(plan.account)
-            except ValueError as exc:
-                raise ReviewRequired(self.tr("请核对账号与家园终端的归属。")) from exc
+        if self._uses_home():
+            env.checked_home(self.tr)
         self._publish()
 
     def run(self):
         plan, self.pending_plan = self.pending_plan, None
+        prepared, self.pending_batch = self.pending_batch, None
+        environments, self.pending_environments = self.pending_environments, None
+        selected, self.pending_block_id = self.pending_block_id, ""
+        accounts_path, self.pending_accounts_path = self.pending_accounts_path, None
+        self.batch_progress = self.batch_result = None
         key, self.single_route_key = self.single_route_key, None
         token, self.pending_wake_token = self.pending_wake_token, None
+        if prepared is not None:
+            from src.tasks.account_batch import run_batch
+
+            if token is not None or plan is not None or key:
+                raise InvalidMember(self.tr("已有待办"))
+            return run_batch(
+                self, prepared, environments=environments, selected_block_id=selected, accounts_path=accounts_path
+            )
         if token is not None:
             from src.super_queue.wake import resolve_wake
 
             # A queued launch can outlive the saved row, its eligibility or its account.
-            batch = resolve_wake(token, time.time())
+            batch = resolve_wake(token, time.time(), owner=self)
             if self.trial or key or plan is None or batch is None or batch[0] != plan:
                 raise ReviewRequired(self.tr("运行记录已变化，请重新核对。"))
             self._wake_batch = batch
@@ -379,6 +366,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             self._queue is not None
             or self.preset_owner is not None
             or self.pending_plan is not None
+            or self.pending_batch is not None
             or self.pending_wake_token is not None
             or self.wake_active
             or self.single_route_key
@@ -387,8 +375,8 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         if owner.executor is not self.executor or owner is self or self.executor.current_task not in (None, owner):
             raise InvalidMember(self.tr("已有待办"))
         self.executor.check_enabled()
-        if not plan.account and getattr(owner, "current_account_id", ""):
-            plan = replace(plan, account=owner.current_account_id)
+
+        self.batch_progress = self.batch_result = None
         with _temporary(
             self,
             preset_owner=owner,
@@ -403,9 +391,13 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
 
     def _run_plan(self, plan: Plan):
         self.reset_route_state()
+        released = True
         try:
             self._load(plan)
-            self._dispatch()
+            with self.use_account(self.session.scope):
+                self._dispatch()
+            self.session.outcome = self.queue.outcome(self.execution_id, self.session.review)
+            return self.session.outcome
         except RoutePause:
             # A normal return to the framework can trigger "Exit After Task".
             # Keep the game open for the player regardless of their saved setting.
@@ -413,6 +405,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                 raise
             return False
         except RouteInputReleaseError as error:
+            released = False
             # A failed key release can mask RoutePause during stack unwinding.
             # Preserve the single shiny notification instead of reporting a second stop.
             if not isinstance(error.__context__, RoutePause) or not getattr(error.__context__, "shiny_hold", None):
@@ -431,6 +424,12 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                     for member_id in state.runs:
                         self.queue.note(member_id, time.time(), "stopped")
                     state.runs.clear()
+                    if self.session.outcome is None:
+                        self.session.outcome = replace(
+                            self.queue.outcome(self.execution_id, self.session.review),
+                            status="stopped",
+                            released=released,
+                        )
                     self._publish()
             finally:
                 self._queue = None
@@ -439,7 +438,12 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                 self._actions.clear()
                 self._parents.clear()
                 self._guard_account = None
+                self.environment = None
+                self.skip_id = ""
+                self.queue_context = None
+                self.wait_message = ""
                 self.last_completed_step = None
+                self.commission_visit = None
                 self.single_kind = ""
                 self.trial = False
                 self.reset_route_state()
@@ -484,18 +488,20 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             if self.paused or self.executor.paused is True or (self.preset_owner and self.preset_owner.paused):
                 self.invalidate_difficulties()
                 self.last_completed_step = None
+                if self.commission_visit:
+                    self.commission_visit.reusable = False
                 self.executor.sleep(0.1)
                 continue
-            account = active_account(self)
-            if shiny_guard.stopped(account):
-                raise ReviewRequired(self.tr("请先解除闪光保护。"))
+            self.session.check_access(self, shiny_guard)
             available = self._check_home()
             now = time.time()
-            frozen = shiny_guard.frozen(account, queue.members.values())
+            frozen = self.session.frozen(self, shiny_guard, queue.members.values())
             key = queue.select(now, production=available, blocked=self.blocked, frozen=frozen)
             if queue.dirty:
                 self._publish()
             if not key:
+                if self.commission_visit:
+                    self.commission_visit.reusable = False
                 if queue.finished:
                     return
                 if self.wake_active and queue.next_at is None:
@@ -527,11 +533,14 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                 self.sleep(min(1, max(0.1, (queue.next_at or now + 1) - now)))
                 continue
             self.wait_message = ""
+            # acquire() consumes a scheduled occurrence. Finish the previous visit first,
+            # then re-evaluate priority, timers and protection at the new time.
+            if self.commission_visit and not self.commission_visit.matches(self, queue.pending_run(key, now)):
+                self.commission_visit.leave(self)
+                self.commission_visit = None
+                continue
             self._run_member(queue.acquire(key, now))
-            # A multi-account round leaves the game logged in as the last account.
-            if queue.finished or (
-                key in queue.members and self._multi_account(queue.members[key], self._tasks.get(key))
-            ):
+            if queue.finished:
                 return
             self.sleep(0.25)
 
@@ -539,7 +548,9 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         queue = self.queue
         parent = queue.members[run.member_id]
         member = queue.action(run)
-        if shiny_guard.blocks(active_account(self), member):
+        if self.session.blocks(self, shiny_guard, member):
+            if self.commission_visit:
+                self.commission_visit.reusable = False
             queue.freeze(run, time.time())
             self._publish()
             return
@@ -552,6 +563,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         self.queue_context = ctx
         check_popup = False
         completed = False
+        next_visit = None
         try:
             try:
                 self.executor.check_enabled()
@@ -574,10 +586,24 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             if isinstance(exc.__context__, RoutePause):
                 self.on_shiny_found(exc.__context__, released=False)
             raise
+        except LedgerConflictError as exc:
+            raise ReviewRequired(self.tr("运行记录已变化，请重新核对。")) from exc
+        except SessionLost as exc:
+            raise ReviewRequired(str(exc)) from exc
         except (FinishedException, TaskDisabledException, InputFocusError, ReviewRequired):
             raise
         except Exception as exc:
+            if isinstance(exc, OSError) and (
+                member.kind in ("order", "production", "replenish")
+                or _home_step(member)
+                or getattr(self._tasks.get(member.id), "uses_home", False)
+            ):
+                raise ReviewRequired(self.tr("待核对")) from exc
             self.logger.exception(f"Queue member {member.id} failed")
+            # An identified settlement failure is returned as Done only after a safe exit.
+            # An unexpected error after entering battle leaves the UI and spending uncertain.
+            if member.kind == "daily_step" and member.target == "commission" and not ctx.retry_allowed:
+                raise ReviewRequired(self.tr("待核对")) from exc
             permanent = isinstance(exc, (InvalidMember, FileNotFoundError, MapLockedError, WaypointLockedError))
             if skipped and member != PRODUCTION and not permanent:
                 queue.apply(run, Done("skipped"), time.time())
@@ -607,6 +633,10 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             else:
                 queue.apply(run, result, time.time())
                 completed = isinstance(result, Done) and result.result == "done"
+                if isinstance(result, Yield) and member.kind == "daily_step" and member.target == "commission":
+                    from src.tasks.daily.queue_adapter import CommissionVisit
+
+                    next_visit = CommissionVisit.from_session(ctx)
                 if (
                     not self.trial
                     and not self.wake_active
@@ -616,6 +646,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                 ):
                     queue.offer(visit, time.time())
         finally:
+            self.commission_visit = next_visit
             self.last_completed_step = member.id if completed else None
             self.queue_context = None
         if check_popup and not queue.finished:
@@ -628,7 +659,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
 
                 finish_daily_group(self, ctx)
         self._publish()
-        if queue.finished:
+        if queue.stopped:
             return
         # A step can pause immediately. A group-level setting applies once to its
         # final outcome, even if the step that failed wasn't the last one.
@@ -638,7 +669,10 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             and run.member_id not in queue.state.runs
             and queue.state.history[run.member_id].result == "failed"
         ):
-            (self.preset_owner or self).pause()
+            if queue.finished:
+                self.session.pause_after = True
+            else:
+                (self.preset_owner or self).pause()
 
     def _recover_bond_level_up(self):
         # 成员已释放输入。只清除已识别的遮挡，保留原来的失败结果和重试策略。
@@ -654,7 +688,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
     def _execute(self, ctx):
         m = ctx.member
         if m.kind == "order":
-            with self.home_store.edit(account=ctx.queue.state.plan.account) as state:
+            with self.session.edit_home() as state:
                 added = state.queue_order(
                     m.id, int(m.target), m.options.get("quantity", 1), kiln=m.options.get("kiln", False)
                 )
@@ -685,10 +719,8 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
 
     def _produce(self, ctx):
         store = self.home_store
-        state = store.read()
-        account = ctx.queue.state.plan.account
-        if state.account != account:
-            raise ReviewRequired(self.tr("请核对账号与家园终端的归属。"))
+        state = self.session.checked_home(self.tr)
+        account = state.account
         self._logged_in = False
         self.ensure_main(time_out=self.start_ensure_main_timeout)
         counts = None

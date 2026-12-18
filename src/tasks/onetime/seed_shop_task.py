@@ -2,7 +2,7 @@
 
 from contextlib import ExitStack
 
-from ok import WaitFailedException
+from ok import FinishedException, TaskDisabledException, WaitFailedException
 
 from src.core.base_game_task import BaseGameTask
 from src.data.feature_list import FeatureList as F
@@ -11,7 +11,8 @@ from src.icons import Icons
 from src.image import seed_shop as shop
 from src.image.stability import hamming_distance, perceptual_hash
 from src.interaction.key import hold_key
-from src.tasks.queue_members import run_as_preset
+from src.interaction.mouse import InputFocusError
+from src.tasks.queue_members import ReviewRequired, run_as_preset
 
 SEEDS = {
     "金麦种子": F.seed_shop_wheat,
@@ -244,26 +245,42 @@ class SeedShopTask(BaseGameTask):
                 return
 
     def _checkout(self, cart):
-        submitted = False
+        ctx = vars(self).get("queue_context")
+        pending = False
         changed = False
         retry_at = 0.0
-        error = WaitFailedException(self.tr("已点击购买但未确认到账，请检查背包后再运行。"))
-        for frame in self.loop(time_out=15, raise_if_time_out=error):
-            if frame is None:
-                continue
-            if submitted and self._ui_page_appear_in_frame(page_claim_popup, frame):
-                self.info_set(self.tr("已购买种子"), ", ".join(self.tr(name) for name, _ in cart.values()))
-                return
-            # 只购买本次勾选的每日限购商品。任一数量、选中标记、上限或按钮发生变化即停止重发。
-            if not cart or not self._cart_matches(frame, cart) or not shop.at_maximum(frame):
-                if not submitted:
-                    raise WaitFailedException(self.tr("结算前商品或数量发生变化，已取消付款。"))
-                changed = True
-                continue
-            if not changed and self.active_time() >= retry_at:
-                if self.click(self._buy_button(frame)) is not False:
-                    submitted = True
-                retry_at = self.active_time() + 2
+        detail = self.tr("已点击购买但未确认到账，请检查背包后再运行。")
+        try:
+            for frame in self.loop(time_out=15, raise_if_time_out=False):
+                if frame is None:
+                    continue
+                if pending and self._ui_page_appear_in_frame(page_claim_popup, frame):
+                    pending = False
+                    self.info_set(self.tr("已购买种子"), ", ".join(self.tr(name) for name, _ in cart.values()))
+                    return
+                # 只在原购物车仍完整可见时节流重试。任何变化都须等待到账凭证。
+                if not cart or not self._cart_matches(frame, cart) or not shop.at_maximum(frame):
+                    if not pending:
+                        raise WaitFailedException(self.tr("结算前商品或数量发生变化，已取消付款。"))
+                    changed = True
+                    continue
+                if not changed and self.active_time() >= retry_at:
+                    # 输入返回值不能证明是否扣款。付款后连退出商店失败也不能重跑整个成员。
+                    if ctx is not None:
+                        ctx.retry_allowed = False
+                    pending = True
+                    self.click(self._buy_button(frame))
+                    retry_at = self.active_time() + 2
+            raise WaitFailedException(detail if pending else self.tr("任务执行失败"))
+        except (TaskDisabledException, FinishedException, InputFocusError):
+            raise
+        except Exception as exc:
+            if pending and ctx is not None:
+                raise ReviewRequired(detail) from exc
+            raise
+        finally:
+            if pending and ctx is not None:
+                ctx.host.environment.mark_review(detail)
 
     def run(self):
         if run_as_preset(self):

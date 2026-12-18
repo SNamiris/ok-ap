@@ -5,7 +5,7 @@ from importlib import import_module
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from src.account import store as accounts
+from src.account.session import bind_session
 from src.config import config
 from src.core.queue_plans import write_lock
 from src.data.home_products import CONTINUOUS, MODE_KEY, QUEUE_KEY
@@ -16,13 +16,18 @@ from src.super_queue.store import TimingStore, load_plan, plan_revision, save_pl
 from tests.test_super_queue_host import QueueFixture
 
 NOW = datetime(2026, 12, 17, 20, 5, tzinfo=UTC).timestamp()
+UID = "acc_00000000000a"
 
 
 class PlanServiceCase(QueueFixture):
     def setUp(self):
         super().setUp()
         self.path = self.root / "plans.json"
-        self.enterContext(patch("src.super_queue.wake.ACCOUNT_OVERRIDES_FILE", self.root / "accounts.json"))
+        accounts = {
+            "account_registry": {UID: {"username": "private-login"}},
+            "accounts": {UID: {"DailyTask": {"家园每日": False, "自动买种子": True}}},
+        }
+        (self.root / "accounts.json").write_text(json.dumps(accounts), encoding="utf-8")
         self.enterContext(patch("src.remote.plans.time", return_value=NOW))
         self.service = PlanService(path=self.path, executor=self.executor)
         self.plan = Plan((self.member,), production=False, offset=480)
@@ -57,12 +62,12 @@ class PlanServiceCase(QueueFixture):
     def test_static_preview_redacts_settings_and_does_not_load_users_code(self):
         route = Member("route", "f" * 32, options={"custom": "secret"})
         step = Member(
-            "daily_step", "seed", label="家园每日", options={"section": "家园每日", "settings": {"账号列表": "secret"}}
+            "daily_step", "seed", label="家园每日", options={"section": "家园每日", "settings": {"备注": "secret"}}
         )
         group = Member(
             "group", "one", children=(route, route.copy_row(), step), min_cycle_ms=42000, label="private-login route"
         )
-        plan = replace(self.plan, account="private-login", members=(group,))
+        plan = replace(self.plan, members=(group,))
         self.save(plan)
         with (
             patch(
@@ -78,7 +83,8 @@ class PlanServiceCase(QueueFixture):
         self.assertEqual(row["trigger"], "循环")
         self.assertEqual(row["risks"], sorted(["购买种子", "收集"]))
         self.assertEqual([c["name"] for c in row["children"]], ["采集", "采集", "自动买种子"])
-        for private in ("secret", "options", "private-login", "账号列表"):
+        self.assertNotIn("account", preview)
+        for private in ("secret", "options", "private-login", "备注"):
             self.assertNotIn(private, json.dumps(preview, ensure_ascii=False))
         self.assertEqual(self.service.plans(), [{k: v for k, v in preview.items() if k != "members"}])
         self.assertEqual(self.service.load(plan.id, preview["revision"]), plan)
@@ -140,9 +146,8 @@ class PlanServiceCase(QueueFixture):
         self.assertEqual(len(self.service.schedules()), 1)
 
     def test_rejected_wake_choice_never_creates_a_partial_schedule(self):
-        self.save(replace(self.plan, account="deleted"))
         original = self.read()
-        for choice in (True, 1, "false", None):
+        for choice in (1, "false", None):
             with self.subTest(choice=choice), self.assertRaises(PlanInputError):
                 self.service.edit(self.request("add", task_id="a" * 32, clock="04:05", wake=choice), task=self.child)
             self.assertEqual(self.read(), original)
@@ -196,41 +201,43 @@ class PlanServiceCase(QueueFixture):
             self.service.edit(self.request("delete", member_id=self.member.id))
         self.assertEqual(self.read(), self.plan)
 
-    def test_unresolved_account_cannot_arm_but_can_turn_wake_off(self):
-        row = replace(self.member, schedule=Schedule())
-        self.save(replace(self.plan, members=(row,), account="deleted"))
-        with self.assertRaisesRegex(PlanInputError, "单一账号"):
-            self.service.edit(self.request("wake_on", member_id=row.id))
-        self.save(replace(self.read(), members=(replace(row, schedule=Schedule(wake=True)),)))
-        self.service.edit(self.request("wake_off", member_id=row.id))
-        self.assertFalse(self.service.schedules()[0]["wake"])
+    def test_schedule_timing_follows_the_session_without_changing_the_plan(self):
+        schedule = self.add(self.child)["schedule"]
+        self.assertNotIn("account", schedule)
+        row = schedule["id"]
+        TimingStore(self.read(), account_id=UID).save({row: History(last_slot=NOW, start=NOW)})
+        self.assertEqual(self.service.schedules(), [schedule])
+        bind_session(self.executor, UID)
+        self.assertEqual(self.service.schedules(), [{**schedule, "next_at": NOW + 86400}])
+        result = self.service.edit(self.request("enable", member_id=row))
+        self.assertEqual(result["schedule"], self.service.schedules()[0])
+        bind_session(self.executor, "")
+        self.assertEqual(self.service.schedules(), [schedule])
 
-    def test_daily_preview_uses_plan_owner_and_rechecks_multi_account_before_wake(self):
+    def test_daily_preview_follows_session_overrides_without_saving_them(self):
         daily = self.register_tasks()["DailyTask"]
-        daily.config.update({"多账户独立配置": True, "自动买种子": False, "账号列表": "secret"})
-        uid = accounts.resolve_account_id("private-login", create_if_missing=True)
-        accounts.set_account_task_overrides(uid, "DailyTask", {"家园每日": False, "自动买种子": True})
-        self.save(replace(self.plan, account=uid))
+        daily.config["自动买种子"] = False
+        bind_session(self.executor, UID)
         schedule = self.add(daily)["schedule"]
         self.assertEqual(self.read().members[-1].options, {})
         preview = self.service.detail(self.plan.id)
         self.assertIn("购买种子", preview["members"][-1]["risks"])
-        for private in ("private-login", "secret", uid):
+        for private in ("private-login", UID):
             self.assertNotIn(private, json.dumps(preview, ensure_ascii=False))
-        daily.config["多账户模式"] = True
-        self.assertIn("多账户切换会结束当前队列", self.service.detail(self.plan.id)["members"][-1]["risks"])
-        with self.assertRaisesRegex(PlanInputError, "多账户"):
-            self.add(daily)
-        with self.assertRaisesRegex(PlanInputError, "多账户"):
-            self.service.edit(self.request("wake_on", member_id=schedule["id"]))
-        self.assertFalse(self.service.schedules()[0]["wake"])
+            self.assertNotIn(private, self.path.read_text(encoding="utf-8"))
+        bind_session(self.executor, "")
+        unbound = self.service.detail(self.plan.id)
+        self.assertNotIn("购买种子", unbound["members"][-1]["risks"])
+        self.assertEqual(unbound["revision"], preview["revision"])
+        self.service.edit(self.request("wake_on", member_id=schedule["id"]))
+        self.assertTrue(self.service.schedules()[0]["wake"])
 
     def test_every_business_entry_becomes_a_finite_schedule(self):
         tasks = self.register_tasks()
         tasks["RunRouteTask"].config.update({"路线队列": ["A", "A", "B"], "循环运行": True, "最短循环时间 (ms)": 12345})
         tasks["RunPatrolTask"].config.update({"巡游队列": ["P", "P"], "超视距定位": True})
         item = {"building": "mill", "product": "salt", "quantity": 3}
-        tasks["HomeProductionQueueTask"].config.update({MODE_KEY: CONTINUOUS, "进度标识": "private", QUEUE_KEY: [item]})
+        tasks["HomeProductionQueueTask"].config.update({MODE_KEY: CONTINUOUS, QUEUE_KEY: [item]})
         header = SimpleNamespace(runnable=True, name="route", directory=self.root, type_id="shiny")
         with (
             patch("src.route.store.route_store.load", return_value=header) as route,

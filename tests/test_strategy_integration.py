@@ -5,6 +5,8 @@ from contextlib import chdir
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from src.account.session import bind_session
+from src.account.store import resolve_account_id
 from src.data.game_map import map_catalog
 from src.patrol import PatrolPoint, PatrolScheduler, PatrolStore
 from src.remote.plans import PlanService
@@ -27,7 +29,8 @@ class StrategyIntegration(QueueFixture):
         self.guard = ShinyGuard(self.root / "holds.json")
         self.enterContext(patch("src.super_queue.shiny.shiny_guard", self.guard))
         self.enterContext(patch("src.tasks.onetime.super_queue_task.shiny_guard", self.guard))
-        self.host.current_account_id = "sample"
+        self.uid = resolve_account_id("sample", create_if_missing=True)
+        bind_session(self.host, self.uid)
         self.host.logger = Mock()
         self.host.loop = Mock(return_value=range(12))
         self.host._can_drive = Mock(return_value=True)
@@ -125,8 +128,8 @@ class StrategyIntegration(QueueFixture):
             preview = PlanService(executor=self.executor).detail(plan.id)
             self.assertEqual([row["name"] for row in preview["members"]], ["河岸", "河岸", "山谷", "山谷"])
             self.assertEqual([r["risks"] for r in preview["members"]], [["收集"], ["收集"], ["巡游"], ["巡游"]])
-            self.guard.protect("sample", "map", 100000)
-            self.assertFalse(self.guard.frozen("sample", plan.members))
+            self.guard.protect(self.uid, "map", 100000)
+            self.assertFalse(self.guard.frozen(self.uid, plan.members))
             self.dispatch(load_plan("混排"))
             self.assertEqual(self.collect.call_count, 2)
             self.assertEqual(self.fly.call_count, 2)
@@ -144,14 +147,14 @@ class StrategyIntegration(QueueFixture):
         self.assertTrue(save_plan("切换", plan))
         plans = PlanService(executor=self.executor)
         before = route.segment(0)
-        self.guard.protect("sample", "map", 100000)
+        self.guard.protect(self.uid, "map", 100000)
         for type_id, factory in (
             ("collect", CollectScheduler),
             ("shiny", ShinyScheduler),
             ("collect", CollectScheduler),
         ):
             route = routes.set_type(route, type_id)
-            self.assertEqual(self.guard.blocks("sample", member), type_id == "shiny")
+            self.assertEqual(self.guard.blocks(self.uid, member), type_id == "shiny")
             preview = plans.detail(plan.id)["members"][0]
             self.assertEqual(preview["risks"], ["刷闪（含战斗）" if type_id == "shiny" else "收集"])
             with route_scheduler(route) as resolved:
@@ -174,9 +177,9 @@ class StrategyIntegration(QueueFixture):
         preview = PlanService(executor=self.executor).detail(plan.id)["members"][0]
         self.assertEqual(preview["name"], "河岸")
         self.assertEqual(preview["risks"], ["自定义路线脚本"])
-        self.guard.protect("sample", "risky", 100000)
-        self.assertTrue(self.guard.blocks("sample", member))
-        self.guard.clear("sample")
+        self.guard.protect(self.uid, "risky", 100000)
+        self.assertTrue(self.guard.blocks(self.uid, member))
+        self.guard.clear(self.uid)
         self.assert_rejected_before_input(plan)
         installer.set_trust(first["id"], installer.inspect_installed(first["id"])["digest"])
         self.assertFalse(Path("script-loaded").exists())
@@ -192,8 +195,8 @@ class StrategyIntegration(QueueFixture):
         self.assertFalse(restored["trusted"])
         self.assert_rejected_before_input(plan)
         self.assertFalse(installer.rollback(first["id"])["scripted"])
-        self.guard.protect("sample", "risky", 100000)
-        self.assertFalse(self.guard.blocks("sample", member))
+        self.guard.protect(self.uid, "risky", 100000)
+        self.assertFalse(self.guard.blocks(self.uid, member))
         self.dispatch(load_plan("同名"))
         self.collect.assert_called_once()
         self.host.custom_step.assert_not_called()
@@ -253,14 +256,14 @@ class StrategyIntegration(QueueFixture):
             installer.set_trust(row["id"], installer.inspect_installed(row["id"])["digest"])
 
         member = Member("patrol", row["directory"], retries=0)
-        self.guard.protect("sample", "risky", 100000)
-        self.assertFalse(self.guard.blocks("sample", member))
+        self.guard.protect(self.uid, "risky", 100000)
+        self.assertFalse(self.guard.blocks(self.uid, member))
         self.host.ensure_main.side_effect = upgrade
         self.host.pending_plan = Plan((member,), repeat=False, production=False)
         with self.assertRaises(ReviewRequired):
             self.host.run()
         self.assertTrue(installer.installed()[0]["trusted"])
-        self.assertTrue(self.guard.blocks("sample", member))
+        self.assertTrue(self.guard.blocks(self.uid, member))
         self.assertFalse(Path("script-loaded").exists())
         self.host.custom_step.assert_not_called()
         self.fly.assert_not_called()

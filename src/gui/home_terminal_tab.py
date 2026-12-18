@@ -28,6 +28,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from src.account.session import session_account
+from src.account.store import registered_accounts
 from src.data.home_buildings import HomeBuilding
 from src.data.home_forging import (
     EQUIPMENT_OPTION_GROUPS,
@@ -39,6 +41,7 @@ from src.data.home_forging import (
 from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, TERMINAL_RECIPES, stock_count
 from src.data.lang import get_lang_accessor
 from src.gui.home_item_grid import KEY, EquipmentGrid, ItemGrid, item_icon, matches_item, priority_names
+from src.home.account_ledger import ledger_for
 from src.home.planner import PARTICLES, Plan
 from src.home.terminal import (
     MAX_EQUIP_QUANTITY,
@@ -47,8 +50,9 @@ from src.home.terminal import (
     EquipRequest,
     Rule,
     TerminalState,
-    terminal_store,
+    TerminalStore,
 )
+from src.tasks.account_session import QueueEnvironment
 from src.tasks.onetime.home_inventory_task import HomeInventoryTask, HomeProductionTask
 
 _DANGER_EQUIP_STATUSES = frozenset({"原材料不足", "该套装或难度尚未解锁", "未找到配方", "未找到建筑"})
@@ -100,11 +104,12 @@ class HomeTerminalTab(CustomTab):
     icon = Icon.GAME
     add_after_default_tabs = False
 
-    def __init__(self, store=terminal_store):
+    def __init__(self):
         super().__init__()
-        self.store = store
+        self._store: TerminalStore | None = None
         self.state = TerminalState()
         self._updating = None
+        self._update_store = None
         self._completed_before_update = 0
         self._checking_rules = False
         self.names = {}
@@ -116,6 +121,17 @@ class HomeTerminalTab(CustomTab):
         self.names.update(priority_names(self))
         self.equip_names = {key: self.tr(target.item.name) for key, target in EQUIPMENT_TARGETS_BY_ID.items()}
         self.vBoxLayout.setSpacing(12)
+        self._account_names = {}
+        self.account_picker = ComboBox()
+        self.execution_label = Label("", "strong")
+        self.execution_label.setTextFormat(Qt.TextFormat.PlainText)
+        accounts = QHBoxLayout()
+        accounts.addWidget(Label(self.tr("查看账号"), "secondary"))
+        accounts.addWidget(self.account_picker, 1)
+        accounts.addWidget(Label(self.tr("执行账号"), "secondary"))
+        accounts.addWidget(self.execution_label, 1)
+        self.addLayout(accounts)
+        self.account_picker.currentIndexChanged.connect(self._switch_view)
         self.tabs = TabStrip("underline")
         self.tabs.add_tab("inventory", self.tr("道具"))
         self.tabs.add_tab("equipment", self.tr("装备"))
@@ -196,6 +212,7 @@ class HomeTerminalTab(CustomTab):
         self.pages.addWidget(self.rules)
 
         self.message = Label("", "secondary", word_wrap=True)
+        self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.add_widget(self.message)
         self.tabs.current_changed.connect(self._page)
         self.timer = QTimer(self)
@@ -232,26 +249,87 @@ class HomeTerminalTab(CustomTab):
     def _active(task):
         return task.enabled or task.running or start_pending(task)
 
+    def _queue_environment(self) -> QueueEnvironment | None:
+        if self.executor:
+            for task in self.executor.onetime_tasks:
+                environment = getattr(task, "environment", None)
+                if isinstance(environment, QueueEnvironment):
+                    return environment
+        return None
+
     def _game_owned(self):
+        if self._queue_environment() is not None:
+            return True
         return self.executor and any(
             getattr(t, "owns_game", False) is True and self._active(t) for t in self.executor.onetime_tasks
         )
 
+    def _switch_view(self):
+        if not self._busy:
+            self.message.setText("")
+        self._tick(force=True)
+
+    @property
+    def store(self) -> TerminalStore:
+        if self._store is None:
+            raise ValueError(self.tr("请核对账号与家园终端的归属。"))
+        return self._store
+
+    def _view_account(self):
+        selected = self.account_picker.currentData()
+        if selected is not None:
+            return selected
+        environment = self._queue_environment()
+        return environment.scope.account_id if environment else session_account(self.executor)
+
+    def _read_view(self):
+        names = {"": self.tr("本机会话"), **registered_accounts()}
+        if names != self._account_names:
+            selected = self.account_picker.currentData()
+            self._account_names = names
+            self.account_picker.blockSignals(True)
+            try:
+                self.account_picker.clear()
+                self.account_picker.addItem(self.tr("跟随执行账号"), None)
+                for key, label in names.items():
+                    self.account_picker.addItem(label, key)
+                if selected is not None:
+                    if selected not in names:
+                        self.account_picker.addItem(selected, selected)
+                    self.account_picker.setCurrentIndex(self.account_picker.findData(selected))
+            finally:
+                self.account_picker.blockSignals(False)
+        environment = self._queue_environment()
+        executing = environment.scope.account_id if environment else session_account(self.executor)
+        self.execution_label.setText(names.get(executing, executing))
+        selected = self.account_picker.currentData()
+        account = executing if selected is None else selected
+        if account not in names:
+            raise ValueError(self.tr("请核对账号与家园终端的归属。"))
+        store = environment.home_store if environment and executing == account else ledger_for(account)
+        state = store.read()
+        if state.account != account:
+            raise ValueError(self.tr("请核对账号与家园终端的归属。"))
+        self._store = store
+        return state
+
+    def _edit_view(self, account):
+        # A modal can outlive a queue block. Never redirect a pending edit to a new owner.
+        if not self.pages.isEnabled() or self._view_account() != account:
+            raise ValueError(self.tr("运行记录已变化，请重新核对。"))
+        return self.store.edit(account=account)
+
     @staticmethod
     def _needs_full_scan(state):
-        return bool(
-            (state.uncertain and not state.starting)
-            or (state.running and not state.slots)
-            or any(s.source == "legacy" for s in state.slots)
-        )
+        return bool((state.uncertain and not state.starting) or (state.running and not state.slots))
 
     @staticmethod
     def _has_tracked_slots(state):
-        return bool(state.starting or any(slot.source == "terminal" for slot in state.slots))
+        return bool(state.starting or state.slots)
 
     @staticmethod
     def _review_slot(state):
-        return state.starting or next((s for s in state.slots if s.source == "terminal" and s.review), None)
+        return state.starting or next((s for s in state.slots if s.review), None)
 
     def _review_hint(self, state):
         if self._needs_full_scan(state):
@@ -262,6 +340,7 @@ class HomeTerminalTab(CustomTab):
 
     def _track_update(self, task, *, rules_only=False):
         self._updating = task
+        self._update_store = task.active_store or task.requested_store
         self._completed_before_update = task.completed_runs
         self._checking_rules = rules_only
         self.message.setText(self.tr("排队中"))
@@ -314,13 +393,14 @@ class HomeTerminalTab(CustomTab):
                     self._track_update(task, rules_only=rules_only)
                     force = True
                     break
+        update_store = self._update_store
         if self._updating and not self._active(self._updating):
             task = self._updating
             self._updating = None
+            self._update_store = None
             was_production = isinstance(task, HomeProductionTask)
-            if was_production:
-                task.requested_store = None
-            else:
+            task.requested_store = None
+            if not was_production:
                 task.rules_only_requested = None
             self._checking_rules = False
             completed = task.completed_runs != self._completed_before_update
@@ -333,15 +413,36 @@ class HomeTerminalTab(CustomTab):
         if not self._busy and not self.isVisible():
             self.timer.stop()
         try:
-            state = self.store.read()
+            state = self._read_view()
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+            self._store = None
             self.message.setText(self.tr("无法读取家园终端数据。{error}").format(error=error))
             self.pages.setEnabled(False)
+            self.pages.hide()
+            self.caption.hide()
+            self.tabs.set_count("details", None)
+            self.tabs.set_count("rules", None)
+            self.stop.setVisible(self._busy)
+            self.add_rule.setEnabled(False)
+            self.cancel_button.setEnabled(False)
             self.refresh.setEnabled(False)
             self.check_rules.setEnabled(False)
             self.continue_button.setEnabled(False)
             self.review_button.setEnabled(False)
             return
+        if self._busy or completed or was_stopped:
+            try:
+                if update_store is None:
+                    update_store = ledger_for(session_account(self.executor))
+                    if self._busy:
+                        self._update_store = update_store
+                activity = state if update_store is self.store else update_store.read()
+                self._show_activity(activity, completed, was_production, was_stopped, stopped_error)
+            except (OSError, ValueError) as error:
+                self.message.setText(self.tr("无法读取家园终端数据。{error}").format(error=error))
+        self._display(state, force)
+
+    def _show_activity(self, state, completed, was_production, was_stopped, stopped_error):
         if was_production and was_stopped and any(r.needs_review for r in state.equip_requests):
             self.message.setText(self.tr("请先在游戏中核对锻造队列，再点击「制作」确认。"))
         elif was_stopped and not stopped_error:
@@ -388,9 +489,15 @@ class HomeTerminalTab(CustomTab):
                 self.message.setText(
                     self.tr("原料不足，已保留请求。") if was_production and state.pending else self.tr("已完成")
                 )
+
+    def _display(self, state, force):
         if force or self.state != state or not self.pages.isEnabled():
             refresh_grid = (
-                not self.grid.count() or self.state.updated != state.updated or self.state.stale != state.stale
+                not self.grid.count()
+                or self.state.account != state.account
+                or self.state.updated != state.updated
+                or self.state.stock != state.stock
+                or self.state.stale != state.stale
             )
             refresh_equip = (
                 not self.equip_grid.count()
@@ -399,6 +506,10 @@ class HomeTerminalTab(CustomTab):
             )
             self.state = state
             self.pages.setEnabled(True)
+            self.pages.show()
+            self.caption.show()
+            self.add_rule.setEnabled(True)
+            self.cancel_button.setEnabled(True)
             if refresh_grid:
                 craft = self.tr("可制作") if state.updated and not state.stale else self.tr("开工时检查")
                 self.grid.populate(self.names, state, craft, self.tr("上次盘点"))
@@ -414,22 +525,37 @@ class HomeTerminalTab(CustomTab):
             self._update_rules()
             self._page(self.tabs.current_key())
         owned = self._game_owned()
+        environment = self._queue_environment()
+        executable = state.account == (environment.scope.account_id if environment else session_account(self.executor))
+        warning = self.tr("查看其他账号不会切换游戏账号。请切回执行账号后再运行任务。") if not executable else ""
+        self.account_picker.setToolTip(warning)
+        self.continue_button.setToolTip(warning)
+        self.check_rules.setToolTip(warning)
         self.continue_button.setEnabled(
             bool(
                 (state.pending or state.running or state.starting or state.equip_requests)
+                and executable
                 and not (self._busy or owned or self._needs_full_scan(state))
             )
         )
         self.review_button.setEnabled(not owned)
         tracked = self._has_tracked_slots(state)
-        self.refresh.setEnabled(not owned and not tracked)
+        self.refresh.setEnabled(executable and not owned and not tracked)
         self.refresh.setToolTip(
-            self.tr("请先核对在制工位，再更新库存。")
-            if tracked
-            else self.tr("一键收集家园并扫描背包，按补货规则下单。")
+            warning
+            or (
+                self.tr("请先核对在制工位，再更新库存。")
+                if tracked
+                else self.tr("一键收集家园并扫描背包，按补货规则下单。")
+            )
         )
         self.check_rules.setEnabled(
-            bool(not owned and not self._review_hint(state) and any(rule.enabled for rule in state.rules.values()))
+            bool(
+                executable
+                and not owned
+                and not self._review_hint(state)
+                and any(rule.enabled for rule in state.rules.values())
+            )
         )
         self.continue_button.setText(self.tr("队列运行中") if owned and not self._busy else self.tr("制作"))
 
@@ -741,7 +867,7 @@ class HomeTerminalTab(CustomTab):
             if isinstance(self._updating, HomeProductionTask):
                 self.message.setText(self.tr("请先停止正在运行的任务。"))
                 return
-            with self.store.edit(account=account) as state:
+            with self._edit_view(account) as state:
                 current = next((r for r in state.equip_requests if r.item == key), None)
                 if current != existing:
                     self.message.setText(self.tr("运行记录已变化，请重新核对。"))
@@ -832,12 +958,12 @@ class HomeTerminalTab(CustomTab):
         _restore_default_cursors(dialog)
         try:
             if dialog.exec():
-                with self.store.edit(account=account) as state:
+                with self._edit_view(account) as state:
                     state.rules[key or choices.currentData()] = Rule(
                         int(threshold.value()), int(quantity.value()), enabled.isChecked(), kiln.isChecked()
                     )
             elif dialog.choice == "delete":
-                with self.store.edit(account=account) as state:
+                with self._edit_view(account) as state:
                     state.rules.pop(key, None)
             self._tick()
         except (OSError, ValueError) as error:
@@ -954,7 +1080,7 @@ class HomeTerminalTab(CustomTab):
             self.message.setText(self.tr("请先停止正在运行的任务。"))
             return
         try:
-            with self.store.edit(account=reviewed.account) as state:
+            with self._edit_view(reviewed.account) as state:
                 if state != reviewed or self._review_hint(state):
                     self.message.setText(self.tr("库存或请求已变化，请重新确认计划。"))
                     return
@@ -1022,7 +1148,7 @@ class HomeTerminalTab(CustomTab):
         try:
             if not dialog.exec() or result.currentData() is None or not self._idle():
                 return
-            with self.store.edit(account=reviewed.account) as state:
+            with self._edit_view(reviewed.account) as state:
                 if state != reviewed:
                     self.message.setText(self.tr("运行记录已变化，请重新核对。"))
                     return
@@ -1056,7 +1182,7 @@ class HomeTerminalTab(CustomTab):
         _restore_default_cursors(dialog)
         try:
             if dialog.exec() and self._idle():
-                with self.store.edit(account=reviewed.account) as state:
+                with self._edit_view(reviewed.account) as state:
                     if state != reviewed:
                         self.message.setText(self.tr("运行记录已变化，请重新核对。"))
                         return
@@ -1091,7 +1217,9 @@ class HomeTerminalTab(CustomTab):
         try:
             if not dialog.exec() or not self._ready():
                 return False
-            with self.store.edit(account=account) as state:
+            if account != session_account(self.executor):
+                raise ValueError(self.tr("请核对账号与家园终端的归属。"))
+            with self._edit_view(account) as state:
                 current = [r for r in state.equip_requests if r.needs_review]
                 if current != pending:
                     self.message.setText(self.tr("运行记录已变化，请重新核对。"))
@@ -1107,12 +1235,16 @@ class HomeTerminalTab(CustomTab):
         if self.executor is None:
             self.message.setText(self.tr("请先连接游戏窗口。"))
             return
-        if self._busy:
+        if self._busy or not self.pages.isEnabled():
+            return
+        if self.state.account != session_account(self.executor):
+            self.message.setText(self.tr("查看其他账号不会切换游戏账号。请切回执行账号后再运行任务。"))
             return
         task = self.get_task(HomeInventoryTask if refresh else HomeProductionTask)
         try:
-            state = self.store.read()
-            if state.account != self.state.account:
+            store = self.store
+            state = store.read()
+            if state.account != self.state.account or state.account != self._view_account():
                 self.message.setText(self.tr("运行记录已变化，请重新核对。"))
                 return
             if ((not refresh and self._needs_full_scan(state)) or rules_only) and (hint := self._review_hint(state)):
@@ -1133,11 +1265,14 @@ class HomeTerminalTab(CustomTab):
                 if rules_only and not any(rule.enabled for rule in state.rules.values()):
                     self._tick(force=True)
                     return
-                task.rules_only_requested = rules_only
-            elif self._ready() and self._review_forge():
-                task.requested_store = self.store
-            else:
+            elif not self._ready() or not self._review_forge():
                 return
+            if self.store is not store or state.account != session_account(self.executor):
+                self.message.setText(self.tr("请核对账号与家园终端的归属。"))
+                return
+            if refresh:
+                task.rules_only_requested = rules_only
+            task.requested_store = store
             self._track_update(task, rules_only=rules_only)
             start_task(task, self)
             if not self._active(task):
@@ -1147,17 +1282,20 @@ class HomeTerminalTab(CustomTab):
             self._page(self.tabs.current_key())
             self.timer.start()
         except Exception as error:
-            if isinstance(task, HomeProductionTask):
+            if isinstance(task, (HomeInventoryTask, HomeProductionTask)) and not self._active(task):
                 task.requested_store = None
-            elif isinstance(task, HomeInventoryTask) and not self._active(task):
-                task.rules_only_requested = None
+                if isinstance(task, HomeInventoryTask):
+                    task.rules_only_requested = None
             self._checking_rules = False
             self._updating = None
+            self._update_store = None
             self.message.setText(str(error))
 
     def _stop(self):
         if self._updating:
             task = self._updating
             stop_task(task)
-            if isinstance(task, HomeInventoryTask) and not self._active(task):
-                task.rules_only_requested = None
+            if not self._active(task):
+                task.requested_store = None
+                if isinstance(task, HomeInventoryTask):
+                    task.rules_only_requested = None
