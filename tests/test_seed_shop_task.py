@@ -89,6 +89,7 @@ class SeedShopTests(unittest.TestCase):
             catalog = polib.mofile(str(ROOT / "i18n" / locale / "LC_MESSAGES/ok.mo"))
             for key in (self.task.name, self.task.description, daily.config_description[self.task.name], *SEEDS):
                 self.assertTrue(catalog.find(key).msgstr, (locale, key))
+            self.assertTrue(catalog.find("未能提交购买，请检查总价和金币余额。").msgstr, locale)
 
     def test_daily_purchase_is_opt_in_and_reuses_standalone_selection(self):
         seed_task = self.task
@@ -373,7 +374,7 @@ class SeedShopTests(unittest.TestCase):
         extra = self.batch.copy()
         extra[255:303, 93:140] = self.batch[490:538, 93:140]
         for frame in (changed, extra, self.empty):
-            self.frames(frame)
+            self.frames(frame, self.batch, self.receipt)
             with self.assertRaises(WaitFailedException):
                 self.task._checkout(self.cart())
         self.click.assert_not_called()
@@ -383,6 +384,65 @@ class SeedShopTests(unittest.TestCase):
         self.task.active_time = Mock(side_effect=range(0, 30, 3))
         self.task._checkout(self.cart())
         self.assertEqual(self.click.call_count, 3)
+        self.info.assert_called_once()
+
+    def test_debit_during_retry_interval_cancels_the_next_click(self):
+        debited = self.batch.copy()
+        debited[35:55, 1769:1782] = self.batch[35:55, 1756:1769]
+        self.frames(self.batch, self.batch, debited, self.batch, self.receipt)
+        self.task.active_time = Mock(side_effect=(0, 0, 0.3, 0.8, 3, 3))
+        self.task._checkout(self.cart())
+        self.click.assert_called_once()
+        self.info.assert_called_once()
+
+    def test_cost_or_balance_changes_stop_retries_even_if_the_old_frame_returns(self):
+        for label, x, y, width, height, source in (
+            ("cost", 1154, 999, 12, 18, 1129),
+            ("balance", 1769, 35, 13, 20, 1756),
+        ):
+            with self.subTest(label=label):
+                changed = self.batch.copy()
+                # 替换末位数字，保留原选中标记、数量、加号和购买按钮。
+                changed[y : y + height, x : x + width] = self.batch[y : y + height, source : source + width]
+                self.assertTrue(self.task._cart_matches(changed, self.cart()))
+                self.frames(self.batch, changed, self.batch, self.receipt)
+                self.task.active_time = Mock(side_effect=range(0, 30, 3))
+                self.click.reset_mock()
+                self.info.reset_mock()
+                self.task._checkout(self.cart())
+                self.click.assert_called_once()
+                self.info.assert_called_once()
+
+    def test_payment_marks_ignore_minor_brightness_changes_but_require_visible_amounts(self):
+        for width, height in ((1920, 1080), (2560, 1440), (3840, 2160)):
+            with self.subTest(width=width):
+                frame = cv2.resize(self.batch, (width, height))
+                original = shop.payment_mark(frame)
+                self.assertIsNotNone(original)
+                dim = cv2.convertScaleAbs(frame, alpha=0.98, beta=3)
+                self.assertTrue(shop.same_payment(original, shop.payment_mark(dim)))
+                self.assertIsNone(shop.payment_mark(cv2.resize(self.empty, (width, height))))
+
+    def test_unreadable_payment_after_click_requires_receipt(self):
+        unreadable = self.batch.copy()
+        unreadable[994:1021, 1119:1203] = 0
+        self.frames(self.batch, unreadable, self.batch)
+        self.task.active_time = Mock(side_effect=range(0, 30, 3))
+        with self.assertRaisesRegex(WaitFailedException, "未确认到账"):
+            self.task._checkout(self.cart())
+        self.click.assert_called_once()
+        self.info.assert_not_called()
+
+    def test_wait_for_total_before_payment(self):
+        loading = self.batch.copy()
+        loading[994:1021, 1119:1203] = self.empty[994:1021, 1119:1203]
+        self.frames(loading, loading)
+        with self.assertRaisesRegex(WaitFailedException, "总价和金币余额"):
+            self.task._checkout(self.cart())
+        self.click.assert_not_called()
+        self.frames(loading, self.batch, self.receipt)
+        self.task._checkout(self.cart())
+        self.click.assert_called_once()
         self.info.assert_called_once()
 
     def test_missing_receipt_never_retries_or_reports_success_after_cart_changes(self):
