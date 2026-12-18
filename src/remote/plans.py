@@ -324,6 +324,10 @@ class PlanService:
             raise PlanInputError("定时操作无效。")
         op = body["op"]
         fields = {"op", "plan_id", "revision"} | ({"clock", "task_id"} if op == "add" else {"member_id"})
+        if op == "add" and "wake" in body:
+            fields.add("wake")
+            if type(body["wake"]) is not bool:
+                raise PlanInputError("请明确选择是否允许定时拉起。")
         if body.keys() != fields or not isinstance(body["revision"], str) or not body["revision"]:
             raise PlanInputError("定时参数无效。")
         name, plan = self._find(body["plan_id"], body["revision"])
@@ -334,7 +338,7 @@ class PlanService:
             if self.executor is not None and not any(t is task for t in self.executor.onetime_tasks):
                 raise PlanConflict("任务目录已改变，请重新选择。")
             try:
-                schedule = Schedule(clock=body["clock"])
+                schedule = Schedule(clock=body["clock"], wake=body.get("wake", False))
             except ValueError as exc:
                 raise PlanInputError("请使用 24 小时制的 HH:MM 时刻。") from exc
             try:

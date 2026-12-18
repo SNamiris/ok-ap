@@ -124,6 +124,31 @@ class PlanServiceCase(QueueFixture):
         self.assertEqual(self.read(), self.plan)
         self.assertEqual(self.service.schedules(), [])
 
+    def test_create_and_arm_in_one_save_skips_the_current_slot(self):
+        request = self.request("add", task_id="a" * 32, clock="04:05", wake=True)
+        with patch("src.remote.plans.save_plan", wraps=save_plan) as save:
+            result = self.service.edit(request, task=self.child)
+        save.assert_called_once()
+        self.assertTrue(self.read().members[-1].schedule.wake)
+        self.assertEqual(result["schedule"]["wake_since"], NOW)
+        self.assertEqual(result["schedule"]["next_at"], NOW + 86400)
+        self.assertEqual(result["plan"]["revision"], plan_revision(self.read()))
+        with self.assertRaises(PlanConflict):
+            self.service.edit(request, task=self.child)
+        self.assertEqual(len(self.service.schedules()), 1)
+
+    def test_rejected_wake_choice_never_creates_a_partial_schedule(self):
+        self.save(replace(self.plan, account="deleted"))
+        original = self.read()
+        for choice in (True, 1, "false", None):
+            with self.subTest(choice=choice), self.assertRaises(PlanInputError):
+                self.service.edit(self.request("add", task_id="a" * 32, clock="04:05", wake=choice), task=self.child)
+            self.assertEqual(self.read(), original)
+        row = self.service.edit(self.request("add", task_id="a" * 32, clock="04:05", wake=False), task=self.child)
+        self.assertFalse(row["schedule"]["wake"])
+        with self.assertRaises(PlanInputError):
+            self.service.edit(self.request("enable", member_id=row["schedule"]["id"], wake=True))
+
     def test_compare_and_swap_keeps_concurrent_desktop_edit(self):
         with write_lock(self.path), self.assertRaises(PlanConflict):
             self.add(self.child)
