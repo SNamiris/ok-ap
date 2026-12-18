@@ -2,6 +2,7 @@
 
 import json
 import time
+from copy import deepcopy
 from dataclasses import replace
 from datetime import datetime
 
@@ -46,9 +47,12 @@ from src.home.terminal import terminal_store
 from src.patrol.store import patrol_store
 from src.route.registry import route_labels
 from src.route.store import DIFFICULTIES, MAP_DIFFICULTY_KEYS, RouteStore, difficulty_options, route_store
-from src.super_queue.model import PRODUCTION, Member, Plan, Schedule, new_id
+from src.super_queue.control import cancel_start, prepare_start, set_paused
+from src.super_queue.model import PRODUCTION, Member, Plan, Schedule, new_id, prepare_wakes
+from src.super_queue.scheduler import History
 from src.super_queue.shiny import shiny_guard
-from src.super_queue.store import TimingStore, legacy_presets, load_plan, plan_names, save_plan
+from src.super_queue.store import TimingStore, legacy_presets, load_plan, plan_names, plan_revision, save_plan
+from src.super_queue.wake import scheduled_slots, wake_account
 from src.tasks.account_session import resolve_ledger_accounts
 from src.tasks.onetime.super_queue_task import SuperQueueTask
 from src.tasks.queue_members import registered, task_options
@@ -227,12 +231,22 @@ class MemberDialog(Dialog):
         self.weekday = _number(s.weekday + 1, 1, 7)
         self.interval = _number(s.interval, 1)
         self.grace = _number(s.grace)
+        self.wake = _check(self.tr("允许定时拉起 ok-ap"), s.wake)
+        self.wake_help = Label(
+            self.tr("保存后从下次触发开始生效。需运行 Telegram 守护程序，空闲时只执行到期成员。副本默认关闭。"),
+            "secondary",
+            word_wrap=True,
+        )
+        self.wake.setEnabled(m.enabled)
+        self.enabled.toggled.connect(self.wake.setEnabled)
         form.addRow(self.tr("触发方式"), self.mode)
         form.addRow(self.tr("开始日期"), self.date)
         form.addRow(self.tr("时刻"), self.clock)
         form.addRow(self.tr("星期（周一为 1）"), self.weekday)
         form.addRow(self.tr("间隔（秒）"), self.interval)
         form.addRow(self.tr("允许迟到（秒）"), self.grace)
+        form.addRow(self.wake)
+        form.addRow(self.wake_help)
 
         def adjust():
             mode = self.mode.currentData()
@@ -241,6 +255,8 @@ class MemberDialog(Dialog):
             form.setRowVisible(self.interval, mode == "interval")
             form.setRowVisible(self.grace, mode != "loop")
             form.setRowVisible(self.clock, mode != "loop")
+            form.setRowVisible(self.wake, not self.is_step and mode != "loop")
+            form.setRowVisible(self.wake_help, not self.is_step and mode != "loop")
 
         self.tabs.current_changed.connect(self._show_page)
         self.mode.currentIndexChanged.connect(adjust)
@@ -404,7 +420,7 @@ class MemberDialog(Dialog):
                 task_options(registered(self.page.executor)[target], options, self.page.plan.account)
             schedule = (
                 None
-                if mode == "loop"
+                if self.is_step or mode == "loop"
                 else Schedule(
                     mode,
                     self.clock.time().toString("HH:mm"),
@@ -412,6 +428,10 @@ class MemberDialog(Dialog):
                     self.weekday.value() - 1,
                     self.interval.value(),
                     self.grace.value(),
+                    wake=self.wake.isChecked(),
+                    wake_since=self.member.schedule.wake_since
+                    if self.wake.isChecked() and self.member and self.member.schedule
+                    else 0,
                 )
             )
             self.member = Member(
@@ -456,6 +476,7 @@ class SuperQueueTab(CustomTab):
         self.plan = Plan()
         self.plans = plans
         self._saved_name = ""
+        self._saved_plan: Plan | None = None
         self.host = None
         self.preview = None
         self._launching = None
@@ -622,9 +643,10 @@ class SuperQueueTab(CustomTab):
             return choices
         return _folders(route_store if kind == "route" else patrol_store)
 
-    def set_plan(self, plan, name=""):
+    def set_plan(self, plan, name="", *, imported=False):
         self.plan = plan
         self._saved_name = name
+        self._saved_plan = deepcopy(plan) if name and not imported else None
         self.title.setText(name or self.tr("新方案"))
         self._names = {}
         self._render()
@@ -641,16 +663,39 @@ class SuperQueueTab(CustomTab):
     def _save(self):
         names = plan_names(self.plans)
         name = choose_plan_name(self, names, saving=True, load_prompt="")
-        if not name or (name in names and not confirm_overwrite(self, name)):
+        if not name:
             return
         plan = self.plan
         if self._saved_name and self._saved_name != name:
             plan = replace(plan, id=new_id(), members=tuple(row.copy_row() for row in plan.members))
-        if save_plan(name, plan, self.plans, overwrite=name in names):
-            self.plan = plan
-            self._saved_name = name
-            self.title.setText(name)
-            self._render()
+        if saved := self._write_plan(name, plan, name in names):
+            self.set_plan(saved, name)
+
+    def _write_plan(self, name, plan, existing):
+        # Compare with what the user opened, not a newer copy fetched when saving.
+        previous = self._saved_plan if self._saved_name == name else None
+        if existing:
+            if previous is None:
+                previous = load_plan(name, self.plans)
+            if not confirm_overwrite(self, name):
+                return None
+        revision = plan_revision(previous) if previous is not None else None
+        prepared = prepare_wakes(plan, previous)
+        tasks = registered(self.executor) if self.executor else {}
+        for row in prepared.members:
+            if not (row.enabled and row.schedule and row.schedule.wake):
+                continue
+            if wake_account(prepared, row) is None:
+                raise ValueError(self.tr("定时拉起需要可确认的单一账号，请核对队列设置和任务参数。"))
+            for step in row.children or (row,):
+                if step.enabled and step.kind == "task":
+                    task = tasks.get(step.target)
+                    if task and task_options(task, step.options, prepared.account).get("多账户模式"):
+                        raise ValueError(self.tr("多账户任务必须单独运行。"))
+        if not save_plan(name, prepared, self.plans, overwrite=existing, expected_revision=revision):
+            self.message.setText(self.tr("方案已变更，请重新读取或另存为新方案。"))
+            return None
+        return prepared
 
     def _save_group(self):
         group = next((m for m in self.plan.members if m.id == self._key() and m.kind == "group"), None)
@@ -658,11 +703,11 @@ class SuperQueueTab(CustomTab):
             return
         names = plan_names(self.plans)
         name = choose_plan_name(self, names, saving=True, load_prompt="")
-        if not name or (name in names and not confirm_overwrite(self, name)):
+        if not name:
             return
         row = replace(group.copy_row(), target=name, enabled=True, schedule=None, cooldown=0)
         preset = Plan((row,), repeat=False, production=False, shiny_policy=self.plan.shiny_policy)
-        if save_plan(name, preset, self.plans, overwrite=name in names):
+        if self._write_plan(name, preset, name in names):
             self.message.setText(self.tr("已保存方案「{name}」。").format(name=name))
 
     def _import(self):
@@ -732,7 +777,7 @@ class SuperQueueTab(CustomTab):
                 self.tabs.set_current("loop")
                 self._render(row.id)
             else:
-                self.set_plan(replace(draft, members=(row,)), name)
+                self.set_plan(replace(draft, members=(row,)), name, imported=True)
             self.message.setText(self.tr("只读导入，原配置不会更改。") + warning)
         finally:
             info.deleteLater()
@@ -988,13 +1033,10 @@ class SuperQueueTab(CustomTab):
                 due = eligible if eligible > now else None
                 if s := m.schedule:
                     mode = f"{self.modes[s.mode]} · {s.clock}"
-                    latest, due = s.window(max(now, eligible), plan.offset)
-                    if (
-                        latest is not None
-                        and (eligible <= now or latest == eligible)
-                        and not s.is_late(now, latest)
-                        and (not h or h.last_slot < latest)
-                    ):
+                    if s.wake:
+                        mode += " · " + self.tr("定时拉起")
+                    latest, due = scheduled_slots(m, h or History(), now, plan.offset, wake=s.wake and state is None)
+                    if latest is not None:
                         due = latest
                 if run:
                     due = run.due if run.phase in ("retry", "waiting") else None
@@ -1073,21 +1115,13 @@ class SuperQueueTab(CustomTab):
         if not self.executor:
             return
         plan = self.plan
-        finite = trial or not plan.repeat
-        if (finite or not plan.production) and not any(m.enabled and not (finite and m.schedule) for m in plan.members):
-            raise ValueError(self.tr("请先添加并启用成员。"))
         self._require_idle()
         t = self.host = self.get_task(SuperQueueTask)
-        # A pending editor request can be cancelled before its queued Qt notification arrives.
-        t.single_kind = ""
-        t.single_route_key = None
-        self.preview = t.snapshot = None
-        self._render()
-        t.pending_plan = plan
-        t.trial = trial
+        self._launching = prepare_start(t, plan, trial=trial, pending=start_pending)
         self._started_plan = plan
-        self._launching = t.queue_request_id = new_id()
         try:
+            self.preview = None
+            self._render()
             start_task(t, self)
         finally:
             self.timer.start()
@@ -1097,18 +1131,15 @@ class SuperQueueTab(CustomTab):
         t = self.host
         if self.executor and t and self._alive() and t.running:
             owner = t.preset_owner or t
-            if owner.paused or self.executor.paused:
-                owner.unpause()
-            else:
-                owner.pause()
+            set_paused(t, not (owner.paused or self.executor.paused), guard=shiny_guard)
             self._tick()
 
     def _skip(self):
         if self.host and self._alive() and self.preview:
-            for run in self.preview.runs.values():
-                if run.phase == "running":
-                    self.host.skip_id = run.id
-                    self.message.setText(self.tr("已请求跳过，等待安全位置。"))
+            if self.host.request_skip(self.preview.action_token):
+                self.message.setText(self.tr("已请求跳过，等待安全位置。"))
+            else:
+                self.message.setText(self.tr("当前步骤已变化或无法跳过。"))
 
     def _stop(self):
         if self.host and self._alive():
@@ -1124,9 +1155,9 @@ class SuperQueueTab(CustomTab):
             self._launching = None
             self._started_plan = None
         if t and self._launching and not active:
-            self._launching = t.queue_request_id = None
-            t.pending_plan = None
-            t.trial = False
+            cancel_start(t, self._launching)
+            self._launching = None
+            self._started_plan = None
             self.message.setText(t.info_get(t.tr("Error")) or self.tr("已停止"))
         if t and t.snapshot is not self.preview:
             self.preview = t.snapshot
@@ -1139,11 +1170,14 @@ class SuperQueueTab(CustomTab):
         self.pause.setText(self.tr("继续") if paused else self.tr("暂停"))
         s = self.preview
         current = next((k for k, r in s.runs.items() if r.phase == "running"), None) if s else None
-        self.skip.setEnabled(bool(active and current))
+        token = s.action_token if s and current and active and not paused else ""
+        self.skip.setEnabled(bool(t and token and t.current_action_token() == token))
         status = self.tr("已停止")
         if active and t:
             status = self.tr("排队中") if not t.running else self.tr("已暂停") if paused else self.tr("运行中")
         if active and t and s:
+            if t.wake_active:
+                status += "   ·   " + self.tr("定时拉起")
             m = next((m for m in s.plan.members if m.id == current), PRODUCTION)
             label = self._name(m) if current else "—"
             if current and m.children:

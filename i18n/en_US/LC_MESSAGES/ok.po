@@ -2812,6 +2812,24 @@ msgstr "Task parameters changed. Configure them again."
 msgid "任务执行失败"
 msgstr "Task failed"
 
+msgid "允许定时拉起 ok-ap"
+msgstr "Allow scheduled launch of ok-ap"
+
+msgid "保存后从下次触发开始生效。需运行 Telegram 守护程序，空闲时只执行到期成员。副本默认关闭。"
+msgstr "Applies from the next scheduled time after saving. The Telegram daemon must be running. When idle, ok-ap runs only due items. Copies default to off."
+
+msgid "方案已变更，请重新读取或另存为新方案。"
+msgstr "The plan has changed. Reload it or save as a new plan."
+
+msgid "定时拉起"
+msgstr "Auto-launch"
+
+msgid "当前步骤已变化或无法跳过。"
+msgstr "The current step has changed or cannot be skipped."
+
+msgid "定时拉起需要可确认的单一账号，请核对队列设置和任务参数。"
+msgstr "Scheduled launch requires a single identifiable account. Check the queue and task settings."
+
 msgid "允许迟到（秒）"
 msgstr "Grace period (s)"
 

@@ -2863,6 +2863,24 @@ msgstr "Los parámetros cambiaron. Vuelve a configurarlos."
 msgid "任务执行失败"
 msgstr "Falló la tarea"
 
+msgid "允许定时拉起 ok-ap"
+msgstr "Permitir el inicio programado de ok-ap"
+
+msgid "保存后从下次触发开始生效。需运行 Telegram 守护程序，空闲时只执行到期成员。副本默认关闭。"
+msgstr "Se aplica a partir de la próxima ejecución tras guardar. El servicio de Telegram debe estar activo. Si ok-ap está inactivo, solo ejecuta las tareas que ya tocan. Las copias tienen esta opción desactivada."
+
+msgid "方案已变更，请重新读取或另存为新方案。"
+msgstr "El plan ha cambiado. Vuelve a cargarlo o guárdalo como un plan nuevo."
+
+msgid "定时拉起"
+msgstr "Inicio automático"
+
+msgid "当前步骤已变化或无法跳过。"
+msgstr "El paso actual ha cambiado o no se puede omitir."
+
+msgid "定时拉起需要可确认的单一账号，请核对队列设置和任务参数。"
+msgstr "El inicio programado requiere una sola cuenta identificable. Revisa la configuración de la cola y de la tarea."
+
 msgid "允许迟到（秒）"
 msgstr "Tolerancia (s)"
 
