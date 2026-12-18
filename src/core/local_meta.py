@@ -3,6 +3,8 @@
 import ast
 import sys
 from contextlib import contextmanager
+from importlib.abc import MetaPathFinder
+from importlib.machinery import PathFinder, SourceFileLoader
 from pathlib import Path
 from types import ModuleType
 from uuid import uuid4
@@ -65,13 +67,56 @@ def local_package(path: Path):
 
 
 @contextmanager
+def strategy_package(kind: str, folder: Path, *, before_load=None):
+    """Open one route/patrol snapshot, executing Python only for a custom strategy."""
+    from src.core.strategies import uses_builtin
+    from src.workshop.store import execution_path
+
+    path = folder / "meta.py"
+    # Check installation, revocation and file identity before classifying the snapshot.
+    with execution_path(path) as source:
+        scripted = not uses_builtin(kind, source.parent, managed=source != path)
+        if before_load is not None:
+            before_load(scripted, source.parent)
+        if not scripted:
+            yield None, source.parent
+        else:
+            with _load(source.resolve()) as meta:
+                yield meta, source.parent
+
+
+class _SourceLoader(SourceFileLoader):
+    def get_code(self, fullname):
+        # A same-second edit can have the same byte length as the cached version.
+        path = self.get_filename(fullname)
+        return self.source_to_code(self.get_data(path), path)
+
+
+class _PackageFinder(MetaPathFinder):
+    """Use current source only for relative imports in this one private package."""
+
+    def __init__(self, package: str):
+        self.prefix = package + "."
+
+    def find_spec(self, fullname, path=None, target=None):
+        if not fullname.startswith(self.prefix):
+            return None
+        spec = PathFinder.find_spec(fullname, path, target)
+        if spec is not None and isinstance(spec.loader, SourceFileLoader):
+            spec.loader = _SourceLoader(fullname, spec.loader.path)
+        return spec
+
+
+@contextmanager
 def _load(path: Path):
     package = f"_local_{uuid4().hex}"
+    finder = _PackageFinder(package)
     module = ModuleType(package)
     module.__file__ = str(path)
     module.__package__ = package
     module.__path__ = [str(path.parent)]
     sys.modules[package] = module
+    sys.meta_path.insert(0, finder)
     try:
         exec(compile(path.read_bytes(), str(path), "exec"), vars(module))
         meta = getattr(module, "META", None)
@@ -79,6 +124,7 @@ def _load(path: Path):
             raise ValueError("META must be a dictionary")
         yield meta
     finally:
+        sys.meta_path.remove(finder)
         for name in tuple(sys.modules):
             if name == package or name.startswith(package + "."):
                 sys.modules.pop(name, None)
