@@ -35,7 +35,6 @@ DIFFICULTIES = (
     "VII · 恒之星渊",
 )
 SUBROUTES_DIR = "subroutes"
-DEFAULT_META = Path(__file__).with_name("default_meta.py")
 
 
 def _options(value):
@@ -384,20 +383,6 @@ def save_route_plan(name, queue, repeat, *, overwrite=False, path=None, min_cycl
     return queue_plans.save_plan(path or ROUTE_PLANS_FILE, name, plan, overwrite=overwrite)
 
 
-def _ensure_meta(folder):
-    target = folder / ROUTE_META_NAME
-    if target.exists():
-        return
-    if workshop.managed(folder):
-        raise FileNotFoundError(target)
-    contents = DEFAULT_META.read_bytes()
-    try:
-        with target.open("xb") as stream:
-            stream.write(contents)
-    except FileExistsError:
-        pass
-
-
 def _read_segment_headers(folder: Path, area, waypoint, origin):
     points = []
     if not folder.exists():
@@ -466,7 +451,6 @@ class RouteStore:
             self.directory.mkdir(parents=True, exist_ok=True)
             folder.mkdir()
             try:
-                _ensure_meta(folder)
                 _write_lines(
                     folder / "route.json",
                     [
@@ -482,7 +466,6 @@ class RouteStore:
                     ],
                 )
             except BaseException:
-                (folder / ROUTE_META_NAME).unlink(missing_ok=True)
                 folder.rmdir()
                 raise
         return self.load(key)
@@ -496,7 +479,7 @@ class RouteStore:
         return folder
 
     def load(self, key, *, initialize_meta=True):
-        """Validate a route. Import previews can opt out of installing a missing default meta.py."""
+        """Read and validate data only. The old initialize_meta argument no longer writes a script."""
         # Accept renamed directories when a user copies a route between installations.
         folder = self._folder(key)
         with self._lock:
@@ -543,8 +526,6 @@ class RouteStore:
                     sub_dir = subs_root / sub_id
                     origin, points = _read_segment_headers(sub_dir, area, waypoint, origin)
                     subs.append(SubRoute(sub_dir, sub_id, sub_name, area.id, waypoint.id, origin, points, sub_options))
-                if initialize_meta:
-                    _ensure_meta(folder)
                 return Route.of(folder, data["name"], type_id, subs, options)
 
             if (
@@ -558,8 +539,6 @@ class RouteStore:
             origin = _origin(area, waypoint, data["origin"])
             # Read only headers in the editor. Playback validates observations and continuity.
             origin, points = _read_segment_headers(folder, area, waypoint, origin)
-            if initialize_meta:
-                _ensure_meta(folder)
             return Route(folder, data["name"], area.id, waypoint.id, origin, type_id, points, options)
 
     def folders(self):
@@ -713,7 +692,6 @@ class RouteStore:
             self.directory.mkdir(parents=True, exist_ok=True)
             folder.mkdir()
             try:
-                _ensure_meta(folder)
                 entries = []
                 for index, (sub, sub_name, sub_options) in enumerate(collected, 1):
                     sub_id = f"{index:04}"

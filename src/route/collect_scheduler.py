@@ -11,8 +11,6 @@ from src.route.navigation import RouteNavigationError, party_and_minimap_visible
 
 
 class CollectScheduler(DefaultScheduler):
-    queue_replay_safe = True
-
     # The key disappears at the start of a tool action. Wood arrives around
     # five seconds later. Keep polling for the next prompt throughout the swing.
     tool_seconds = 6.0

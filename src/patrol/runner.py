@@ -11,6 +11,8 @@ from src.patrol.store import patrol_store
 from src.route.navigation import RouteInputReleaseError
 from src.route.recovery import RouteRetriesExhausted
 from src.route.task import BaseRouteTask
+from src.super_queue.shiny import check_strategy
+from src.tasks.queue_members import InvalidMember, ReviewRequired
 
 DEFER_AFTER = 3
 MAX_RETRIES = 5
@@ -61,19 +63,27 @@ class PatrolRunner:
                 index = pending.popleft()
                 if deferred:
                     pending.append(index)
-        except (TaskDisabledException, FinishedException, InputFocusError) as exc:
+        except (TaskDisabledException, FinishedException, InputFocusError, ReviewRequired) as exc:
             self._report("stopped", str(exc))
+            raise
+        except InvalidMember as exc:
+            self._report("failed", str(exc), terminal=True)
             raise
 
     def _run_entry(self, key, position, total):
         task = self.task
         try:
-            plan = patrol_store.load(key)
-        except (OSError, ValueError) as exc:
-            raise ValueError(
+            plan = patrol_store.load_for_run(key)
+        except (KeyError, OSError, ValueError) as exc:
+            error = InvalidMember if isinstance(exc, (KeyError, FileNotFoundError, ValueError)) else OSError
+            raise error(
                 task.tr("无法加载队列第 {number} 项「{route}」。{error}").format(number=position, route=key, error=exc)
             ) from exc
         task.info_set(task.tr("巡游"), f"{position}/{total} · {plan.name}")
+        check_strategy(task, "patrol", not plan.builtin)
+        if self.restore_hud:
+            task.ensure_main(time_out=task.start_ensure_main_timeout if task._checkpoint.started is None else 30)
+            self.restore_hud = False
         task.run_patrol(plan.directory)
 
     def _attempt(self, key, position, total, other_packages):
@@ -90,11 +100,8 @@ class PatrolRunner:
                     if task.paused:
                         raise TaskDisabledException()
                 task.progress = None
-                if self.restore_hud:
-                    task.ensure_main(time_out=30)
-                    self.restore_hud = False
                 self._run_entry(key, position, total)
-            except (TaskDisabledException, FinishedException, InputFocusError):
+            except (TaskDisabledException, FinishedException, InputFocusError, ReviewRequired, InvalidMember):
                 raise
             except Exception as exc:
                 if plan is not None and checkpoint.plan is not plan:

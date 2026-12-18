@@ -16,6 +16,7 @@ from zipfile import ZipFile, ZipInfo
 from PIL import Image
 
 from src.combat import registry
+from src.core.local_meta import strategy_package
 from src.core.user_data import COMBAT_DIR
 from src.data.game_map import map_catalog
 from src.route.registry import route_labels, route_scheduler
@@ -101,6 +102,7 @@ class WorkshopCoreTest(unittest.TestCase):
         row = installer.install(*self.release(1))
         with store.locked_state() as state:
             item = state["items"][row["id"]]
+            item.pop("scripted", None)  # Before data-only packages every installation had a script.
             item["trusted_digest"] = item["digest"]
             store.save(state)
         installer.apply_updates([{"work_id": 5, "version_id": 1, "revoked": False}])
@@ -358,6 +360,11 @@ class WorkshopCoreTest(unittest.TestCase):
         route = source.create("北线", area, waypoint, waypoint.spawn_xz, type_id="shiny")
         x, z = route.origin
         source.save_segment(route, 0, [RoutePose((x, z), False), RoutePose((x + 23, z), False)])
+        route.meta_file.write_text(
+            "from src.route.shiny_scheduler import ShinyScheduler\n"
+            "META = {'name': 'custom hunt', 'scheduler': ShinyScheduler}\n",
+            encoding="utf-8",
+        )
         manifest = package.suggest_manifest(route.directory, "route")
         data = package.build_package(route.directory, manifest)
         details = package.inspect_package(data)
@@ -393,13 +400,14 @@ class WorkshopCoreTest(unittest.TestCase):
         with route_scheduler(installed), self.assertRaises(ValueError):
             installer.uninstall(row["id"])
         installed.meta_file.unlink()
-        with self.assertRaises(FileNotFoundError):
-            routes.load(row["directory"])
+        with self.assertRaises(ValueError), route_scheduler(routes.load(row["directory"])):
+            self.fail("A missing workshop script was silently replaced with a builtin")
         self.assertFalse(installed.meta_file.exists())
         (route.directory / "0001.jsonl").write_text("{}\n", encoding="utf-8")
         with self.assertRaises(ValueError):
             package.build_package(route.directory, manifest)
         route.meta_file.unlink()
+        (route.directory / "helper.py").write_text("pass", encoding="utf-8")
         with self.assertRaises(ValueError):
             package.build_package(route.directory, manifest)
 
@@ -432,6 +440,9 @@ class WorkshopCoreTest(unittest.TestCase):
         installed = RouteStore().load(row["directory"])
         self.assertEqual(len(installed.subroutes), 2)
         self.assertEqual(installed.subroutes[1].area_id, 200000)
+        self.assertFalse(row["scripted"])
+        with strategy_package("route", row["path"]) as (meta, _):
+            self.assertIsNone(meta)
 
         # Stray root .jsonl inside a multi-subroute route archive must be rejected.
         bad_entries = [(name, raw) for name, raw in package._unpack(data).items()]
@@ -455,3 +466,7 @@ class WorkshopCoreTest(unittest.TestCase):
         prow = installer.install(pdata)
         pinstalled = PatrolStore().load(prow["directory"])
         self.assertEqual(len(pinstalled.subroutes), 2)
+        self.assertFalse(prow["scripted"])
+        with strategy_package("patrol", prow["path"]) as (meta, source):
+            self.assertIsNone(meta)
+            self.assertTrue((source / "patrol.json").is_file())

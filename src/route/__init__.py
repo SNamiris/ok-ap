@@ -1,4 +1,4 @@
-"""Public interfaces for schedulers defined in each recording's meta.py."""
+"""Public interfaces for built-in and custom route schedulers."""
 
 from src.route.base_scheduler import BaseScheduler, RoutePause
 from src.route.default_scheduler import DefaultScheduler, PointResult

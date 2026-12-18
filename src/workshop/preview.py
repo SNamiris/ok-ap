@@ -6,6 +6,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageOps
 
+from src.core.strategies import builtin_strategy
 from src.data.game_map import MapArea, map_catalog
 from src.data.map_images import cached_map
 from src.route.store import SUBROUTES_DIR, RouteStore
@@ -16,7 +17,7 @@ def patrol_summary(files, *, draw_cover=False):
 
     if "patrol.json" not in files or "route.json" in files:
         raise ValueError("Expected patrol.json for a patrol")
-    plan = Patrol.parse(Path("."), files["patrol.json"])
+    plan = Patrol.parse(Path("."), files["patrol.json"], builtin="meta.py" not in files)
     if not plan.runnable:
         raise ValueError("Every subroute in a shared patrol needs at least one point")
     catalog = map_catalog()
@@ -58,9 +59,11 @@ def patrol_summary(files, *, draw_cover=False):
 
 def route_summary(folder: Path, *, draw_cover: bool = False) -> tuple[dict, bytes | None]:
     try:
-        route = RouteStore(folder.parent).load(folder.name)
+        route = RouteStore(folder.parent).load(folder.name, initialize_meta=False)
     except KeyError as exc:
         raise ValueError(f"Unknown route area or missing field: {exc}") from exc
+    if not route.meta_file.exists():
+        builtin_strategy("route", route.type_id)
     if not route.runnable:
         raise ValueError("Every subroute in a shared route needs at least one segment")
     if route.is_multi:
@@ -69,7 +72,7 @@ def route_summary(folder: Path, *, draw_cover: bool = False) -> tuple[dict, byte
         }
     else:
         expected = {f"{i + 1:04}.jsonl" for i in range(len(route.points))}
-    actual = {p.relative_to(folder).as_posix() for p in folder.rglob("*.jsonl")}
+    actual = {p.relative_to(folder).as_posix() for p in folder.rglob("*.jsonl", case_sensitive=False)}
     if actual != expected:
         raise ValueError("Unexpected or missing route segment files")
     catalog = map_catalog()

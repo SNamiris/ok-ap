@@ -2,14 +2,15 @@
 
 from dataclasses import dataclass, field
 
-from src.core.local_meta import local_package
+from src.core.local_meta import strategy_package
+from src.core.strategies import builtin_strategy, strategy_identity
 from src.patrol.runner import MAX_RETRIES, PatrolRunner
 from src.patrol.scheduler import PatrolCheckpoint, PatrolScheduler
 from src.patrol.store import Patrol, patrol_store
 from src.patrol.target_tracker import PatrolTargetSession
 from src.super_queue.model import Member, Plan
 from src.super_queue.scheduler import Done, Tail
-from src.super_queue.shiny import active_account
+from src.super_queue.shiny import active_account, check_strategy
 from src.tasks.queue_members import InvalidMember
 
 
@@ -55,15 +56,33 @@ def clear_patrol_context(host):
 def run_patrol(host, folder):
     """Load once per attempt. Never retain an imported scheduler or locator."""
     host.progress = None
-    with local_package(folder / "meta.py") as (meta, source):
-        plan = Patrol.parse(source, (source / "patrol.json").read_bytes())
-        factory = meta.get("scheduler")
+    checkpoint = vars(host).get("_checkpoint")
+    if isinstance(checkpoint, PatrolCheckpoint):
+        # Do not re-import a script whose module body or factory raised before the
+        # scheduler could opt in, including on a later flight of a running package.
+        checkpoint.replay_safe = False
+    plan = None
+
+    def before_load(scripted, source):
+        nonlocal plan
+        check_strategy(host, "patrol", scripted)
+        if isinstance(checkpoint, PatrolCheckpoint):
+            identity = strategy_identity("patrol", source, scripted)
+            if checkpoint.strategy_id is not None and checkpoint.strategy_id != identity:
+                raise InvalidMember(host.tr("执行策略已变化，请重新核对后启动。"))
+            checkpoint.strategy_id = identity
+        plan = Patrol.parse(source, (source / "patrol.json").read_bytes(), builtin=not scripted)
+        if not plan.runnable:
+            raise InvalidMember("Patrol needs at least one point in each subroute")
+
+    with strategy_package("patrol", folder, before_load=before_load) as (meta, _):
+        assert plan is not None
+        factory = builtin_strategy("patrol").scheduler if meta is None else meta.get("scheduler")
         if not callable(factory):
             raise ValueError("Patrol META needs a scheduler")
         scheduler = factory(host, plan)
         if not isinstance(scheduler, PatrolScheduler) or scheduler.task is not host or scheduler.plan is not plan:
             raise TypeError("Expected a PatrolScheduler bound to this task and plan")
-        checkpoint = vars(host).get("_checkpoint")
         if isinstance(checkpoint, PatrolCheckpoint):
             scheduler.checkpoint = checkpoint
         session = vars(host).get("_target_session")
@@ -83,7 +102,10 @@ def _run_package(host, ctx, checkpoint):
     position = siblings.index(member) + 1
     runner = PatrolRunner(host, max_attempts=member.retries + 1)
     runner.restore_hud = True
-    runner.run_package(member.target, position, len(siblings), other_packages=ctx.queue.has_peer(ctx.run))
+    try:
+        runner.run_package(member.target, position, len(siblings), other_packages=ctx.queue.has_peer(ctx.run))
+    except InvalidMember as exc:
+        return Done("failed", str(exc))
     if checkpoint.skipped:
         return Done("skipped")
     if checkpoint.pending_subroutes:
@@ -135,11 +157,10 @@ def execute_patrol(host, ctx):
             result = _run_package(host, ctx, checkpoint)
         else:
             try:
-                plan = patrol_store.load(member.target)
-                if not plan.runnable:
-                    raise InvalidMember(member.target)
+                plan = patrol_store.load_for_run(member.target)
             except (KeyError, ValueError, OSError) as exc:
                 raise InvalidMember(str(exc)) from exc
+            check_strategy(host, "patrol", not plan.builtin)
             host.ensure_main(time_out=host.start_ensure_main_timeout)
             try:
                 host.run_patrol(plan.directory)

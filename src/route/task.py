@@ -12,13 +12,15 @@ from ok.core.events import EventSignal, communicate
 
 from src.core.base_game_task import BaseGameTask
 from src.core.base_mixin.map_mixin import MapUnavailableError
+from src.core.strategies import ROUTE_STRATEGIES, builtin_strategy
 from src.data.game_map import map_catalog
 from src.image.route_navigation import MinimapLocator
 from src.route.base_scheduler import BaseScheduler, RoutePause
-from src.route.default_meta import META
 from src.route.navigation import RouteNavigationError, RouteNavigationMixin
-from src.route.registry import route_scheduler
-from src.route.store import POINT_RADIUS, Route, RouteStore, route_store
+from src.route.registry import route_strategy, snapshot_route
+from src.route.store import POINT_RADIUS, Route, route_store
+from src.super_queue.shiny import check_strategy
+from src.tasks.queue_members import InvalidMember, ReviewRequired
 from src.workshop.store import execution_path, managed
 
 
@@ -38,7 +40,9 @@ class RecordingControl:
 
 class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
     # Only new-route capture has no directory yet.
-    new_route_types = META
+    new_route_types = {key: {"name": spec.name} for key, spec in ROUTE_STRATEGIES.items()}
+    _prepared_route: tuple[Route, BaseScheduler] | None = None
+    _route_replay_safe = True
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -119,30 +123,50 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
         return scheduler
 
     @contextmanager
+    def prepare_route(self, route: Route):
+        """Keep the selected code, imports and reviewed data alive until this dispatch finishes."""
+        with ExitStack() as stack:
+            try:
+                bound, factory, strategy = stack.enter_context(route_strategy(route, task=self))
+                instance = self._create_scheduler(bound, factory)
+                instance._builtin_strategy = strategy
+            except (InvalidMember, ReviewRequired):
+                raise
+            except Exception as exc:
+                path = route.meta_file if route.meta_file.exists() else route.directory / "route.json"
+                raise RouteNavigationError(
+                    self.tr("无法加载 {path}。请检查路线配置。{error}").format(path=path, error=exc)
+                ) from exc
+            yield instance
+
+    @contextmanager
     def watching(self, type_id, route=None, *, control=None, scheduler=None):
         if self.scheduler is not None:
             raise RuntimeError("A route operation is already active")
         with ExitStack() as stack:
             if scheduler is None and route is not None:
-                try:
-                    scheduler = stack.enter_context(route_scheduler(route))
-                    instance = self._create_scheduler(route, scheduler)
-                except Exception as exc:
-                    raise RouteNavigationError(
-                        self.tr("无法加载 {path}。请检查路线配置。{error}").format(path=route.meta_file, error=exc)
-                    ) from exc
+                pending = self._prepared_route
+                if pending is not None and pending[0] is route:
+                    # One invocation only. Revive and cloud recovery need fresh schedulers.
+                    self._prepared_route = None
+                    instance = pending[1]
+                    check_strategy(
+                        self, "route", instance._builtin_strategy is None, type_id=route.type_id, areas=route.areas
+                    )
+                else:
+                    instance = stack.enter_context(self.prepare_route(route))
             else:
-                if route is not None and managed(route.directory):
-                    stack.enter_context(execution_path(route.meta_file))
                 if scheduler is None:
                     if type_id not in self.new_route_types:
                         raise RouteNavigationError(self.tr("暂不支持此路线类型（{type}）").format(type=type_id))
-                    scheduler = self.new_route_types[type_id]["scheduler"]
+                    check_strategy(self, "route", False, type_id=type_id)
+                    scheduler = builtin_strategy("route", type_id).scheduler
+                elif route is not None:
+                    if managed(route.directory):
+                        source = stack.enter_context(execution_path(route.meta_file))
+                        route = snapshot_route(route, source.parent)
+                    check_strategy(self, "route", True)
                 instance = self._create_scheduler(route, scheduler)
-            if route is not None and managed(route.directory):
-                current = RouteStore(route.directory.parent).load(route.directory.name)
-                if current != route:
-                    raise ValueError("Route changed before execution")
             with self._watch_frames(instance, control):
                 yield instance
 
@@ -232,7 +256,9 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
             return store.save_segment(route, index, path)
 
     def preview_segment(self, route, index, *, control=None, subroute: int = 0):
-        with self.watching(route.type_id, route, control=control):
+        with self.watching(route.type_id, route, control=control) as instance:
+            if isinstance(instance, BaseScheduler) and instance.route is not None:
+                route = instance.route
             self._manual_frame()
             if isinstance(route, Route) and (subroute or route.is_multi):
                 global_index = route.subroute_offset(subroute) + index
@@ -241,7 +267,7 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
                 self.replay_segment(route, index, route.segment(index))
 
     def run_route(self, route: Route, *, scheduler=None):
-        """Use this route's meta.py, or supply a class/factory for this run only."""
+        """Use the selected strategy, or supply a class/factory for this run only."""
         previous_key = self.running_route_key
         self.running_route_key = route.directory.name
         try:
@@ -249,13 +275,19 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
         finally:
             self.running_route_key = previous_key
 
+    def _can_replay_route(self) -> bool:
+        ctx = vars(self).get("queue_context")
+        return self._route_replay_safe and (ctx is None or ctx.retry_allowed)
+
     def _run_route(self, route: Route, *, scheduler=None):
+        self._route_replay_safe = False
         ctx = vars(self).get("queue_context")
         retry_allowed = ctx is not None and ctx.retry_allowed
         if ctx:
             ctx.retry_allowed = False
         with self.watching(route.type_id, route, scheduler=scheduler) as instance:
+            self._route_replay_safe = instance.replay_safe
             if ctx:
-                ctx.retry_allowed = retry_allowed and vars(type(instance)).get("queue_replay_safe") is True
+                ctx.retry_allowed = retry_allowed and self._route_replay_safe
             cast(TaskEventBus, communicate).task.emit(self)
             instance.execute()

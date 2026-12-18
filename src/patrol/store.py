@@ -10,26 +10,52 @@ from uuid import uuid4
 
 from PySide6.QtCore import QFile
 
+from src.core.strategies import uses_builtin
 from src.core.user_data import PATROL_DIR
 from src.data.game_map import map_catalog
 from src.workshop import store as workshop
+
+_POSITION_LIMIT = 1e9
 
 
 def departures(area):
     return tuple(p for p in area.waypoints if p.spawn_xz is not None and p.target_scene_id == area.scene_id)
 
 
-def _validate_options(options):
+def _validate_options(options, *, builtin):
     if not isinstance(options, dict):
         raise ValueError("Patrol options must be a JSON object")
     interval = options.get("switch_interval", 0)
     if type(interval) not in (int, float) or not 0 <= interval <= 3600:
         raise ValueError("Invalid patrol switch interval")
+    # Existing scripts are free to use their own calibration format and units.
+    if not builtin:
+        return options
+    if "launch_height" in options:
+        _validate_start_height(options["launch_height"], required=True)
+    for key in ("ascent_speed", "descent_speed", "cruise_speed"):
+        if key not in options:
+            continue
+        speed = options[key]
+        # Reject even positive values that overflow a travel time or hold duration.
+        try:
+            if (
+                type(speed) in (int, float)
+                and speed > 0
+                and math.isfinite(speed)
+                and math.isfinite(_POSITION_LIMIT / speed)
+            ):
+                continue
+        except OverflowError:
+            pass
+        raise ValueError(f"Invalid patrol speed: {key}")
     return options
 
 
-def _validate_start_height(height):
-    if height is not None and (type(height) not in (int, float) or not -1000 <= height <= 1000):
+def _validate_start_height(height, *, required=False):
+    if height is None and not required:
+        return None
+    if type(height) not in (int, float) or not -1000 <= height <= 1000:
         raise ValueError("Invalid patrol start height")
     return height
 
@@ -84,7 +110,7 @@ class PatrolSubroute:
         return doc
 
 
-def _parse_subroute(doc, *, allow_name=True):
+def _parse_subroute(doc, *, builtin, allow_name=True):
     if (
         not isinstance(doc, dict)
         or type(doc.get("area")) is not int
@@ -96,7 +122,7 @@ def _parse_subroute(doc, *, allow_name=True):
     name = doc.get("name", "") if allow_name else ""
     if not isinstance(name, str):
         raise ValueError("Invalid patrol subroute name")
-    options = _validate_options(doc.get("options", {}))
+    options = _validate_options(doc.get("options", {}), builtin=builtin)
     start_height = _validate_start_height(doc.get("start_height")) if "start_height" in doc else None
     area = map_catalog()[doc["area"]]
     if area.waypoint(doc["waypoint"]) not in departures(area):
@@ -108,7 +134,8 @@ def _parse_subroute(doc, *, allow_name=True):
             not isinstance(row, dict)
             or not isinstance(row.get("options", {}), dict)
             or not all(
-                type(n) in (int, float) and -1e9 < n < 1e9 for n in (row.get("x"), row.get("z"), row.get("height", 0))
+                type(n) in (int, float) and -_POSITION_LIMIT < n < _POSITION_LIMIT
+                for n in (row.get("x"), row.get("z"), row.get("height", 0))
             )
         ):
             raise ValueError(f"Invalid patrol point {index}")
@@ -130,6 +157,8 @@ class Patrol:
     options: dict = field(default_factory=dict)
     start_height: float | None = None
     _subroutes: tuple[PatrolSubroute, ...] | None = field(default=None, repr=False)
+    # Selected by the loader from the verified package, never by a JSON flag.
+    builtin: bool = field(default=True, repr=False, compare=False)
 
     def __post_init__(self):
         if self._subroutes is not None:
@@ -149,7 +178,7 @@ class Patrol:
                 object.__setattr__(self, "points", tuple(p for sub in self._subroutes for p in sub.points))
 
     @classmethod
-    def of(cls, directory, name, subroutes, options=None):
+    def of(cls, directory, name, subroutes, options=None, *, builtin=True):
         subs = tuple(subroutes)
         if not subs:
             raise ValueError("Patrol needs at least one subroute")
@@ -163,6 +192,7 @@ class Patrol:
             {} if options is None else options,
             first.start_height,
             _subroutes=subs,
+            builtin=builtin,
         )
 
     @property
@@ -231,7 +261,7 @@ class Patrol:
         }
 
     @classmethod
-    def parse(cls, directory, data):
+    def parse(cls, directory, data, *, builtin=True):
         doc = json.loads(data)
         if (
             not isinstance(doc, dict)
@@ -241,8 +271,8 @@ class Patrol:
             or not doc["name"].strip()
         ):
             raise ValueError("Invalid patrol.json")
-        options = _validate_options(doc.get("options", {}))
         if "subroutes" in doc:
+            options = _validate_options(doc.get("options", {}), builtin=builtin)
             if any(key in doc for key in ("area", "waypoint", "points", "start_height")):
                 raise ValueError("Invalid patrol.json")
             raw_subs = doc["subroutes"]
@@ -253,12 +283,21 @@ class Patrol:
             for entry in raw_subs:
                 if not isinstance(entry, dict) or not set(entry) <= allowed:
                     raise ValueError("Invalid patrol subroute")
-                subs.append(_parse_subroute(entry))
+                subs.append(_parse_subroute(entry, builtin=builtin))
             json.dumps(doc, allow_nan=False)
-            return cls.of(directory, doc["name"], subs, options)
-        sub = _parse_subroute(doc, allow_name=False)
+            return cls.of(directory, doc["name"], subs, options, builtin=builtin)
+        sub = _parse_subroute(doc, builtin=builtin, allow_name=False)
         json.dumps(doc, allow_nan=False)
-        return cls(directory, doc["name"], sub.area_id, sub.waypoint_id, sub.points, options, sub.start_height)
+        return cls(
+            directory,
+            doc["name"],
+            sub.area_id,
+            sub.waypoint_id,
+            sub.points,
+            sub.options,
+            sub.start_height,
+            builtin=builtin,
+        )
 
     @property
     def distance(self):
@@ -283,26 +322,22 @@ class PatrolStore:
         return sorted(p.parent.name for p in self.directory.glob("*/patrol.json"))
 
     def load(self, key, *, initialize_meta=True):
+        """Read-only even for old callers passing initialize_meta=True."""
         folder = self.folder(key)
         with self._lock:
-            plan = Patrol.parse(folder, (folder / "patrol.json").read_bytes())
-            meta = folder / "meta.py"
-            if not meta.exists():
-                if workshop.managed(folder):
-                    raise FileNotFoundError(meta)
-                if not initialize_meta:
-                    return plan
-                template = Path(__file__).with_name("default_meta.py").read_bytes()
-                try:
-                    with meta.open("xb") as stream:
-                        stream.write(template)
-                except FileExistsError:
-                    pass
-            return plan
+            return Patrol.parse(folder, (folder / "patrol.json").read_bytes(), builtin=uses_builtin("patrol", folder))
+
+    def load_for_run(self, key):
+        plan = self.load(key)
+        if not plan.runnable:
+            raise ValueError("Patrol needs at least one point in each subroute")
+        workshop.check_execution(plan.directory)
+        return plan
 
     def _write(self, plan):
         data = json.dumps(plan.document(), ensure_ascii=False, allow_nan=False, indent=2).encode()
-        checked = Patrol.parse(plan.directory, data)
+        builtin = not plan.directory.exists() or uses_builtin("patrol", plan.directory)
+        checked = Patrol.parse(plan.directory, data, builtin=builtin)
         workshop.atomic_write(plan.directory / "patrol.json", data)
         return checked
 

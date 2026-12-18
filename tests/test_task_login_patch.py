@@ -33,6 +33,8 @@ from src.tasks.onetime.home_daily_task import HomeDailyTask
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
 from src.tasks.onetime.home_inventory_task import HomeInventoryTask, HomeProductionTask
 from src.tasks.onetime.home_order_task import HomeOrderTask
+from src.tasks.onetime.run_patrol_task import RunPatrolTask
+from src.tasks.onetime.run_route_task import RunRouteTask
 from src.tasks.onetime.super_queue_task import SuperQueueTask
 from src.tasks.test.test_interaction_task import TestInteractionTask
 from src.tasks.test.test_screenshot_task import TestScreenshotTask
@@ -235,6 +237,8 @@ class TestTaskLoginPatch(unittest.TestCase):
         opt_out = (
             SuperQueueTask,
             CloudSuperQueueTask,
+            RunRouteTask,
+            RunPatrolTask,
             HomeProductionTask,
             TestScreenshotTask,
             TestInteractionTask,

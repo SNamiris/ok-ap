@@ -12,6 +12,8 @@ from src.route.task import BaseRouteTask
 
 
 class RunPatrolTask(RouteRecoverySupport, BaseRouteTask):
+    # The queue host restores the HUD after checking the selected package and protection.
+    ensure_main_on_start = False
     config_key_migrations = {"巡游路线": "巡游队列"}
     config_value_migrations = {"巡游队列": single_route_to_queue}
     route_config_key = "巡游队列"

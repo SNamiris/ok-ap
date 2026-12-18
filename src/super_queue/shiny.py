@@ -1,30 +1,22 @@
 """Player-released shiny protection shared by the queue and background inputs."""
 
-import ast
 import json
 import logging
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
-from functools import cache, lru_cache
 from pathlib import Path
 from threading import RLock
 from typing import TypeGuard
 from uuid import uuid4
 
+from src.core.strategies import builtin_strategy, uses_builtin
 from src.core.user_data import PATROL_DIR, ROUTE_DIR, SHINY_HOLDS_FILE
 from src.super_queue.model import Member
 from src.workshop.store import atomic_write
 
 logger = logging.getLogger(__name__)
 _POLICIES = ("map", "risky", "stop")  # Never narrow an existing hold on a second sighting.
-# b9bc03b generated this implementation before route collection was available.
-_LEGACY_SHINY = ast.dump(
-    ast.parse(
-        "from src.route.shiny_scheduler import ShinyScheduler\n"
-        'META = {"shiny": {"name": "刷闪", "scheduler": ShinyScheduler}}'
-    )
-)
 _SAFE_TASKS = {
     f"src.tasks.onetime.{target}"
     for target in (
@@ -108,18 +100,18 @@ class ActionRisk:
     areas: frozenset[int] = frozenset()
 
 
-@cache
-def _default_meta(kind: str) -> bytes:
-    return (Path(__file__).parents[1] / kind / "default_meta.py").read_bytes()
-
-
-@lru_cache(maxsize=32)
-def _legacy_shiny(source: bytes) -> bool:
-    """Ignore comments, the module docstring and line endings, but no additional executable code."""
-    tree = ast.parse(source.decode("utf-8-sig"))
-    if ast.get_docstring(tree) is not None:
-        del tree.body[0]
-    return ast.dump(tree) == _LEGACY_SHINY
+def builtin_risk(kind: str, type_id: str = "", areas: Iterable[int] = ()) -> ActionRisk:
+    """Use the registered implementation's risk, never a flag from the plan or the script."""
+    try:
+        strategy = builtin_strategy(kind, type_id)
+    except ValueError:
+        return ActionRisk(True)
+    if not strategy.may_kill_special_kibo:
+        return ActionRisk(False)
+    destinations = tuple(areas)
+    if not all(_valid_area(area) for area in destinations):
+        return ActionRisk(True)
+    return ActionRisk(True, frozenset(destinations))
 
 
 def action_risk(member: Member) -> ActionRisk:
@@ -129,27 +121,26 @@ def action_risk(member: Member) -> ActionRisk:
     if member.kind not in ("route", "patrol"):
         return ActionRisk(member.kind not in ("daily_step", "difficulty", "order", "production", "replenish"))
 
-    # Do not run a user's meta.py or use store.load(), which creates missing metadata.
+    # Read only the manifest. Selection must never import a script or load every recorded segment.
     folder = (ROUTE_DIR if member.kind == "route" else PATROL_DIR) / member.target
     try:
-        if folder.is_symlink() or folder.is_junction():
+        if not uses_builtin(member.kind, folder):
             return ActionRisk(True)
-        source = (folder / "meta.py").read_bytes()
-        stock = source.replace(b"\r\n", b"\n") == _default_meta(member.kind).replace(b"\r\n", b"\n")
-        if member.kind == "patrol":
-            return ActionRisk(not stock)
-        data = json.loads((folder / "route.json").read_bytes())
-        if not isinstance(data, dict) or data.get("version") != 3:
+        manifest = folder / f"{member.kind}.json"
+        if manifest.is_symlink() or manifest.is_junction():
             return ActionRisk(True)
-        if data.get("type") == "collect" and stock:
-            return ActionRisk(False)
-        if data.get("type") == "shiny" and (stock or (len(source) < 8192 and _legacy_shiny(source))):
-            areas = [item["area"] for item in data.get("subroutes", (data,))]
-            if areas and all(_valid_area(area) for area in areas):
-                return ActionRisk(True, frozenset(areas))
+        data = json.loads(manifest.read_bytes())
+        version = 3 if member.kind == "route" else 1
+        if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != version:
+            return ActionRisk(True)
+        if "subroutes" in data and ("area" in data or not isinstance(data["subroutes"], list)):
+            return ActionRisk(True)
+        areas = [item["area"] for item in data.get("subroutes", (data,))]
+        if not areas or not all(_valid_area(area) for area in areas):
+            return ActionRisk(True)
+        return builtin_risk(member.kind, data.get("type", ""), areas)
     except (OSError, KeyError, TypeError, ValueError, SyntaxError, RecursionError):
-        pass
-    return ActionRisk(True)
+        return ActionRisk(True)
 
 
 def _parse(data: dict) -> dict[str, ShinyHold]:
@@ -292,10 +283,17 @@ class ShinyGuard:
             return True
         if member.kind == "group":
             return all(self.blocks(account, action) for action in member.children)
-        risk = action_risk(member)
-        return risk.may_kill_special_kibo and (
-            hold.policy == "risky" or not risk.areas or not risk.areas.isdisjoint(hold.areas)
-        )
+        return self.blocks_risk(account, action_risk(member))
+
+    def blocks_risk(self, account: str, risk: ActionRisk) -> bool:
+        hold = self._hold(account)
+        if not hold:
+            return False
+        if hold.policy == "stop":
+            return True
+        if not risk.may_kill_special_kibo:
+            return False
+        return hold.policy == "risky" or not risk.areas or not risk.areas.isdisjoint(hold.areas)
 
     def frozen(self, account: str, members: Iterable[Member]) -> frozenset[str]:
         if not self.protected(account):
@@ -310,6 +308,18 @@ class ShinyGuard:
 
 _UNKNOWN_ACCOUNT = ShinyHold("stop")
 shiny_guard = ShinyGuard()
+
+
+def check_strategy(task, kind: str, scripted: bool, *, type_id: str = "", areas: Iterable[int] = ()) -> None:
+    """Recheck the actual selection after startup and before executing any custom code."""
+    account = active_account(task)
+    if not shiny_guard.protected(account):
+        return
+    risk = ActionRisk(True) if scripted else builtin_risk(kind, type_id, areas)
+    if shiny_guard.blocks_risk(account, risk):
+        from src.tasks.queue_members import ReviewRequired
+
+        raise ReviewRequired(task.tr("请先解除闪光保护。"))
 
 
 def background_blocked(task, *, dangerous: bool = False) -> bool:

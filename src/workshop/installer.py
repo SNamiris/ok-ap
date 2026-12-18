@@ -34,14 +34,6 @@ def _cleanup(state):
                 path.unlink(missing_ok=True)
 
 
-def _current(key, item):
-    try:
-        return store.digest(store.snapshot(key, item))
-    except (OSError, ValueError):
-        # Missing or locally broken works must remain visible for repair and removal.
-        return None
-
-
 def _previous(state, item):
     return next(
         (i for i in reversed(range(len(item["history"]))) if not store.revoked(state, item["history"][i])), None
@@ -60,7 +52,7 @@ def _version_row(state, item):
 
 def _row(state, key, item):
     path = store.destination(item["type"], key)
-    digest = _current(key, item)
+    _, digest, scripted = store.read_current(state, key, allow_damaged=True)
     version = _version_row(state, item)
     return {
         **version,
@@ -72,7 +64,8 @@ def _row(state, key, item):
         "path": path,
         "sha256": item["sha256"],
         "modified": digest != item["digest"],
-        "trusted": bool(digest and digest == item.get("trusted_digest") and not version["revoked"]),
+        "scripted": scripted,
+        "trusted": bool(scripted and digest and digest == item.get("trusted_digest") and not version["revoked"]),
         "can_rollback": _previous(state, item) is not None,
     }
 
@@ -95,10 +88,10 @@ def installed_versions(origin: str) -> list[dict]:
 def inspect_installed(key: str) -> dict:
     with store.locked_state() as state:
         item = state["items"][key]
-        files = store.snapshot(key, item)
+        files, digest, _ = store.read_current(state, key)
         path = store.destination(item["type"], key)
     details = inspect_files(files, expected_type=item["type"])
-    return {**details, "digest": store.digest(files), "sha256": item["sha256"], "path": path}
+    return {**details, "digest": digest, "sha256": item["sha256"], "path": path}
 
 
 def set_trust(key: str, digest: str | None) -> None:
@@ -110,9 +103,11 @@ def set_trust(key: str, digest: str | None) -> None:
         else:
             if store.revoked(state, item):
                 raise store.error(store.REVOKED)
-            files = store.snapshot(key, item)
-            if store.digest(files) != digest:
+            files, current, scripted = store.read_current(state, key)
+            if current != digest:
                 raise store.error(store.CHANGED)
+            if not scripted:
+                raise ValueError("Only packages containing Python code require approval")
             if digest != item["digest"]:
                 inspect_files(files, expected_type=item["type"])
             item["trusted_digest"] = digest
@@ -138,8 +133,10 @@ def _release_ids(release, details, size):
     return ids
 
 
-def _expected(key, item, preserve):
-    if _current(key, item) == item["digest"]:
+def _expected(state, key, preserve):
+    item = state["items"][key]
+    _, current, _ = store.read_current(state, key, allow_damaged=True)
+    if current == item["digest"]:
         return item["digest"]
     if preserve:
         return None
@@ -158,6 +155,7 @@ def install(data: bytes, release: dict | None = None, *, preserve=False) -> dict
         "version_id": version_id,
         "manifest": manifest,
         "type": kind,
+        "scripted": details["scripted"],
         "digest": store.digest(files),
         "sha256": details["sha256"],
         "history": [],
@@ -182,7 +180,7 @@ def install(data: bytes, release: dict | None = None, *, preserve=False) -> dict
             old = state["items"][key]
             if old["type"] != kind:
                 raise ValueError("Work type cannot change")
-            expected = _expected(key, old, preserve)
+            expected = _expected(state, key, preserve)
             item["history"] = old.pop("history")
             old.pop("trusted_digest", None)
             if old["sha256"] != item["sha256"]:
@@ -203,7 +201,7 @@ def rollback(key: str, *, preserve=False) -> dict:
         if index is None:
             raise ValueError("No available earlier version")
         item = current["history"][index]
-        expected = _expected(key, current, preserve)
+        expected = _expected(state, key, preserve)
         archive = _archive(item["sha256"])
         require_plain(store.PACKAGES)
         require_plain(archive)
@@ -211,7 +209,11 @@ def rollback(key: str, *, preserve=False) -> dict:
             data = stream.read(MAX_ARCHIVE + 1)
         if hashlib.sha256(data).hexdigest() != item["sha256"]:
             raise ValueError("Stored package hash mismatch")
-        _, files = read_package(data)
+        details, files = read_package(data)
+        if details["manifest"]["type"] != current["type"] or item["type"] != current["type"]:
+            raise ValueError("Work type cannot change")
+        item["scripted"] = details["scripted"]
+        item["digest"] = store.digest(files)
         # History from an older installation may still include an approval.
         item.pop("trusted_digest", None)
         item["history"] = current["history"][:index]
@@ -223,8 +225,8 @@ def rollback(key: str, *, preserve=False) -> dict:
 
 def uninstall(key: str, *, preserve=False) -> None:
     with store.locked_state() as state:
+        expected = _expected(state, key, preserve)
         item = state["items"].pop(key)
-        expected = _expected(key, item, preserve)
         store.replace(state, key, item["type"], None, expected=expected)
         _cleanup(state)
 

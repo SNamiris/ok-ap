@@ -74,6 +74,7 @@ class PatrolTest(unittest.TestCase):
         self.enterContext(chdir(self.enterContext(TemporaryDirectory())))
         self.guard = ShinyGuard(Path.cwd() / "holds.json")
         self.enterContext(patch("src.tasks.onetime.super_queue_task.shiny_guard", self.guard))
+        self.enterContext(patch("src.super_queue.shiny.shiny_guard", self.guard))
         offline = Future()
         offline.set_result(None)
         self.enterContext(patch("src.gui.patrol_map.request_map", return_value=offline))
@@ -151,7 +152,7 @@ class PatrolTest(unittest.TestCase):
     def test_read_only_preview_keeps_missing_meta_and_duplicate_folders(self):
         key = self.plan.directory.name
         meta = self.plan.directory / "meta.py"
-        meta.unlink()
+        self.assertFalse(meta.exists())
         self.assertEqual(self.store.load(key, initialize_meta=False), self.plan)
         config = {"巡游队列": [key, key], "超视距定位": True}
         plan = patrol_plan(config)
@@ -162,11 +163,225 @@ class PatrolTest(unittest.TestCase):
         self.assertEqual([first.target, second.target], [key, key])
         self.assertTrue(first.options["超视距定位"])
         self.assertEqual(patrol_plan({"巡游路线": key}).members[0].children[0].target, key)
-        with patch("src.patrol.store.workshop.managed", return_value=True), self.assertRaises(FileNotFoundError):
-            self.store.load(key, initialize_meta=False)
+        with patch("src.patrol.store.workshop.managed", return_value=True):
+            self.assertEqual(self.store.load(key, initialize_meta=False), self.plan)
+            with self.assertRaises(ValueError):
+                self.store.load_for_run(key)
+        self.assertEqual(self.store.load(key, initialize_meta=True), self.plan)
         self.assertFalse(meta.exists())
-        self.store.load(key)
-        self.assertTrue(meta.exists())
+
+    def test_data_and_unmodified_old_template_use_builtin_without_importing_or_writing(self):
+        key = self.plan.directory.name
+        merged = self.store.merge("Combined", [key, key])
+        imported = self.store.import_subroutes(self.plan, [key])
+        task = self.flight().task
+        task._watch_frames.return_value = nullcontext()
+        with (
+            patch("src.core.local_meta._load", side_effect=AssertionError("unexpected Python import")),
+            patch.object(PatrolScheduler, "execute", autospec=True) as run,
+        ):
+            for plan in (merged, imported):
+                self.assertEqual({p.name for p in plan.directory.iterdir()}, {"patrol.json"})
+                SuperQueueTask.run_patrol(task, plan.directory)
+                scheduler = run.call_args.args[0]
+                self.assertIs(type(scheduler), PatrolScheduler)
+                self.assertTrue(scheduler.plan.builtin)
+                self.assertEqual(scheduler.plan, plan)
+                self.assertFalse((plan.directory / "meta.py").exists())
+            template = (FIXTURES.parents[1] / "src/patrol/default_meta.py").read_bytes()
+            path = imported.directory / "meta.py"
+            path.write_bytes(template)
+            SuperQueueTask.run_patrol(task, imported.directory)
+            self.assertEqual(run.call_count, 3)
+            self.assertTrue(run.call_args.args[0].plan.builtin)
+            self.assertEqual(path.read_bytes(), template)
+
+    def test_builtin_flight_values_follow_each_merged_leg_and_eta(self):
+        overrides = {
+            "launch_height": -4,
+            "ascent_speed": 3,
+            "descent_speed": 2,
+            "cruise_speed": 15,
+            "switch_interval": 0,
+        }
+        first = self.store.update(self.plan, options=overrides)
+        second = self.store.create("Other", first.area_id, first.waypoint_id)
+        second = self.store.update(second, start_height=0, points=first.points)
+        options = {"launch_height": 20, "ascent_speed": 6, "descent_speed": 3, "cruise_speed": 10, "switch_interval": 2}
+        plan = self.store.merge("Two", [first.directory.name, second.directory.name], options=options)
+        task = self.flight().task
+        self.enterContext(patch.object(PatrolScheduler, "detect", return_value=()))
+        scheduler = PatrolScheduler(task, plan)
+        scheduler.change_height = Mock()
+        self.assertAlmostEqual(
+            scheduler.remaining_seconds(), 4 / 2 + 30 / 15 + 6 / 3 + 3 / 2 + 0 + 30 / 10 + 6 / 6 + 3 / 3
+        )
+        scheduler.go_to_start(0)
+        scheduler.change_height.assert_called_once_with(-4)
+        self.assertEqual((scheduler._speed, scheduler.lift_seconds(6), scheduler.lift_seconds(-3)), (15, 2, 1.5))
+        scheduler.segment = 0
+        scheduler.on_frame(None)
+        task.send_key.assert_not_called()
+        scheduler.go_to_start(1)
+        scheduler.change_height.assert_called_with(0)
+        self.assertEqual((scheduler._speed, scheduler.lift_seconds(6), scheduler.lift_seconds(-3)), (10, 1, 1))
+        scheduler.segment = 2
+        scheduler.on_frame(None)
+        task.send_key.assert_called_once()
+        root = self.store.update(second, options=options, start_height=None)
+        scheduler = PatrolScheduler(task, root)
+        scheduler.change_height = Mock()
+        scheduler.go_to_start()
+        scheduler.change_height.assert_called_once_with(20)
+
+    def test_data_flight_values_reject_bad_types_and_ranges_before_writing(self):
+        invalid = [True, 0, -1, "8", None, math.nan, math.inf, 1e-320, 10**400]
+        fields = {
+            "launch_height": [True, None, -1001, 1001, "3", math.inf, math.nan],
+            "switch_interval": [True, -1, 3601, "0", math.inf, math.nan],
+            **dict.fromkeys(("ascent_speed", "descent_speed", "cruise_speed"), invalid),
+        }
+        path = self.plan.directory / "patrol.json"
+        original = path.read_bytes()
+        for field, values in fields.items():
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    override = {field: value}
+                    with self.assertRaises(ValueError):
+                        self.store.update(self.plan, options=override)
+                    with self.assertRaises(ValueError):
+                        self.store.update(self.plan, subroutes=(replace(self.plan.subroutes[0], options=override),))
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_script_calibration_keys_do_not_change_custom_flight_behavior(self):
+        folder = self.plan.directory
+        (folder / "meta.py").write_text(
+            "from src.patrol import PatrolScheduler\n"
+            "class Custom(PatrolScheduler):\n"
+            "    launch_height = 18\n"
+            "    ascent_speed = 6\n"
+            "    cruise_speed = 13\n"
+            "    def run(self):\n"
+            "        self.task.observed(self.plan.options, self._speed, self.lift_seconds(self.launch_height))\n"
+            "META = {'scheduler': Custom}\n",
+            encoding="utf-8",
+        )
+        options = {"launch_height": "dynamic", "cruise_speed": [1, 2], "ascent_speed": 0}
+        current = self.store.update(self.plan, options=options)
+        self.assertFalse(current.builtin)
+        task = self.flight().task
+        task._watch_frames.return_value = nullcontext()
+        with patch("src.patrol.scheduler.save_report", return_value=Path("written")):
+            SuperQueueTask.run_patrol(task, folder)
+        task.observed.assert_called_once_with(options, 13, 3)
+
+    def test_script_import_factory_and_callback_failure_are_not_replayed_without_opt_in(self):
+        folder = self.plan.directory
+        body = (
+            "from pathlib import Path\n"
+            "from src.patrol import PatrolScheduler\n"
+            "with Path('loads.txt').open('a') as f: f.write('1')\n"
+        )
+        scripts = (
+            "raise RuntimeError('import failed')\n",
+            "def factory(*args): raise RuntimeError('factory failed')\nMETA = {'scheduler': factory}\n",
+            "META = {'scheduler': PatrolScheduler}\n",
+            "class Custom(PatrolScheduler):\n    def on_frame(self, frame): pass\nMETA = {'scheduler': Custom}\n",
+        )
+        for grouped in (True, False):
+            for script in scripts:
+                with self.subTest(grouped=grouped, script=script):
+                    Path("loads.txt").write_text("")
+                    (folder / "meta.py").write_text(body + script, encoding="utf-8")
+                    host = self.recovery_task(self.plan)
+                    if not grouped:
+                        member = Member("patrol", folder.name, retries=2, retry_interval=0)
+                        host.pending_plan = Plan((member,), production=False, repeat=False)
+                    with (
+                        patch.object(PatrolScheduler, "run_subroute", side_effect=RuntimeError("flight failed")),
+                        patch("src.patrol.scheduler.save_report", return_value=Path("partial")),
+                    ):
+                        host.run()
+                    self.assertEqual(Path("loads.txt").read_text(), "1")
+                    host.executor.sleep.assert_not_called()
+
+    def test_builtin_retry_cannot_import_a_script_installed_after_the_first_flight(self):
+        folder = self.plan.directory
+        member = Member("patrol", folder.name, retries=1, retry_interval=0)
+        host = self.recovery_task()
+        host.pending_plan = Plan((member,), production=False, repeat=False)
+
+        def switch_strategy(*args):
+            (folder / "meta.py").write_text(
+                "from pathlib import Path\n"
+                "Path('unexpected.txt').touch()\n"
+                "from src.patrol import PatrolScheduler\n"
+                "META = {'scheduler': PatrolScheduler}\n",
+                encoding="utf-8",
+            )
+            raise RuntimeError("retry")
+
+        with (
+            patch.object(PatrolScheduler, "run_subroute", side_effect=switch_strategy) as fly,
+            patch("src.patrol.scheduler.save_report", return_value=Path("partial")),
+        ):
+            host.run()
+        self.assertFalse(Path("unexpected.txt").exists())
+        fly.assert_called_once()
+        self.assertIn("执行策略已变化", host.snapshot.history[member.id].detail)
+
+    def test_deferred_patrol_pins_relative_imports_until_a_fresh_run(self):
+        other = self.store.create("Other", 200000, 2000001)
+        other = self.store.update(other, points=self.plan.points)
+        helper = self.plan.directory / "helper.py"
+        helper.write_text("VALUE = 'old'\n", encoding="utf-8")
+        source = (
+            "from src.patrol import PatrolScheduler\n"
+            "class Custom(PatrolScheduler):\n"
+            "    queue_replay_safe = True\n"
+            "    def run(self): self.task.visit(self.plan.name)\n"
+            "META = {'scheduler': Custom}\n"
+        )
+        (self.plan.directory / "meta.py").write_text(
+            "from pathlib import Path\n"
+            "from .helper import VALUE\n"
+            "with Path('loads.txt').open('a') as f: f.write(VALUE)\n" + source,
+            encoding="utf-8",
+        )
+        (other.directory / "meta.py").write_text(source, encoding="utf-8")
+        host = self.recovery_task(self.plan, other)
+
+        def visit(name):
+            if name == self.plan.name:
+                raise RuntimeError("defer")
+            helper.write_text("VALUE = 'updated'\n", encoding="utf-8")
+
+        host.visit = Mock(side_effect=visit)
+        with patch("src.patrol.scheduler.save_report", return_value=Path("partial")):
+            host.run()
+            self.assertEqual(host.visit.call_args_list, [call(self.plan.name)] * 3 + [call(other.name)])
+            self.assertEqual(Path("loads.txt").read_text(), "old" * 3)
+            self.assertIn("执行策略已变化", host.info["失败"])
+            host.pending_plan = patrol_plan({"巡游队列": [self.plan.directory.name]})
+            host.visit = Mock()
+            host.run()
+        host.visit.assert_called_once_with(self.plan.name)
+        self.assertEqual(Path("loads.txt").read_text(), "old" * 3 + "updated")
+
+    def test_invalid_data_prevents_hud_or_script_access_in_both_queue_modes(self):
+        folder = self.plan.directory
+        (folder / "patrol.json").write_text("{}", encoding="utf-8")
+        for grouped in (True, False):
+            with self.subTest(grouped=grouped):
+                host = self.recovery_task(self.plan)
+                if not grouped:
+                    member = Member("patrol", folder.name, retries=2, retry_interval=0)
+                    host.pending_plan = Plan((member,), production=False, repeat=False)
+                with patch("src.patrol.queue_adapter.strategy_package") as package_load:
+                    host.run()
+                package_load.assert_not_called()
+                self.hud.assert_not_called()
+                host.executor.sleep.assert_not_called()
 
     def test_manual_editor_patrol_keeps_only_the_calibration_flag(self):
         host = patrol_host()
@@ -359,11 +574,12 @@ class PatrolTest(unittest.TestCase):
         self.assertEqual(task.executor.sleep.call_args_list, [call(1), call(1), call(2), call(4), call(8), call(16)])
         self.assertEqual(task.run_patrol.call_count, 6)
         self.assertEqual(self.hud.call_count, 8)
+        self.assertEqual(self.hud.call_args_list[2], call(time_out=task.start_ensure_main_timeout))
         self.assertIsNone(task.running_route_key)
         self.assertIsNone(task.single_route_key)
         self.assertIsNone(task._checkpoint)
 
-    def test_load_trust_and_hud_failures_share_the_attempt_budget(self):
+    def test_load_and_hud_failures_share_the_budget_but_trust_rejection_is_final(self):
         task = self.recovery_task(self.plan)
         task.run_patrol = Mock(side_effect=OSError("flight"))
         with patch(
@@ -375,10 +591,11 @@ class PatrolTest(unittest.TestCase):
         self.assertIn("flight", task.info["失败"])
 
         task = self.recovery_task(self.plan)
-        with patch("src.patrol.queue_adapter.local_package", side_effect=ValueError("untrusted")) as load:
+        with patch("src.patrol.store.workshop.check_execution", side_effect=ValueError("untrusted")) as load:
             task.run()
-        self.assertEqual(load.call_count, 6)
+        load.assert_called_once()
         self.assertIn("untrusted", task.info["失败"])
+        self.hud.assert_not_called()
 
         task = self.recovery_task(self.plan, self.plan)
         task.run_patrol = Mock(side_effect=MapLockedError("locked"))
@@ -446,6 +663,7 @@ class PatrolTest(unittest.TestCase):
 
     def test_deferred_patrol_rejoins_tail_without_repeating_success_or_merging_duplicates(self):
         other = self.store.create("Next", 200000, 2000001)
+        other = self.store.update(other, points=self.plan.points)
         task = self.recovery_task(self.plan, other, self.plan)
         attempts = []
 
@@ -1100,11 +1318,15 @@ class PatrolTest(unittest.TestCase):
         checkpoint.bind(replace(self.plan, directory=Path("temp")), False)
         self.assertEqual(checkpoint.subroutes[0].failures, 5)
         self.assertEqual(checkpoint.completed, {0})
-        checkpoint.bind(replace(self.plan, start_height=7), False)
+        edited = replace(self.plan, start_height=7)
+        checkpoint.bind(edited, False)
         self.assertEqual(checkpoint.subroutes[0].failures, 0)
         self.assertFalse(checkpoint.subroutes[0].track)
         self.assertFalse(checkpoint.completed)
         self.assertFalse(checkpoint.discoveries.items)
+        checkpoint.completed.add(0)
+        checkpoint.bind(replace(edited, builtin=False), False)
+        self.assertFalse(checkpoint.completed)
 
     def test_failed_flight_releases_keys_before_recovery_and_avoids_duplicate_reports(self):
         scheduler = self.flight()

@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from functools import partial
 
 import numpy as np
 from ok.task.exceptions import FinishedException, TaskDisabledException
@@ -18,6 +19,7 @@ from src.core.base_mixin.map_mixin import (
     MapUnavailableError,
     WaypointLockedError,
 )
+from src.core.strategies import builtin_strategy
 from src.data.game_map import map_catalog
 from src.data.map_images import request_map
 from src.image.kibo_hunt import ShinyBadge, ShinyConfirmation, draw_shiny_badges
@@ -71,6 +73,8 @@ class PatrolCheckpoint:
     custom: bool = False
     skipped: bool = False
     replay_safe: bool = True
+    # Tied to this queue occurrence, independent of JSON checkpoints and temporary paths.
+    strategy_id: str | None = None
     # Before the first trusted load, charge setup failures to the first attempt.
     subroutes: list[SubrouteState] = field(default_factory=lambda: [SubrouteState()])
     pending_subroutes: deque[int] = field(default_factory=lambda: deque([0]))
@@ -84,7 +88,11 @@ class PatrolCheckpoint:
 
     def bind(self, plan, custom):
         if self.plan is not None:
-            if self.custom == custom and replace(self.plan, directory=plan.directory) == plan:
+            if (
+                self.custom == custom
+                and self.plan.builtin == plan.builtin
+                and replace(self.plan, directory=plan.directory) == plan
+            ):
                 return
             self.completed.clear()
             self.discoveries = Discoveries()
@@ -278,7 +286,7 @@ class PatrolScheduler:
         self._capture_source = None
         self._slot = 1
         self._switch_requested_at = None
-        self._speed = self.cruise_speed
+        self._speed = self._flight_setting(plan.subroutes[0], "cruise_speed") if plan.builtin else self.cruise_speed
         self._lifting_until = None
         self._arrived = False
         self._speed_sample = None
@@ -309,9 +317,20 @@ class PatrolScheduler:
     def tracks(self):
         return self.checkpoint.tracks
 
+    def _flight_setting(self, sub, key):
+        default = getattr(self, key)
+        if not self.plan.builtin:
+            return default
+        return sub.options.get(key, self.plan.options.get(key, default))
+
+    def _launch(self, sub):
+        return self._flight_setting(sub, "launch_height") if sub.start_height is None else sub.start_height
+
+    def _lift_for(self, sub, height):
+        return abs(height) / self._flight_setting(sub, "ascent_speed" if height > 0 else "descent_speed")
+
     def lift_seconds(self, height):
-        speed = self.ascent_speed if height > 0 else self.descent_speed
-        return abs(height) / speed
+        return self._lift_for(self._current_subroute(), height)
 
     def remaining_seconds(self):
         seconds = 0.0
@@ -326,16 +345,19 @@ class PatrolScheduler:
             # Deferred routes start from the waypoint, including all relative lifts already flown.
             flying = sub_index == self.subroute and self.position is not None
             here = self.position if flying else sub.origin
+            # Keep script overrides of lift_seconds(height), including their original signature.
+            lift = partial(self._lift_for, sub) if self.plan.builtin else self.lift_seconds
+            speed = self._speed if flying or not self.plan.builtin else self._flight_setting(sub, "cruise_speed")
             if not flying:
-                seconds += self.lift_seconds(self.launch_height if sub.start_height is None else sub.start_height)
+                seconds += lift(self._launch(sub))
             for index, point in enumerate(sub.points, first):
                 if flying and (
                     (index in self.completed and index not in self._replaying)
                     or (index == self.segment and self._arrived)
                 ):
                     continue
-                seconds += math.dist(here, point.xz) / self._speed
-                seconds += self.lift_seconds(point.height)
+                seconds += math.dist(here, point.xz) / speed
+                seconds += lift(point.height)
                 here = point.xz
         return seconds
 
@@ -364,11 +386,10 @@ class PatrolScheduler:
         queued = queue_directory is not None
         snapshot = replace(self.plan, directory=queue_directory) if queued else self.plan
         checkpoint.bind(snapshot, type(self).run is not PatrolScheduler.run)
-        replay_safe = getattr(self, "queue_replay_safe", None)
         checkpoint.replay_safe = (
-            not checkpoint.custom and type(self).on_point is PatrolScheduler.on_point
-            if replay_safe is None
-            else replay_safe is True
+            builtin_strategy("patrol").retry_safe
+            if self.plan.builtin and type(self) is PatrolScheduler
+            else vars(type(self)).get("queue_replay_safe") is True
         )
         if checkpoint.custom:
             checkpoint.completed.clear()
@@ -459,6 +480,8 @@ class PatrolScheduler:
         self._hint_side = self._urgent_side = None
         self.subroute = subroute
         self.position = self.segment = self.locator = None
+        if self.plan.builtin:
+            self._speed = self._flight_setting(sub, "cruise_speed")
         self._speed_sample = None
         self._arrived = False
         self.track = self.checkpoint.subroutes[subroute].track
@@ -484,7 +507,7 @@ class PatrolScheduler:
             raise RouteNavigationError(self.task.tr("未能确认骑乘状态。"))
         self.task._ensure_airborne()
         self._confirm_rest()
-        self.change_height(self.launch_height if sub.start_height is None else sub.start_height)
+        self.change_height(self._launch(sub))
         if self.active_calibration:
             self._calibrate()
 
@@ -706,7 +729,9 @@ class PatrolScheduler:
         if distance <= self.arrival_radius:
             return 0.0
         # Leave room for movement after key-up. A frame showing divergence ends the pulse early.
-        speed_estimate = max(10.0, self.cruise_speed) if speed is None else speed
+        speed_estimate = (
+            max(10.0, self._flight_setting(self._current_subroute(), "cruise_speed")) if speed is None else speed
+        )
         duration = min(0.30 if speed is None else 0.60, max(0.075, distance / (2 * speed_estimate)))
         release_distance = max(self.arrival_radius, distance / 2)
         best = distance

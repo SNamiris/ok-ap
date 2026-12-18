@@ -18,7 +18,6 @@ class PointResult(Enum):
 class DefaultScheduler(BaseScheduler):
     """Walk once. Opt into retries only if earlier actions can safely repeat."""
 
-    queue_replay_safe = True
     retry_blocked = False
 
     def begin_lap(self, lap: int):
@@ -46,7 +45,7 @@ class DefaultScheduler(BaseScheduler):
         if self.route is None:
             return
         ctx = vars(self.task).get("queue_context") if type(self).run is DefaultScheduler.run else None
-        if ctx and vars(type(self)).get("queue_replay_safe") is not True:
+        if ctx and not self.replay_safe:
             # Custom callbacks must explicitly opt in, even if they inherit our traversal.
             ctx.retry_allowed = False
         subroutes = _route_subroutes(self.route)

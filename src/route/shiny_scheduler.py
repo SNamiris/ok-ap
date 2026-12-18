@@ -65,7 +65,6 @@ class ShinyRouteCombat(Combat):
 
 
 class ShinyScheduler(DefaultScheduler):
-    queue_replay_safe = True
     retry_blocked = True
     inspection_interval = 0.18
     jump_on_rejoin = True

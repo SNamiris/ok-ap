@@ -13,6 +13,7 @@ from src.route.navigation import RouteNavigationError
 from src.route.store import Route
 
 if TYPE_CHECKING:
+    from src.core.strategies import Strategy
     from src.route.task import BaseRouteTask
     from src.super_queue.shiny import ShinyHold
 
@@ -37,6 +38,7 @@ class BaseScheduler(ABC):
 
     inspection_interval: float | None = None
     jump_on_rejoin = False
+    _builtin_strategy: Strategy | None = None
 
     def __init__(self, task: BaseRouteTask, route: Route | None):
         self.task = task
@@ -44,8 +46,15 @@ class BaseScheduler(ABC):
         self._segments = ()
         self._dispatched = False
 
-    def execute(self):
-        # Validate before moving. Editor operations skip this so broken segments can be repaired.
+    @property
+    def replay_safe(self) -> bool:
+        if self._builtin_strategy is not None:
+            return self._builtin_strategy.retry_safe
+        # A script must opt in on its own class, not through an inherited attribute.
+        return vars(type(self)).get("queue_replay_safe") is True
+
+    def prepare_segments(self):
+        """Validate a whole traversal once. Editors may still open a broken leg for repairs."""
         if self.route is None:
             raise RouteNavigationError(self.task.tr("请先录制至少一个途径点。"))
         subroutes = _route_subroutes(self.route)
@@ -61,6 +70,10 @@ class BaseScheduler(ABC):
             self._segments = tuple(self.route.segment(i) for i in range(len(self.route.points)))
         if not self._segments:
             raise RouteNavigationError(self.task.tr("请先录制至少一个途径点。"))
+
+    def execute(self):
+        if not self._segments:
+            self.prepare_segments()
         self.run()
 
     @abstractmethod

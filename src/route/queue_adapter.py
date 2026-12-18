@@ -1,5 +1,6 @@
 """Compile legacy route settings and execute one route under the queue host."""
 
+from contextlib import ExitStack
 from time import monotonic
 
 from ok import FinishedException, TaskDisabledException
@@ -14,10 +15,16 @@ from src.interaction.mouse import InputFocusError
 from src.route.map_difficulty import DifficultyUnavailable, ensure_difficulty, leave_difficulty
 from src.route.navigation import RouteInputReleaseError, RouteNavigationError, party_and_minimap_visible
 from src.route.recovery import RouteRecoverySupport, RouteRetriesExhausted
-from src.route.store import configured_difficulties, route_store, validate_map_difficulties, validate_route_settings
+from src.route.store import (
+    Route,
+    configured_difficulties,
+    route_store,
+    validate_map_difficulties,
+    validate_route_settings,
+)
 from src.super_queue.model import Member, Plan
 from src.super_queue.scheduler import Done
-from src.tasks.queue_members import InvalidMember
+from src.tasks.queue_members import InvalidMember, _temporary
 
 
 def route_plan(config):
@@ -118,19 +125,33 @@ def execute_route(host, ctx, *, store=route_store):
     if routes:
         index = next(i for i, row in enumerate(routes, 1) if row.id == ctx.member.id)
         host.info_set(host.tr("路线"), f"{index}/{len(routes)} · {route.name}")
-    host._logged_in = False
-    host.ensure_main(time_out=host.start_ensure_main_timeout)
-    host._prepare_difficulties(levels)
-    try:
-        host.run_route(route)
-    except DifficultyUnavailable as failure:
-        _block_difficulty(host, ctx, failure)
-    except RouteRetriesExhausted:
-        ctx.retry_allowed = False
-        raise
-    finally:
-        host._requested_difficulties.clear()
-        host._pending_difficulties.clear()
+    with ExitStack() as stack:
+        if isinstance(route, Route):
+            # Resolve and authorize before ensure_main can send any input. Keep this
+            # lease through execution so module-level code is evaluated only once.
+            retry_allowed = ctx.retry_allowed
+            ctx.retry_allowed = False
+            try:
+                instance = stack.enter_context(host.prepare_route(route))
+                # Module code has already run even when HUD preparation later fails.
+                ctx.retry_allowed = retry_allowed and instance.replay_safe
+                instance.prepare_segments()
+            except (RouteNavigationError, OSError, ValueError, TypeError) as exc:
+                raise InvalidMember(str(exc)) from exc
+            stack.enter_context(_temporary(host, _prepared_route=(route, instance)))
+        host._logged_in = False
+        host.ensure_main(time_out=host.start_ensure_main_timeout)
+        host._prepare_difficulties(levels)
+        try:
+            host.run_route(route)
+        except DifficultyUnavailable as failure:
+            _block_difficulty(host, ctx, failure)
+        except RouteRetriesExhausted:
+            ctx.retry_allowed = False
+            raise
+        finally:
+            host._requested_difficulties.clear()
+            host._pending_difficulties.clear()
     return ctx.result or Done()
 
 
@@ -179,6 +200,7 @@ class RouteQueueMixin(RouteRecoverySupport):
         self.reset_route_state()
 
     def reset_route_state(self):
+        self._route_revisions: dict[str, tuple[str, str]] = {}
         self._requested_difficulties: dict[int, int] = {}
         self._pending_difficulties: dict[int, int] = {}
         self._verified_difficulties: dict[int, int] = {}
@@ -325,6 +347,8 @@ class RouteQueueMixin(RouteRecoverySupport):
                     raise
             if attempt:
                 raise RouteRetriesExhausted(self.tr("复苏重跑后再次挑战失败，已停止路线。"))
+            if not self._can_replay_route():
+                raise RouteRetriesExhausted(self.tr("当前路线脚本未允许重试，已停止自动复苏。"))
             if ctx := getattr(self, "queue_context", None):
                 # The revive already restarts this route. Do not multiply the retry budget.
                 ctx.retry_allowed = False

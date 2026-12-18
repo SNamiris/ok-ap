@@ -1,5 +1,6 @@
-"""本目录的巡游策略。下次启动巡游时生效。仅使用可信代码。
+"""旧版巡游脚本示例。普通巡游从 patrol.json 读取参数，不再复制本文件。
 
+需要自定义行为时，修改下方示例并保存为该巡游目录的 meta.py。仅使用可信代码。
 可从同目录相对导入，例如 from .actions import MyPatrol。
 覆盖 on_frame(frame) 可替换切人动作，覆盖 on_point(index, point) 可添加到点动作。
 on_discovery(discovery) 接收发现，detect(frame) 可扩展识别，run() 可接管全程。

@@ -11,14 +11,19 @@ from PIL import Image
 
 from src.account import store as accounts
 from src.combat.flash_defense import FlashDefenseSettings, StandaloneFlashDefense
+from src.core import strategies
+from src.data.game_map import map_catalog
+from src.patrol import PatrolPoint, PatrolStore
 from src.remote.events import SHINY_MESSAGE, StopEvents
 from src.route.base_scheduler import RoutePause
 from src.route.navigation import RouteInputReleaseError
+from src.route.store import RoutePose, RouteStore
 from src.super_queue import shiny
 from src.super_queue.model import PRODUCTION, Member, Plan
 from src.super_queue.scheduler import Done, Scheduler, State
 from src.super_queue.shiny import ShinyGuard, active_account, background_blocked, resolve_guard_account
 from src.tasks.onetime import super_queue_task
+from src.tasks.queue_members import ReviewRequired
 from src.tasks.trigger.auto_combat_task import FORCE_ON_KEY, AutoCombatTask
 
 
@@ -49,7 +54,6 @@ class TestShinyGuard(unittest.TestCase):
     def route(self, name, *areas, type_id="shiny"):
         folder = self.root / "route" / name
         folder.mkdir(parents=True)
-        (folder / "meta.py").write_bytes(shiny._default_meta("route"))
         data = {"type": type_id, "version": 3}
         if len(areas) == 1:
             data["area"] = areas[0]
@@ -100,7 +104,7 @@ class TestShinyGuard(unittest.TestCase):
         self.guard.protect("acc_a", "risky", 100000)
         patrol = self.root / "patrol" / "safe"
         patrol.mkdir(parents=True)
-        (patrol / "meta.py").write_bytes(shiny._default_meta("patrol"))
+        (patrol / "patrol.json").write_text('{"version": 1, "area": 100000}', encoding="utf-8")
         safe = (
             Member("patrol", "safe"),
             self.route("collect", 100000, type_id="collect"),
@@ -112,6 +116,7 @@ class TestShinyGuard(unittest.TestCase):
             PRODUCTION,
         )
         self.assertFalse(self.guard.frozen("acc_a", safe))
+        self.assertFalse(list(self.root.rglob("meta.py")))
         self.assertTrue(self.guard.blocks("acc_a", self.route("different", 101000)))
         # A subsequent event under a narrower plan must not weaken earlier protection.
         self.assertEqual(self.guard.protect("acc_a", "map", 100000).policy, "risky")
@@ -129,11 +134,131 @@ class TestShinyGuard(unittest.TestCase):
         collect.options["may_kill_special_kibo"] = False
         self.assertTrue(self.guard.blocks("acc_a", collect))
         (folder / "meta.py").unlink()
-        self.assertTrue(self.guard.blocks("acc_a", collect))
+        self.assertFalse(self.guard.blocks("acc_a", collect))
         self.assertFalse((folder / "meta.py").exists())
         self.assertTrue(self.guard.blocks("acc_a", self.route("broken", True)))
         self.assertTrue(self.guard.blocks("acc_a", Member("task", "custom.DailyTask")))
         self.assertTrue(self.guard.blocks("acc_a", Member("patrol", "missing")))
+
+    def test_policy_uses_registered_risk_without_constructing_a_scheduler(self):
+        self.guard.protect("a", "risky", 100000)
+        collect = self.route("collect", 100000, type_id="collect")
+        collect.options["may_kill_special_kibo"] = False
+        load = Mock(side_effect=AssertionError("Selection must not load a scheduler"))
+        policy = strategies.Strategy("收集", load, retry_safe=True, may_kill_special_kibo=True)
+        with patch.object(strategies, "ROUTE_STRATEGIES", {"collect": policy}):
+            self.assertTrue(self.guard.blocks("a", collect))
+        self.assertFalse(self.guard.blocks("a", collect))
+        load.assert_not_called()
+
+    def test_scripted_patrol_and_workshop_stock_copy_are_not_builtin(self):
+        self.guard.protect("a", "map", 100000)
+        patrol = Member("patrol", "flight")
+        folder = self.root / "patrol" / patrol.target
+        folder.mkdir(parents=True)
+        (folder / "patrol.json").write_text('{"version": 1, "area": 101000}', encoding="utf-8")
+        self.assertFalse(self.guard.blocks("a", patrol))
+        template = Path(strategies.__file__).parents[1] / "patrol" / "default_meta.py"
+        (folder / "meta.py").write_bytes(template.read_bytes())
+        self.assertFalse(self.guard.blocks("a", patrol))
+        (folder / ".ok-ap-workshop").write_text("managed", encoding="ascii")
+        self.assertTrue(self.guard.blocks("a", patrol))
+        (folder / ".ok-ap-workshop").unlink()
+        (folder / "meta.py").write_text("raise AssertionError('must not execute')", encoding="utf-8")
+        self.assertTrue(self.guard.blocks("a", patrol))
+
+    def test_invalid_data_and_unknown_types_have_no_safe_destination(self):
+        self.guard.protect("a", "map", 100000)
+        route = self.route("collect", 101000, type_id="collect")
+        manifest = self.root / "route" / route.target / "route.json"
+        for raw in (
+            "invalid",
+            '{"version":3, "area":101000, "type":"unknown"}',
+            '{"version":3.0, "area":101000, "type":"collect"}',
+            '{"version":3, "area":false, "type":"collect"}',
+            '{"version":3, "subroutes":[], "type":"shiny"}',
+            '{"version":3, "subroutes":[{"area":101000},{}], "type":"shiny"}',
+            '{"version":3, "area":100000, "subroutes":[{"area":101000}], "type":"shiny"}',
+        ):
+            with self.subTest(raw=raw):
+                manifest.write_text(raw, encoding="utf-8")
+                self.assertTrue(self.guard.blocks("a", route))
+        patrol = Member("patrol", "flight")
+        folder = self.root / "patrol" / patrol.target
+        folder.mkdir(parents=True)
+        for raw in ("{}", "invalid", '{"version":true, "area":101000}'):
+            with self.subTest(raw=raw):
+                (folder / "patrol.json").write_text(raw, encoding="utf-8")
+                self.assertTrue(self.guard.blocks("a", patrol))
+
+    def test_actual_dispatch_cannot_reuse_an_earlier_safe_selection(self):
+        task = SimpleNamespace(_guard_account="a", tr=str)
+        self.guard.protect("a", "map", 100000)
+        route = self.route("swapped", 101000, type_id="collect")
+        self.assertFalse(self.guard.blocks("a", route))
+        shiny.check_strategy(task, "route", False, type_id="shiny", areas=(101000,))
+        shiny.check_strategy(task, "route", False, type_id="collect", areas=(100000,))
+        shiny.check_strategy(task, "patrol", False)
+        with self.assertRaises(ReviewRequired):
+            shiny.check_strategy(task, "route", False, type_id="shiny", areas=(101000, 100000))
+        for kind in ("route", "patrol"):
+            with self.assertRaises(ReviewRequired):
+                shiny.check_strategy(task, kind, True)
+        self.guard.protect("a", "stop", 100000)
+        with self.assertRaises(ReviewRequired):
+            shiny.check_strategy(task, "route", False, type_id="collect", areas=(101000,))
+        with self.assertRaises(ReviewRequired):
+            shiny.check_strategy(task, "patrol", False)
+        self.guard.clear("a")
+        shiny.check_strategy(task, "route", True)
+        shiny.check_strategy(task, "patrol", True)
+
+    def recorded_route(self, type_id):
+        routes = RouteStore(self.root / "route")
+        area = map_catalog()[100000]
+        waypoint = area.waypoint(1000003)
+        route = routes.create("路线", area, waypoint, waypoint.spawn_xz, type_id=type_id)
+        x, z = route.start(0)
+        return routes.save_segment(route, 0, (RoutePose((x, z), False), RoutePose((x + 18, z), False)))
+
+    def test_new_hold_during_hud_preparation_stops_an_already_prepared_route(self):
+        route = self.recorded_route("shiny")
+        member = Member("route", route.directory.name)
+        host = self.host(member, policy="map")
+        host.ensure_main = Mock(side_effect=lambda **kwargs: self.guard.protect("a", "map", 100000))
+        run = host.queue.acquire(member.id, 1)
+        with (
+            patch.object(super_queue_task, "route_store", RouteStore(self.root / "route")),
+            patch("src.route.shiny_scheduler.ShinyScheduler.execute") as execute,
+            self.assertRaises(ReviewRequired),
+        ):
+            host._run_member(run)
+        host.ensure_main.assert_called_once()
+        execute.assert_not_called()
+        self.assertEqual(run.attempts, 0)
+        self.assertIsNone(host.scheduler)
+        self.assertIsNone(host.queue_context)
+
+    def test_new_script_between_queue_selection_and_actual_load_is_blocked_before_import(self):
+        route = self.recorded_route("collect")
+        patrols = PatrolStore(self.root / "patrol")
+        patrol = patrols.create("巡游", 200000, 2000001)
+        x, z = patrol.origin
+        patrol = patrols.update(patrol, points=(PatrolPoint(x + 18, z),))
+        first = Member("route", route.directory.name)
+        second = Member("patrol", patrol.directory.name)
+        host = self.host(first, second, policy="map")
+        self.guard.protect("a", "map", 100000)
+        self.assertFalse(self.guard.frozen("a", (first, second)))
+        for folder in (route.directory, patrol.directory):
+            (folder / "meta.py").write_text("raise AssertionError('unexpected custom code')", encoding="utf-8")
+        with patch("src.core.local_meta._load", side_effect=AssertionError("script load attempted")) as load:
+            with self.assertRaises(ReviewRequired):
+                host.run_route(route)
+            with self.assertRaises(ReviewRequired):
+                host.run_patrol(patrol.directory)
+            load.assert_not_called()
+        self.assertEqual(self.guard.frozen("a", (first, second)), {first.id, second.id})
 
     def test_legacy_stock_route_is_map_scoped_until_custom_code_is_added(self):
         self.guard.protect("a", "map", 100000)

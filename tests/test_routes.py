@@ -81,6 +81,7 @@ from src.route.navigation import (
     RouteSteering,
     _flight_hovers,
 )
+from src.route.queue_adapter import execute_route
 from src.route.recovery import RouteRetriesExhausted
 from src.route.registry import route_labels
 from src.route.shiny_scheduler import ShinyRouteCombat, ShinyScheduler
@@ -91,6 +92,7 @@ from src.super_queue.scheduler import Scheduler
 from src.super_queue.shiny import ShinyGuard
 from src.tasks.onetime.run_route_task import RunRouteTask
 from src.tasks.onetime.super_queue_task import SuperQueueTask
+from src.tasks.queue_members import InvalidMember
 
 
 class _EventRouteTask[T](SuperQueueTask):
@@ -180,16 +182,17 @@ META = {"shiny": {"name": "自定义", "scheduler": Local}}
             self.assertNotIn(name, sys.modules)
             self.assertNotIn(name + ".helper", sys.modules)
 
-    def test_only_local_meta_is_used_and_missing_v3_meta_gets_the_default(self):
+    def test_builtin_routes_ignore_parent_scripts_and_never_generate_a_meta_file(self):
         folder = self.store.directory
         shared = folder / "meta.py"
         shared.write_text(TWO_TYPES, encoding="utf-8")
         (folder / "helper.py").touch()
-        self.route.meta_file.unlink()
+        self.assertFalse(self.route.meta_file.exists())
         self.assertEqual(self.store.load(self.route.directory.name, initialize_meta=False), self.route)
         self.assertFalse(self.route.meta_file.exists())
         route = self.store.load(self.route.directory.name)
         self.assertEqual(route_labels(route), {"shiny": "刷闪", "collect": "收集"})
+        self.assertFalse(route.meta_file.exists())
         self.assertFalse((route.directory / "helper.py").exists())
         route.meta_file.write_text(TWO_TYPES, encoding="utf-8")
         self.assertEqual(route_labels(self.store.load(route.directory.name))["walk"], "Walk")
@@ -201,7 +204,7 @@ META = {"shiny": {"name": "自定义", "scheduler": Local}}
         tab = self.manager()
         route = self.store.save_segment(self.route, 0, self.segment)
         other = self.store.create("正常", self.area, self.waypoint, self.start, type_id="shiny")
-        self.store.save_segment(other, 0, self.segment)
+        other = self.store.save_segment(other, 0, self.segment)
         task = SuperQueueTask(Mock(), SimpleNamespace(tr=str))
         for source in (
             "META = []",
@@ -236,7 +239,7 @@ META = {"shiny": {"name": "自定义", "scheduler": Local}}
         route = fresh.load(fresh.folders()[0])
         self.assertEqual(route.waypoint_id, self.waypoint.id)
         self.assertEqual(route.segment(0), self.segment)
-        self.assertEqual({p.name for p in route.directory.iterdir()}, {"route.json", "0001.jsonl", "meta.py"})
+        self.assertEqual({p.name for p in route.directory.iterdir()}, {"route.json", "0001.jsonl"})
         manifest = json.loads((route.directory / "route.json").read_text(encoding="utf-8"))
         self.assertEqual(set(manifest), {"name", "area", "waypoint", "origin", "version", "type", "options"})
         self.assertEqual((manifest["version"], manifest["type"]), (3, "shiny"))
@@ -363,7 +366,7 @@ META = {"name": "观察", "scheduler": lambda task, route: Observer(task, route)
         # A private single-type meta.py must stay single-type after an upgrade.
         route.meta_file.write_text(
             "from src.route.shiny_scheduler import ShinyScheduler\n"
-            'META = {"shiny": {"name": "刷闪", "scheduler": ShinyScheduler}}\n',
+            'META = {"shiny": {"name": "私人路线", "scheduler": ShinyScheduler}}\n',
             encoding="utf-8",
         )
         tab = self.manager()
@@ -386,11 +389,30 @@ META = {"name": "观察", "scheduler": lambda task, route: Observer(task, route)
         self.assertEqual(segment.read_bytes(), original)
         self.assertEqual(self.store.set_type(changed, "shiny"), route)
 
+    def test_legacy_default_route_uses_both_builtin_types_without_importing_or_editing_the_template(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        original = (route.directory / "0001.jsonl").read_bytes()
+        template = (
+            "from src.route.shiny_scheduler import ShinyScheduler\n"
+            'META = {"shiny": {"name": "刷闪", "scheduler": ShinyScheduler}}\n'
+        ).encode()
+        route.meta_file.write_bytes(template)
+        task = SuperQueueTask(Mock(), SimpleNamespace(tr=str))
+        with patch("src.core.local_meta._load", side_effect=AssertionError("unexpected script import")):
+            self.assertEqual(route_labels(route), {"shiny": "刷闪", "collect": "收集"})
+            changed = self.store.set_type(route, "collect")
+            with task.watching(changed.type_id, changed) as instance:
+                self.assertIsInstance(instance, CollectScheduler)
+            self.assertIsNone(task.scheduler)
+            self.assertEqual(route.meta_file.read_bytes(), template)
+            self.assertEqual((route.directory / "0001.jsonl").read_bytes(), original)
+            self.assertEqual(self.store.set_type(changed, "shiny"), route)
+
     def test_rejects_other_versions_without_modifying_files_or_offering_the_route(self):
         route = self.store.save_segment(self.route, 0, self.segment)
         manifest = route.directory / "route.json"
         data = json.loads(manifest.read_bytes())
-        route.meta_file.unlink()
+        self.assertFalse(route.meta_file.exists())
         for version in (1, 2, 3.0, 4, None):
             with self.subTest(version=version), patch("src.tasks.onetime.super_queue_task.route_store", self.store):
                 manifest.write_text(json.dumps(dict(data, version=version)), encoding="utf-8")
@@ -482,7 +504,7 @@ META = {"name": "观察", "scheduler": lambda task, route: Observer(task, route)
     def test_route_recovers_at_failed_entry_and_then_returns_to_deferred_route(self):
         task = self._recovery_task()
         first = self.store.save_segment(self.route, 0, self.segment).directory.name
-        other = self.store.create("next", self.area, self.waypoint, self.start, type_id="walk")
+        other = self.store.create("next", self.area, self.waypoint, self.start, type_id="collect")
         second = self.store.save_segment(other, 0, self.segment).directory.name
         task.config[task.route_config_key] = [first, second]
         host = self._queue_host(task, SimpleNamespace(now=100.0))
@@ -583,6 +605,145 @@ META = {"name": "观察", "scheduler": lambda task, route: Observer(task, route)
                 owner.run()
                 self.assertEqual(host.callback.call_count, expected)
 
+    def test_queue_checks_type_script_and_observations_before_entering_the_game(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        owner = self._recovery_task()
+        host = self._queue_host(owner)
+        row = Member("route", route.directory.name)
+        ctx = SimpleNamespace(
+            member=row,
+            queue=SimpleNamespace(members={row.id: row}),
+            run=SimpleNamespace(member_id=row.id),
+            retry_allowed=True,
+        )
+        route = self.store.set_type(route, "unknown")
+        with self.assertRaisesRegex(InvalidMember, "route.json"):
+            execute_route(host, ctx, store=self.store)
+        route = self.store.set_type(route, "collect")
+        route.meta_file.write_text("META = {'scheduler': lambda *_: None}", encoding="utf-8")
+        with self.assertRaisesRegex(InvalidMember, "meta.py"):
+            execute_route(host, ctx, store=self.store)
+        route.meta_file.unlink()
+        file = route.directory / "0001.jsonl"
+        with file.open("a", encoding="utf-8") as stream:
+            stream.write("[]\n")
+        with self.assertRaisesRegex(InvalidMember, "five fields"):
+            execute_route(host, ctx, store=self.store)
+        host.ensure_main.assert_not_called()
+        self.assertIsNone(host._prepared_route)
+        self.assertIsNone(host.scheduler)
+
+    def test_queue_keeps_one_script_import_and_one_recording_for_each_dispatch(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        route.meta_file.write_text(
+            "from pathlib import Path\n"
+            "from src.route import BaseScheduler\n"
+            "with Path(__file__).with_suffix('.log').open('a') as stream:\n"
+            "    stream.write('load')\n"
+            "class Script(BaseScheduler):\n"
+            "    def run(self):\n"
+            "        from .helper import value\n"
+            "        self.task.callback(value, self._segments)\n"
+            "META = {'scheduler': Script}\n",
+            encoding="utf-8",
+        )
+        (route.directory / "helper.py").write_text("value = 42\n", encoding="utf-8")
+        owner = self._recovery_task()
+        owner.config[owner.repeat_config_key] = False
+        host = self._queue_host(owner, SimpleNamespace(now=100.0))
+        host.callback = Mock()
+        file = route.directory / "0001.jsonl"
+        host.ensure_main.side_effect = lambda **_: file.write_bytes(b"edited after verification")
+        owner.run()
+        self.assertEqual(route.meta_file.with_suffix(".log").read_text(), "load")
+        host.callback.assert_called_once_with(42, (self.segment,))
+        self.assertIsNone(host._prepared_route)
+        self.assertIsNone(host.scheduler)
+
+    def test_script_replay_gate_covers_failed_hud_preparation_after_import(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        host = self._queue_host(self._recovery_task(), SimpleNamespace(now=100.0))
+        host.ensure_main.side_effect = RuntimeError("HUD unavailable")
+        host.logger = Mock()
+        row = Member("route", route.directory.name, retries=2, retry_interval=0)
+        for factory, permission, expected in (
+            ("Script", False, 1),
+            ("Script", True, 3),
+            ("DefaultScheduler", False, 1),
+            ("CollectScheduler", False, 1),
+            ("ShinyScheduler", False, 1),
+        ):
+            with self.subTest(factory=factory, permission=permission):
+                loaded = route.meta_file.with_suffix(".log")
+                loaded.write_bytes(b"")
+                route.meta_file.write_text(
+                    "from pathlib import Path\n"
+                    "from src.route import DefaultScheduler\n"
+                    "from src.route.collect_scheduler import CollectScheduler\n"
+                    "from src.route.shiny_scheduler import ShinyScheduler\n"
+                    "with Path(__file__).with_suffix('.log').open('a') as stream:\n"
+                    "    stream.write('x')\n"
+                    "class Script(DefaultScheduler):\n"
+                    f"    {'queue_replay_safe = True' if permission else 'pass'}\n"
+                    f"META = {{'scheduler': {factory}}}\n",
+                    encoding="utf-8",
+                )
+                host.ensure_main.reset_mock()
+                host.pending_plan = Plan((row,), repeat=False, production=False)
+                host.run()
+                self.assertEqual(loaded.read_bytes(), b"x" * expected)
+                self.assertEqual(host.ensure_main.call_count, expected)
+                self.assertIsNone(host._prepared_route)
+
+    def test_queue_retry_does_not_import_a_replacement_script_or_its_new_helper(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        host = self._queue_host(self._recovery_task(), SimpleNamespace(now=100.0))
+        host.logger = Mock()
+        host.callback = Mock()
+        row = Member("route", route.directory.name, retries=2, retry_interval=0)
+        source = (
+            "from src.route import BaseScheduler\n"
+            "from .helper import value\n"
+            "class Script(BaseScheduler):\n"
+            "    queue_replay_safe = True\n"
+            "    def run(self):\n"
+            "        self.task.callback(value)\n"
+            "META = {'scheduler': Script}\n"
+        )
+        helper = route.directory / "helper.py"
+        marker = route.directory / "helper.loaded"
+        for change in ("builtin-to-script", "helper-only"):
+            with self.subTest(change=change):
+                marker.unlink(missing_ok=True)
+                helper.write_text("value = 'old'\n", encoding="utf-8")
+                if change == "helper-only":
+                    route.meta_file.write_text(source, encoding="utf-8")
+
+                def change_script(**_):
+                    route.meta_file.write_text(source, encoding="utf-8")
+                    helper.write_text(
+                        "from pathlib import Path\nPath(__file__).with_suffix('.loaded').touch()\nvalue = 'new'\n",
+                        encoding="utf-8",
+                    )
+                    raise RuntimeError("HUD unavailable")
+
+                host.ensure_main.reset_mock()
+                host.ensure_main.side_effect = change_script
+                host.pending_plan = Plan((row,), repeat=False, production=False)
+                host.run()
+                self.assertFalse(marker.exists())
+                host.ensure_main.assert_called_once()
+                host.callback.assert_not_called()
+                self.assertEqual(host.snapshot.history[row.id].result, "failed")
+
+                # A separate launch intentionally picks up the newly selected implementation.
+                host.ensure_main.side_effect = None
+                host.pending_plan = Plan((row,), repeat=False, production=False)
+                host.run()
+                self.assertTrue(marker.exists())
+                host.callback.assert_called_once_with("new")
+                host.callback.reset_mock()
+
     def test_retry_keeps_completed_subroute_without_any_interruption(self):
         first = self.store.save_segment(self.route, 0, self.segment)
         second = self.store.create("second", self.area, self.waypoint, self.start, type_id="collect")
@@ -674,7 +835,13 @@ META = {"name": "观察", "scheduler": lambda task, route: Observer(task, route)
     def test_challenge_failure_revives_and_restarts_only_the_current_queue_entry(self):
         first = self.store.save_segment(self.route, 0, self.segment)
         second = self.store.create("南线", self.area, self.waypoint, self.start, type_id="walk")
-        second.meta_file.write_text(TWO_TYPES, encoding="utf-8")
+        second.meta_file.write_text(
+            "from src.route import DefaultScheduler\n"
+            "class Walk(DefaultScheduler):\n"
+            "    queue_replay_safe = True\n"
+            "META = {'walk': {'name': 'Walk', 'scheduler': Walk}}\n",
+            encoding="utf-8",
+        )
         second = self.store.save_segment(second, 0, self.segment)
         owner = self._recovery_task()
         owner.config = {owner.route_config_key: [first.directory.name, second.directory.name, first.directory.name]}
@@ -764,6 +931,31 @@ META = {"name": "观察", "scheduler": lambda task, route: Observer(task, route)
         self.assertEqual(task.teleport_to.call_count, 2)
         self.assertIsNone(task.scheduler)
         self.assertIsNone(task.running_route_key)
+
+    def test_nonreplayable_route_cannot_restart_from_revive(self):
+        route = self.store.save_segment(self.route, 0, self.segment)
+        route.meta_file.write_text(
+            "from src.route import DefaultScheduler\n"
+            "class Script(DefaultScheduler):\n"
+            "    def on_point(self, index, lap):\n"
+            "        self.task.callback()\n"
+            "META = {'scheduler': Script}\n",
+            encoding="utf-8",
+        )
+        host = self._queue_host(self._recovery_task(), SimpleNamespace(now=100.0))
+        host.logger = Mock()
+        host.teleport_to = Mock()
+        host.replay_segment = Mock()
+        host._revive = Mock()
+        host._wait_for_revive_button = Mock(return_value=(100, 200))
+        host.callback = Mock(side_effect=lambda: host._inspect_frame(object()))
+        row = Member("route", route.directory.name, retries=2, retry_interval=0)
+        host.pending_plan = Plan((row,), repeat=False, production=False)
+        with patch("src.route.queue_adapter.revive_button", return_value=(100, 200)):
+            host.run()
+        host._revive.assert_not_called()
+        host.callback.assert_called_once()
+        self.assertEqual(host.snapshot.history[row.id].result, "failed")
 
     def test_revived_route_does_not_rearm_queue_retries_after_a_second_failure(self):
         self.store.save_segment(self.route, 0, self.segment)
@@ -1616,6 +1808,7 @@ META = {"walk": {"name": "Walk", "scheduler": CustomScheduler}}
         self.assertEqual((tab.route.name, tab.route.waypoint_id), ("南线", 1001005))
         self.assertEqual(tab.route.type_id, "collect")
         self.assertEqual(route_labels(tab.route), {"shiny": "刷闪", "collect": "收集"})
+        self.assertFalse(tab.route.meta_file.exists())
         self.assertEqual(tab.phase, "idle")
         tab.close()
 
@@ -3835,12 +4028,10 @@ class TestRouteSubroutes(unittest.TestCase):
         self.assertEqual(merged.segment(2), self.seg2b)
         self.assertEqual(merged.subroutes[0].options, {"tag": "a"})
         self.assertEqual(merged.subroutes[1].options, {"tag": "b"})
-        self.assertEqual(self.store.load(merged.directory.name), merged)
-        merged.meta_file.unlink()
         self.assertEqual(self.store.load(merged.directory.name, initialize_meta=False), merged)
         self.assertFalse(merged.meta_file.exists())
         self.assertEqual(self.store.load(merged.directory.name), merged)
-        self.assertTrue(merged.meta_file.is_file())
+        self.assertFalse(merged.meta_file.exists())
         # Originals remain untouched in legacy flat V3 format.
         self.assertFalse(self.store.load(self.r1.directory.name).is_multi)
         self.assertTrue((self.r1.directory / "0001.jsonl").is_file())
@@ -3867,6 +4058,22 @@ class TestRouteSubroutes(unittest.TestCase):
         removed = self.store.remove_subroute(imported, 1)
         self.assertEqual(len(removed.subroutes), 3)
         self.assertFalse((imported.directory / "subroutes" / imported.subroutes[1].id).exists())
+
+    def test_multi_route_reads_every_subroute_from_the_workshop_snapshot(self):
+        merged = self.store.merge("双图", [self.r1.directory.name, self.r2.directory.name], type_id="collect")
+        copy = self.root / "snapshot" / merged.directory.name
+        shutil.copytree(merged.directory, copy)
+        task = SuperQueueTask(Mock(), SimpleNamespace(tr=str))
+        with (
+            patch("src.workshop.store.execution_path", return_value=nullcontext(copy / "meta.py")),
+            task.watching("collect", merged) as scheduler,
+        ):
+            bound = scheduler.route
+            self.assertEqual(bound.directory, copy)
+            for sub in merged.subroutes:
+                (sub.directory / "0001.jsonl").write_bytes(b"changed after launch")
+            self.assertEqual([bound.segment(i) for i in range(3)], [self.seg1, self.seg2a, self.seg2b])
+        self.assertFalse(merged.meta_file.exists())
 
     def test_collect_only_on_full_run_and_land_in_the_current_subroute(self):
         merged = self.store.merge("采集两地", [self.r1.directory.name, self.r2.directory.name], type_id="collect")

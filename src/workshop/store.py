@@ -1,4 +1,4 @@
-"""Shared installation state, crash recovery and runtime snapshots of reviewed files."""
+"""Shared installation state, crash recovery and verified runtime snapshots."""
 
 import hashlib
 import json
@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 from PySide6.QtCore import QLockFile
 
 from src.core.user_data import COMBAT_DIR, PATROL_DIR, ROUTE_DIR, WORKSHOP_DIR
-from src.workshop.package import MARKER, folder_files, inspect_files, require_plain, write_files
+from src.workshop.package import MARKER, folder_files, has_scripts, inspect_files, require_plain, write_files
 
 ROOTS = {"combat": COMBAT_DIR, "route": ROUTE_DIR, "patrol": PATROL_DIR}
 STATE = WORKSHOP_DIR / "installed.json"
@@ -125,7 +125,37 @@ def revoked(state: dict, version: dict) -> bool:
 
 
 def snapshot(key: str, item: dict) -> dict[str, bytes]:
-    return _read_folder(destination(item["type"], key), key)
+    files = _read_folder(destination(item["type"], key), key)
+    # Older releases always included code. Losing an entry point must never
+    # turn one of those installations into a builtin route or patrol.
+    if "meta.py" not in files and (item.get("scripted") is not False or item["type"] == "combat" or has_scripts(files)):
+        raise error(IMPORT)
+    return files
+
+
+def read_current(state: dict, key: str, *, allow_damaged=False) -> tuple[dict[str, bytes], str, bool]:
+    """Under the state lock, retire obsolete approvals even if the original bytes return later."""
+    item = state["items"][key]
+
+    def retire_approval():
+        if "trusted_digest" in item:
+            del item["trusted_digest"]
+            save(state)
+
+    try:
+        files = snapshot(key, item)
+    except (OSError, ValueError) as exc:
+        if isinstance(exc, (FileNotFoundError, ValueError)):
+            retire_approval()
+        if allow_damaged:
+            # Show broken installations so the user can repair or remove them.
+            return {}, "", True
+        raise
+    current = digest(files)
+    scripted = has_scripts(files)
+    if not scripted or current != item.get("trusted_digest"):
+        retire_approval()
+    return files, current, scripted
 
 
 def _read_folder(folder: Path, key: str) -> dict[str, bytes]:
@@ -147,39 +177,68 @@ def editing(folder: Path):
         yield
 
 
-@contextmanager
-def execution_path(path: Path):
-    """Hold a reader lease and load all imports from the same reviewed snapshot."""
-    folder = path.parent
-    if not managed(folder):
-        yield path
-        return
-    key = folder.name.lower().removeprefix("workshop-")
-    with locked_state() as state:
-        item = state["items"].get(key)
-        if not item or destination(item["type"], key).absolute() != folder.absolute():
+def _registered(state: dict, key: str, folder: Path) -> dict:
+    """Reject incomplete provenance even when the local revocation list is empty."""
+    try:
+        item = state["items"][key]
+        if (
+            destination(item["type"], key).absolute() != folder.absolute()
+            or item["manifest"]["type"] != item["type"]
+            or type(item.get("scripted", True)) is not bool
+            or not all(re.fullmatch("[a-f0-9]{64}", item[field]) for field in ("sha256", "digest"))
+        ):
             raise error(IMPORT)
         if revoked(state, item):
             raise error(REVOKED)
+    except (AttributeError, KeyError, TypeError):
+        raise error(IMPORT) from None
+    return item
+
+
+@contextmanager
+def _verified_files(folder: Path):
+    """Hold an installation lease while validating and using this exact snapshot."""
+    key = folder.name.lower().removeprefix("workshop-")
+    with locked_state() as state:
+        item = _registered(state, key, folder)
         trusted = item.get("trusted_digest")
-        if not trusted:
-            raise error(UNTRUSTED)
-        files = snapshot(key, item)
-        if digest(files) != trusted:
-            raise error(CHANGED)
+        files, current, scripted = read_current(state, key)
+        # Look at the actual files even for a release installed without scripts.
+        if scripted:
+            if not trusted:
+                raise error(UNTRUSTED)
+            if current != trusted:
+                raise error(CHANGED)
         lease = _lock(WORKSHOP_DIR / f"{key}-{uuid4()}.lock")
         if not lease.tryLock(0):
             raise error(BUSY)
     try:
         # Local edits have not gone through the installer's package checks yet.
-        if trusted != item["digest"]:
+        if current != item["digest"]:
             inspect_files(files, expected_type=item["type"])
-        with TemporaryDirectory(prefix="ok-ap-") as temp:
-            copy = Path(temp) / folder.name
-            write_files(copy, files)
-            yield copy / "meta.py"
+        yield files
     finally:
         lease.unlock()
+
+
+def check_execution(folder: Path) -> None:
+    """Validate a workshop selection before game input. Recheck at the actual load."""
+    if managed(folder):
+        with _verified_files(folder):
+            pass
+
+
+@contextmanager
+def execution_path(path: Path):
+    """Yield the entry path in a leased snapshot. Data-only packages have no file there."""
+    folder = path.parent
+    if not managed(folder):
+        yield path
+        return
+    with _verified_files(folder) as files, TemporaryDirectory(prefix="ok-ap-") as temp:
+        copy = Path(temp) / folder.name
+        write_files(copy, files)
+        yield copy / "meta.py"
 
 
 def _recover(state: dict) -> None:
