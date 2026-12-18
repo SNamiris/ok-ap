@@ -3,7 +3,6 @@
 import re
 from collections.abc import Callable, Generator
 from dataclasses import dataclass
-from itertools import chain
 
 import cv2
 from cv2.typing import MatLike
@@ -15,6 +14,7 @@ from src.data.home_orders import CRAFTS_BY_BUILDING
 from src.data.home_recipes import HomeRecipe
 from src.data.page import PageNotFoundError
 from src.home.buildings import BuildingNavigator
+from src.home.execution import BatchStart
 from src.home.reading import HomeReadError, clean, item_name, ratio
 from src.image.home_items import crop, reference_frame
 from src.image.home_recipes import (
@@ -418,60 +418,64 @@ class ProductionPanel:
         def same_preview(current):
             return verify(current) and not self.has_red_ingredient_count(current) and self._quantity(current) == actual
 
-        free_before = None
-        previous = None
-        retry_at = 0.0
-        changed = False
-        slot = 0
+        def first_free(current):
+            self._require_building(current)
+            free = self.count_idle_slots(current)
+            if free is None:
+                raise HomeReadError("Unknown production queue")
+            if free <= 0 or (expected_free is not None and free != expected_free):
+                return None
+            return QUEUE_CAPACITY - free
+
+        attempt = BatchStart(self.task)
         try:
-            for current in chain((frame,), self.task.loop(8, raise_if_time_out=False)):
+            slot = attempt.submit(
+                frame, actual, first_free=first_free, same_preview=same_preview, before_start=before_start
+            )
+            if slot is None:
+                raise HomeReadError("Production queue changed before confirming the batch")
+            previous = None
+            free_before = QUEUE_CAPACITY - slot
+            for current in attempt.frames:
                 if current is None:
                     previous = None
-                    continue
-                if free_before is None and current is not frame and not same_preview(current):
+                    attempt.reset_observation()
                     continue
                 try:
                     self._require_building(current)
                     free = self.count_idle_slots(current)
                 except HomeReadError:
-                    changed |= free_before is not None
+                    attempt.stop_retry()
                     previous = None
                     continue
                 if free is None:
+                    attempt.reset_observation()
                     previous = None
                     continue
-                if free_before is None:
-                    if free <= 0 or (expected_free is not None and free != expected_free):
-                        raise HomeReadError("Production queue changed before confirming the batch")
-                    slot = QUEUE_CAPACITY - free
-                    if before_start:
-                        before_start(actual)
-                    free_before = free
-                else:
-                    stable = free == previous
-                    previous = free
-                    if free != free_before:
-                        changed = True
-                        if stable and free == free_before - 1 and self.slot_quantity(current, slot) == actual:
-                            return StartedBatch(slot, actual, self.task.active_time())
-                        self.task.sleep(0.1)
-                        continue
-                    if changed or not stable or self.task.active_time() < retry_at:
-                        self.task.sleep(0.1)
-                        continue
-                    if not same_preview(current):
-                        changed = True
-                        continue
-                self.task.click(0.820, 0.839)
-                previous = None
-                retry_at = self.task.active_time() + 2
-            if free_before is None:
-                raise HomeReadError("Could not verify the same production quantity with a free slot")
+                occupied = free != free_before
+                total = self.slot_quantity(current, slot) if free == previous == free_before - 1 else None
+                previous = free
+                if attempt.confirm(current, actual, occupied=occupied, total=total, verified_idle=not occupied):
+                    return StartedBatch(slot, actual, self.task.active_time())
+                self.task.sleep(0.1)
             raise BatchUnconfirmed(f"Could not confirm {recipe.name} in slot {slot + 1}")
         except (HomeReadError, PageNotFoundError, WaitFailedException, TimeoutError) as exc:
-            if free_before is None:
+            if not attempt.sent or attempt.slot is None:
                 raise
-            raise BatchUnconfirmed(f"Could not confirm {recipe.name} in slot {slot + 1}") from exc
+            raise BatchUnconfirmed(f"Could not confirm {recipe.name} in slot {attempt.slot + 1}") from exc
+
+    def has_collection_basket(self, frame, index: int) -> bool:
+        # The swinging basket changes angle and background colour across frames.
+        y = QUEUE_SLOT_CENTERS[index]
+        return bool(
+            self.task.find_one(
+                FeatureList.home_hatch_collect,
+                box=self.task.box_of_screen(QUEUE_CLAIM_BOX[0], y - 0.05, QUEUE_CLAIM_BOX[2], y + 0.04),
+                frame=frame,
+                use_gray_scale=True,
+                threshold=0.70,
+            )
+        )
 
     def slot_progress(self, frame, index: int):
         y = QUEUE_SLOT_CENTERS[index]
@@ -482,12 +486,8 @@ class ProductionPanel:
             counts = decode_digit_pair(pair, readings) if readings is not None else None
             if counts is not None and counts[0] <= counts[1]:
                 return str(counts[0]), counts[1]
-        return ratio(self._text(frame, (0.150, y - 0.016, 0.208, y + 0.018)))
-
-    def slot_quantity(self, frame, index):
-        y = QUEUE_SLOT_CENTERS[index]
         region = (0.150, y - 0.016, 0.208, y + 0.018)
-        number = self.slot_progress(frame, index)
+        number = ratio(self._text(frame, region))
         if number is None:
             count = crop(frame, region[0], region[1], 0.196, region[3])
             count = cv2.resize(count, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
@@ -497,13 +497,13 @@ class ProductionPanel:
             if (
                 number is None
                 and (repeated := re.fullmatch(r"([1-9]\d{0,4})1\1", text))
-                and self.task.find_one(
-                    FeatureList.home_hatch_collect,
-                    box=self.task.box_of_screen(QUEUE_CLAIM_BOX[0], y - 0.05, QUEUE_CLAIM_BOX[2], y + 0.04),
-                    frame=frame,
-                )
+                and self.has_collection_basket(frame, index)
             ):
                 number = repeated[1], int(repeated[1])
         if number is not None and number[0].isdecimal() and int(number[0]) <= number[1]:
-            return number[1]
+            return number
         return None
+
+    def slot_quantity(self, frame, index):
+        progress = self.slot_progress(frame, index)
+        return progress[1] if progress else None

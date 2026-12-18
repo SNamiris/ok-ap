@@ -1,9 +1,8 @@
-"""Select the planned ingredients and observe new production slots without collecting them."""
+"""Select ingredients, observe production and collect verified workshop batches."""
 
 from dataclasses import dataclass, replace
 
-from src.data.feature_list import FeatureList
-from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, output_ids
+from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, TERMINAL_RECIPES, output_ids
 from src.home.planner import PARTICLES, Batch
 from src.home.production import (
     QUEUE_CAPACITY,
@@ -32,6 +31,7 @@ class Workshop:
         self.panel = panel
         self.task = panel.task
         self.building = panel.building
+        self.idle_slot: int | None = None
 
     def _picker(self, recipe, index=0):
         return open_material_picker(self.panel, recipe, MATERIAL_CENTERS[index])
@@ -146,9 +146,11 @@ class Workshop:
 
     def enqueue(self, job: Batch, before_start=None) -> Running | None:
         """Only start after verifying the planned ingredients and free slots."""
+        self.idle_slot = None
         frame, free = self.panel.read_queue("free production slots")
         if not free:
             return None
+        self.idle_slot = QUEUE_CAPACITY - free
         frame = self.panel.open_recipe(frame, job.recipe)
         priority = FOOD_PRIORITIES.get(job.item)
         grade = BACKPACK_ITEMS[job.item].grade if not priority and len(job.recipe.products) > 1 else 0
@@ -197,6 +199,16 @@ class Workshop:
         self.task.log_info(f"Queued {self.building}: {job.recipe.name} × {started.quantity}")
         return Running(replace(job, quantity=started.quantity), started.slot, started.started)
 
+    @staticmethod
+    def _slot_art(frame, index):
+        # The icon sits below the count's baseline on the tilted queue panel.
+        y = round(1080 * QUEUE_SLOT_CENTERS[index]) + 17
+        return detail_area(frame, (250 + 3 * index, y, 80))
+
+    def _slot_matches(self, frame, row: Running) -> bool:
+        icon = BACKPACK_ITEMS[output_ids(row.batch.item)[0]].icon
+        return item_score(self._slot_art(frame, row.slot), icon) >= 0.70
+
     def matches_slots(self, rows: list[Running]) -> bool:
         """Disambiguate buildings of the same type without collecting or starting anything."""
         frame, free = self.panel.read_queue("production slots on return")
@@ -209,29 +221,106 @@ class Workshop:
                 raise HomeReadError(f"Cannot read {self.building} slot {row.slot + 1}")
             if quantity != row.batch.quantity:
                 return False
-            # The icon sits below the count's baseline on the tilted queue panel.
-            y = round(1080 * QUEUE_SLOT_CENTERS[row.slot]) + 17
-            area = detail_area(frame, (250 + 3 * row.slot, y, 80))
-            if item_score(area, BACKPACK_ITEMS[output_ids(row.batch.item)[0]].icon) < 0.70:
+            if not self._slot_matches(frame, row):
                 return False
         return True
 
     def remaining(self, running: Running) -> int:
-        """Observe only. A ready slot calls for a refresh, never an inventory credit."""
+        """Observe only. Readiness alone does not prove collection."""
         index = running.slot
-        y = QUEUE_SLOT_CENTERS[index]
         total = running.batch.quantity
-        area = self.task.box_of_screen(0.210, y - 0.05, 0.248, y + 0.04)
         for frame in self.task.loop(8, raise_if_time_out=False):
             if frame is None or not self.panel.on_building(frame):
                 continue
             value = self.panel.slot_progress(frame, index)
-            if value and value[1] == total and value[0].isdecimal() and int(value[0]) < total:
-                return total - int(value[0])
-            if (
-                self.task.find_one(FeatureList.home_hatch_collect, box=area, frame=frame)
-                and self.panel.slot_quantity(frame, index) == total
-            ):
-                return 0
+            if value and value[1] == total and value[0].isdecimal():
+                done = int(value[0])
+                if done < total:
+                    return total - done
+                if done == total and self.panel.has_collection_basket(frame, index):
+                    return 0
             self.task.sleep(0.12)
         raise HomeReadError(f"Cannot verify {self.building} slot {index + 1}")
+
+    def _ready_queue(self, frame, tracked: dict[int, Running], *, sent: bool):
+        """All slots must be finished. Older rows can be collected but earn no credit."""
+        older = []
+        for index in range(max(tracked) + 1):
+            progress = self.panel.slot_progress(frame, index)
+            if not progress or not progress[0].isdecimal() or progress[1] <= 0:
+                return None
+            row = tracked.get(index)
+            if int(progress[0]) != progress[1] or (
+                row is not None and (progress[1] != row.batch.quantity or not self._slot_matches(frame, row))
+            ):
+                if sent:
+                    raise HomeReadError("A different batch appeared during collection")
+                return None
+            if not self.panel.has_collection_basket(frame, index):
+                return None
+            if row is None:
+                older.append((progress[1], perceptual_hash(self._slot_art(frame, index))))
+        return tuple(older)
+
+    def collect_ready(self, rows: list[Running]) -> dict[int, int]:
+        """Collect one building's finished queue, crediting only the caller's original slots."""
+        if not rows:
+            return {}
+        tracked = {row.slot: row for row in rows}
+        if len(tracked) != len(rows) or any(
+            type(row.slot) is not int
+            or not 0 <= row.slot < QUEUE_CAPACITY
+            or type(row.batch.quantity) is not int
+            or row.batch.quantity <= 0
+            or row.batch.item not in TERMINAL_RECIPES
+            or self.building not in row.batch.recipe.buildings
+            for row in rows
+        ):
+            raise HomeReadError("Invalid workshop batch identity")
+        # New rows are appended to the tail. Do not touch a newly appended or shifted batch.
+        free_before = QUEUE_CAPACITY - max(tracked) - 1
+        first = min(tracked)
+        if len(tracked) != max(tracked) + 1 - first:
+            raise HomeReadError("Non-contiguous workshop batches")
+
+        sent = changed = empty = False
+        previous = baseline = None
+        retry_at = 0.0
+        for frame in self.task.loop(8, raise_if_time_out=False):
+            if frame is None:
+                previous = None
+                empty = False
+                continue
+            if not self.panel.on_building(frame):
+                if sent:
+                    raise HomeReadError("Lost the production building during collection")
+                previous = None
+                continue
+
+            free = self.panel.count_idle_slots(frame)
+            if sent and free is not None and free < free_before:
+                raise HomeReadError("New production appeared during collection")
+            if sent and free == QUEUE_CAPACITY:
+                # One click can clear several identical rows. Only a stable empty queue
+                # proves the entire wave was collected without guessing which row moved.
+                if empty:
+                    return {row.slot: row.batch.quantity for row in rows}
+                changed = empty = True
+            elif changed:
+                # A single empty or changing frame disarms retries permanently.
+                empty = False
+            else:
+                ready = self._ready_queue(frame, tracked, sent=sent) if free == free_before else None
+                if sent and ready != baseline:
+                    if ready is not None:
+                        raise HomeReadError("Other production slots changed during collection")
+                    changed = True
+                elif ready is not None and ready == previous and self.task.active_time() >= retry_at:
+                    # Use the same product hit area as the production queue, away from Cancel.
+                    self.task.click(0.132, QUEUE_SLOT_CENTERS[first] + 0.012, down_time=0.08)
+                    sent = True
+                    baseline = ready
+                    retry_at = self.task.active_time() + 1
+                previous = ready
+            self.task.sleep(0.10)
+        raise HomeReadError(f"Could not confirm collection from {self.building}")
