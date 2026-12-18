@@ -77,31 +77,6 @@ def same_quantity(frame, slot, previous) -> bool:
     return bool(np.count_nonzero(current ^ previous) <= 0.08 * np.count_nonzero(previous))
 
 
-def payment_mark(frame) -> tuple[np.ndarray, np.ndarray] | None:
-    """保存底部总价和右上角余额的白字亮度，不依赖 OCR 或固定价格。"""
-    cost = _crop(frame, 1119, 994, 1203, 1021).min(axis=2)
-    balance = _crop(frame, 1662, 32, 1787, 58).min(axis=2)
-    for digits in (cost, balance):
-        # 金额约占区域高度的一半。挡板消失后，明亮的场景也可能透出白色。
-        white = digits > 210
-        if not (0.35 <= white.any(axis=1).mean() <= 0.85 and white.mean() >= 0.005):
-            return None
-    return cost, balance
-
-
-def same_payment(previous, current) -> bool:
-    """只比较明显出现或消失的笔画，忽略半透明背景和抗锯齿边缘。"""
-    if current is None:
-        return False
-    for before, after in zip(previous, current, strict=True):
-        if before.shape != after.shape:
-            return False
-        changed = ((before > 210) & (after < 165)) | ((after > 210) & (before < 165))
-        if np.count_nonzero(changed) > 0.001 * before.size:
-            return False
-    return True
-
-
 def at_maximum(frame) -> bool:
     # 加号可用时为白色，达到上限后变灰。调用方先匹配加号形状，避免把空白当作置灰。
     plus = _crop(frame, 1678, 906, 1697, 925).min(axis=2)

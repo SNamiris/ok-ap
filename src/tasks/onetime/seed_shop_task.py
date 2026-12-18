@@ -245,40 +245,25 @@ class SeedShopTask(BaseGameTask):
 
     def _checkout(self, cart):
         submitted = False
-        original = None
         changed = False
         retry_at = 0.0
-        for frame in self.loop(time_out=15, raise_if_time_out=False):
+        error = WaitFailedException(self.tr("已点击购买但未确认到账，请检查背包后再运行。"))
+        for frame in self.loop(time_out=15, raise_if_time_out=error):
             if frame is None:
                 continue
             if submitted and self._ui_page_appear_in_frame(page_claim_popup, frame):
                 self.info_set(self.tr("已购买种子"), ", ".join(self.tr(name) for name, _ in cart.values()))
                 return
-            if changed:
-                continue
-            # 余额可能先于购物车和回执更新。出现任何变化后只等回执，旧帧回闪也不重发。
-            amounts = shop.payment_mark(frame)
-            if (
-                not cart
-                or not self._cart_matches(frame, cart)
-                or not shop.at_maximum(frame)
-                or (original is not None and not shop.same_payment(original, amounts))
-            ):
+            # 只购买本次勾选的每日限购商品。任一数量、选中标记、上限或按钮发生变化即停止重发。
+            if not cart or not self._cart_matches(frame, cart) or not shop.at_maximum(frame):
                 if not submitted:
                     raise WaitFailedException(self.tr("结算前商品或数量发生变化，已取消付款。"))
                 changed = True
                 continue
-            if amounts is None:
-                continue
-            if original is None:
-                original = amounts
-            if self.active_time() >= retry_at:
+            if not changed and self.active_time() >= retry_at:
                 if self.click(self._buy_button(frame)) is not False:
                     submitted = True
                 retry_at = self.active_time() + 2
-        if not submitted:
-            raise WaitFailedException(self.tr("未能提交购买，请检查总价和金币余额。"))
-        raise WaitFailedException(self.tr("已点击购买但未确认到账，请检查背包后再运行。"))
 
     def run(self):
         if run_as_preset(self):
