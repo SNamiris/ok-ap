@@ -38,10 +38,10 @@
   旧 `super_queue_plans.json` 只读。正式运行在
   `user_data/super_queue/timing.json` 保存按方案、账号和成员区分的定时触发记录和冷却时间。
   试跑不读写这些时间。每次启动从头调度，游标、重试和让位进度仅在本次运行内有效。
-  停止后不读写断点，也不自动启动。
+  停止后不读写断点，不自动恢复旧运行。仅已保存且显式允许拉起的定时成员接受配套守护程序的到期请求。
   旧手动入口在内存中编译为预设，导入的草稿只在用户保存时落盘。
   闪光保护单独保存在 `user_data/super_queue/shiny_holds.json`，按账号手动解除。
-  `src/super_queue/` 管理方案和调度。`SuperQueueTask` 由队列、管理页或旧入口显式启动，
+  `src/super_queue/` 管理方案和调度。`SuperQueueTask` 由队列、管理页、旧入口或[配套远控](docs/dev/super_queue.md#定时拉起与远控)启动，
   与手动制作 `HomeProductionTask` 互斥。终端账本在 `user_data/home/terminal.json`。
 - 通用存储、导航和调度器在 `src/route/`，路线与巡游共用 `SuperQueueTask`。
   浏览列表只静态读取类型名称，录制、回放和运行时重新加载所选路线的

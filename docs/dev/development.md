@@ -48,6 +48,8 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/home/orders/` | 订单看板识别、持有量与卡片需求读取、原卡复核和交单确认 |
 | `src/tasks/home_production/conflicts.py` | 逐行核对生产队列与终端工位、材料预留和未确认开工的冲突 |
 | `src/super_queue/` | [超级队列](super_queue.md)的方案、日历、定时与冷却记录和本次运行的调度状态。游戏调用与任务配置隔离放在 `src/tasks/` |
+| `src/super_queue/wake.py`、`control.py` | [离线时间查询与到期校验](super_queue.md#定时拉起与远控)，以及桌面和远控共用的启动、取消和暂停操作 |
+| `src/remote/` | 可选的本机桥 v2。提供任务目录、方案预览、定时编辑、运行控制和闪光事件，由现有执行器操作游戏 |
 | `src/route/` | 路线与运行方案存储、分段录制、导航回放、每条路线的配置加载与调度器（刷闪、收集） |
 | `src/patrol/` | 巡游计划存储、飞行调度、发现定位、进度快照和报告。复用路线的定位、转向、停稳和按键释放 |
 | `src/tasks/trigger/` | 触发式任务 |
