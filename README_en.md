@@ -91,10 +91,11 @@ that could kill it across the current account or just on the affected map.
 Other tasks can then move your character. Clear the protection manually after
 handling the encounter. [Queue guide in Chinese](docs/index.md#超级队列)
 
-Select a route in **Route manager**, click **Open route folder**, and edit
-its `meta.py` to change that route’s scheduler. The next recording, replay or
-run loads your changes. The file includes a single-pass navigation example.
-Only use routes whose Python code you trust.
+Built-in routes and patrols need no Python files. Switch between shiny hunting
+and gathering in **Route manager** without changing the recording. Set flight
+speeds and switching intervals in `patrol.json`. For custom behavior, add a
+trusted `meta.py` to that route or patrol folder. Recording, replaying and
+running a custom route load its Python code.
 
 Open **Combat plan** to select the plan for Auto Combat, Commission Daily and
 Shiny hunt. The page lists required characters and flags missing portraits.
@@ -105,9 +106,9 @@ choose only trusted plans.
 Open **Workshop** or the
 [Workshop website](https://ok-ap-workshop.longersausage.com) to share routes,
 patrols and combat plans. Search by share code and install public works without
-signing in. Use GitHub to publish or interact. Each work includes executable
-Python. After installing or updating, open **Manage installed → Review and trust**.
-Inspect the source and approve each version you trust before running it.
+signing in. Use GitHub to publish or interact. Data-only routes and patrols
+can run after validation. For packages with Python code, open **Manage
+installed → Review and trust** and review each version before approving it.
 [Workshop guide in Chinese](docs/workshop.md)
 
 `./user_data/` holds character templates, combat plans, routes, patrols, saved

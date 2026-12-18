@@ -81,5 +81,6 @@ nav:
     - 快速上手: dev/quickstart.md
     - 开发指南: dev/development.md
     - 超级队列: dev/super_queue.md
+    - 路线与巡游的内置策略: dev/route_strategy_refactor.md
     - 截图状态循环: dev/screen_loops.md
     - 祖赞卡之梯判定分析: dev/jenga_judgment.md
