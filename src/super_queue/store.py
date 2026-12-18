@@ -14,24 +14,45 @@ from src.core.user_data import (
     QUEUE_TIMING_FILE,
     ROUTE_PLANS_FILE,
 )
-from src.super_queue.model import Member, Plan, digest
+from src.super_queue.model import Member, Plan, digest, number
 from src.super_queue.scheduler import History
-from src.workshop.store import atomic_write
+
+
+def plan_revision(plan: Plan) -> str:
+    """Digest the parsed plan so GUI and remote edits compare the same version."""
+    return digest(asdict(plan))
 
 
 def _timing_key(plan: Plan, member: Member):
     # Labels, row order, lateness tolerance and hidden dialog fields do not change the trigger.
-    rule = None
-    if s := member.schedule:
-        rule = [plan.offset, s.mode, s.clock]
-        if s.mode in ("once", "interval"):
-            rule.append(s.day)
-        if s.mode == "weekly":
-            rule.append(s.weekday)
-        if s.mode == "interval":
-            rule.append(s.interval)
+    rule = member.schedule.timing_rule(plan.offset) if member.schedule else None
     target = "" if member.kind == "group" else member.target
     return digest([plan.id, plan.account, member.id, member.kind, target, rule])
+
+
+def read_timing(path: Path) -> dict:
+    try:
+        records = json.loads(path.read_bytes())
+    except FileNotFoundError:
+        return {}
+    if not isinstance(records, dict):
+        raise ValueError("Invalid queue timing file")
+    return records
+
+
+def timing_history(plan: Plan, member: Member, records: dict) -> History:
+    key = _timing_key(plan, member)
+    return _history(records[key]) if key in records else History()
+
+
+def _history(data) -> History:
+    if (
+        not isinstance(data, dict)
+        or not number(data.get("last_slot"), -1)
+        or any(data.get(name) is not None and not number(data[name]) for name in ("start", "end"))
+    ):
+        raise ValueError("Invalid queue timing entry")
+    return History(last_slot=data["last_slot"], start=data.get("start"), end=data.get("end"))
 
 
 class TimingStore:
@@ -39,25 +60,32 @@ class TimingStore:
 
     def __init__(self, plan: Plan):
         self.keys = {m.id: _timing_key(plan, m) for m in plan.members if m.enabled and (m.schedule or m.cooldown)}
-        self.records = {}
-        if self.keys and QUEUE_TIMING_FILE.exists():
-            self.records = json.loads(QUEUE_TIMING_FILE.read_bytes())
+        self.records = read_timing(QUEUE_TIMING_FILE) if self.keys else {}
 
     def load(self) -> dict[str, History]:
-        return {uid: History(**self.records[key]) for uid, key in self.keys.items() if key in self.records}
+        return {uid: _history(self.records[key]) for uid, key in self.keys.items() if key in self.records}
 
     def save(self, history: dict[str, History]):
-        changed = False
+        changed = {}
         for uid, key in self.keys.items():
             h = history[uid]
             if h.last_slot < 0 and h.start is None:
                 continue
             times = {"last_slot": h.last_slot, "start": h.start, "end": h.end}
             if self.records.get(key) != times:
-                self.records[key] = times
-                changed = True
-        if changed:
-            atomic_write(QUEUE_TIMING_FILE, json.dumps(self.records, separators=(",", ":")).encode())
+                changed[key] = times
+        if not changed:
+            return
+        from src.workshop.store import atomic_write
+
+        # Never dispatch a second executor's stale claim, or overwrite another plan's history.
+        with queue_plans.write_lock(QUEUE_TIMING_FILE):
+            records = read_timing(QUEUE_TIMING_FILE)
+            if any(records.get(key) != self.records.get(key) for key in changed):
+                raise ValueError("Queue timing changed during execution")
+            records.update(changed)
+            atomic_write(QUEUE_TIMING_FILE, json.dumps(records, separators=(",", ":"), allow_nan=False).encode())
+            self.records.update(changed)
 
 
 def _writable(path):
@@ -76,23 +104,40 @@ def plan_names(path=QUEUE_PLANS_FILE):
     return sorted(_all_plans(path), key=str.casefold)
 
 
-def saved_groups(path=QUEUE_PLANS_FILE):
-    """List reusable groups. One malformed plan must not hide all other presets."""
+def saved_plans(path=QUEUE_PLANS_FILE):
+    """Do not let one malformed plan hide all other saved plans."""
     for name, raw in _all_plans(path).items():
         try:
             plan = Plan.parse(raw)
-        except (KeyError, TypeError, ValueError):
+            # json.loads accepts NaN and Infinity, which cannot be versioned or saved.
+            json.dumps(raw, allow_nan=False)
+        except (KeyError, TypeError, ValueError, OverflowError, RecursionError):
             continue
+        yield name, plan
+
+
+def saved_groups(path=QUEUE_PLANS_FILE):
+    """List reusable groups."""
+    for name, plan in saved_plans(path):
         for index, row in enumerate(plan.members, 1):
             if row.kind == "group":
                 yield name, index, row
 
 
-def save_plan(name, plan, path=QUEUE_PLANS_FILE, *, overwrite=False):
+def save_plan(name, plan, path=QUEUE_PLANS_FILE, *, overwrite=False, expected_revision=None):
     target = _writable(path)
-    if not overwrite and target != path and name.strip() in queue_plans.read_plans(path):
-        return False
-    return queue_plans.save_plan(target, name, asdict(plan), overwrite=overwrite)
+
+    def matches(current):
+        if current is None and target != path:
+            current = queue_plans.read_plans(path).get(name.strip())
+        if expected_revision is None:
+            return current is None or overwrite
+        try:
+            return current is not None and plan_revision(Plan.parse(current)) == expected_revision
+        except (KeyError, TypeError, ValueError, OverflowError, RecursionError):
+            return False
+
+    return queue_plans.save_plan(target, name, asdict(plan), overwrite=overwrite, matches=matches)
 
 
 def load_plan(name, path=QUEUE_PLANS_FILE):

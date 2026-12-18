@@ -7,6 +7,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
+from time import time as timestamp
 from uuid import uuid4
 
 
@@ -34,6 +35,8 @@ class Schedule:
     weekday: int = 0
     interval: int = 3600
     grace: int = 600
+    wake: bool = False
+    wake_since: float = 0
 
     def __post_init__(self):
         if self.mode not in ("once", "daily", "weekly", "interval"):
@@ -49,8 +52,22 @@ class Schedule:
             and self.grace >= 0
             and type(self.weekday) is int
             and 0 <= self.weekday <= 6
+            and type(self.wake) is bool
+            and type(self.wake_since) in (int, float)
+            and 0 <= self.wake_since < 253402300800
         ):
             raise ValueError("Invalid recurrence")
+
+    def timing_rule(self, offset: int | None) -> list:
+        """Only active calendar fields affect the formal timing key."""
+        values = [offset, self.mode, self.clock]
+        if self.mode in ("once", "interval"):
+            values.append(self.day)
+        if self.mode == "weekly":
+            values.append(self.weekday)
+        if self.mode == "interval":
+            values.append(self.interval)
+        return values
 
     def is_late(self, now: float, slot: float) -> bool:
         """The configured tolerance is in whole seconds, including the due second."""
@@ -202,7 +219,9 @@ class Member:
             )
             for step in self.children
         )
-        return replace(self, id=new_id(), options=deepcopy(self.options), children=children)
+        # Copies have new timing keys and must not arm a second unattended launch.
+        schedule = replace(self.schedule, wake=False, wake_since=0) if self.schedule else None
+        return replace(self, id=new_id(), schedule=schedule, options=deepcopy(self.options), children=children)
 
     @classmethod
     def parse(cls, row, *, child=False):
@@ -291,3 +310,39 @@ class Plan:
                 for m in members
             )
         return cls(members, **data)
+
+
+def prepare_wakes(plan: Plan, previous: Plan | None, *, now: float | None = None) -> Plan:
+    """Arm newly enabled wakeups from the next occurrence, never the previous grace window."""
+    now = timestamp() if now is None else now
+    prior = {}
+    if previous is not None and (plan.id, plan.account, plan.offset) == (
+        previous.id,
+        previous.account,
+        previous.offset,
+    ):
+        prior = {row.id: row for row in previous.members}
+    rows = []
+    for row in plan.members:
+        schedule = row.schedule
+        if schedule is not None:
+            since = 0
+            if row.enabled and schedule.wake:
+                old = prior.get(row.id)
+                unchanged = (
+                    old is not None
+                    and old.enabled
+                    and old.kind == row.kind
+                    and (row.kind == "group" or old.target == row.target)
+                    and old.schedule is not None
+                    and old.schedule.wake
+                    and old.options == row.options
+                    and old.children == row.children
+                    and old.schedule.timing_rule(plan.offset) == schedule.timing_rule(plan.offset)
+                    and old.schedule.grace == schedule.grace
+                )
+                since = old.schedule.wake_since if unchanged else now
+            if since != schedule.wake_since:
+                row = replace(row, schedule=replace(schedule, wake_since=since))
+        rows.append(row)
+    return replace(plan, members=tuple(rows))
