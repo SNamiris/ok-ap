@@ -91,11 +91,12 @@ class AccountMixin(BaseGameTask):
         ctx = vars(self).get("queue_context")
         options = ctx.member.options if ctx else {}
         independent = self.config.get("多账户独立配置", False)
+        previous = self.current_account_id
         for index, account in enumerate(accounts):
             if shiny_guard.stopped(account["account_id"]):
                 raise RuntimeError(self.tr("请先解除闪光保护。"))
             # The previous round may have created home work since the previous check.
-            prepare_account_switch(self, ctx)
+            prepare_account_switch(self, ctx, previous=previous, target=account["account_id"])
             username = account["username"]
             self.log_info(
                 self.tr("开始第 {idx}/{total} 个账号({suffix}){log_suffix}").format(
@@ -105,6 +106,7 @@ class AccountMixin(BaseGameTask):
             self._logged_in = False
             if self.login_flow(username) is not True:
                 raise RuntimeError(self.tr("未能确认切换账号，已停止日常任务。"))
+            previous = account["account_id"]
             scope = AccountScope.load(account["account_id"], username=username, independent=independent)
             with self.use_account(scope, options=options):
                 yield index, len(accounts)

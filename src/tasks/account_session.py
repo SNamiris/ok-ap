@@ -2,6 +2,7 @@
 
 from src.account.store import account_key, load_overrides
 from src.home.terminal import terminal_store
+from src.tasks.home_production.conflicts import pending_conflicts
 
 
 def resolve_ledger_accounts(ledger):
@@ -15,12 +16,19 @@ def resolve_ledger_accounts(ledger):
     ledger.saved_rules = saved
 
 
-def prepare_account_switch(task, ctx):
+def prepare_account_switch(task, ctx, *, previous=None, target=None):
     """A scripted login invalidates the current backpack counts."""
     store = ctx.host.home_store if ctx else terminal_store
     ledger = store.read()
     if ledger.unsettled:
         raise RuntimeError(task.tr("请先完成或取消家园待办再重新绑定。"))
+    # The last confirmed login may differ from the shared terminal owner.
+    # Do not switch away from, or into, an account with an unverified click.
+    owners = {ledger.account, previous, target}
+    if any(pending_conflicts(owner)[0] for owner in owners if owner is not None):
+        raise RuntimeError(task.tr("生产与家园待办冲突"))
     if ledger.updated:
-        with store.edit() as current:
+        with store.edit(account=ledger.account) as current:
+            if current.unsettled:
+                raise RuntimeError(task.tr("请先完成或取消家园待办再重新绑定。"))
             current.stale = True

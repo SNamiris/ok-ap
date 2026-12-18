@@ -1,5 +1,6 @@
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock, call, patch
 
 import cv2
@@ -12,6 +13,7 @@ from src.data.feature_list import FeatureList
 from src.data.page import Page, page_home, page_home_farm_hut, page_home_seed_storage, page_main
 from src.home.harvest import claim_home
 from src.home.hatch import HatchClaimFailed
+from src.home.terminal import TerminalStore
 from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
@@ -30,6 +32,9 @@ def _imread(path: Path) -> np.ndarray:
 
 class TestHomeDailyFlow(unittest.TestCase):
     def setUp(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch("src.tasks.home_production.progress.PRODUCTION_PROGRESS_DIR", root / "progress"))
+        self.enterContext(patch("src.tasks.onetime.home_daily_task.terminal_store", TerminalStore(root / "home.json")))
         self.executor = Mock()
         self.app = Mock(tr=lambda message: message)
         self.home = HomeDailyTask(self.executor, self.app)

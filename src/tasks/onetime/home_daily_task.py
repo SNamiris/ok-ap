@@ -6,9 +6,12 @@ from src.core.base_game_task import BaseGameTask
 from src.data.feature_list import FeatureList
 from src.data.page import page_home, page_main
 from src.home.harvest import claim_home
+from src.home.terminal import terminal_store
 from src.icons import Icons
 from src.image.seed_shop import storage_state
+from src.super_queue.scheduler import Done
 from src.tasks.daily.daily_feature import DailyFeature
+from src.tasks.home_production.conflicts import pending_conflicts
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
 from src.tasks.onetime.home_incubate_task import HomeIncubateTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
@@ -59,6 +62,30 @@ class HomeDailyTask(BaseGameTask):
         self.config_type["自动孵化桩"] = {"sub_configs": {True: ["孵蛋", "自动孵蛋"]}}
 
     def claim(self):
+        ctx = vars(self).get("queue_context")
+        store = ctx.host.home_store if ctx else terminal_store
+        state = store.read()
+        account = self.current_account_id
+        # An exclusive multi-account daily has a verified login scope but
+        # must neither consume nor invalidate another account's ledger.
+        if state.account != account and (ctx or state.unsettled or not (account and self.current_user)):
+            raise RuntimeError(self.tr("请核对账号与家园终端的归属。"))
+        if (
+            state.running
+            or state.slots
+            or state.starting
+            or state.uncertain
+            or any(r.in_flight or r.needs_review or r.status == "制作中" for r in state.equip_requests)
+            or pending_conflicts(account)[0]
+        ):
+            reason = self.tr("生产与家园待办冲突")
+            self.log_warning(reason)
+            return Done("pending", reason) if ctx else False
+        if state.account == account and state.updated and not state.stale:
+            with store.edit(account=account) as current:
+                if current != state:
+                    raise RuntimeError(self.tr("运行记录已变化，请重新核对。"))
+                current.stale = True
         return claim_home(self)
 
     def add_seeds(self):
@@ -101,7 +128,9 @@ class HomeDailyTask(BaseGameTask):
 
     def run_home_daily(self, *, shared_visit=False, legacy_home_order=False):
         """家园每日完整流程，独立运行与被日常执行共用。"""
-        self.claim()
+        result = self.claim()
+        if result is False or isinstance(result, Done):
+            return result
         add = self._sub_task_cfg("自动添加种子")
         buy = self._sub_task_cfg("自动买种子")
         if add and not (buy or legacy_home_order):
