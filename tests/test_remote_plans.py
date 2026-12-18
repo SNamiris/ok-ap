@@ -40,6 +40,8 @@ class PlanServiceCase(QueueFixture):
             if module.startswith("src.tasks.test.") or key in ("SuperQueueTask", "HomeProductionTask"):
                 continue
             task = getattr(import_module(module), key)(self.executor, self.app)
+            if not task.visible:
+                continue
             task.config = dict(task.default_config)
             task.tr = str
             tasks[key] = task
@@ -249,8 +251,19 @@ class PlanServiceCase(QueueFixture):
         self.assertEqual([r.target for r in rows["RunPatrolTask"].children], ["P", "P"])
         self.assertEqual(rows["HomeProductionQueueTask"].options, {"queue": [item]})
         self.assertEqual(rows["HomeHatchTask"].target, "hatch")
+        self.assertEqual(rows["HomeHatchTask"].options, {"settings": {}})
+        self.assertNotIn("LegacyIncubateShortcut", rows)
         self.assertEqual(rows["HomeOrderTask"].kind, "task")
         self.host._load(saved)
+
+    def test_hatch_previews_only_report_card_use_when_refilling(self):
+        hatch = self.register_tasks()["HomeHatchTask"]
+        timer = self.add(hatch)["schedule"]
+        self.assertEqual(timer["name"], "自动孵化")
+        self.assertFalse(self.service.detail(self.plan.id)["members"][-1]["risks"])
+        hatch.config["孵化模式"] = "领取并补蛋"
+        self.assertIn("消耗星结卡", self.service.detail(self.plan.id)["members"][-1]["risks"])
+        self.assertEqual(self.read().members[-1].options, {"settings": {}})
 
     def test_missing_route_or_empty_production_plan_rejected_before_write(self):
         tasks = self.register_tasks()

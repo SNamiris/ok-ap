@@ -49,7 +49,7 @@ class DailyProductionTests(unittest.TestCase):
         self.home.add_seeds = Mock(side_effect=lambda: self.events.append("seeds"))
         self.hatch = self.task(HomeHatchTask)
         self.incubate = self.enterContext(patch.object(SelectiveIncubator, "run", side_effect=self.hatch_eggs))
-        self.hatch.run = Mock(side_effect=lambda **kw: self.events.append(("hatch", False)))
+        self.hatch.run = Mock(wraps=self.hatch.run)
         self.enterContext(patch.object(BuildingNavigator, "leave_list", side_effect=lambda: self.navigate(page_home)))
         self.seed = self.task(SeedShopTask)
         self.seed.run = Mock(side_effect=lambda: self.events.append("shop"))
@@ -163,7 +163,8 @@ class DailyProductionTests(unittest.TestCase):
 
     def test_standalone_harvests_before_production_without_seeding_or_hatching(self):
         self._standalone_production()
-        self.home.config.update({"自动添加种子": True, "自动孵化桩": True, "孵蛋": True})
+        self.home.config.update({"自动添加种子": True, "自动孵化": True})
+        self.hatch.config["孵化模式"] = "领取并补蛋"
         self.queue.config[MODE_KEY] = ONCE
         self.queue.run()
         self.home.claim.assert_called_once_with()
@@ -172,7 +173,8 @@ class DailyProductionTests(unittest.TestCase):
         )
 
     def test_one_visit_for_harvest_hatch_production_then_shop(self):
-        self.home.config.update({"自动添加种子": True, "孵蛋": True})
+        self.home.config.update({"自动添加种子": True})
+        self.hatch.config["孵化模式"] = "领取并补蛋"
         status = self.run_daily("家园每日", AUTO_KEY, "自动买种子")
         self.assertEqual(
             self.events,

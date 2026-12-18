@@ -30,7 +30,7 @@ class HomeHarvestGuardTests(QueueFixture):
         self.enterContext(patch("src.tasks.onetime.super_queue_task.shiny_guard.blocks", return_value=False))
         self.claim = self.enterContext(patch("src.tasks.onetime.home_daily_task.claim_home", return_value=None))
         self.garden = HomeDailyTask(self.executor, self.app)
-        self.garden.config = {**self.garden.default_config, "自动孵化桩": False}
+        self.garden.config = {**self.garden.default_config, "自动孵化": False}
         self.garden.tr = Mock(side_effect=str)
         self.garden.ensure_main = Mock()
         self.garden.ui_ensure = Mock(return_value=True)

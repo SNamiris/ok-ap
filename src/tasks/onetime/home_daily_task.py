@@ -3,9 +3,11 @@ from __future__ import annotations
 from ok import TaskDisabledException, WaitFailedException
 
 from src.core.base_game_task import BaseGameTask
+from src.core.config_migration import migrate_hatch_config
 from src.data.feature_list import FeatureList
 from src.data.page import page_home, page_main
 from src.home.harvest import claim_home
+from src.home.hatch_config import HOME_KEYS
 from src.home.terminal import terminal_store
 from src.icons import Icons
 from src.image.seed_shop import storage_state
@@ -13,7 +15,6 @@ from src.super_queue.scheduler import Done
 from src.tasks.daily.daily_feature import DailyFeature
 from src.tasks.home_production.conflicts import pending_conflicts
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
-from src.tasks.onetime.home_incubate_task import HomeIncubateTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
 from src.tasks.queue_members import run_as_preset
 
@@ -27,22 +28,19 @@ class HomeDailyTask(BaseGameTask):
     # 账号覆盖存储挂的任务名；参数配置文件即 configs/<sub_task_config_name>.json，
     # 由框架加载进本实例的 self.config。
     sub_task_config_name = "HomeDailyTask"
+    config_key_migrations = HOME_KEYS
     # 参数声明：{配置键: 默认值}。声明后：
     #   1. 本任务面板可编辑（_init_home_daily_config 注册）
     #   2. 被日常执行时经 _sub_task_cfg 读取（多账号覆盖 → 自身配置 → 默认值）
     #   3. 「账号配置」页可按账号覆盖（account_config_tab 收集声明了参数的子任务）
     sub_task_default_config: dict = {
-        "自动孵化桩": True,
-        "孵蛋": False,
-        "自动孵蛋": False,
+        "自动孵化": True,
         "自动买种子": False,
         "自动添加种子": False,
     }
     # 与 sub_task_default_config 同键的说明文案
     sub_task_config_description: dict = {
-        "自动孵化桩": "进入孵化桩并领取已孵化的奇波。",
-        "孵蛋": "领取后孵化符合条件的奇波蛋。",
-        "自动孵蛋": "领取奇波后消耗星结卡孵蛋。是否孵化带特殊标志的蛋可在「自动孵蛋」任务中设置。",
+        "自动孵化": "按「自动孵化」任务的设置领取奇波或补蛋。",
         "自动买种子": "在「自动买种子」任务中勾选种子。每种买到当日上限，未勾选时跳过。",
         "自动添加种子": "进入耕作小屋，在种子仓库点击一键添加。",
     }
@@ -59,7 +57,11 @@ class HomeDailyTask(BaseGameTask):
         """把参数声明注册进本任务的 default_config / config_description。"""
         self.default_config.update(self.sub_task_default_config)
         self.config_description.update(self.sub_task_config_description)
-        self.config_type["自动孵化桩"] = {"sub_configs": {True: ["孵蛋", "自动孵蛋"]}}
+
+    def load_config(self):
+        # The framework discards obsolete keys when loading this task.
+        migrate_hatch_config()
+        super().load_config()
 
     def claim(self):
         ctx = vars(self).get("queue_context")
@@ -135,16 +137,11 @@ class HomeDailyTask(BaseGameTask):
         buy = self._sub_task_cfg("自动买种子")
         if add and not (buy or legacy_home_order):
             self.add_seeds()
-        if self._sub_task_cfg("自动孵化桩"):
-            if self._sub_task_cfg("孵蛋"):
-                feature = DailyFeature(self, HomeHatchTask, "自动孵化桩", run_method="run_with_egg_hatching")
-            elif self._sub_task_cfg("自动孵蛋"):
-                feature = DailyFeature(self, HomeIncubateTask, "自动孵蛋")
-            else:
-                feature = DailyFeature(self, HomeHatchTask, "自动孵化桩")
+        if self._sub_task_cfg("自动孵化"):
+            feature = DailyFeature(self, HomeHatchTask, "自动孵化")
             result = feature.run(shared_visit=True) if shared_visit and not buy else feature.run()
             if result is False:
-                raise RuntimeError(self.tr("未找到自动孵蛋任务"))
+                raise RuntimeError(self.tr("未找到自动孵化任务"))
         if shared_visit and not buy:
             if add and legacy_home_order:
                 self.add_seeds()

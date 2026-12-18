@@ -15,6 +15,7 @@ from ok.task.TaskExecutor import TaskExecutor
 import main
 from cloud.launcher import WindowChoiceApp
 from cloud.window_route import SuperQueueTask as DeviceHost
+from src.tasks.onetime.home_hatch_task import HomeHatchTask
 from src.tasks.onetime.run_route_task import RunRouteTask
 from src.tasks.onetime.super_queue_task import SuperQueueTask
 
@@ -77,6 +78,24 @@ class QueueEntryCompatibility(unittest.TestCase):
         self.assertIsInstance(host, DeviceHost)
         self.assertIs(route.get_task_by_class(SuperQueueTask), host)
         self.assertEqual(sum(isinstance(task, SuperQueueTask) for task in executor.onetime_tasks), 1)
+        hatch = app.get_onetime_task(3)
+        self.assertIsInstance(hatch, HomeHatchTask)
+        self.assertTrue(hatch.visible)
+        old = app.get_onetime_task(16)
+        self.assertFalse(old.visible)
+        self.assertIs(app.get_onetime_task(17), host)
+        for entry, expected in (
+            (hatch, {}),
+            (old, {"孵化模式": "领取并补蛋", "选蛋策略": "按列表顺序"}),
+        ):
+            executor.current_task = entry
+            with patch.object(host, "run_preset") as submit:
+                entry.run()
+            submit.assert_called_once()
+            (step,) = submit.call_args.args[0].members
+            self.assertEqual((step.kind, step.target), ("daily_step", "hatch"))
+            self.assertEqual(step.options, {"settings": expected})
+        executor.current_task = None
         route.config = {"路线队列": ["one", "two"], "循环运行": True}
         with patch.object(host, "run_preset") as run:
             route.run()

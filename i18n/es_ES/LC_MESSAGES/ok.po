@@ -156,6 +156,48 @@ msgstr ""
 msgid "未找到自动孵蛋任务"
 msgstr "No se encontró la tarea «Incubación automática»."
 
+msgid "孵化模式"
+msgstr "Modo de incubación"
+
+msgid "仅领取"
+msgstr "Solo recoger"
+
+msgid "选蛋策略"
+msgstr "Selección de huevos"
+
+msgid "按条件筛选"
+msgstr "Filtrar por criterios"
+
+msgid "按列表顺序"
+msgstr "En orden de lista"
+
+msgid "允许特殊标志蛋"
+msgstr "Permitir huevos marcados"
+
+msgid "领取已孵化的奇波，可选择消耗星结卡补蛋。"
+msgstr "Recoge los Kibo recién nacidos y, si quieres, usa cartas de vínculo estelar para añadir huevos."
+
+msgid "仅领取不消耗星结卡。补蛋时先领取，再填充空位。"
+msgstr "Recoger no consume cartas de vínculo estelar. Al reponer, primero se recogen los Kibo y luego se llenan los huecos."
+
+msgid "按条件筛选会核对蛋名和词条。按列表顺序会依次选择可用的蛋。"
+msgstr "El filtro comprueba el nombre y los rasgos del huevo. El orden de lista selecciona los huevos disponibles de arriba abajo."
+
+msgid "按「自动孵化」任务的设置领取奇波或补蛋。"
+msgstr "Usa los ajustes de Incubación automática para recoger Kibo o reponer huevos."
+
+msgid "未找到自动孵化任务"
+msgstr "No se encontró la tarea de incubación automática."
+
+msgid "跟随任务设置"
+msgstr "Usar los ajustes de la tarea"
+
+msgid "开启"
+msgstr "Activado"
+
+msgid "孵化设置无效，请重新选择。"
+msgstr "Los ajustes de incubación no son válidos. Vuelve a elegir."
+
 msgid "本次放入的奇波蛋"
 msgstr "Huevos de Kibo añadidos"
 

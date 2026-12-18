@@ -8,6 +8,7 @@ from time import time
 from src.account.store import account_key
 from src.core.strategies import builtin_strategy, uses_builtin
 from src.core.user_data import QUEUE_PLANS_FILE
+from src.home.hatch_config import MODE, REFILL, is_hatch
 from src.remote.events import account_tag, private_identities, safe_text
 from src.super_queue import store
 from src.super_queue.model import Member, Plan, Schedule, prepare_wakes, valid_id
@@ -19,8 +20,7 @@ _EDIT_ACTIONS = ("add", "enable", "disable", "delete", "wake_on", "wake_off")
 _STEPS = {
     "harvest": "家园收菜",
     "add_seeds": "自动添加种子",
-    "hatch": "领取已孵化的奇波",
-    "incubate": "领取并补蛋",
+    "hatch": "自动孵化",
     "commission": "委托",
     "mail": "领取邮件",
     "shop": "免费惊喜盒",
@@ -35,10 +35,8 @@ _RISKS = {
     "difficulty": "切换地图难度",
     "seed": "购买种子",
     "commission": "消耗体力",
-    "incubate": "孵蛋",
     "mail": "可能删除已读邮件",
     "SeedShopTask": "购买种子",
-    "HomeIncubateTask": "孵蛋",
     "HomeOrderTask": "提交订单",
     "HomeInventoryTask": "检查补货规则",
     "ChiyoTask": "活动消费",
@@ -119,6 +117,8 @@ def _names(tasks, plan, package=None):
     private = plan_private(plan)
 
     def display(row):
+        if is_hatch(row) and (not row.label or row.label in ("自动孵化", "自动孵蛋", row.options.get("section"))):
+            return "自动孵化"
         if row.kind == "daily_step" and (not row.label or row.label == row.options.get("section")):
             return _STEPS.get(row.target, "日常步骤")
         if row.label:
@@ -143,6 +143,10 @@ def _preview(row, display, package, *, repeat=None):
     key = row.target.rsplit(".", 1)[-1] if row.kind in ("task", "daily_step") else row.kind
     if row.kind in ("route", "patrol"):
         risks.add(package(row.kind, row.target).behavior)
+    elif is_hatch(row):
+        settings = row.options.get("settings", {})
+        if isinstance(settings, dict) and settings.get(MODE) == REFILL:
+            risks.add("消耗星结卡")
     elif risk := _RISKS.get(key):
         risks.add(risk)
     if row.options.get("replenish"):
@@ -208,7 +212,7 @@ def _preset(task, account):
         rows = [{k: row[k] for k in fields if k in row} for row in action.options["queue"]]
         return replace(action, options={"queue": rows})
     if kind == "HomeHatchTask":
-        return Member("daily_step", "hatch")
+        return Member("daily_step", "hatch", options={"settings": {}})
     if (
         cls.__module__.startswith("src.tasks.test.")
         or getattr(task, "owns_game", False) is True
@@ -253,7 +257,10 @@ class PlanService:
         for row in plan.members:
             # Expand only in memory. Never publish or persist captured account settings.
             warning = None
-            if row.kind == "task" and row.target.endswith("DailyTask") and self.executor is not None:
+            if self.executor is not None and (
+                (row.kind == "task" and row.target.endswith("DailyTask"))
+                or any(is_hatch(step) for step in row.children or (row,))
+            ):
                 from src.tasks.daily.queue_adapter import expand_daily
 
                 try:

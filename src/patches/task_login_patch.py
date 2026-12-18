@@ -56,7 +56,7 @@ _PRESET_TASKS = frozenset(
         "CommissionDailyTask",
         "ClaimDailyTask",
         "HomeHatchTask",
-        "HomeIncubateTask",
+        "LegacyIncubateShortcut",
         "SeedShopTask",
         "HomeOrderTask",
     }

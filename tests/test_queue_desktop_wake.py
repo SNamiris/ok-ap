@@ -5,15 +5,20 @@ from datetime import UTC, datetime
 from unittest.mock import Mock, patch
 
 from ok import og
+from ok.ui.qt.tasks.config_form import ConfigForm
+from ok.util.config import Config
 from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication
 
 from src.gui.super_queue_tab import MemberDialog, SuperQueueTab
+from src.home.hatch_config import COLLECT, FILTERED, HATCH_TASK, MODE, ORDERED, REFILL, SPECIAL, STRATEGY
 from src.super_queue.control import cancel_start, prepare_start, set_paused
-from src.super_queue.model import Plan, Schedule
+from src.super_queue.model import Member, Plan, Schedule
 from src.super_queue.scheduler import Run, State
 from src.super_queue.shiny import ShinyGuard
 from src.super_queue.store import load_plan, plan_revision, save_plan
+from src.tasks.onetime.home_daily_task import HomeDailyTask
+from src.tasks.onetime.home_hatch_task import HomeHatchTask
 from tests.test_super_queue_host import QueueFixture
 
 
@@ -50,6 +55,79 @@ class DesktopWakeTests(QueueFixture):
         dlg.tabs.set_current("schedule")
         self.qt.processEvents()
         return dlg
+
+    def test_hatch_form_reveals_strategy_then_the_ordered_only_special_option(self):
+        hatch = HomeHatchTask(self.executor, self.app)
+        self.enterContext(patch.object(Config, "config_folder", str(self.root)))
+        hatch.load_config()
+        config = hatch.config
+        form = ConfigForm(hatch, config, hatch.default_config, hatch.config_description, hatch.config_type)
+        self.addCleanup(self.close, form)
+        form.show()
+        for mode, strategy, show_strategy, show_special in (
+            (COLLECT, FILTERED, False, False),
+            (REFILL, FILTERED, True, False),
+            (REFILL, ORDERED, True, True),
+            (COLLECT, ORDERED, False, False),
+        ):
+            config.update({MODE: mode, STRATEGY: strategy})
+            form.update_config()
+            self.qt.processEvents()
+            self.assertEqual(form.config_widget_by_key[STRATEGY].isVisible(), show_strategy)
+            self.assertEqual(form.config_widget_by_key[SPECIAL].isVisible(), show_special)
+
+    def test_one_hatch_choice_with_optional_member_overrides(self):
+        hatch = HomeHatchTask(self.executor, self.app)
+        self.executor.onetime_tasks.append(hatch)
+        self.assertNotIn(HATCH_TASK, self.tab.choices("task"))
+        steps = self.tab.choices("daily_step")
+        self.assertEqual(steps["hatch"], "自动孵化")
+        self.assertNotIn("incubate", steps)
+        dlg = self.dialog(Member("daily_step", "hatch", options={"settings": {}}))
+        dlg.tabs.set_current("member")
+        self.qt.processEvents()
+        self.assertTrue(dlg.hatch_mode.isVisible())
+        self.assertFalse(dlg.hatch_strategy.isVisible() or dlg.hatch_special.isVisible())
+        dlg.hatch_mode.setCurrentIndex(dlg.hatch_mode.findData(REFILL))
+        self.assertTrue(dlg.hatch_strategy.isVisible())
+        dlg.hatch_strategy.setCurrentIndex(dlg.hatch_strategy.findData(ORDERED))
+        self.assertTrue(dlg.hatch_special.isVisible())
+        dlg.hatch_special.setCurrentIndex(dlg.hatch_special.findData("off"))
+        self.assertTrue(dlg.validate())
+        self.assertEqual(dlg.member.options["settings"], {MODE: REFILL, STRATEGY: ORDERED, SPECIAL: False})
+        self.assertEqual(hatch.default_config[MODE], COLLECT)
+        dlg.hatch_mode.setCurrentIndex(dlg.hatch_mode.findData(""))
+        self.assertTrue(dlg.validate())
+        self.assertEqual(dlg.member.options, {"settings": {}})
+
+    def test_legacy_incubator_keeps_its_saved_identity_on_label_edit(self):
+        old = Member("daily_step", "incubate", options={"selective": True}, schedule=Schedule(clock="04:05"))
+        dlg = self.dialog(old)
+        self.assertEqual(dlg.target.currentData(), "hatch")
+        self.assertEqual(dlg.hatch_mode.currentData(), REFILL)
+        self.assertEqual(dlg.hatch_strategy.currentData(), FILTERED)
+        dlg.label.setText("筛选")
+        self.assertTrue(dlg.validate())
+        assert old.schedule and dlg.member.schedule
+        self.assertEqual(dlg.member.schedule.timing_rule(None), old.schedule.timing_rule(None))
+        self.assertEqual(dlg.member, replace(old, label="筛选", schedule=dlg.member.schedule))
+
+    def test_legacy_home_preset_can_still_be_edited_and_armed(self):
+        home = HomeDailyTask(self.executor, self.app)
+        self.executor.onetime_tasks.append(home)
+        row = Member(
+            "task",
+            f"{HomeDailyTask.__module__}.HomeDailyTask",
+            options={"自动孵化桩": True, "孵蛋": True},
+            schedule=Schedule(clock="04:05", wake=True),
+        )
+        dlg = self.dialog(row)
+        dlg.label.setText("每日")
+        self.assertTrue(dlg.validate())
+        self.assertEqual(dlg.member.options, row.options)
+        self.tab.set_plan(Plan((dlg.member,), production=False))
+        self.tab._save()
+        self.assertEqual(load_plan("Daily", self.path).members[0].options, row.options)
 
     def test_wake_is_opt_in_only_for_timed_root_members(self):
         dlg = self.dialog(self.member)

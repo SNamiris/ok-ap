@@ -31,7 +31,7 @@ def manual(module, key):
     task: Any = type(key, (), {"__module__": module})()
     task.name = {"DailyTask": "一键日常", "RunRouteTask": "运行路线"}.get(key, key)
     task.config = {}
-    task.visible = key != "HomeHatchTask"
+    task.visible = key != "LegacyIncubateShortcut"
     task.pause = Mock(side_effect=lambda: setattr(task, "paused", True))
     task.enabled = task.paused = task.running = False
     task.info = {}
@@ -169,10 +169,10 @@ class RemoteTests(unittest.TestCase):
     def test_catalog_starts_and_conflicts(self):
         self.tasks.append(manual("src.tasks.onetime.next", "FutureDailyTask"))
         items = self.request("/tasks")[1]["tasks"]
-        self.assertEqual(len(items), 14)
-        self.assertEqual(len({item["id"] for item in items}), 14)
+        self.assertEqual(len(items), 13)
+        self.assertEqual(len({item["id"] for item in items}), 13)
         self.assertIn("HomeHatchTask", [i["name"] for i in items])
-        for key in ("TestScreenshotTask", "SuperQueueTask", "HomeProductionTask"):
+        for key in ("TestScreenshotTask", "SuperQueueTask", "HomeProductionTask", "LegacyIncubateShortcut"):
             self.assertNotIn(key, [i["name"] for i in items])
         for item in items:
             with self.subTest(task=item["name"]):

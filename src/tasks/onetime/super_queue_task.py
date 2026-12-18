@@ -13,6 +13,7 @@ from src.account.store import account_key
 from src.core.base_mixin.map_mixin import MapLockedError, MapUnavailableError, WaypointLockedError
 from src.core.game_window import capture_manual_frame
 from src.data.page import PageNotFoundError
+from src.home.hatch_config import is_hatch
 from src.home.reading import HomeReadError
 from src.home.scheduler import TerminalRunner
 from src.home.terminal import terminal_store
@@ -51,7 +52,6 @@ def _home_step(member):
         "harvest",
         "add_seeds",
         "hatch",
-        "incubate",
         "seed",
         "replenish",
     }
@@ -195,7 +195,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         # Never turn a physical settlement or a login into a skipped queue action.
         if (
             m.kind in ("production", "order", "replenish")
-            or (m.kind == "daily_step" and m.target in ("seed", "commission", "replenish", "incubate"))
+            or (m.kind == "daily_step" and m.target in ("seed", "commission", "replenish", "hatch"))
             or getattr(task, "uses_home", False)
             or self._multi_account(m, task)
         ):
@@ -311,7 +311,9 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         self._timing = None if self.trial else TimingStore(plan)
         history = self._timing.load() if self._timing else {}
         if any(
-            action.kind == "daily_step" or (action.kind == "task" and action.target.endswith("DailyTask"))
+            action.kind == "daily_step"
+            or is_hatch(action)
+            or (action.kind == "task" and action.target.endswith("DailyTask"))
             for m in plan.members
             for action in m.children or (m,)
         ):

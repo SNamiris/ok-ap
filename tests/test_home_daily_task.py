@@ -17,7 +17,6 @@ from src.home.terminal import TerminalStore
 from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
-from src.tasks.onetime.home_incubate_task import HomeIncubateTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
 
 SCREENSHOTS = Path(__file__).resolve().parents[1] / "ok_templates"
@@ -38,17 +37,15 @@ class TestHomeDailyFlow(unittest.TestCase):
         self.executor = Mock()
         self.app = Mock(tr=lambda message: message)
         self.home = HomeDailyTask(self.executor, self.app)
-        hatch = HomeHatchTask(self.executor, self.app)
-        self.incubate = HomeIncubateTask(self.executor, self.app)
+        self.hatch = HomeHatchTask(self.executor, self.app)
         self.shop = SeedShopTask(self.executor, self.app)
-        self.executor.onetime_tasks = [self.home, hatch, self.incubate, self.shop]
+        self.executor.onetime_tasks = [self.home, self.hatch, self.shop]
         self.home.config = dict(self.home.default_config)
-        self.incubate.config = dict(self.incubate.default_config)
+        self.hatch.config = dict(self.hatch.default_config)
         self.shop.config = dict(self.shop.default_config)
         self.steps = Mock()
         self.enterContext(patch("src.tasks.onetime.home_daily_task.claim_home", self.steps.claim))
-        hatch.run = self.steps.hatch
-        self.incubate.run = self.steps.incubate
+        self.hatch.run = self.steps.hatch
         self.home.ui_ensure = self.steps.ui_ensure
         self.steps.ui_ensure.return_value = True
 
@@ -56,7 +53,8 @@ class TestHomeDailyFlow(unittest.TestCase):
         self.shop.config["红茄种子"] = True
         self.shop.run = self.steps.buy
         self.assertIs(self.home.config["自动买种子"], False)
-        self.assertIs(self.home.config["自动孵蛋"], False)
+        self.assertIs(self.home.config["自动孵化"], True)
+        self.assertEqual(self.hatch.config["孵化模式"], "仅领取")
         self.home.run()
         self.assertEqual(self.steps.mock_calls, [call.claim(self.home), call.hatch(), call.ui_ensure(page_main)])
 
@@ -76,19 +74,17 @@ class TestHomeDailyFlow(unittest.TestCase):
         )
 
     def test_disabled_station_overrides_both_incubation_options(self):
-        self.home.config.update({"自动孵化桩": False, "孵蛋": True, "自动孵蛋": True})
+        self.home.config["自动孵化"] = False
+        self.hatch.config["孵化模式"] = "领取并补蛋"
         self.home.run()
         self.assertEqual(self.steps.mock_calls, [call.claim(self.home), call.ui_ensure(page_main)])
 
     def test_local_station_settings_and_account_overrides(self):
-        self.assertTrue(self.home.default_config["自动孵化桩"])
-        self.assertFalse(self.home.default_config["孵蛋"])
-        self.assertIn("孵蛋", self.home.config_type["自动孵化桩"]["sub_configs"][True])
-        hatch = next(t for t in self.executor.onetime_tasks if isinstance(t, HomeHatchTask))
-        hatch.run_with_egg_hatching = self.steps.filtered
-        self.home._account_override_provider = lambda key: {"自动孵化桩": "开启", "孵蛋": "开启"}
+        self.assertFalse({"自动孵化桩", "孵蛋", "自动孵蛋"}.intersection(self.home.default_config))
+        self.home.config["自动孵化"] = False
+        self.home._account_override_provider = lambda key: {"自动孵化": "开启"} if key == "HomeDailyTask" else {}
         self.home.run_home_daily(shared_visit=True)
-        self.assertEqual(self.steps.mock_calls, [call.claim(self.home), call.filtered(shared_visit=True)])
+        self.assertEqual(self.steps.mock_calls, [call.claim(self.home), call.hatch(shared_visit=True)])
 
     def test_seed_storage_timeout_never_clicks_add(self):
         self.home.config["自动添加种子"] = True
@@ -101,18 +97,18 @@ class TestHomeDailyFlow(unittest.TestCase):
     def test_incubation_replaces_claim_only_visit_before_shop(self):
         self.shop.run = self.steps.buy
         self.home._add_seeds = self.steps.add_seeds
-        self.home.config.update({"自动孵蛋": True, "自动买种子": True, "自动添加种子": True})
+        self.home.config.update({"自动买种子": True, "自动添加种子": True})
+        self.hatch.config.update({"孵化模式": "领取并补蛋", "选蛋策略": "按列表顺序"})
         self.home.run()
         self.assertEqual(
             self.steps.mock_calls,
-            [call.claim(self.home), call.incubate(), call.ui_ensure(page_main), call.buy(), call.add_seeds()],
+            [call.claim(self.home), call.hatch(), call.ui_ensure(page_main), call.buy(), call.add_seeds()],
         )
 
     def test_missing_incubator_does_not_silently_fall_back_to_collection(self):
-        self.home.config["自动孵蛋"] = True
         self.home.log_info = Mock()
-        self.executor.onetime_tasks.remove(self.incubate)
-        with self.assertRaisesRegex(RuntimeError, "自动孵蛋"):
+        self.executor.onetime_tasks.remove(self.hatch)
+        with self.assertRaisesRegex(RuntimeError, "自动孵化"):
             self.home.run()
         self.steps.hatch.assert_not_called()
 
@@ -121,21 +117,28 @@ class TestHomeDailyFlow(unittest.TestCase):
         daily.running = True
         daily.config = {"多账户独立配置": True}
         selections = []
-        task = self.incubate
-        task.run = lambda *, shared_visit=False: selections.append((task.current_user, task._include_special()))
+        task = self.hatch
+        task.run = lambda *, shared_visit=False: selections.append(
+            (task.current_user, task.config["孵化模式"], task.config["选蛋策略"], task.config["允许特殊标志蛋"])
+        )
         overrides = {
-            ("first", "HomeDailyTask"): {"自动孵蛋": "true"},
-            ("first", "HomeIncubateTask"): {"孵化带特殊标志的蛋": "true"},
-            ("second", "HomeDailyTask"): {"自动孵蛋": True},
+            ("first", "HomeHatchTask"): {"孵化模式": "领取并补蛋", "选蛋策略": "按列表顺序", "允许特殊标志蛋": "true"},
+            ("second", "HomeHatchTask"): {"孵化模式": "领取并补蛋"},
         }
         with patch("src.account.override_mixin.get_account_task_overrides") as lookup:
             lookup.side_effect = lambda account, name, **kwargs: overrides.get((account, name))
             for daily.current_user in ("first", "second", "third"):
                 daily.home_daily.run()
-        self.assertEqual(selections, [("first", True), ("second", False)])
-        self.steps.hatch.assert_called_once_with()
+        self.assertEqual(
+            selections,
+            [
+                ("first", "领取并补蛋", "按列表顺序", True),
+                ("second", "领取并补蛋", "按条件筛选", False),
+                ("third", "仅领取", "按条件筛选", False),
+            ],
+        )
         self.assertIsNone(task._account_override_provider)
-        self.assertFalse(task._include_special())
+        self.assertFalse(task.config["允许特殊标志蛋"])
 
     def test_buy_after_returning_to_main_skips_shop_when_selection_is_empty(self):
         self.home.config["自动买种子"] = True

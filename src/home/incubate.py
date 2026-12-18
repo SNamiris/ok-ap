@@ -43,7 +43,7 @@ class HatchIncubator(HatchCollector):
                 break
             frame, free = self._queue(after_start=free, egg=egg)
             self.started += 1
-            self.task.logger.info(f"自动孵蛋：已放入 {self.started} 颗，本桩剩余 {free} 个空位")
+            self.task.logger.info(f"孵化：已放入 {self.started} 颗，本桩剩余 {free} 个空位")
 
     def _queue(self, *, after_start: int | None = None, egg: Egg | None = None):
         """空位连续两帧恰好减少一个才记账。出现消耗弹窗或空位变化后不再点开始。"""

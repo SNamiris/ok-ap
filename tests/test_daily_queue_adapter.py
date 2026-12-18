@@ -9,18 +9,28 @@ from ok import TaskDisabledException
 from src.core import queue_plans
 from src.data.home_products import AUTO_KEY, PLAN_KEY
 from src.data.page import page_main
+from src.home.hatch_config import (
+    COLLECT,
+    FILTERED,
+    HATCH_TASK,
+    MODE,
+    OLD_INCUBATE_TASK,
+    ORDERED,
+    REFILL,
+    SPECIAL,
+    STRATEGY,
+)
 from src.home.terminal import Slot
 from src.super_queue.model import Member, Plan, Schedule
-from src.super_queue.scheduler import Done
+from src.super_queue.scheduler import Done, History
 from src.super_queue.shiny import ShinyGuard
-from src.super_queue.store import load_plan, save_plan
+from src.super_queue.store import TimingStore, load_plan, save_plan
 from src.tasks.daily.queue_adapter import daily_plan, expand_daily
 from src.tasks.onetime.claim_daily_task import ClaimDailyTask
 from src.tasks.onetime.commission_daily_task import CommissionDailyTask
 from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
-from src.tasks.onetime.home_incubate_task import HomeIncubateTask
 from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
 from src.tasks.queue_members import InvalidMember, ReviewRequired
@@ -44,10 +54,7 @@ class DailyQueueCase(QueueFixture):
         self.garden.claim = Mock()
         self.garden.add_seeds = Mock()
         self.collect = self.make(HomeHatchTask)
-        self.collect.run_with_egg_hatching = Mock()
         self.collect.run = Mock()
-        self.incubator = self.make(HomeIncubateTask)
-        self.incubator.run = Mock()
         self.seed = self.make(SeedShopTask)
         self.seed.run = Mock()
         self.replenish = self.make(HomeProductionQueueTask)
@@ -106,7 +113,7 @@ class DailyQueueCase(QueueFixture):
             [
                 "harvest",
                 "add_seeds",
-                "incubate",
+                "hatch",
                 "replenish",
                 "commission",
                 "mail",
@@ -116,10 +123,70 @@ class DailyQueueCase(QueueFixture):
                 "seed",
             ],
         )
-        self.assertTrue(group.children[2].options["selective"])
+        self.assertEqual(group.children[2].options["settings"], {"孵化模式": "领取并补蛋", "选蛋策略": "按条件筛选"})
         self.assertEqual(group.children[3].options["name"], "day")
         self.assertEqual(group.children[7].depends_on, (group.children[4].id,))
         self.assertEqual(group.children[8].depends_on, (group.children[4].id,))
+
+    def test_old_and_new_hatch_members_compile_to_one_step_with_the_original_timer(self):
+        self.collect.config.update({MODE: REFILL, STRATEGY: ORDERED, SPECIAL: False})
+        rows = [
+            (Member("daily_step", "hatch"), COLLECT, ORDERED, False),
+            (Member("daily_step", "incubate", options={"selective": True}), REFILL, FILTERED, False),
+            (Member("daily_step", "incubate"), REFILL, ORDERED, False),
+            (Member("task", OLD_INCUBATE_TASK, options={"孵化带特殊标志的蛋": True}), REFILL, ORDERED, True),
+            (Member("task", HATCH_TASK, options={MODE: COLLECT}), COLLECT, ORDERED, False),
+            (Member("daily_step", "hatch", options={"settings": {}}), REFILL, ORDERED, False),
+        ]
+        plan = Plan(
+            tuple(replace(m, schedule=Schedule(clock="04:05"), cooldown=60) for m, *_ in rows), production=False
+        )
+        TimingStore(plan).save({m.id: History(last_slot=500) for m in plan.members})
+        self.host._load(plan)
+        for (original, mode, strategy, special), step in zip(rows, self.host.queue.state.plan.members, strict=True):
+            self.assertEqual((step.kind, step.target, step.id), ("daily_step", "hatch", original.id))
+            self.assertEqual(step.options["settings"], {MODE: mode, STRATEGY: strategy, SPECIAL: special})
+            self.assertEqual(self.host.queue.state.history[step.id].last_slot, 500)
+            self.assertEqual(step.cooldown, 60)
+            self.assertEqual(step.schedule.clock, "04:05")
+        self.assertEqual(plan.members[0].options, {})
+        self.assertEqual(plan.members[3].target, OLD_INCUBATE_TASK)
+
+    def test_hatch_settings_freeze_once_and_group_overrides_are_local(self):
+        self.collect.config.update({MODE: COLLECT, STRATEGY: FILTERED})
+        forced = Member("daily_step", "hatch", options={"settings": {MODE: REFILL, STRATEGY: ORDERED, SPECIAL: True}})
+        other = Member("daily_step", "hatch", options={"settings": {}})
+        group = Member("group", "孵化测试", children=(forced, other))
+        self.host._load(Plan((group,), production=False, repeat=False))
+        self.collect.config[MODE] = REFILL
+        observed = []
+        self.collect.run.side_effect = lambda **kw: observed.append((dict(self.collect.config), kw))
+        self.dispatch("hatch")
+        self.dispatch("hatch")
+        self.assertEqual(
+            observed,
+            [
+                ({MODE: REFILL, STRATEGY: ORDERED, SPECIAL: True}, {"shared_visit": True}),
+                ({MODE: COLLECT, STRATEGY: FILTERED, SPECIAL: False}, {}),
+            ],
+        )
+        self.assertFalse(self.collect.config[SPECIAL])
+        self.assertEqual(self.collect.config[STRATEGY], FILTERED)
+
+    def test_old_daily_row_flags_map_to_hatch_without_overwriting_the_task(self):
+        key = f"{HomeDailyTask.__module__}.HomeDailyTask"
+        for values, expected in (
+            ({"自动孵化桩": False, "孵蛋": True}, []),
+            ({"孵化": False}, []),
+            ({"孵蛋": True, "自动孵蛋": True}, [FILTERED]),
+            ({"自动孵蛋": True}, [ORDERED]),
+        ):
+            plan = Plan((Member("task", key, options=values),), production=False)
+            group = expand_daily(plan, self.executor).members[0]
+            hatches = [step for step in group.children if step.target == "hatch"]
+            self.assertEqual([step.options["settings"][STRATEGY] for step in hatches], expected)
+            self.assertTrue(all(step.options["settings"][MODE] == REFILL for step in hatches))
+        self.assertEqual(self.collect.config[MODE], COLLECT)
 
     def test_standalone_uses_one_host_and_one_account_report(self):
         self.executor.current_task = self.daily
@@ -127,15 +194,15 @@ class DailyQueueCase(QueueFixture):
         self.daily.running = True
         self.daily._enabled = True
         self.daily._paused = False
-        self.garden.config.update({"自动添加种子": True, "孵蛋": True})
+        self.garden.config["自动添加种子"] = True
+        self.collect.config["孵化模式"] = "领取并补蛋"
         self.daily.config.update({AUTO_KEY: True, PLAN_KEY: "day", "自动买种子": True})
         with patch.object(self.host, "run_preset", wraps=self.host.run_preset) as start:
             self.daily.run()
         start.assert_called_once()
         self.garden.claim.assert_called_once()
         self.garden.add_seeds.assert_called_once()
-        self.collect.run_with_egg_hatching.assert_called_once_with(shared_visit=True)
-        self.incubator.run.assert_not_called()
+        self.collect.run.assert_called_once_with(shared_visit=True)
         self.replenish.run_plan.assert_called_once_with("day", shared_visit=False, rows=self.rows)
         self.garden.ensure_main.assert_called_once()
         self.collect.ensure_main.assert_not_called()
@@ -147,7 +214,8 @@ class DailyQueueCase(QueueFixture):
         self.assertIsNone(self.host._queue)
 
     def test_production_alone_does_not_enter_station_or_replay_harvest_after_interruption(self):
-        self.garden.config.update({"自动添加种子": True, "孵蛋": True})
+        self.garden.config["自动添加种子"] = True
+        self.collect.config["孵化模式"] = "领取并补蛋"
         urgent = Member("daily_step", "mail", schedule=Schedule("once", clock="00:01", day="1970-01-01"))
         q = self.load(urgent, 家园每日=False, 自动生产=True, 生产方案="daily")
         queue_plans.save_plan(self.production_file, "daily", {"queue": []}, overwrite=True)
@@ -157,14 +225,14 @@ class DailyQueueCase(QueueFixture):
         self.assertTrue(q.finished)
         self.garden.claim.assert_called_once()
         self.garden.add_seeds.assert_not_called()
-        self.collect.run_with_egg_hatching.assert_not_called()
+        self.collect.run.assert_not_called()
         self.claims.claim_mail.assert_called_once()
         self.replenish.ensure_main.assert_called_once_with(time_out=90)
         self.replenish.run_plan.assert_called_once_with("daily", shared_visit=False, rows=self.rows)
         self.assertEqual(self.report.call_args.args[2]["per_round"][0]["success"], [AUTO_KEY])
 
     def test_only_failed_step_retries_and_settings_are_snapshotted(self):
-        self.garden.config["自动孵化桩"] = False
+        self.garden.config["自动孵化"] = False
         self.seed.config["金麦种子"] = True
         seen = []
 
@@ -311,7 +379,7 @@ class DailyQueueCase(QueueFixture):
 
     def test_seed_visit_does_not_replay_when_production_releases_harvest(self):
         slot = self.start_production()
-        self.garden.config.update({"自动买种子": True, "自动添加种子": True, "自动孵化桩": False})
+        self.garden.config.update({"自动买种子": True, "自动添加种子": True, "自动孵化": False})
         events = []
         self.garden.claim.side_effect = lambda: events.append("harvest")
         self.seed.run.side_effect = lambda: events.append("buy")
@@ -381,7 +449,7 @@ class DailyQueueCase(QueueFixture):
                     )
 
     def test_stop_keeps_one_partial_report_without_opening_a_window_or_logging_in(self):
-        self.garden.config["自动孵化桩"] = False
+        self.garden.config["自动孵化"] = False
         self.daily.config.update({"每日收菜": True, "自动买种子": True, "自动打开汇总文件": True})
         self.claims.claim_mail.side_effect = TaskDisabledException()
         self.daily.login_flow = Mock()

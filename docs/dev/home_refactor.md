@@ -47,9 +47,8 @@ flowchart TD
     ForgePanel --> Nav
     Daily[HomeDailyTask] --> Harvest
     Daily -.-> Hatch[HomeHatchTask]
-    Daily -.-> Incubate[HomeIncubateTask]
     Hatch --> Collector[孵化领取]
-    Incubate --> Refill[逐桩补蛋]
+    Hatch --> Refill[逐桩补蛋]
     Refill --> Collector
     Collector --> Nav
 ```
@@ -73,6 +72,8 @@ flowchart TD
 | [forge.py](../../src/home/forge.py) | `ForgePanel` 与 `ForgeRunner` 先复用 `claim_home` 一键收集并盘点背包目标部位锁定起始基准 `baseline`，未满新增件数时按候选配方优先级排产、只读观察槽位完成后退回 `page_home` 经 `claim_home` 收取并回背包重数直至新增入包满 `quantity` 件 |
 | [harvest.py](../../src/home/harvest.py) | `claim_home(task)` 退出建筑列表、关闭升级弹窗、收取建筑和牧场产物。终端、家园每日、订单和装备锻造共用 |
 | [hatch.py](../../src/home/hatch.py) | `HatchCollector` 遍历孵化柱、避开通知遮挡、处理误入讨伐后的恢复。领取结果无法核实时抛出 `HatchClaimFailed` |
+| [home_hatch_task.py](../../src/tasks/onetime/home_hatch_task.py) | 「自动孵化」按本次设置选用领取、筛选补蛋或按序补蛋流程 |
+| [hatch_config.py](../../src/home/hatch_config.py) | 统一配置定义、旧开关转换和旧成员的运行时映射 |
 | [incubate.py](../../src/home/incubate.py) | `HatchIncubator` 复用领取流程，在离开每座桩之前按顺序补蛋，处理星结卡提示并核实入队 |
 | [reading.py](../../src/home/reading.py) | 批量 OCR、简繁与空白归一化、比例解析、画面读取异常 `HomeReadError` |
 | [inventory.py](../../src/home/inventory.py) | `scan()` 显式盘点，`read_counts(items)` 只查相关常规分类，`count_equipment(target)` 按目标部位数装备 |
@@ -194,13 +195,21 @@ MAX 交给游戏选量，不能沿用定量的重发条件。工位已占用但�
 
 ## 家园每日和装备制作
 
-家园每日按配置选择只领取或领取后补蛋。孵化桩从当前屏向下按行列倒序检查，误退到外层时丢弃旧坐标，只重扫一次。
+家园每日用「自动孵化」开关决定是否调用该任务。孵化桩从当前屏向下按行列倒序检查，误退到外层时丢弃旧坐标，只重扫一次。
 购种单独从主界面进店，不依赖收菜结果。家园购种后的加种只依赖购种完成。
 队列核对账号归属后，在制批次不阻塞独立购种、日常购种和种子入仓。收菜仍须核对工位。
 单次预设关闭随队制作时，收菜保护返回待处理，依赖收菜的步骤随之跳过。
 开启随队制作时，队列在生产回访后重新判断收菜条件，已完成的购种不会再执行。
 
-### 自动孵蛋
+### 自动孵化
+
+手动任务、家园每日、一键日常、队列和远控共用 `HomeHatchTask`。
+「仅领取」使用 `HatchCollector`。补蛋时按策略选择 `SelectiveIncubator` 或 `HatchIncubator`。
+两者都在同一次访问中先领取再补蛋。筛选模式沿用蛋名及词条校验，按序模式单独控制是否允许特殊标志蛋。
+
+在框架读取配置前，[迁移函数](../../src/core/config_migration.py)读取家园旧开关和旧孵蛋任务设置。
+旧「孵蛋」优先于「自动孵蛋」。账号独立设置按原账号迁移，已保存的新设置优先。
+旧数字快捷方式 `-t 16` 保留隐藏的转接位置，调用按序补蛋的同一 `hatch` 步骤，后续任务序号不变。
 
 孵化桩按五列展示奇波蛋。`src/image/home_hatch.py` 通过巢右下角的麦秆定位，滚动后只读完整格子。
 本桩的蛋会移到列表前部并出现状态条或完成标记。其他桩的蛋仍在原位置，列表上可能没有标记。

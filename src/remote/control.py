@@ -65,10 +65,9 @@ class RemoteControl:
     def _business(self):
         for task in self.executor.onetime_tasks:
             cls = type(task)
-            # The hatch collector is hidden from the desktop but is an independent preset.
             if cls.__name__ in ("SuperQueueTask", "HomeProductionTask") or cls.__module__.startswith("src.tasks.test."):
                 continue
-            if getattr(task, "visible", True) or cls.__name__ == "HomeHatchTask":
+            if getattr(task, "visible", True):
                 yield task
 
     def _identity(self, task):

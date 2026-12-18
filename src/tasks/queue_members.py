@@ -19,7 +19,7 @@ class InvalidMember(ValueError):
     """An unavailable target or invalid setting should skip retries."""
 
 
-def run_as_preset(task, *, step=None, account=None):
+def run_as_preset(task, *, step=None, step_settings=None, account=None):
     """Compile a manual launch once. Calls made by a member reuse the caller's executor slot."""
     if (
         vars(task).get("queue_context") is not None
@@ -32,7 +32,10 @@ def run_as_preset(task, *, step=None, account=None):
     host = task.get_task_by_class(SuperQueueTask)
     if host is None:
         raise RuntimeError("SuperQueueTask is not registered")
-    member = Member("daily_step", step) if step else Member("task", f"{type(task).__module__}.{type(task).__name__}")
+    if step:
+        member = Member("daily_step", step, options={} if step_settings is None else {"settings": step_settings})
+    else:
+        member = Member("task", f"{type(task).__module__}.{type(task).__name__}")
     plan = Plan(
         (member,), production=False, repeat=False, account=task.current_account_id if account is None else account
     )
@@ -53,6 +56,21 @@ def registered(executor):
 
 def task_settings(task, options, account):
     """Determine the login mode before selecting anyone's overrides."""
+    legacy = {}
+    if options and type(task).__name__ == "HomeDailyTask":
+        # Old saved rows can override the two switches that moved to the hatch
+        # task. The editor and launcher must validate those rows identically.
+        from src.home.hatch_config import HOME_KEYS
+
+        options = options.copy()
+        for old, new in HOME_KEYS.items():
+            if old in options:
+                options.setdefault(new, options.pop(old))
+        for key in ("孵蛋", "自动孵蛋"):
+            if key in options:
+                legacy[key] = options.pop(key)
+                if type(legacy[key]) is not bool:
+                    raise InvalidMember(task.tr("任务参数已变化，请重新配置。"))
     if not options.keys() <= task.default_config.keys():
         raise InvalidMember(task.tr("任务参数已变化，请重新配置。"))
     for key, value in options.items():
@@ -65,7 +83,9 @@ def task_settings(task, options, account):
         "" if controls.get("多账户模式") else account,
         independent=controls.get("多账户独立配置", True),
     )
-    return scope, scope.config_for(task, options)
+    settings = scope.config_for(task, options)
+    settings.update(legacy)
+    return scope, settings
 
 
 def task_options(task, options, account):

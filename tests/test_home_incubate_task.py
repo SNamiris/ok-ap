@@ -15,7 +15,7 @@ from src.home.hatch import HatchCollector
 from src.home.incubate import HatchIncubator, SelectiveIncubator
 from src.home.production import count_idle_slots
 from src.image.home_hatch import has_card_cost, scroll_position, visible_eggs
-from src.tasks.onetime.home_incubate_task import HomeIncubateTask
+from src.tasks.onetime.home_hatch_task import HomeHatchTask
 from tests.test_home_fixtures import screen_executor
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,7 +55,7 @@ class HomeIncubateTests(unittest.TestCase):
     def setUp(self):
         executor = screen_executor()
         executor.feature_set = self.features
-        self.task = task = HomeIncubateTask(executor, Mock(tr=str))
+        self.task = task = HomeHatchTask(executor, Mock(tr=str))
         task.config = dict(task.default_config)
         task.click = self.click = Mock(return_value=True)
         task.sleep = Mock()
@@ -68,19 +68,44 @@ class HomeIncubateTests(unittest.TestCase):
 
     def test_registered_default_and_translations(self):
         task = self.task
-        self.assertIn([HomeIncubateTask.__module__, HomeIncubateTask.__name__], config["onetime_tasks"])
+        self.assertIn([HomeHatchTask.__module__, HomeHatchTask.__name__], config["onetime_tasks"])
+        self.assertNotIn("HomeIncubateTask", [name for _, name in config["onetime_tasks"]])
         self.assertTrue(task.visible)
-        self.assertIs(task.config["孵化带特殊标志的蛋"], False)
+        self.assertEqual(task.name, "自动孵化")
+        self.assertEqual(task.config["孵化模式"], "仅领取")
+        self.assertEqual(task.config["选蛋策略"], "按条件筛选")
+        self.assertIs(task.config["允许特殊标志蛋"], False)
         for locale in SUPPORTED_LOCALES:
             catalog = polib.mofile(str(ROOT / "i18n" / locale / "LC_MESSAGES/ok.mo"))
-            for key in [task.name, task.description, *task.default_config, *task.config_description.values()]:
+            choices = [option for spec in task.config_type.values() for option in spec.get("options", [])]
+            for key in [task.name, task.description, *task.default_config, *task.config_description.values(), *choices]:
                 self.assertTrue(catalog.find(key).msgstr, (locale, key))
-        task.config["孵化带特殊标志的蛋"] = True
-        with patch("src.tasks.onetime.home_incubate_task.HatchIncubator") as make:
+
+    def test_one_task_selects_exactly_one_collector_and_never_falls_back_to_ordered(self):
+        task = self.task
+        with (
+            patch("src.tasks.onetime.home_hatch_task.HatchCollector") as collect,
+            patch("src.tasks.onetime.home_hatch_task.SelectiveIncubator") as selective,
+            patch("src.tasks.onetime.home_hatch_task.HatchIncubator") as ordered,
+        ):
             task.info_set = Mock()
             task.run()
-            make.assert_called_once_with(task, include_special=True)
-            make.return_value.run.assert_called_once_with()
+            collect.return_value.run.assert_called_once_with(shared_visit=False)
+            selective.assert_not_called()
+            ordered.assert_not_called()
+            task.config.update({"孵化模式": "领取并补蛋", "允许特殊标志蛋": True})
+            task.run(shared_visit=True)
+            selective.assert_called_once_with(task)
+            selective.return_value.run.assert_called_once_with(shared_visit=True)
+            ordered.assert_not_called()
+            task.config["选蛋策略"] = "按列表顺序"
+            task.run()
+            ordered.assert_called_once_with(task, include_special=True)
+            ordered.return_value.run.assert_called_once_with(shared_visit=False)
+            task.config["选蛋策略"] = "invalid"
+            with self.assertRaises(ValueError):
+                task.run()
+            self.assertEqual([ctor.call_count for ctor in (collect, selective, ordered)], [1, 1, 1])
 
     def test_read_marks_queue_and_empty_cells_at_game_resolutions(self):
         for size in ((1280, 720), (1920, 1080), (2560, 1440), (3840, 2160)):

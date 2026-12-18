@@ -9,6 +9,7 @@ from ok import FinishedException, TaskDisabledException
 from src.account.context import AccountScope
 from src.data.home_products import AUTO_KEY, PLAN_KEY
 from src.data.page import page_main
+from src.home.hatch_config import hatch_overrides, hatch_step, is_hatch, validate_settings
 from src.super_queue.model import Member, Plan, digest
 from src.super_queue.scheduler import Done, Yield
 from src.tasks.daily.daily_task_runner import DailyTaskRunner
@@ -17,7 +18,6 @@ from src.tasks.onetime.commission_daily_task import COMMISSION_COSTS, COMMISSION
 from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
-from src.tasks.onetime.home_incubate_task import HomeIncubateTask
 from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
 from src.tasks.queue_members import InvalidMember, task_settings
@@ -27,12 +27,11 @@ _PRESETS = {
 }
 _DAILY = f"{DailyTask.__module__}.{DailyTask.__name__}"
 _CLAIMS = {"mail": "claim_mail", "shop": "claim_shop", "activity": "claim_active", "monthly": "claim_big_month_card"}
-_HOME = frozenset(("harvest", "add_seeds", "hatch", "incubate", "replenish"))
+_HOME = frozenset(("harvest", "add_seeds", "hatch", "replenish"))
 _STEPS = {
     "harvest": HomeDailyTask,
     "add_seeds": HomeDailyTask,
     "hatch": HomeHatchTask,
-    "incubate": HomeIncubateTask,
     "seed": SeedShopTask,
     "replenish": HomeProductionQueueTask,
     "commission": CommissionDailyTask,
@@ -41,8 +40,6 @@ _STEPS = {
 
 
 def _implementation(step):
-    if step.target == "incubate" and step.options.get("selective") is True:
-        return HomeHatchTask
     try:
         return _STEPS[step.target]
     except KeyError:
@@ -92,13 +89,8 @@ def _compile(row, settings, home, *, tr=str, upstream=False):
             add_last = upstream or buy_in_home
             if home.get("自动添加种子") and not add_last:
                 add("add_seeds", "家园每日", after=harvest)
-            if home.get("自动孵化桩", True):
-                if home.get("孵蛋"):
-                    add("incubate", "家园每日", after=harvest, selective=True)
-                elif home.get("自动孵蛋"):
-                    add("incubate", "家园每日", after=harvest)
-                else:
-                    add("hatch", "家园每日", after=harvest)
+            if home.get("自动孵化", home.get("孵化", home.get("自动孵化桩", True))):
+                add("hatch", "家园每日", after=harvest, settings=hatch_overrides(home, {}))
             # The shop re-enters home from the main HUD and needs no harvest result.
             shop = add("seed", "家园每日") if buy_in_home else None
             if add_last and home.get("自动添加种子"):
@@ -146,7 +138,9 @@ def _expand(row, plan, executor):
     children = []
     for step in group.children:
         impl = _registered(executor, _implementation(step))
-        config = settings if impl is task else scope.config_for(impl)
+        config = settings if impl is task else scope.config_for(impl, step.options.get("settings"))
+        if step.target == "hatch":
+            validate_settings(config)
         # Freeze exactly the options the implementing task exposes. Never publish the account list.
         snapshot = {key: config[key] for key in impl.default_config if key in config}
         children.append(replace(step, options={**step.options, "settings": snapshot}))
@@ -155,19 +149,25 @@ def _expand(row, plan, executor):
 
 def _manual_step(step, plan, executor):
     """Validate and snapshot a hand-inserted action just like a compiled preset action."""
-    if not step.enabled or step.kind != "daily_step":
+    if not step.enabled:
+        return step
+    try:
+        step = hatch_step(step)
+    except ValueError as exc:
+        raise InvalidMember(str(exc)) from exc
+    if step.kind != "daily_step":
         return step
     task = _registered(executor, _implementation(step))
     fields = {"section": str, "settings": dict}
-    if step.target == "incubate":
-        fields["selective"] = bool
-    elif step.target == "commission":
+    if step.target == "commission":
         fields["until_empty"] = bool
     elif step.target == "replenish":
         fields.update(name=str, queue=list)
     if any(k not in fields or type(value) is not fields[k] for k, value in step.options.items()):
         raise InvalidMember(task.tr("任务参数已变化，请重新配置。"))
     _, config = task_settings(task, step.options.get("settings", {}), plan.account)
+    if step.target == "hatch":
+        validate_settings(config)
     snapshot = {key: config[key] for key in task.default_config if key in config}
     return replace(step, options={**step.options, "settings": snapshot})
 
@@ -192,7 +192,7 @@ def expand_daily(plan, executor):
                     raise InvalidMember("Invalid daily summary")
                 _registered(executor, DailyTask)
             row = replace(row, children=children)
-        elif row.kind == "daily_step":
+        elif row.kind == "daily_step" or is_hatch(row):
             row = _manual_step(row, plan, executor)
         else:
             row = _expand(row, plan, executor)
@@ -236,8 +236,6 @@ def _perform(task, ctx, shared):
         return getattr(task, _CLAIMS[key])()
     if key == "seed":
         return task.run()
-    if key == "incubate" and step.options.get("selective"):
-        return task.run_with_egg_hatching(shared_visit=shared)
     return task.run(shared_visit=True) if shared else task.run()
 
 

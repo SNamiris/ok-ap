@@ -43,6 +43,18 @@ from src.data.home_products import BUILDINGS, CONTINUOUS, HOME_PRODUCTS
 from src.gui.home_item_grid import priority_names
 from src.gui.queue_group_editor import GroupEditor
 from src.gui.queue_plan_dialogs import choose_plan_name, confirm_overwrite
+from src.home.hatch_config import (
+    COLLECT,
+    FILTERED,
+    HATCH_TASK,
+    MODE,
+    ORDERED,
+    REFILL,
+    SPECIAL,
+    STRATEGY,
+    hatch_step,
+    is_hatch,
+)
 from src.home.terminal import terminal_store
 from src.patrol.store import patrol_store
 from src.route.registry import route_labels
@@ -138,6 +150,9 @@ class _MemberPages(QScrollArea):
 class MemberDialog(Dialog):
     def __init__(self, page, member=None, *, timed=False, group_dialog=None):
         self.page = page
+        self._source_member = member
+        if member is not None:
+            member = hatch_step(member)
         self.member = member
         self.is_step = group_dialog is not None
         super().__init__(
@@ -163,6 +178,18 @@ class MemberDialog(Dialog):
         self.group = None
         self.level = ComboBox()
         self.locate = _check(self.tr("超视距定位"), m.kind == "patrol" and m.options.get("超视距定位", False))
+        hatch = m.options["settings"] if is_hatch(m) else {}
+        inherit = self.tr("跟随任务设置")
+        self.hatch_mode = _choices(
+            {"": inherit, COLLECT: self.tr("仅领取"), REFILL: self.tr("领取并补蛋")}, hatch.get(MODE, "")
+        )
+        self.hatch_strategy = _choices(
+            {"": inherit, FILTERED: self.tr("按条件筛选"), ORDERED: self.tr("按列表顺序")}, hatch.get(STRATEGY, "")
+        )
+        self.hatch_special = _choices(
+            {"": inherit, "on": self.tr("开启"), "off": self.tr("关闭")},
+            ("on" if hatch[SPECIAL] else "off") if SPECIAL in hatch else "",
+        )
         self.options = QPlainTextEdit()
         self.options.setMaximumHeight(115)
         self.hint = Label("", "secondary", word_wrap=True)
@@ -171,6 +198,9 @@ class MemberDialog(Dialog):
         form.addRow(self.tr("目标"), self.target)
         form.addRow(self.tr("地图难度"), self.level)
         form.addRow("", self.locate)
+        form.addRow(self.tr("孵化模式"), self.hatch_mode)
+        form.addRow(self.tr("选蛋策略"), self.hatch_strategy)
+        form.addRow(self.tr("允许特殊标志蛋"), self.hatch_special)
         form.addRow(self.tr("备注"), self.label)
         form.addRow(self.tr("下单数量"), self.quantity)
         form.addRow("", self.kiln)
@@ -268,6 +298,8 @@ class MemberDialog(Dialog):
         self.body.addWidget(self.error)
         self.kind.currentIndexChanged.connect(self._targets)
         self.target.currentIndexChanged.connect(self._hint)
+        self.hatch_mode.currentIndexChanged.connect(self._hatch_fields)
+        self.hatch_strategy.currentIndexChanged.connect(self._hatch_fields)
         self.options.textChanged.connect(self._clear_error)
         self._targets()
         self.pages.stack.installEventFilter(self)
@@ -346,9 +378,17 @@ class MemberDialog(Dialog):
             self.failure.setCurrentIndex(self.failure.findData("end_group"))
         self._hint()
 
+    def _hatch_fields(self):
+        active = self.kind.currentData() == "daily_step" and self.target.currentData() == "hatch"
+        refill = active and self.hatch_mode.currentData() == REFILL
+        self.form.setRowVisible(self.hatch_mode, active)
+        self.form.setRowVisible(self.hatch_strategy, refill)
+        self.form.setRowVisible(self.hatch_special, refill and self.hatch_strategy.currentData() == ORDERED)
+
     def _hint(self):
         key = self.target.currentData()
         kind = self.kind.currentData()
+        self._hatch_fields()
         self.ok_button.setEnabled(bool(key))
         self.target.setToolTip(key if key and kind in ("route", "patrol") else "")
         self._clear_error()
@@ -406,6 +446,22 @@ class MemberDialog(Dialog):
                 options = {"level": self.level.currentData()}
             elif kind == "patrol":
                 options["超视距定位"] = self.locate.isChecked()
+            elif kind == "daily_step" and target == "hatch":
+                settings = {}
+                if selected_mode := self.hatch_mode.currentData():
+                    settings[MODE] = selected_mode
+                    if selected_mode == REFILL and (strategy := self.hatch_strategy.currentData()):
+                        settings[STRATEGY] = strategy
+                        if strategy == ORDERED and (special := self.hatch_special.currentData()):
+                            settings[SPECIAL] = special == "on"
+                options["settings"] = settings
+                # Editing a label or schedule alone must not change a legacy timing key.
+                if previous and self._source_member and is_hatch(self._source_member) and options == previous.options:
+                    kind, target, options = (
+                        self._source_member.kind,
+                        self._source_member.target,
+                        self._source_member.options,
+                    )
             elif kind == "replenish" and not previous:
                 from src.tasks.home_production.models import production_entries
 
@@ -619,6 +675,7 @@ class SuperQueueTab(CustomTab):
                     else self.tr(t.name)
                 )
                 for key, t in registered(self.executor).items()
+                if key != HATCH_TASK
             }
         if kind == "difficulty":
             return {str(area): self.tr(key) for area, key in MAP_DIFFICULTY_KEYS.items()}
@@ -628,8 +685,7 @@ class SuperQueueTab(CustomTab):
             return {
                 "harvest": self.tr("家园收菜"),
                 "add_seeds": self.tr("自动添加种子"),
-                "hatch": self.tr("领取已孵化的奇波"),
-                "incubate": self.tr("领取并补蛋"),
+                "hatch": self.tr("自动孵化"),
                 "commission": self.tr("一场委托"),
                 "mail": self.tr("领取邮件"),
                 "shop": self.tr("免费惊喜盒"),
@@ -971,6 +1027,17 @@ class SuperQueueTab(CustomTab):
     def _name(self, m):
         if m == PRODUCTION:
             return self.tr("随队制作")
+        if is_hatch(m):
+            try:
+                config = hatch_step(m).options["settings"]
+            except ValueError:
+                return "⚠ " + self.tr("自动孵化")
+            label = self.tr("自动孵化")
+            if config.get(MODE):
+                label += " · " + self.tr(config.get(STRATEGY, REFILL) if config[MODE] == REFILL else COLLECT)
+            if m.label and m.label not in ("自动孵化", "自动孵蛋", self.tr("自动孵化"), m.options.get("section")):
+                return f"{m.label} · {label}"
+            return label
         if m.kind == "group":
             name = m.label or m.target
             if not m.label and m.target.rsplit(".", 1)[-1] in _COMPOSITE_TASKS:

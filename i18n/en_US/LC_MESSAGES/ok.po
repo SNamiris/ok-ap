@@ -153,6 +153,48 @@ msgstr ""
 msgid "未找到自动孵蛋任务"
 msgstr "Could not find the Auto Hatch Eggs task."
 
+msgid "孵化模式"
+msgstr "Hatching mode"
+
+msgid "仅领取"
+msgstr "Collect only"
+
+msgid "选蛋策略"
+msgstr "Egg selection"
+
+msgid "按条件筛选"
+msgstr "Filter by criteria"
+
+msgid "按列表顺序"
+msgstr "In list order"
+
+msgid "允许特殊标志蛋"
+msgstr "Allow marked eggs"
+
+msgid "领取已孵化的奇波，可选择消耗星结卡补蛋。"
+msgstr "Collect hatched Kibo. Optionally use Starbond Cards to fill empty slots."
+
+msgid "仅领取不消耗星结卡。补蛋时先领取，再填充空位。"
+msgstr "Collecting costs no Starbond Cards. When refilling, collect the hatchlings first, then fill empty slots."
+
+msgid "按条件筛选会核对蛋名和词条。按列表顺序会依次选择可用的蛋。"
+msgstr "Filtering checks egg names and traits. List order selects available eggs from top to bottom."
+
+msgid "按「自动孵化」任务的设置领取奇波或补蛋。"
+msgstr "Use the Auto hatch task settings to collect Kibo or refill eggs."
+
+msgid "未找到自动孵化任务"
+msgstr "Auto hatch task not found"
+
+msgid "跟随任务设置"
+msgstr "Use task settings"
+
+msgid "开启"
+msgstr "On"
+
+msgid "孵化设置无效，请重新选择。"
+msgstr "Invalid hatching settings. Choose again."
+
 msgid "本次放入的奇波蛋"
 msgstr "Kibo eggs added"
 

@@ -207,7 +207,7 @@ config: AppConfig = {
         ["src.tasks.test.test_treasure_band_task", "TestTreasureBandTask"],
         ["src.tasks.test.test_ui_navigate_task", "TestUINavigateTask"],
         ["src.tasks.test.test_teleport_task", "TestTeleportTask"],
-        ["src.tasks.onetime.home_incubate_task", "HomeIncubateTask"],
+        ["src.tasks.onetime.home_hatch_task", "LegacyIncubateShortcut"],  # 仅保留旧 -t 16 的位置
         ["src.tasks.onetime.super_queue_task", "SuperQueueTask"],
         ["src.tasks.onetime.home_inventory_task", "HomeProductionTask"],
         ["src.tasks.onetime.home_inventory_task", "HomeInventoryTask"],

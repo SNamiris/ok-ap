@@ -38,7 +38,7 @@ from src.super_queue.store import TimingStore, legacy_plans, load_plan, save_pla
 from src.tasks.daily.daily_task_runner import DailyTaskRunner
 from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
-from src.tasks.onetime.home_incubate_task import HomeIncubateTask
+from src.tasks.onetime.home_hatch_task import HomeHatchTask
 from src.tasks.onetime.home_inventory_task import HomeProductionTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
 from src.tasks.onetime.super_queue_task import SuperQueueTask
@@ -195,15 +195,17 @@ class HostCase(QueueFixture):
 
     def test_nested_account_config_is_scoped_to_executor_and_row(self):
         uid = accounts.resolve_account_id("first", create_if_missing=True)
-        accounts.set_account_task_overrides(uid, "HomeDailyTask", {"自动孵蛋": True, "自动买种子": False})
-        accounts.set_account_task_overrides(uid, "HomeIncubateTask", {"孵化带特殊标志的蛋": False})
+        accounts.set_account_task_overrides(uid, "HomeDailyTask", {"自动孵化": True, "自动买种子": False})
+        accounts.set_account_task_overrides(
+            uid, "HomeHatchTask", {"孵化模式": "领取并补蛋", "选蛋策略": "按列表顺序", "允许特殊标志蛋": False}
+        )
         accounts.set_account_task_overrides(uid, "SeedShopTask", {"红茄种子": False, "派派种子": True})
         home = HomeDailyTask(self.executor, self.app)
-        incubator = HomeIncubateTask(self.executor, self.app)
+        incubator = HomeHatchTask(self.executor, self.app)
         shop = SeedShopTask(self.executor, self.app)
         self.executor.onetime_tasks.extend([home, incubator, shop])
         original = home.config = dict(home.default_config)
-        incubator.config = {"孵化带特殊标志的蛋": True}
+        incubator.config = {"允许特殊标志蛋": True}
         shop.config = {"红茄种子": True}
         home.ensure_main = Mock()
         home.ui_ensure = Mock(return_value=True)
@@ -212,9 +214,12 @@ class HostCase(QueueFixture):
 
         def incubate(*, shared_visit=False):
             self.assertFalse(shared_visit)
-            seen.append((incubator.current_account_id, incubator._include_special()))
+            self.assertEqual(incubator.config["选蛋策略"], "按列表顺序")
+            seen.append((incubator.current_account_id, incubator.config["允许特殊标志蛋"]))
             viewer = Thread(
-                target=lambda: outside.append((home.config, incubator.current_account_id, incubator._include_special()))
+                target=lambda: outside.append(
+                    (home.config, incubator.current_account_id, incubator.config["允许特殊标志蛋"])
+                )
             )
             viewer.start()
             viewer.join()
@@ -227,7 +232,7 @@ class HostCase(QueueFixture):
         self.assertEqual(self.home.read().account, uid)
         with patch("src.tasks.onetime.home_daily_task.claim_home"):
             incubator.ensure_main = shop.ensure_main = Mock()
-            for target in ("harvest", "incubate", "seed"):
+            for target in ("harvest", "hatch", "seed"):
                 run = self.host.queue.acquire(m.id, time.time())
                 self.assertEqual(self.host.queue.action(run).target, target)
                 self.host._run_member(run)
@@ -625,7 +630,7 @@ class HostCase(QueueFixture):
         from src.tasks.onetime.claim_daily_task import ClaimDailyTask
 
         home = HomeDailyTask(self.executor, self.app)
-        home.config = {**home.default_config, "自动孵化桩": False}
+        home.config = {**home.default_config, "自动孵化": False}
         home.ensure_main = Mock()
         home.ui_ensure = Mock(return_value=True)
         home.claim = Mock(side_effect=lambda: accounts.append(home.current_account_id))
