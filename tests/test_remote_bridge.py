@@ -12,11 +12,14 @@ from uuid import uuid4
 from ok.core.events import EventBus
 
 from src.account import store as accounts
+from src.account.session import bind_session
 from src.remote.events import account_tag
 from src.remote.local_bridge import LocalBridge
 from src.super_queue.model import Member, Plan, Schedule
 from src.super_queue.store import TimingStore, save_plan
 from src.tasks.account_batch_store import AccountBatch, AccountBlock, save_batch
+from src.tasks.onetime.claim_daily_task import ClaimDailyTask
+from src.tasks.onetime.commission_daily_task import CommissionDailyTask
 from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
@@ -109,6 +112,58 @@ class RemoteTests(QueueFixture):
         self.assertIn("购买种子", routine["risks"])
         self.assertEqual(self.plans.read_bytes(), original)
         self.controller.start.assert_not_called()
+
+    def test_task_versions_follow_the_verified_account_and_daily_subtasks(self):
+        accounts.sync_account_list_text("alpha\nbravo")
+        a, b = accounts.registered_accounts()
+        changes = {
+            DailyTask: {"自动买种子": True},
+            HomeDailyTask: {"自动添加种子": True},
+            HomeHatchTask: {"孵化模式": "领取并补蛋"},
+            HomeOrderTask: {"提交普通订单": True},
+            CommissionDailyTask: {"使用游戏内自动战斗": True},
+            ClaimDailyTask: {"删除已读邮件": False},
+            SeedShopTask: {"金麦种子": True},
+        }
+        tasks = {}
+        for cls in changes:
+            task = tasks[cls] = cls(self.executor, self.app)
+            task.config = dict(task.default_config)
+            self.executor.onetime_tasks.append(task)
+
+        def catalog():
+            status, response = self.request("/tasks")
+            self.assertEqual(status, 200)
+            return {item["name"]: item for item in response["tasks"]}
+
+        local = catalog()
+        bind_session(self.executor, a)
+        with patch("src.remote.control.read_account_snapshot", wraps=accounts.read_account_snapshot) as read:
+            initial = catalog()
+        read.assert_called_once_with(self.accounts)
+        self.assertEqual(initial[self.child.name], local[self.child.name])
+        for cls, values in changes.items():
+            tasks[cls].config.update(values)
+        accounts.set_account_task_overrides(b, "SeedShopTask", changes[SeedShopTask])
+        self.assertEqual(catalog(), initial)
+
+        before = initial
+        for cls, values in changes.items():
+            with self.subTest(task=cls.__name__):
+                accounts.set_account_task_overrides(a, cls.__name__, values)
+                after = catalog()
+                changed = {name for name in before if before[name] != after[name]}
+                self.assertEqual(changed, {tasks[cls].name, tasks[DailyTask].name})
+                stale = before[tasks[DailyTask].name]
+                command = {"task_id": stale["id"], "revision": stale["revision"]}
+                self.assertEqual(self.request("/tasks/start", command)[0], 409)
+                before = after
+        self.controller.start.assert_not_called()
+        accounts.sync_account_list_text("bravo")
+        self.assertEqual(self.request("/tasks")[0], 409)
+        self.assertEqual(self.request("/tasks/start", command)[0], 409)
+        bind_session(self.executor, "")
+        self.assertNotEqual(catalog()[tasks[SeedShopTask].name], local[tasks[SeedShopTask].name])
 
     def test_saved_plan_rejects_stale_revision_and_replays_only_the_receipt(self):
         plan = Plan((self.member,), production=False, repeat=False)

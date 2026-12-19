@@ -6,7 +6,10 @@ import secrets
 import time
 from datetime import UTC, datetime
 
-from src.account.session import active_account
+from src.account.context import AccountScope
+from src.account.session import active_account, session_account
+from src.account.settings import uses_account_settings
+from src.account.store import read_account_snapshot
 from src.super_queue import shiny, wake
 from src.super_queue.control import cancel_start, prepare_batch_start, prepare_start, set_paused
 from src.super_queue.model import digest, new_id, valid_id
@@ -22,6 +25,7 @@ from .events import (
     member_label,
     private_identities,
     progress,
+    registry_names,
     safe_text,
 )
 from .plans import PlanService
@@ -91,17 +95,42 @@ class RemoteControl:
             if getattr(task, "visible", True) or cls.__name__ == "HomeReplenishTask":
                 yield task
 
-    def _identity(self, task):
+    def _task_snapshot(self):
+        """Resolve names and task settings from the same account snapshot for this request."""
+        uid = session_account(self.executor)
+        if not uid:
+            return AccountScope(), batch_identities(self._accounts_path)
+        try:
+            accounts = read_account_snapshot(self._accounts_path)
+            return AccountScope.from_snapshot(uid, accounts), registry_names(accounts)
+        except (OSError, ValueError, RuntimeError, TypeError, KeyError):
+            raise BridgeError(409, "账号配置已变化，请核对账号后刷新任务列表") from None
+
+    def _identity(self, task, scope: AccountScope | None = None):
         task_id = _task_id(task)
         # Detect a changed preset without sending its configuration to the phone.
-        settings = getattr(task, "config", None) or getattr(task, "default_config", {})
+        if not uses_account_settings(task):
+            scope = None
+        elif scope is None:
+            scope, _ = self._task_snapshot()
+        if scope is not None and scope.account_id:
+            # The daily preset reads each registered subtask's settings at launch.
+            tasks = self.executor.onetime_tasks if type(task).__name__ == "DailyTask" else (task,)
+            settings = (
+                scope.account_id,
+                {type(t).__name__: scope.config_for(t) for t in tasks if uses_account_settings(t)},
+            )
+        else:
+            settings = getattr(task, "config", None) or getattr(task, "default_config", {})
         encoded = json.dumps([task_id, task.name, settings], sort_keys=True, default=str).encode()
         revision = hmac.digest(self._revision_key, encoded, "sha256").hex()
         return {"id": task_id, "revision": revision}
 
     def tasks(self):
-        private = batch_identities(self._accounts_path)
-        return [{**self._identity(task), "name": safe_text(task.name, private=private)} for task in self._business()]
+        scope, private = self._task_snapshot()
+        return [
+            {**self._identity(task, scope), "name": safe_text(task.name, private=private)} for task in self._business()
+        ]
 
     def _resolve_task(self, task_id, revision):
         matches = [task for task in self._business() if _task_id(task) == task_id]
