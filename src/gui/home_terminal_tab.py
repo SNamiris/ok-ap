@@ -1193,13 +1193,6 @@ class HomeTerminalTab(CustomTab):
         finally:
             dialog.deleteLater()
 
-    def _ready(self):
-        executor = self.executor
-        if executor is None or getattr(executor.device_manager, "capture_method", None) is None:
-            self.message.setText(self.tr("请先连接游戏窗口。"))
-            return False
-        return self._idle()
-
     def _review_forge(self):
         account = self.state.account
         pending = [r for r in self.store.read().equip_requests if r.needs_review]
@@ -1215,7 +1208,7 @@ class HomeTerminalTab(CustomTab):
             cancel_text=self.tr("取消"),
         )
         try:
-            if not dialog.exec() or not self._ready():
+            if not dialog.exec() or self.executor is None or not self._idle():
                 return False
             if account != session_account(self.executor):
                 raise ValueError(self.tr("请核对账号与家园终端的归属。"))
@@ -1265,7 +1258,7 @@ class HomeTerminalTab(CustomTab):
                 if rules_only and not any(rule.enabled for rule in state.rules.values()):
                     self._tick(force=True)
                     return
-            elif not self._ready() or not self._review_forge():
+            elif not self._idle() or self._game_owned() or not self._review_forge():
                 return
             if self.store is not store or state.account != session_account(self.executor):
                 self.message.setText(self.tr("请核对账号与家园终端的归属。"))
@@ -1274,6 +1267,7 @@ class HomeTerminalTab(CustomTab):
                 task.rules_only_requested = rules_only
             task.requested_store = store
             self._track_update(task, rules_only=rules_only)
+            # Native standby has no capture backend until the framework starts the task.
             start_task(task, self)
             if not self._active(task):
                 # The task page can reject a start without throwing (e.g. a cancelled alert).

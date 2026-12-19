@@ -6,7 +6,11 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtWidgets import QApplication
+
 from src.data.home_orders import BACKPACK_ITEMS, ITEM_RECIPES
+from src.gui.home_terminal_tab import HomeTerminalTab
 from src.home.orders.board import BoardScan
 from src.home.planner import Order
 from src.home.production import BatchUnconfirmed
@@ -20,9 +24,45 @@ from src.home.workshop import Running
 from src.super_queue.scheduler import Defer, Done
 from src.tasks.onetime.home_inventory_task import HomeInventoryTask
 from src.tasks.onetime.home_order_task import HomeOrderTask
+from tests.test_super_queue_host import QueueFixture
 
 WOOD, BOARD, CARVING = 300000, 350000, 1200001
 STONE, BRICK = 301000, 351000
+
+
+class TerminalStartTests(QueueFixture):
+    @classmethod
+    def setUpClass(cls):
+        cls.qt = QApplication.instance() or QApplication(["terminal-start", "-platform", "offscreen"])
+
+    def test_production_requests_connection_only_for_an_idle_matching_session(self):
+        self.executor.device_manager.capture_method = None
+        with self.home.edit() as state:
+            state.request(BOARD, 1)
+        self.enterContext(patch("src.gui.home_terminal_tab.start_pending", return_value=False))
+        start = self.enterContext(patch("src.gui.home_terminal_tab.start_task"))
+        tab = HomeTerminalTab()
+        try:
+            tab.executor = self.executor
+            tab.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+            tab.show()
+            tab.tabs.set_current("details")
+            self.assertTrue(tab.continue_button.isEnabled())
+            # A task or account can change between the last UI refresh and the click.
+            with patch.object(self.executor, "current_task", self.child):
+                tab.continue_button.click()
+            with patch("src.gui.home_terminal_tab.session_account", return_value="other"):
+                tab.continue_button.click()
+            start.assert_not_called()
+            self.assertIsNone(self.production.requested_store)
+
+            tab.continue_button.click()
+            start.assert_called_once_with(self.production, tab)
+        finally:
+            tab.timer.stop()
+            tab.close()
+            tab.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 class RunnerTests(unittest.TestCase):
