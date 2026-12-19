@@ -19,6 +19,7 @@ from .events import (
     batch_fields,
     batch_identities,
     current_batch,
+    member_label,
     private_identities,
     progress,
     safe_text,
@@ -85,7 +86,9 @@ class RemoteControl:
             cls = type(task)
             if cls.__name__ in ("SuperQueueTask", "HomeProductionTask") or cls.__module__.startswith("src.tasks.test."):
                 continue
-            if getattr(task, "visible", True):
+            # On desktop this action lives inside the terminal. Remote clients
+            # use the same shortcut for immediate and scheduled visits.
+            if getattr(task, "visible", True) or cls.__name__ == "HomeReplenishTask":
                 yield task
 
     def _identity(self, task):
@@ -228,7 +231,7 @@ class RemoteControl:
         snapshot = getattr(host, "snapshot", None)
         if not snapshot:
             return []
-        names = {m.id: m.label or m.target for m in snapshot.plan.members}
+        names = {m.id: member_label(m) for m in snapshot.plan.members}
         names["production"] = "随队制作"
         if batch and (batch.phase in ("pending", "login") or snapshot.plan.id != batch.plan_id):
             return []
@@ -239,7 +242,8 @@ class RemoteControl:
         return [
             {
                 "timestamp": datetime.fromtimestamp(at, UTC).astimezone().isoformat(timespec="seconds"),
-                "name": safe_text(names.get(key, "临时成员"), private=private),
+                # Between-route rounds are the only transient members absent from the saved plan.
+                "name": safe_text(names.get(key, "单轮制作"), private=private),
                 "result": safe_text(result, private=private),
                 "detail": safe_text(detail, private=private),
                 **fields,

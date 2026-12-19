@@ -173,11 +173,20 @@ def private_identities(task, host=None, *, account="", accounts_path=None) -> tu
     return tuple(sorted(identities.union(names), key=len, reverse=True))
 
 
-def _member_name(member, host):
+def member_label(member):
+    """Resolve static labels without loading route packages for the event log."""
     if member.label:
         return member.label
-    if member.kind not in ("patrol", "route"):
-        return member.target
+    if member.kind == "replenish" or (member.kind == "daily_step" and member.target == "replenish"):
+        return "单轮制作"
+    if member.kind == "production":
+        return "随队制作"
+    return member.target
+
+
+def _member_name(member, host):
+    if member.label or member.kind not in ("patrol", "route"):
+        return member_label(member)
     # During a slot change the last progress snapshot may still belong to another patrol.
     if member.kind == "patrol":
         plan = getattr(getattr(host, "progress", None), "plan", None)
