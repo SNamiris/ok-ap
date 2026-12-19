@@ -2172,9 +2172,6 @@ msgstr "取消待辦"
 msgid "更新背包库存"
 msgstr "更新揹包庫存"
 
-msgid "一键收集家园并扫描背包，按补货规则下单，继续制作未完成的请求。"
-msgstr "一鍵收集家園並掃描揹包，依補貨規則下單，繼續製作未完成的請求。"
-
 msgid "停止"
 msgstr "停止"
 
@@ -2703,9 +2700,6 @@ msgstr "一次"
 msgid "一次性任务"
 msgstr "一次性任務"
 
-msgid "一键收集家园并扫描背包，按补货规则下单。"
-msgstr "一鍵收集家園並掃描揹包，按補貨規則下單。"
-
 msgid "下次运行"
 msgstr "下次運行"
 
@@ -2886,9 +2880,6 @@ msgstr "確認下單"
 
 msgid "等待唤醒"
 msgstr "等待喚醒"
-
-msgid "等待超过此秒数就挂起"
-msgstr "等待超過此秒數就掛起"
 
 msgid "等待重试"
 msgstr "等待重試"
@@ -3548,14 +3539,8 @@ msgstr "目標裝備"
 msgid "目标数量"
 msgstr "目標數量"
 
-msgid "扫描背包装备页的目标部位，未达目标数量时在家园锻造铺自动排产并收取。"
-msgstr "掃描背包裝備頁的目標部位，未達目標數量時在家園鍛造鋪自動排產並收取。"
-
 msgid "按部位与套装或品质选择目标装备，自动按优先级选用常规原料配方，不消耗织造图谱。"
 msgstr "按部位與套裝或品質選擇目標裝備，自動按優先順序選用常規原料配方，不消耗織造圖鑑。"
-
-msgid "背包中该目标装备需达到的总件数；已有数量达标即停，不足时按波次排产、收取并重数。"
-msgstr "背包中該目標裝備需達到的總件數；已有數量達標即停，不足時按波次排產、收取並重數。"
 
 msgid "请选择有效的目标装备。"
 msgstr "請選擇有效的目標裝備。"
@@ -3653,17 +3638,11 @@ msgstr "沒有匹配的裝備"
 msgid "制作时按目标部位自动盘点"
 msgstr "製作時按目標部位自動盤點"
 
-msgid "检查补货规则"
-msgstr "檢查補貨規則"
-
 msgid "仅检查补货规则"
 msgstr "僅檢查補貨規則"
 
 msgid "仅检查已启用规则涉及的物品，低于阈值时登记补货。"
 msgstr "僅檢查已啟用規則涉及的物品，低於門檻時登記補貨。"
-
-msgid "正在检查补货规则…"
-msgstr "正在檢查補貨規則…"
 
 msgid "仅检查已启用规则的物品。低于阈值时登记请求，已有待办时跳过。"
 msgstr "僅檢查已啟用規則的物品。庫存低於門檻時登記請求，已有待辦時就跳過。"
@@ -3674,8 +3653,13 @@ msgstr "開工時檢查"
 msgid "上次核验 {time}"
 msgstr "上次核驗 {time}"
 
-msgid "预计核对工位时间 {time}"
-msgstr "預計核對工位時間 {time}"
+#: src/gui/home_terminal_tab.py
+msgid "预计最早完成 {time}"
+msgstr "預計最早完成 {time}"
+
+#: src/gui/home_terminal_tab.py
+msgid "预计已有批次完成，等待收取"
+msgstr "預計已有批次完成，等待收取"
 
 msgid "开工时检查原料，收取后确认进度。"
 msgstr "開工時檢查原料，收取後確認進度。"
@@ -3698,8 +3682,9 @@ msgstr "可以直接登記製作請求，開工時再檢查原料。"
 msgid "取消未完成的请求？已开工的批次会继续生产，相关工位记录将保留。"
 msgstr "要取消未完成的請求嗎？已開工的批次會繼續生產，並保留相關工位紀錄。"
 
-msgid "请先核对在制工位，再更新库存。"
-msgstr "請先核對生產中的工位，再更新庫存。"
+#: src/gui/home_terminal_tab.py src/home/scheduler.py src/tasks/onetime/super_queue_task.py
+msgid "请先核对开工结果，再更新库存。"
+msgstr "請先核對開工結果，再更新庫存。"
 
 msgid "待补产订单"
 msgstr "待補產訂單"
@@ -3734,26 +3719,11 @@ msgstr "手動核對"
 msgid "工位 {index}"
 msgstr "工位 {index}"
 
-msgid "请先核对游戏中的工位。仍在制作或仅收取部分时，请取消并等待。"
-msgstr "請先核對遊戲中的工位。若仍在製作或僅收取部分，請取消並等待。"
-
 msgid "选择核对结果"
 msgstr "選擇核對結果"
 
-msgid "已全部收取"
-msgstr "已全部收取"
-
 msgid "确认未开工"
 msgstr "確認未開工"
-
-msgid "放弃此批次"
-msgstr "放棄此批次"
-
-msgid "仅清除本批工位记录，不计入已收取。原请求保留，下次制作可能重新排产。"
-msgstr "僅清除此批工位紀錄，不計入已收取。原請求會保留，下次製作時可能重新排產。"
-
-msgid "点击「制作」自动核对工位，或在制作详情中手动核对。"
-msgstr "點擊「製作」自動核對工位，或在製作詳情中手動核對。"
 
 msgid "原订单已不在看板，已解除对应预留。"
 msgstr "原訂單已不在看板上，已解除對應的預留。"
@@ -3773,9 +3743,6 @@ msgstr "編輯裝備請求"
 msgid "已入包 {done} / {quantity}"
 msgstr "已入包 {done} / {quantity}"
 
-msgid "在开工盘点的起始件数基础上新增制作，新入包满设定件数即停，不消耗织造图谱。"
-msgstr "在開工盤點的起始件數基礎上新增製作，新入包滿設定件數即停，不消耗織造圖鑑。"
-
 msgid "配方"
 msgstr "配方"
 
@@ -3787,12 +3754,6 @@ msgstr "微粒消耗"
 
 msgid "装备锻造"
 msgstr "裝備鍛造"
-
-msgid "正在盘点并锻造目标装备…"
-msgstr "正在盤點並鍛造目標裝備…"
-
-msgid "正在锻造目标装备…"
-msgstr "正在鍛造目標裝備…"
 
 msgid "已停止。未完成的装备请求已保留。"
 msgstr "已停止。未完成的裝備請求已保留。"
@@ -3806,20 +3767,8 @@ msgstr "部分裝備未能完成，已保留請求。"
 msgid "部分请求原料不足或未解锁，已保留请求。"
 msgstr "部分請求原料不足或未解鎖，已保留請求。"
 
-msgid "道具按背包净增量确认；装备在开工盘点的起始件数基础上按新增入包件数核销。"
-msgstr "道具按背包淨增量確認；裝備在開工盤點的起始件數基礎上按新增入包件數核銷。"
-
-msgid "装备在开工盘点的起始件数基础上按新增入包件数核销。双击装备行可修改数量或删除。"
-msgstr "裝備在開工盤點的起始件數基礎上按新增入包件數核銷。雙擊裝備行可修改數量或刪除。"
-
 msgid "还没有制作请求。请在道具或装备页选择目标。"
 msgstr "還沒有製作請求。請在道具或裝備頁選擇目標。"
-
-msgid "请先在游戏中核对锻造队列，再点击「制作」确认。"
-msgstr "請先在遊戲中核對鍛造佇列，再點擊「製作」確認。"
-
-msgid "上次锻造未能确认开工。请核对游戏中的锻造队列，确认后将收取并重新盘点装备。"
-msgstr "上次鍛造未能確認開工。請核對遊戲中的鍛造佇列，確認後將收取並重新盤點裝備。"
 
 msgid "已核对"
 msgstr "已核對"
@@ -6334,9 +6283,6 @@ msgstr "執行模式"
 msgid "请选择执行模式。"
 msgstr "請選擇執行模式。"
 
-msgid "单轮补产"
-msgstr "單輪補產"
-
 msgid "定量生产"
 msgstr "定量生產"
 
@@ -6812,3 +6758,215 @@ msgstr "登入狀態已變更，請重新確認帳號。"
 #: src/tasks/account_batch.py
 msgid "未能确认切换账号，已停止当前编排。"
 msgstr "無法確認帳號切換，已停止目前的編排。"
+
+#: src/gui/home_rule_table.py
+msgid "拖动排序"
+msgstr "拖曳排序"
+
+#: src/gui/home_rule_table.py src/gui/home_terminal_tab.py
+msgid "目标库存"
+msgstr "目標庫存"
+
+#: src/gui/home_rule_table.py src/gui/home_terminal_tab.py
+msgid "最小下单数量"
+msgstr "最小下單數量"
+
+#: src/gui/home_rule_table.py src/gui/home_terminal_tab.py
+msgid "自动"
+msgstr "自動"
+
+#: src/gui/home_terminal_tab.py
+msgid "拖动左侧手柄调整补货顺序，双击编辑。MAX 按可用原料和空位补产。"
+msgstr "拖曳左側把手調整補貨順序，按兩下即可編輯。MAX 會依可用原料和空位補產。"
+
+#: src/gui/home_terminal_tab.py
+msgid "最小下单数量不能超过目标库存。"
+msgstr "最小下單數量不能超過目標庫存。"
+
+#: src/gui/home_terminal_tab.py
+msgid "本轮可补数量不足时跳过，达到时按实际可补数量制作"
+msgstr "本輪可補數量未達最小下單數量時略過，達到時依實際可補數量製作"
+
+#: src/gui/home_terminal_tab.py
+msgid "待排"
+msgstr "待排產"
+
+#: src/gui/home_terminal_tab.py
+msgid "预计"
+msgstr "預計"
+
+#: src/gui/home_terminal_tab.py
+msgid "可做 {count}，未满 {minimum}"
+msgstr "可製作 {count}，未滿 {minimum}"
+
+#: src/gui/home_terminal_tab.py
+msgid "缺口 {count}，未满 {minimum}"
+msgstr "缺口 {count}，未滿 {minimum}"
+
+#: src/gui/home_terminal_tab.py
+msgid "可补 {count}"
+msgstr "可補 {count}"
+
+#: src/gui/home_terminal_tab.py
+msgid "待查料"
+msgstr "待確認原料"
+
+#: src/gui/home_terminal_tab.py
+msgid "工位已满"
+msgstr "工位已滿"
+
+#: src/gui/home_terminal_tab.py
+msgid "配方或建筑不可用"
+msgstr "配方或建築無法使用"
+
+#: src/gui/home_terminal_tab.py
+msgid "无法识别"
+msgstr "無法辨識"
+
+#: src/gui/home_terminal_tab.py
+msgid "等待前置"
+msgstr "等待前置製作"
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "没有待办"
+msgstr "沒有待辦事項"
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "本轮没有可排产的请求。"
+msgstr "本輪沒有可排產的請求。"
+
+#: src/gui/account_batch_editor.py src/gui/home_terminal_tab.py src/gui/super_queue_tab.py src/remote/events.py src/remote/plans.py src/tasks/onetime/home_inventory_task.py src/tasks/onetime/super_queue_task.py
+msgid "单轮制作"
+msgstr "單輪製作"
+
+#: src/gui/home_terminal_tab.py src/tasks/onetime/home_inventory_task.py
+msgid "循环制作"
+msgstr "循環製作"
+
+#: src/gui/home_terminal_tab.py
+msgid "制作前收取产物并盘点背包"
+msgstr "製作前收取產物並盤點背包"
+
+#: src/gui/home_terminal_tab.py
+msgid "每轮先收取制作和牧场产物，再扫描常规背包。关闭后只用现场能核实的数量，不等下一轮。"
+msgstr "每輪先收取製作和牧場產物，再掃描一般背包。關閉後只使用現場能核實的數量，不等待下一輪。"
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "锻造后无法确认已返回家园，已停止本次调度。"
+msgstr "鍛造後無法確認已返回家園，已停止本次排程。"
+
+#: src/gui/home_terminal_tab.py src/tasks/onetime/home_order_task.py src/tasks/onetime/super_queue_task.py
+msgid "部分物品已冻结，请手动核对开工结果。"
+msgstr "部分物品已凍結，請手動核對開工結果。"
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "自动收取已关闭，请收取产物后再制作。"
+msgstr "自動收取已關閉，請收取產物後再製作。"
+
+#: src/gui/home_terminal_tab.py
+msgid "已冻结，待核对"
+msgstr "已凍結，待核對"
+
+#: src/gui/home_terminal_tab.py
+msgid "选择要核对的批次"
+msgstr "選擇要核對的批次"
+
+#: src/gui/queue_group_editor.py
+msgid "按需重复单轮制作，等待时可运行其他成员。请在组外下单，MAX 可能持续消耗原料。"
+msgstr "視需求重複單輪製作，等待時可執行其他成員。請在群組外下單，MAX 可能持續消耗原料。"
+
+#: src/gui/home_terminal_tab.py
+msgid "已开工 / 请求"
+msgstr "已開工 / 請求"
+
+#: src/gui/home_terminal_tab.py
+msgid "请在制作详情中手动核对锻造是否已开工。"
+msgstr "請在製作詳情中手動核對鍛造是否已開工。"
+
+#: src/gui/home_terminal_tab.py
+msgid "装备按确认开工的锻造次数计数。双击装备行可编辑请求。"
+msgstr "裝備按確認開工的鍛造次數計算。按兩下裝備列可編輯請求。"
+
+#: src/gui/home_terminal_tab.py
+msgid "启动制作时核实库存和原料，按确认开工量记录进度。"
+msgstr "啟動製作時核實庫存和原料，按確認開工量記錄進度。"
+
+#: src/gui/home_terminal_tab.py
+msgid "锻造次数"
+msgstr "鍛造次數"
+
+#: src/gui/home_terminal_tab.py
+msgid "请确认本批是否已开工。无法确认整批结果时，请取消。"
+msgstr "請確認本批是否已開工。無法確認整批結果時，請取消。"
+
+#: src/gui/home_terminal_tab.py
+msgid "按启用的规则、道具请求和锻造次数制作一轮，不等待出炉。"
+msgstr "依啟用的規則、道具請求和鍛造次數製作一輪，不等待出爐。"
+
+#: src/gui/home_terminal_tab.py
+msgid "有可推进的需求时继续制作。MAX 可能持续消耗原料，可随时停止。"
+msgstr "有可推進的需求時繼續製作。MAX 可能持續消耗原料，可隨時停止。"
+
+#: src/gui/home_item_grid.py src/gui/home_terminal_tab.py
+msgid "请重新填写锻造次数"
+msgstr "請重新填寫鍛造次數"
+
+#: src/gui/home_terminal_tab.py
+msgid "按现料和空位制作"
+msgstr "依現有原料和空位製作"
+
+#: src/gui/home_item_grid.py src/gui/home_terminal_tab.py
+msgid "登记锻造次数"
+msgstr "登記鍛造次數"
+
+#: src/gui/home_terminal_tab.py
+msgid "每次确认开工计一次，不保证获得所选装备，不消耗织造图谱。随队制作、路线和日常等自动入口也会执行已登记的锻造次数。"
+msgstr "每次確認開工計一次，不保證獲得所選裝備，不消耗織造圖鑑。隨隊製作、路線和日常等自動入口也會執行已登記的鍛造次數。"
+
+#: src/gui/home_terminal_tab.py
+msgid "确认已开工"
+msgstr "確認已開工"
+
+#: src/gui/home_terminal_tab.py
+msgid "确认未开工后，下次制作可能重新排产。"
+msgstr "確認未開工後，下次製作可能重新排產。"
+
+#: src/gui/home_terminal_tab.py
+msgid "收集家园产物，盘点常规道具并更新补货规则状态。"
+msgstr "收集家園產物，盤點一般道具並更新補貨規則狀態。"
+
+#: src/gui/home_terminal_tab.py
+msgid "本次登记将创建新请求。"
+msgstr "本次登記將建立新請求。"
+
+#: src/gui/home_terminal_tab.py
+msgid "正在单轮制作…"
+msgstr "正在單輪製作…"
+
+#: src/gui/home_terminal_tab.py
+msgid "缺口 {count}"
+msgstr "缺口 {count}"
+
+#: src/gui/home_terminal_tab.py
+msgid "正在循环制作…"
+msgstr "正在循環製作…"
+
+#: src/gui/home_terminal_tab.py
+msgid "循环制作 · 等待工位空闲或前置材料完成，下次制作 {time}"
+msgstr "循環製作 · 等待工位空閒或前置材料完成，下次製作 {time}"
+
+#: src/gui/home_item_grid.py
+msgid "已开工 {started} / {quantity} 次，剩余 {remaining} 次"
+msgstr "已開工 {started} / {quantity} 次，剩餘 {remaining} 次"
+
+#: src/gui/home_item_grid.py
+msgid "已开工"
+msgstr "已開工"
+
+#: src/gui/super_queue_tab.py src/tasks/onetime/daily_task.py
+msgid "按当前账号的补货规则和已登记请求执行单轮制作，包括装备锻造，不等待出炉。"
+msgstr "依目前帳號的補貨規則及已登記請求執行單輪製作，包含裝備鍛造，不等待出爐。"
+
+#: src/tasks/onetime/run_route_task.py
+msgid "每条路线结束后检查间隔，到时执行单轮制作，包括已登记的装备锻造。单条调试不触发。"
+msgstr "每條路線結束後檢查間隔，到時執行單輪製作，包含已登記的裝備鍛造。單條路線測試時不觸發。"

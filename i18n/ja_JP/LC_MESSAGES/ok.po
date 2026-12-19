@@ -2270,9 +2270,6 @@ msgstr "未完了分を取り消す"
 msgid "更新背包库存"
 msgstr "バッグを更新"
 
-msgid "一键收集家园并扫描背包，按补货规则下单，继续制作未完成的请求。"
-msgstr "農園で一括回収してバッグをスキャンし、補充ルールに従って発注して未完了の製作依頼を再開します。"
-
 msgid "停止"
 msgstr "停止"
 
@@ -2801,9 +2798,6 @@ msgstr "1 回"
 msgid "一次性任务"
 msgstr "単発タスク"
 
-msgid "一键收集家园并扫描背包，按补货规则下单。"
-msgstr "農園で一括回収し、バッグを確認して補充ルールに従い発注します。"
-
 msgid "下次运行"
 msgstr "次回実行"
 
@@ -2984,9 +2978,6 @@ msgstr "発注を確定"
 
 msgid "等待唤醒"
 msgstr "再開時刻待ち"
-
-msgid "等待超过此秒数就挂起"
-msgstr "この秒数を超える待機で中断"
 
 msgid "等待重试"
 msgstr "再試行待ち"
@@ -3617,14 +3608,8 @@ msgstr "対象装備"
 msgid "目标数量"
 msgstr "目標個数"
 
-msgid "扫描背包装备页的目标部位，未达目标数量时在家园锻造铺自动排产并收取。"
-msgstr "バッグの装備タブで対象部位の所持数を確認し、目標個数に達するまで農園の武器工房で生産と受け取りを繰り返します。"
-
 msgid "按部位与套装或品质选择目标装备，自动按优先级选用常规原料配方，不消耗织造图谱。"
 msgstr "部位およびセット・レア度から対象装備を選択します。優先順で通常素材のレシピを自動選択し、織造図譜は消費しません。"
-
-msgid "背包中该目标装备需达到的总件数；已有数量达标即停，不足时按波次排产、收取并重数。"
-msgstr "バッグ内で達成したい対象装備の合計所持数です。すでに達成している場合は即座に完了し、不足時は生産・受け取り・再確認を繰り返します。"
 
 msgid "请选择有效的目标装备。"
 msgstr "有効な対象装備を選択してください。"
@@ -3722,17 +3707,11 @@ msgstr "該当する装備がありません"
 msgid "制作时按目标部位自动盘点"
 msgstr "製作時に対象部位を自動で確認します"
 
-msgid "检查补货规则"
-msgstr "補充ルールを確認"
-
 msgid "仅检查补货规则"
 msgstr "補充ルールのみ確認"
 
 msgid "仅检查已启用规则涉及的物品，低于阈值时登记补货。"
 msgstr "有効なルールの対象だけを確認し、在庫が設定数を下回ると補充を依頼します。"
-
-msgid "正在检查补货规则…"
-msgstr "補充ルールを確認中…"
 
 msgid "仅检查已启用规则的物品。低于阈值时登记请求，已有待办时跳过。"
 msgstr "有効なルールの対象だけを確認します。在庫が設定数を下回ると補充を依頼し、未完了の依頼がある品目はスキップします。"
@@ -3743,8 +3722,13 @@ msgstr "製作開始時に確認"
 msgid "上次核验 {time}"
 msgstr "前回の確認 {time}"
 
-msgid "预计核对工位时间 {time}"
-msgstr "生産枠の確認予定 {time}"
+#: src/gui/home_terminal_tab.py
+msgid "预计最早完成 {time}"
+msgstr "最も早い完成予定 {time}"
+
+#: src/gui/home_terminal_tab.py
+msgid "预计已有批次完成，等待收取"
+msgstr "完成予定時刻を過ぎた分は受け取り待ちです"
 
 msgid "开工时检查原料，收取后确认进度。"
 msgstr "製作開始時に素材を確認し、回収後に進捗を確定します。"
@@ -3767,8 +3751,9 @@ msgstr "そのまま製作を依頼できます。素材は製作開始時に確
 msgid "取消未完成的请求？已开工的批次会继续生产，相关工位记录将保留。"
 msgstr "未完了の依頼を取り消しますか？すでに開始した生産は続行され、該当する生産枠の記録も残ります。"
 
-msgid "请先核对在制工位，再更新库存。"
-msgstr "生産中の枠を確認してから在庫を更新してください。"
+#: src/gui/home_terminal_tab.py src/home/scheduler.py src/tasks/onetime/super_queue_task.py
+msgid "请先核对开工结果，再更新库存。"
+msgstr "製作を開始したか確認してから在庫を更新してください。"
 
 msgid "待补产订单"
 msgstr "追加生産待ちの注文"
@@ -3803,26 +3788,11 @@ msgstr "手動で確認"
 msgid "工位 {index}"
 msgstr "生産枠 {index}"
 
-msgid "请先核对游戏中的工位。仍在制作或仅收取部分时，请取消并等待。"
-msgstr "先にゲーム内の生産枠を確認してください。製作中の場合や一部しか回収していない場合は、キャンセルしてお待ちください。"
-
 msgid "选择核对结果"
 msgstr "確認結果を選択"
 
-msgid "已全部收取"
-msgstr "すべて回収済み"
-
 msgid "确认未开工"
 msgstr "未開始を確認"
-
-msgid "放弃此批次"
-msgstr "この生産記録を破棄"
-
-msgid "仅清除本批工位记录，不计入已收取。原请求保留，下次制作可能重新排产。"
-msgstr "この生産枠の記録のみを削除し、回収数には加算しません。依頼は残るため、次回の製作時に再び生産予約されることがあります。"
-
-msgid "点击「制作」自动核对工位，或在制作详情中手动核对。"
-msgstr "「製作」を押すと生産枠を自動で確認します。「製作状況」から手動でも確認できます。"
 
 msgid "原订单已不在看板，已解除对应预留。"
 msgstr "元の注文が掲示板にないため、その注文用に確保していた分を解放しました。"
@@ -3842,9 +3812,6 @@ msgstr "装備依頼を編集"
 msgid "已入包 {done} / {quantity}"
 msgstr "入手済み {done} / {quantity}"
 
-msgid "在开工盘点的起始件数基础上新增制作，新入包满设定件数即停，不消耗织造图谱。"
-msgstr "開始時に確認した所持数を基準に追加製作し、指定数の新規入手で停止します（織造図譜は消費しません）。"
-
 msgid "配方"
 msgstr "レシピ"
 
@@ -3856,12 +3823,6 @@ msgstr "微粒子消費"
 
 msgid "装备锻造"
 msgstr "装備鍛造"
-
-msgid "正在盘点并锻造目标装备…"
-msgstr "対象装備を確認して鍛造中…"
-
-msgid "正在锻造目标装备…"
-msgstr "対象装備を鍛造中…"
 
 msgid "已停止。未完成的装备请求已保留。"
 msgstr "停止しました。未完了の装備依頼は保留されています。"
@@ -3875,20 +3836,8 @@ msgstr "一部の装備依頼を完了できなかったため、保留しまし
 msgid "部分请求原料不足或未解锁，已保留请求。"
 msgstr "一部の依頼で素材不足または未解放レシピがあるため、保留しました。"
 
-msgid "道具按背包净增量确认；装备在开工盘点的起始件数基础上按新增入包件数核销。"
-msgstr "アイテムはバッグの純増分で確認し、装備は開始時の所持数を基準に新規入手数で確認します。"
-
-msgid "装备在开工盘点的起始件数基础上按新增入包件数核销。双击装备行可修改数量或删除。"
-msgstr "装備は開始時に確認した所持数を基準に新規入手数で確認します。装備行をダブルクリックすると数量変更・削除ができます。"
-
 msgid "还没有制作请求。请在道具或装备页选择目标。"
 msgstr "製作依頼がありません。アイテムまたは装備タブで対象を選択してください。"
-
-msgid "请先在游戏中核对锻造队列，再点击「制作」确认。"
-msgstr "ゲーム内の鍛造キューを確認してから「製作」をクリックしてください。"
-
-msgid "上次锻造未能确认开工。请核对游戏中的锻造队列，确认后将收取并重新盘点装备。"
-msgstr "前回の鍛造が開始されたか確認できませんでした。ゲーム内の鍛造キューを確認してください。確認後、装備を受け取り、所持数を再集計します。"
 
 msgid "已核对"
 msgstr "確認済み"
@@ -6369,9 +6318,6 @@ msgstr "実行モード"
 msgid "请选择执行模式。"
 msgstr "実行モードを選択してください。"
 
-msgid "单轮补产"
-msgstr "空き枠を一度補充"
-
 msgid "定量生产"
 msgstr "指定数量を生産"
 
@@ -6847,3 +6793,215 @@ msgstr "ログイン状態が変わりました。アカウントをもう一度
 #: src/tasks/account_batch.py
 msgid "未能确认切换账号，已停止当前编排。"
 msgstr "アカウントの切り替えを確認できなかったため、今回の一括実行を停止しました。"
+
+#: src/gui/home_rule_table.py
+msgid "拖动排序"
+msgstr "ドラッグで並べ替え"
+
+#: src/gui/home_rule_table.py src/gui/home_terminal_tab.py
+msgid "目标库存"
+msgstr "目標在庫数"
+
+#: src/gui/home_rule_table.py src/gui/home_terminal_tab.py
+msgid "最小下单数量"
+msgstr "最小発注数"
+
+#: src/gui/home_rule_table.py src/gui/home_terminal_tab.py
+msgid "自动"
+msgstr "自動"
+
+#: src/gui/home_terminal_tab.py
+msgid "拖动左侧手柄调整补货顺序，双击编辑。MAX 按可用原料和空位补产。"
+msgstr "左端のハンドルをドラッグして補充順を変更し、ダブルクリックで編集します。MAX では手持ちの素材と空き枠の範囲で最大限補充します。"
+
+#: src/gui/home_terminal_tab.py
+msgid "最小下单数量不能超过目标库存。"
+msgstr "最小発注数は目標在庫数以下にしてください。"
+
+#: src/gui/home_terminal_tab.py
+msgid "本轮可补数量不足时跳过，达到时按实际可补数量制作"
+msgstr "今回の補充可能数が最小発注数に満たない場合はスキップし、達した場合は補充可能な数だけ製作します。"
+
+#: src/gui/home_terminal_tab.py
+msgid "待排"
+msgstr "未予約"
+
+#: src/gui/home_terminal_tab.py
+msgid "预计"
+msgstr "予定"
+
+#: src/gui/home_terminal_tab.py
+msgid "可做 {count}，未满 {minimum}"
+msgstr "製作可能数 {count}（最低 {minimum}）"
+
+#: src/gui/home_terminal_tab.py
+msgid "缺口 {count}，未满 {minimum}"
+msgstr "不足数 {count}（最低 {minimum}）"
+
+#: src/gui/home_terminal_tab.py
+msgid "可补 {count}"
+msgstr "補充可能数 {count}"
+
+#: src/gui/home_terminal_tab.py
+msgid "待查料"
+msgstr "素材確認待ち"
+
+#: src/gui/home_terminal_tab.py
+msgid "工位已满"
+msgstr "生産枠に空きなし"
+
+#: src/gui/home_terminal_tab.py
+msgid "配方或建筑不可用"
+msgstr "レシピまたは施設が使用不可"
+
+#: src/gui/home_terminal_tab.py
+msgid "无法识别"
+msgstr "認識できません"
+
+#: src/gui/home_terminal_tab.py
+msgid "等待前置"
+msgstr "素材の製作待ち"
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "没有待办"
+msgstr "未完了の依頼なし"
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "本轮没有可排产的请求。"
+msgstr "今回は生産予約できる依頼がありません。"
+
+#: src/gui/account_batch_editor.py src/gui/home_terminal_tab.py src/gui/super_queue_tab.py src/remote/events.py src/remote/plans.py src/tasks/onetime/home_inventory_task.py src/tasks/onetime/super_queue_task.py
+msgid "单轮制作"
+msgstr "1回製作"
+
+#: src/gui/home_terminal_tab.py src/tasks/onetime/home_inventory_task.py
+msgid "循环制作"
+msgstr "繰り返し製作"
+
+#: src/gui/home_terminal_tab.py
+msgid "制作前收取产物并盘点背包"
+msgstr "製作前に生産物を回収してバッグを確認"
+
+#: src/gui/home_terminal_tab.py
+msgid "每轮先收取制作和牧场产物，再扫描常规背包。关闭后只用现场能核实的数量，不等下一轮。"
+msgstr "各回の最初に製作物と牧場の生産物を回収し、バッグの通常アイテムを確認します。オフの場合は現地で確認できた数量だけを使い、次の製作を待ちません。"
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "锻造后无法确认已返回家园，已停止本次调度。"
+msgstr "鍛造後にホームに戻ったことを確認できなかったため、キューを停止しました。"
+
+#: src/gui/home_terminal_tab.py src/tasks/onetime/home_order_task.py src/tasks/onetime/super_queue_task.py
+msgid "部分物品已冻结，请手动核对开工结果。"
+msgstr "一部のアイテムを保留中です。製作が始まったか手動で確認してください。"
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "自动收取已关闭，请收取产物后再制作。"
+msgstr "自動回収がオフです。生産物を回収してから再度製作してください。"
+
+#: src/gui/home_terminal_tab.py
+msgid "已冻结，待核对"
+msgstr "保留中・要確認"
+
+#: src/gui/home_terminal_tab.py
+msgid "选择要核对的批次"
+msgstr "確認する生産分を選択"
+
+#: src/gui/queue_group_editor.py
+msgid "按需重复单轮制作，等待时可运行其他成员。请在组外下单，MAX 可能持续消耗原料。"
+msgstr "必要に応じて1回製作を繰り返します。待機中は他のメンバーを実行できます。注文はグループ外で行ってください。MAX は素材を消費し続ける場合があります。"
+
+#: src/gui/home_terminal_tab.py
+msgid "已开工 / 请求"
+msgstr "開始済み / 依頼数"
+
+#: src/gui/home_terminal_tab.py
+msgid "请在制作详情中手动核对锻造是否已开工。"
+msgstr "製作状況から鍛造が始まったかどうかを手動で確認してください。"
+
+#: src/gui/home_terminal_tab.py
+msgid "装备按确认开工的锻造次数计数。双击装备行可编辑请求。"
+msgstr "装備は開始を確認した鍛造回数で数えます。装備の行をダブルクリックすると依頼を編集できます。"
+
+#: src/gui/home_terminal_tab.py
+msgid "启动制作时核实库存和原料，按确认开工量记录进度。"
+msgstr "製作開始時に在庫と素材を確認し、開始を確認できた数量を進捗に反映します。"
+
+#: src/gui/home_terminal_tab.py
+msgid "锻造次数"
+msgstr "鍛造回数"
+
+#: src/gui/home_terminal_tab.py
+msgid "请确认本批是否已开工。无法确认整批结果时，请取消。"
+msgstr "この一括製作を開始しましたか？ 全数について確認できない場合はキャンセルしてください。"
+
+#: src/gui/home_terminal_tab.py
+msgid "按启用的规则、道具请求和锻造次数制作一轮，不等待出炉。"
+msgstr "有効なルール、アイテムの依頼、鍛造回数に従って1回製作し、完成を待たずに終了します。"
+
+#: src/gui/home_terminal_tab.py
+msgid "有可推进的需求时继续制作。MAX 可能持续消耗原料，可随时停止。"
+msgstr "進められる依頼がある限り製作します。MAX は素材を消費し続ける場合があります。いつでも停止できます。"
+
+#: src/gui/home_item_grid.py src/gui/home_terminal_tab.py
+msgid "请重新填写锻造次数"
+msgstr "鍛造回数を再入力してください"
+
+#: src/gui/home_terminal_tab.py
+msgid "按现料和空位制作"
+msgstr "手持ちの素材と空き枠で製作"
+
+#: src/gui/home_item_grid.py src/gui/home_terminal_tab.py
+msgid "登记锻造次数"
+msgstr "鍛造回数を登録"
+
+#: src/gui/home_terminal_tab.py
+msgid "每次确认开工计一次，不保证获得所选装备，不消耗织造图谱。随队制作、路线和日常等自动入口也会执行已登记的锻造次数。"
+msgstr "鍛造開始を確認するたびに1回と数えます。選んだ装備の入手は保証されません。織物のレシピは消費しません。キュー、ルート、デイリーの自動製作でも登録した回数の鍛造を行います。"
+
+#: src/gui/home_terminal_tab.py
+msgid "确认已开工"
+msgstr "開始済みと確認"
+
+#: src/gui/home_terminal_tab.py
+msgid "确认未开工后，下次制作可能重新排产。"
+msgstr "未開始と確認すると、次回の製作で再度キューに入ることがあります。"
+
+#: src/gui/home_terminal_tab.py
+msgid "收集家园产物，盘点常规道具并更新补货规则状态。"
+msgstr "農園の生産物を回収し、通常アイテムの在庫と補充ルールの状態を更新します。"
+
+#: src/gui/home_terminal_tab.py
+msgid "本次登记将创建新请求。"
+msgstr "新しい依頼として登録します。"
+
+#: src/gui/home_terminal_tab.py
+msgid "正在单轮制作…"
+msgstr "1回製作中…"
+
+#: src/gui/home_terminal_tab.py
+msgid "缺口 {count}"
+msgstr "あと {count} 個"
+
+#: src/gui/home_terminal_tab.py
+msgid "正在循环制作…"
+msgstr "繰り返し製作中…"
+
+#: src/gui/home_terminal_tab.py
+msgid "循环制作 · 等待工位空闲或前置材料完成，下次制作 {time}"
+msgstr "繰り返し製作 · 空き枠または素材の完成待ち。次回は {time}"
+
+#: src/gui/home_item_grid.py
+msgid "已开工 {started} / {quantity} 次，剩余 {remaining} 次"
+msgstr "鍛造開始 {started} / {quantity} 回、残り {remaining} 回"
+
+#: src/gui/home_item_grid.py
+msgid "已开工"
+msgstr "開始済み"
+
+#: src/gui/super_queue_tab.py src/tasks/onetime/daily_task.py
+msgid "按当前账号的补货规则和已登记请求执行单轮制作，包括装备锻造，不等待出炉。"
+msgstr "現在のアカウントの補充ルールと登録済みの依頼に従い、装備鍛造を含めて1回製作し、完成を待たずに終了します。"
+
+#: src/tasks/onetime/run_route_task.py
+msgid "每条路线结束后检查间隔，到时执行单轮制作，包括已登记的装备锻造。单条调试不触发。"
+msgstr "各ルート終了時に間隔を確認し、設定時間が経過していれば登録済みの装備鍛造を含めて1回製作します。個別ルートのテスト時は実行しません。"

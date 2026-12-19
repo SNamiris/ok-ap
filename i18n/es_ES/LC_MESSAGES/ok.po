@@ -2334,11 +2334,6 @@ msgstr "Cancelar pendientes"
 msgid "更新背包库存"
 msgstr "Actualizar inventario"
 
-msgid "一键收集家园并扫描背包，按补货规则下单，继续制作未完成的请求。"
-msgstr ""
-"Recoge la producción del hogar y escanea la mochila. Aplica las reglas de "
-"reposición y reanuda las solicitudes de fabricación pendientes."
-
 msgid "停止"
 msgstr "Detener"
 
@@ -2877,10 +2872,6 @@ msgstr "Una vez"
 msgid "一次性任务"
 msgstr "Tarea única"
 
-msgid "一键收集家园并扫描背包，按补货规则下单。"
-msgstr ""
-"Recoge los productos del hogar, revisa la mochila y solicita reposiciones."
-
 msgid "下次运行"
 msgstr "Próxima ejecución"
 
@@ -3062,9 +3053,6 @@ msgstr "Confirmar pedido"
 
 msgid "等待唤醒"
 msgstr "En espera de reanudación"
-
-msgid "等待超过此秒数就挂起"
-msgstr "Suspender si la espera supera (s)"
 
 msgid "等待重试"
 msgstr "Por reintentar"
@@ -3734,14 +3722,8 @@ msgstr "Equipo objetivo"
 msgid "目标数量"
 msgstr "Cantidad objetivo"
 
-msgid "扫描背包装备页的目标部位，未达目标数量时在家园锻造铺自动排产并收取。"
-msgstr "Cuenta la ranura del equipo objetivo en la mochila y forja por tandas en la forja del hogar hasta alcanzar la cantidad objetivo."
-
 msgid "按部位与套装或品质选择目标装备，自动按优先级选用常规原料配方，不消耗织造图谱。"
 msgstr "Elige el equipo objetivo por ranura y conjunto o rareza; selecciona automáticamente recetas prioritarias con materiales normales sin consumir planos de tejido."
-
-msgid "背包中该目标装备需达到的总件数；已有数量达标即停，不足时按波次排产、收取并重数。"
-msgstr "Total de unidades del equipo objetivo a tener en la mochila; se detiene al instante si ya se cumple o produce, reclama y recuenta por tandas."
 
 msgid "请选择有效的目标装备。"
 msgstr "Selecciona una pieza de equipo objetivo válida."
@@ -3839,17 +3821,11 @@ msgstr "No hay equipo que coincida"
 msgid "制作时按目标部位自动盘点"
 msgstr "La ranura objetivo se cuenta automáticamente al fabricar"
 
-msgid "检查补货规则"
-msgstr "Revisar reglas"
-
 msgid "仅检查补货规则"
 msgstr "Revisar solo las reglas de reposición"
 
 msgid "仅检查已启用规则涉及的物品，低于阈值时登记补货。"
 msgstr "Revisa solo los objetos con reglas activas y solicita su reposición si las existencias están por debajo del límite."
-
-msgid "正在检查补货规则…"
-msgstr "Revisando las reglas de reposición…"
 
 msgid "仅检查已启用规则的物品。低于阈值时登记请求，已有待办时跳过。"
 msgstr "Revisa solo los objetos con reglas activas. Si las existencias están por debajo del límite, solicita la reposición salvo que ya haya una solicitud pendiente."
@@ -3860,8 +3836,13 @@ msgstr "Revisar al iniciar"
 msgid "上次核验 {time}"
 msgstr "Última verificación {time}"
 
-msgid "预计核对工位时间 {time}"
-msgstr "Revisión prevista de los espacios {time}"
+#: src/gui/home_terminal_tab.py
+msgid "预计最早完成 {time}"
+msgstr "Primera finalización prevista a las {time}"
+
+#: src/gui/home_terminal_tab.py
+msgid "预计已有批次完成，等待收取"
+msgstr "Se estima que ya hay un lote listo para recoger"
 
 msgid "开工时检查原料，收取后确认进度。"
 msgstr "Los materiales se revisan al iniciar la producción y el progreso se confirma tras la recogida."
@@ -3884,8 +3865,9 @@ msgstr "Puedes registrar la solicitud ahora. Los materiales se revisarán al ini
 msgid "取消未完成的请求？已开工的批次会继续生产，相关工位记录将保留。"
 msgstr "¿Cancelar las solicitudes pendientes? Los lotes en curso seguirán en producción y se conservarán los registros de sus espacios."
 
-msgid "请先核对在制工位，再更新库存。"
-msgstr "Revisa los espacios de producción activos antes de actualizar el inventario."
+#: src/gui/home_terminal_tab.py src/home/scheduler.py src/tasks/onetime/super_queue_task.py
+msgid "请先核对开工结果，再更新库存。"
+msgstr "Confirma si se inició la fabricación antes de actualizar el inventario."
 
 msgid "待补产订单"
 msgstr "Pedidos pendientes de producción"
@@ -3920,26 +3902,11 @@ msgstr "Verificar manualmente"
 msgid "工位 {index}"
 msgstr "Espacio {index}"
 
-msgid "请先核对游戏中的工位。仍在制作或仅收取部分时，请取消并等待。"
-msgstr "Revisa primero el espacio en el juego. Si la producción sigue en curso o solo has recogido parte del lote, cancela y espera."
-
 msgid "选择核对结果"
 msgstr "Selecciona el resultado"
 
-msgid "已全部收取"
-msgstr "Lote recogido por completo"
-
 msgid "确认未开工"
 msgstr "Confirmar que no se inició"
-
-msgid "放弃此批次"
-msgstr "Descartar registro del lote"
-
-msgid "仅清除本批工位记录，不计入已收取。原请求保留，下次制作可能重新排产。"
-msgstr "Solo se eliminará el registro de este lote, sin contar nada como recogido. La solicitud se conservará y podría volver a programarse en la próxima producción."
-
-msgid "点击「制作」自动核对工位，或在制作详情中手动核对。"
-msgstr "Pulsa «Fabricar» para revisar los espacios automáticamente o verifícalos manualmente en «Producción»."
 
 msgid "原订单已不在看板，已解除对应预留。"
 msgstr "El pedido original ya no figura en el tablón. Se han liberado los objetos reservados para él."
@@ -3959,9 +3926,6 @@ msgstr "Editar solicitud de equipo"
 msgid "已入包 {done} / {quantity}"
 msgstr "Recibido {done} / {quantity}"
 
-msgid "在开工盘点的起始件数基础上新增制作，新入包满设定件数即停，不消耗织造图谱。"
-msgstr "Fabrica piezas adicionales sobre la base contada al iniciar y se detiene al completar la cantidad, sin gastar Patrones de tejido."
-
 msgid "配方"
 msgstr "Receta"
 
@@ -3973,12 +3937,6 @@ msgstr "Partículas"
 
 msgid "装备锻造"
 msgstr "Forja de equipo"
-
-msgid "正在盘点并锻造目标装备…"
-msgstr "Contando y forjando el equipo objetivo…"
-
-msgid "正在锻造目标装备…"
-msgstr "Forjando el equipo objetivo…"
 
 msgid "已停止。未完成的装备请求已保留。"
 msgstr "Se ha detenido. Las solicitudes de equipo pendientes siguen en cola."
@@ -3992,20 +3950,8 @@ msgstr "Algunas solicitudes de equipo no pudieron completarse y siguen en cola."
 msgid "部分请求原料不足或未解锁，已保留请求。"
 msgstr "Algunas solicitudes carecen de materiales o recetas desbloqueadas y siguen en cola."
 
-msgid "道具按背包净增量确认；装备在开工盘点的起始件数基础上按新增入包件数核销。"
-msgstr "Los objetos usan el aumento neto de la mochila; el equipo cuenta las piezas nuevas sobre la base inicial."
-
-msgid "装备在开工盘点的起始件数基础上按新增入包件数核销。双击装备行可修改数量或删除。"
-msgstr "El equipo cuenta las piezas nuevas sobre la base inicial. Haz doble clic en una fila de equipo para editar o eliminar."
-
 msgid "还没有制作请求。请在道具或装备页选择目标。"
 msgstr "No hay solicitudes. Elige un objeto o pieza de equipo."
-
-msgid "请先在游戏中核对锻造队列，再点击「制作」确认。"
-msgstr "Comprueba la cola de forja en el juego y pulsa «Fabricar» para confirmar."
-
-msgid "上次锻造未能确认开工。请核对游戏中的锻造队列，确认后将收取并重新盘点装备。"
-msgstr "No se pudo confirmar si se inició el último lote. Comprueba la cola de forja en el juego. Al confirmar, se recogerá el equipo y se volverá a contar."
 
 msgid "已核对"
 msgstr "Ya lo comprobé"
@@ -4636,9 +4582,6 @@ msgstr "Modo"
 msgid "请选择执行模式。"
 msgstr "Selecciona un modo."
 
-msgid "单轮补产"
-msgstr "Rellenar una vez"
-
 msgid "定量生产"
 msgstr "Cantidad objetivo"
 
@@ -5180,3 +5123,215 @@ msgstr "El estado de la sesión ha cambiado. Vuelve a verificar la cuenta."
 #: src/tasks/account_batch.py
 msgid "未能确认切换账号，已停止当前编排。"
 msgstr "No se pudo verificar el cambio de cuenta. Se ha detenido el lote actual."
+
+#: src/gui/home_rule_table.py
+msgid "拖动排序"
+msgstr "Arrastra para reordenar"
+
+#: src/gui/home_rule_table.py src/gui/home_terminal_tab.py
+msgid "目标库存"
+msgstr "Existencias objetivo"
+
+#: src/gui/home_rule_table.py src/gui/home_terminal_tab.py
+msgid "最小下单数量"
+msgstr "Pedido mínimo"
+
+#: src/gui/home_rule_table.py src/gui/home_terminal_tab.py
+msgid "自动"
+msgstr "Auto"
+
+#: src/gui/home_terminal_tab.py
+msgid "拖动左侧手柄调整补货顺序，双击编辑。MAX 按可用原料和空位补产。"
+msgstr "Arrastra los controles de la izquierda para cambiar el orden de reposición. Haz doble clic para editar. Con MAX se fabrica todo lo posible con los materiales y espacios disponibles."
+
+#: src/gui/home_terminal_tab.py
+msgid "最小下单数量不能超过目标库存。"
+msgstr "El pedido mínimo no puede superar las existencias objetivo."
+
+#: src/gui/home_terminal_tab.py
+msgid "本轮可补数量不足时跳过，达到时按实际可补数量制作"
+msgstr "Si la cantidad que se puede reponer no alcanza el pedido mínimo, se omite este objeto en esta ronda. Si lo alcanza, se fabrica la cantidad disponible para reponer."
+
+#: src/gui/home_terminal_tab.py
+msgid "待排"
+msgstr "Por programar"
+
+#: src/gui/home_terminal_tab.py
+msgid "预计"
+msgstr "Previsto"
+
+#: src/gui/home_terminal_tab.py
+msgid "可做 {count}，未满 {minimum}"
+msgstr "Capacidad de {count} (mín. {minimum})"
+
+#: src/gui/home_terminal_tab.py
+msgid "缺口 {count}，未满 {minimum}"
+msgstr "Déficit de {count} (mín. {minimum})"
+
+#: src/gui/home_terminal_tab.py
+msgid "可补 {count}"
+msgstr "Reposición de hasta {count}"
+
+#: src/gui/home_terminal_tab.py
+msgid "待查料"
+msgstr "Materiales por revisar"
+
+#: src/gui/home_terminal_tab.py
+msgid "工位已满"
+msgstr "Sin espacios libres"
+
+#: src/gui/home_terminal_tab.py
+msgid "配方或建筑不可用"
+msgstr "Receta o edificio no disponible"
+
+#: src/gui/home_terminal_tab.py
+msgid "无法识别"
+msgstr "No se pudo identificar"
+
+#: src/gui/home_terminal_tab.py
+msgid "等待前置"
+msgstr "Esperando componentes"
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "没有待办"
+msgstr "Nada pendiente"
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "本轮没有可排产的请求。"
+msgstr "No hay solicitudes que se puedan programar para esta ronda."
+
+#: src/gui/account_batch_editor.py src/gui/home_terminal_tab.py src/gui/super_queue_tab.py src/remote/events.py src/remote/plans.py src/tasks/onetime/home_inventory_task.py src/tasks/onetime/super_queue_task.py
+msgid "单轮制作"
+msgstr "Fabricar una vez"
+
+#: src/gui/home_terminal_tab.py src/tasks/onetime/home_inventory_task.py
+msgid "循环制作"
+msgstr "Repetir fabricación"
+
+#: src/gui/home_terminal_tab.py
+msgid "制作前收取产物并盘点背包"
+msgstr "Recoger productos y revisar la mochila antes de fabricar"
+
+#: src/gui/home_terminal_tab.py
+msgid "每轮先收取制作和牧场产物，再扫描常规背包。关闭后只用现场能核实的数量，不等下一轮。"
+msgstr "Cada ronda recoge los productos de fabricación y del rancho y revisa los objetos normales de la mochila. Al desactivar esta opción, solo se usan cantidades verificadas en el lugar y no se programa otra ronda."
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "锻造后无法确认已返回家园，已停止本次调度。"
+msgstr "No se pudo confirmar el regreso al hogar tras la forja. Se ha detenido la cola."
+
+#: src/gui/home_terminal_tab.py src/tasks/onetime/home_order_task.py src/tasks/onetime/super_queue_task.py
+msgid "部分物品已冻结，请手动核对开工结果。"
+msgstr "Hay objetos en pausa. Comprueba manualmente si se inició su fabricación."
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "自动收取已关闭，请收取产物后再制作。"
+msgstr "La recogida automática está desactivada. Recoge los productos antes de volver a fabricar."
+
+#: src/gui/home_terminal_tab.py
+msgid "已冻结，待核对"
+msgstr "En pausa, por verificar"
+
+#: src/gui/home_terminal_tab.py
+msgid "选择要核对的批次"
+msgstr "Selecciona el lote que quieres verificar"
+
+#: src/gui/queue_group_editor.py
+msgid "按需重复单轮制作，等待时可运行其他成员。请在组外下单，MAX 可能持续消耗原料。"
+msgstr "Repite la fabricación según sea necesario. Otros miembros pueden ejecutarse durante la espera. Haz los pedidos fuera del grupo. MAX puede seguir consumiendo materiales."
+
+#: src/gui/home_terminal_tab.py
+msgid "已开工 / 请求"
+msgstr "Iniciado / Solicitado"
+
+#: src/gui/home_terminal_tab.py
+msgid "请在制作详情中手动核对锻造是否已开工。"
+msgstr "Comprueba en Producción si ha empezado la forja."
+
+#: src/gui/home_terminal_tab.py
+msgid "装备按确认开工的锻造次数计数。双击装备行可编辑请求。"
+msgstr "Se cuentan los intentos de forja cuyo inicio se haya confirmado. Haz doble clic en la fila del equipo para editar la solicitud."
+
+#: src/gui/home_terminal_tab.py
+msgid "启动制作时核实库存和原料，按确认开工量记录进度。"
+msgstr "Las existencias y los materiales se verifican al empezar. El progreso se basa en la cantidad que se ha empezado a fabricar."
+
+#: src/gui/home_terminal_tab.py
+msgid "锻造次数"
+msgstr "Intentos de forja"
+
+#: src/gui/home_terminal_tab.py
+msgid "请确认本批是否已开工。无法确认整批结果时，请取消。"
+msgstr "¿Se inició este lote? Si no puedes confirmar el resultado del lote completo, cancela."
+
+#: src/gui/home_terminal_tab.py
+msgid "按启用的规则、道具请求和锻造次数制作一轮，不等待出炉。"
+msgstr "Ejecuta una ronda con las reglas activas, los pedidos y los intentos de forja sin esperar a que terminen."
+
+#: src/gui/home_terminal_tab.py
+msgid "有可推进的需求时继续制作。MAX 可能持续消耗原料，可随时停止。"
+msgstr "Sigue fabricando mientras sea posible. MAX puede consumir materiales de forma continua. Puedes parar en cualquier momento."
+
+#: src/gui/home_item_grid.py src/gui/home_terminal_tab.py
+msgid "请重新填写锻造次数"
+msgstr "Vuelve a indicar los intentos de forja"
+
+#: src/gui/home_terminal_tab.py
+msgid "按现料和空位制作"
+msgstr "Usar materiales y ranuras disponibles"
+
+#: src/gui/home_item_grid.py src/gui/home_terminal_tab.py
+msgid "登记锻造次数"
+msgstr "Registrar intentos de forja"
+
+#: src/gui/home_terminal_tab.py
+msgid "每次确认开工计一次，不保证获得所选装备，不消耗织造图谱。随队制作、路线和日常等自动入口也会执行已登记的锻造次数。"
+msgstr "Cada inicio confirmado cuenta como un intento. No se garantiza el equipo elegido ni se consumen planos de tejido. La cola, las rutas y las tareas diarias también ejecutarán los intentos registrados."
+
+#: src/gui/home_terminal_tab.py
+msgid "确认已开工"
+msgstr "Confirmar que se inició"
+
+#: src/gui/home_terminal_tab.py
+msgid "确认未开工后，下次制作可能重新排产。"
+msgstr "Si confirmas que no se inició, el lote podría volver a entrar en la cola."
+
+#: src/gui/home_terminal_tab.py
+msgid "收集家园产物，盘点常规道具并更新补货规则状态。"
+msgstr "Recoge la producción del hogar, revisa los objetos normales y actualiza el estado de las reglas de reposición."
+
+#: src/gui/home_terminal_tab.py
+msgid "本次登记将创建新请求。"
+msgstr "Se creará una solicitud nueva."
+
+#: src/gui/home_terminal_tab.py
+msgid "正在单轮制作…"
+msgstr "Ejecutando una ronda…"
+
+#: src/gui/home_terminal_tab.py
+msgid "缺口 {count}"
+msgstr "Faltan {count}"
+
+#: src/gui/home_terminal_tab.py
+msgid "正在循环制作…"
+msgstr "Repitiendo fabricación…"
+
+#: src/gui/home_terminal_tab.py
+msgid "循环制作 · 等待工位空闲或前置材料完成，下次制作 {time}"
+msgstr "Fabricación repetida · Esperando ranuras o materiales. Próxima ronda a las {time}"
+
+#: src/gui/home_item_grid.py
+msgid "已开工 {started} / {quantity} 次，剩余 {remaining} 次"
+msgstr "Intentos iniciados {started} / {quantity}, quedan {remaining}"
+
+#: src/gui/home_item_grid.py
+msgid "已开工"
+msgstr "Iniciado"
+
+#: src/gui/super_queue_tab.py src/tasks/onetime/daily_task.py
+msgid "按当前账号的补货规则和已登记请求执行单轮制作，包括装备锻造，不等待出炉。"
+msgstr "Ejecuta una ronda con las reglas y los pedidos de esta cuenta, incluida la forja de equipo, sin esperar a que termine."
+
+#: src/tasks/onetime/run_route_task.py
+msgid "每条路线结束后检查间隔，到时执行单轮制作，包括已登记的装备锻造。单条调试不触发。"
+msgstr "Comprueba el intervalo al terminar cada ruta. Cuando corresponda, ejecuta una ronda con los intentos de forja registrados. No se aplica al probar una sola ruta."

@@ -2288,11 +2288,6 @@ msgstr "Cancel pending"
 msgid "更新背包库存"
 msgstr "Update inventory"
 
-msgid "一键收集家园并扫描背包，按补货规则下单，继续制作未完成的请求。"
-msgstr ""
-"Collect home production and scan the backpack, then apply restock rules and "
-"resume unfinished crafting requests."
-
 msgid "停止"
 msgstr "Stop"
 
@@ -2826,9 +2821,6 @@ msgstr "Once"
 msgid "一次性任务"
 msgstr "One-time task"
 
-msgid "一键收集家园并扫描背包，按补货规则下单。"
-msgstr "Collect home items, scan the backpack and place restock orders."
-
 msgid "下次运行"
 msgstr "Next run"
 
@@ -3011,9 +3003,6 @@ msgstr "Place order"
 
 msgid "等待唤醒"
 msgstr "Waiting to wake"
-
-msgid "等待超过此秒数就挂起"
-msgstr "Suspend if waiting longer than (s)"
 
 msgid "等待重试"
 msgstr "Retry pending"
@@ -3683,14 +3672,8 @@ msgstr "Target equipment"
 msgid "目标数量"
 msgstr "Target quantity"
 
-msgid "扫描背包装备页的目标部位，未达目标数量时在家园锻造铺自动排产并收取。"
-msgstr "Count the target equipment slot in the backpack and forge waves in the homestead forge until reaching the target quantity."
-
 msgid "按部位与套装或品质选择目标装备，自动按优先级选用常规原料配方，不消耗织造图谱。"
 msgstr "Choose the target equipment by slot and set or rarity; automatically selects prioritized regular-material recipes without consuming weaving blueprints."
-
-msgid "背包中该目标装备需达到的总件数；已有数量达标即停，不足时按波次排产、收取并重数。"
-msgstr "Total copies of the target equipment to hold in the backpack; stops immediately if already met, otherwise queues, claims, and recounts in waves."
 
 msgid "请选择有效的目标装备。"
 msgstr "Please select a valid target equipment piece."
@@ -3788,17 +3771,11 @@ msgstr "No equipment matches"
 msgid "制作时按目标部位自动盘点"
 msgstr "Target slot is counted automatically when crafting"
 
-msgid "检查补货规则"
-msgstr "Check rules"
-
 msgid "仅检查补货规则"
 msgstr "Check restock rules only"
 
 msgid "仅检查已启用规则涉及的物品，低于阈值时登记补货。"
 msgstr "Check only items with active rules. Request a restock when stock falls below the threshold."
-
-msgid "正在检查补货规则…"
-msgstr "Checking restock rules…"
 
 msgid "仅检查已启用规则的物品。低于阈值时登记请求，已有待办时跳过。"
 msgstr "Check only items with active rules. Request a restock below the threshold and skip items with pending requests."
@@ -3809,8 +3786,13 @@ msgstr "Check at start"
 msgid "上次核验 {time}"
 msgstr "Last verified {time}"
 
-msgid "预计核对工位时间 {time}"
-msgstr "Next slot check around {time}"
+#: src/gui/home_terminal_tab.py
+msgid "预计最早完成 {time}"
+msgstr "Earliest estimated completion {time}"
+
+#: src/gui/home_terminal_tab.py
+msgid "预计已有批次完成，等待收取"
+msgstr "A batch is expected to be ready for collection"
 
 msgid "开工时检查原料，收取后确认进度。"
 msgstr "Materials are checked when crafting starts. Progress is verified after collection."
@@ -3833,8 +3815,9 @@ msgstr "Place a crafting request now. Materials will be checked when crafting st
 msgid "取消未完成的请求？已开工的批次会继续生产，相关工位记录将保留。"
 msgstr "Cancel unfinished requests? Batches already in progress will continue, and their slot records will be kept."
 
-msgid "请先核对在制工位，再更新库存。"
-msgstr "Check active production slots before updating the inventory."
+#: src/gui/home_terminal_tab.py src/home/scheduler.py src/tasks/onetime/super_queue_task.py
+msgid "请先核对开工结果，再更新库存。"
+msgstr "Confirm whether crafting started before updating inventory."
 
 msgid "待补产订单"
 msgstr "Orders awaiting production"
@@ -3869,26 +3852,11 @@ msgstr "Verify manually"
 msgid "工位 {index}"
 msgstr "Slot {index}"
 
-msgid "请先核对游戏中的工位。仍在制作或仅收取部分时，请取消并等待。"
-msgstr "Check the slot in the game first. If crafting is still in progress or you have collected only part of the batch, cancel and wait."
-
 msgid "选择核对结果"
 msgstr "Select the result"
 
-msgid "已全部收取"
-msgstr "Collected in full"
-
 msgid "确认未开工"
 msgstr "Confirm it never started"
-
-msgid "放弃此批次"
-msgstr "Discard this batch record"
-
-msgid "仅清除本批工位记录，不计入已收取。原请求保留，下次制作可能重新排产。"
-msgstr "Only the slot record for this batch will be cleared. Nothing will count as collected. The request stays pending and may be queued again next time."
-
-msgid "点击「制作」自动核对工位，或在制作详情中手动核对。"
-msgstr "Click “Craft” to check slots automatically, or verify them manually in Crafting details."
 
 msgid "原订单已不在看板，已解除对应预留。"
 msgstr "The original order is no longer on the board. The items reserved for it have been released."
@@ -3908,9 +3876,6 @@ msgstr "Edit equipment request"
 msgid "已入包 {done} / {quantity}"
 msgstr "Received {done} / {quantity}"
 
-msgid "在开工盘点的起始件数基础上新增制作，新入包满设定件数即停，不消耗织造图谱。"
-msgstr "Crafts additional pieces above the baseline counted at start and stops once received, without spending Weaving Patterns."
-
 msgid "配方"
 msgstr "Recipe"
 
@@ -3922,12 +3887,6 @@ msgstr "Particles"
 
 msgid "装备锻造"
 msgstr "Equipment forge"
-
-msgid "正在盘点并锻造目标装备…"
-msgstr "Counting and forging target equipment…"
-
-msgid "正在锻造目标装备…"
-msgstr "Forging target equipment…"
 
 msgid "已停止。未完成的装备请求已保留。"
 msgstr "Stopped. Unfinished equipment requests are still queued."
@@ -3941,20 +3900,8 @@ msgstr "Some equipment requests could not finish and remain queued."
 msgid "部分请求原料不足或未解锁，已保留请求。"
 msgstr "Some requests lack materials or unlocked recipes and remain queued."
 
-msgid "道具按背包净增量确认；装备在开工盘点的起始件数基础上按新增入包件数核销。"
-msgstr "Items use net backpack gains; equipment counts new pieces received above the baseline counted at start."
-
-msgid "装备在开工盘点的起始件数基础上按新增入包件数核销。双击装备行可修改数量或删除。"
-msgstr "Equipment counts new pieces received above the starting baseline. Double-click an equipment row to edit or remove."
-
 msgid "还没有制作请求。请在道具或装备页选择目标。"
 msgstr "No requests yet. Choose an item or equipment piece to craft."
-
-msgid "请先在游戏中核对锻造队列，再点击「制作」确认。"
-msgstr "Check the forging queue in the game, then click “Craft” to confirm."
-
-msgid "上次锻造未能确认开工。请核对游戏中的锻造队列，确认后将收取并重新盘点装备。"
-msgstr "The last forging batch may have started. Check the forging queue in the game. After you confirm, the task will collect and recount your equipment."
 
 msgid "已核对"
 msgstr "I’ve checked"
@@ -4579,9 +4526,6 @@ msgstr "Mode"
 msgid "请选择执行模式。"
 msgstr "Select a mode."
 
-msgid "单轮补产"
-msgstr "Fill slots once"
-
 msgid "定量生产"
 msgstr "Target quantity"
 
@@ -5122,3 +5066,215 @@ msgstr "The sign-in status has changed. Verify the account again."
 #: src/tasks/account_batch.py
 msgid "未能确认切换账号，已停止当前编排。"
 msgstr "Could not verify the account switch. The current batch has stopped."
+
+#: src/gui/home_rule_table.py
+msgid "拖动排序"
+msgstr "Drag to reorder"
+
+#: src/gui/home_rule_table.py src/gui/home_terminal_tab.py
+msgid "目标库存"
+msgstr "Target stock"
+
+#: src/gui/home_rule_table.py src/gui/home_terminal_tab.py
+msgid "最小下单数量"
+msgstr "Min. order quantity"
+
+#: src/gui/home_rule_table.py src/gui/home_terminal_tab.py
+msgid "自动"
+msgstr "Auto"
+
+#: src/gui/home_terminal_tab.py
+msgid "拖动左侧手柄调整补货顺序，双击编辑。MAX 按可用原料和空位补产。"
+msgstr "Drag the handles on the left to change the restock order. Double-click to edit. MAX uses available materials and free slots to craft as much as possible."
+
+#: src/gui/home_terminal_tab.py
+msgid "最小下单数量不能超过目标库存。"
+msgstr "The minimum order quantity can’t exceed the target stock."
+
+#: src/gui/home_terminal_tab.py
+msgid "本轮可补数量不足时跳过，达到时按实际可补数量制作"
+msgstr "If you can restock at least the minimum this round, craft the full restock quantity. Otherwise, skip this item."
+
+#: src/gui/home_terminal_tab.py
+msgid "待排"
+msgstr "To queue"
+
+#: src/gui/home_terminal_tab.py
+msgid "预计"
+msgstr "Planned"
+
+#: src/gui/home_terminal_tab.py
+msgid "可做 {count}，未满 {minimum}"
+msgstr "Can craft {count} (min. {minimum})"
+
+#: src/gui/home_terminal_tab.py
+msgid "缺口 {count}，未满 {minimum}"
+msgstr "Short by {count} (min. {minimum})"
+
+#: src/gui/home_terminal_tab.py
+msgid "可补 {count}"
+msgstr "Can restock {count}"
+
+#: src/gui/home_terminal_tab.py
+msgid "待查料"
+msgstr "Awaiting material check"
+
+#: src/gui/home_terminal_tab.py
+msgid "工位已满"
+msgstr "No free slots"
+
+#: src/gui/home_terminal_tab.py
+msgid "配方或建筑不可用"
+msgstr "Recipe or building unavailable"
+
+#: src/gui/home_terminal_tab.py
+msgid "无法识别"
+msgstr "Not recognized"
+
+#: src/gui/home_terminal_tab.py
+msgid "等待前置"
+msgstr "Waiting for components"
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "没有待办"
+msgstr "Nothing pending"
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "本轮没有可排产的请求。"
+msgstr "No requests can be queued for production this round."
+
+#: src/gui/account_batch_editor.py src/gui/home_terminal_tab.py src/gui/super_queue_tab.py src/remote/events.py src/remote/plans.py src/tasks/onetime/home_inventory_task.py src/tasks/onetime/super_queue_task.py
+msgid "单轮制作"
+msgstr "Craft once"
+
+#: src/gui/home_terminal_tab.py src/tasks/onetime/home_inventory_task.py
+msgid "循环制作"
+msgstr "Repeat crafting"
+
+#: src/gui/home_terminal_tab.py
+msgid "制作前收取产物并盘点背包"
+msgstr "Collect products and scan the backpack before crafting"
+
+#: src/gui/home_terminal_tab.py
+msgid "每轮先收取制作和牧场产物，再扫描常规背包。关闭后只用现场能核实的数量，不等下一轮。"
+msgstr "Each round collects crafted items and ranch products, then scans regular backpack items. When off, only quantities verified on site are used and no follow-up round is scheduled."
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "锻造后无法确认已返回家园，已停止本次调度。"
+msgstr "Could not confirm the return to Home after forging. The queue has stopped."
+
+#: src/gui/home_terminal_tab.py src/tasks/onetime/home_order_task.py src/tasks/onetime/super_queue_task.py
+msgid "部分物品已冻结，请手动核对开工结果。"
+msgstr "Some items are on hold. Check manually whether crafting started."
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "自动收取已关闭，请收取产物后再制作。"
+msgstr "Automatic collection is off. Collect the products before crafting again."
+
+#: src/gui/home_terminal_tab.py
+msgid "已冻结，待核对"
+msgstr "On hold for review"
+
+#: src/gui/home_terminal_tab.py
+msgid "选择要核对的批次"
+msgstr "Select a batch to review"
+
+#: src/gui/queue_group_editor.py
+msgid "按需重复单轮制作，等待时可运行其他成员。请在组外下单，MAX 可能持续消耗原料。"
+msgstr "Repeat one crafting round as needed. Other members can run while waiting. Place orders outside this group. MAX may keep using materials."
+
+#: src/gui/home_terminal_tab.py
+msgid "已开工 / 请求"
+msgstr "Started / Requested"
+
+#: src/gui/home_terminal_tab.py
+msgid "请在制作详情中手动核对锻造是否已开工。"
+msgstr "Check whether forging started in Crafting details."
+
+#: src/gui/home_terminal_tab.py
+msgid "装备按确认开工的锻造次数计数。双击装备行可编辑请求。"
+msgstr "Equipment requests count confirmed forging attempts. Double-click a row to edit its request."
+
+#: src/gui/home_terminal_tab.py
+msgid "启动制作时核实库存和原料，按确认开工量记录进度。"
+msgstr "Stock and materials are checked at the start. Progress counts confirmed starts."
+
+#: src/gui/home_terminal_tab.py
+msgid "锻造次数"
+msgstr "Forging attempts"
+
+#: src/gui/home_terminal_tab.py
+msgid "请确认本批是否已开工。无法确认整批结果时，请取消。"
+msgstr "Did this batch start? Cancel if you cannot confirm the result for the entire batch."
+
+#: src/gui/home_terminal_tab.py
+msgid "按启用的规则、道具请求和锻造次数制作一轮，不等待出炉。"
+msgstr "Run enabled rules, item requests and forging attempts once without waiting for completion."
+
+#: src/gui/home_terminal_tab.py
+msgid "有可推进的需求时继续制作。MAX 可能持续消耗原料，可随时停止。"
+msgstr "Keep crafting while there is work to do. MAX may keep using materials. Stop at any time."
+
+#: src/gui/home_item_grid.py src/gui/home_terminal_tab.py
+msgid "请重新填写锻造次数"
+msgstr "Enter the number of forging attempts again"
+
+#: src/gui/home_terminal_tab.py
+msgid "按现料和空位制作"
+msgstr "Use available materials and slots"
+
+#: src/gui/home_item_grid.py src/gui/home_terminal_tab.py
+msgid "登记锻造次数"
+msgstr "Set forging attempts"
+
+#: src/gui/home_terminal_tab.py
+msgid "每次确认开工计一次，不保证获得所选装备，不消耗织造图谱。随队制作、路线和日常等自动入口也会执行已登记的锻造次数。"
+msgstr "Each confirmed start counts as one attempt. The selected item is not guaranteed. No weaving blueprints are used. Queue crafting, routes and dailies also run these attempts."
+
+#: src/gui/home_terminal_tab.py
+msgid "确认已开工"
+msgstr "Confirm it started"
+
+#: src/gui/home_terminal_tab.py
+msgid "确认未开工后，下次制作可能重新排产。"
+msgstr "If you confirm it never started, it may be queued again next time."
+
+#: src/gui/home_terminal_tab.py
+msgid "收集家园产物，盘点常规道具并更新补货规则状态。"
+msgstr "Collect Home products, check regular items and refresh the restock rules’ status."
+
+#: src/gui/home_terminal_tab.py
+msgid "本次登记将创建新请求。"
+msgstr "This will create a new request."
+
+#: src/gui/home_terminal_tab.py
+msgid "正在单轮制作…"
+msgstr "Crafting one round…"
+
+#: src/gui/home_terminal_tab.py
+msgid "缺口 {count}"
+msgstr "Short by {count}"
+
+#: src/gui/home_terminal_tab.py
+msgid "正在循环制作…"
+msgstr "Repeating crafting…"
+
+#: src/gui/home_terminal_tab.py
+msgid "循环制作 · 等待工位空闲或前置材料完成，下次制作 {time}"
+msgstr "Repeat crafting · Waiting for slots or materials. Next round at {time}"
+
+#: src/gui/home_item_grid.py
+msgid "已开工 {started} / {quantity} 次，剩余 {remaining} 次"
+msgstr "Started {started} / {quantity} attempts, {remaining} left"
+
+#: src/gui/home_item_grid.py
+msgid "已开工"
+msgstr "Started"
+
+#: src/gui/super_queue_tab.py src/tasks/onetime/daily_task.py
+msgid "按当前账号的补货规则和已登记请求执行单轮制作，包括装备锻造，不等待出炉。"
+msgstr "Run one round using this account’s restock rules and requests, including equipment forging. Do not wait for completion."
+
+#: src/tasks/onetime/run_route_task.py
+msgid "每条路线结束后检查间隔，到时执行单轮制作，包括已登记的装备锻造。单条调试不触发。"
+msgstr "Check the interval after each route. When due, craft once, including any requested forging attempts. Skipped when testing a single route."

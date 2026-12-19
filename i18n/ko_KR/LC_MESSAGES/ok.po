@@ -2188,9 +2188,6 @@ msgstr "미완료 요청 취소"
 msgid "更新背包库存"
 msgstr "가방 재고 갱신"
 
-msgid "一键收集家园并扫描背包，按补货规则下单，继续制作未完成的请求。"
-msgstr "홈 생산물을 일괄 수령하고 가방을 스캔한 뒤 보충 규칙에 따라 주문하고 미완료 제작 요청을 이어서 처리합니다."
-
 msgid "停止"
 msgstr "중지"
 
@@ -2719,9 +2716,6 @@ msgstr "한 번"
 msgid "一次性任务"
 msgstr "일회성 작업"
 
-msgid "一键收集家园并扫描背包，按补货规则下单。"
-msgstr "홈에서 일괄 수령하고 가방을 스캔한 뒤 보충 규칙에 따라 주문합니다."
-
 msgid "下次运行"
 msgstr "다음 실행"
 
@@ -2902,9 +2896,6 @@ msgstr "주문 확정"
 
 msgid "等待唤醒"
 msgstr "재개 대기 중"
-
-msgid "等待超过此秒数就挂起"
-msgstr "대기 시간이 다음 초를 초과하면 보류"
 
 msgid "等待重试"
 msgstr "재시도 대기 중"
@@ -3564,14 +3555,8 @@ msgstr "목표 장비"
 msgid "目标数量"
 msgstr "목표 수량"
 
-msgid "扫描背包装备页的目标部位，未达目标数量时在家园锻造铺自动排产并收取。"
-msgstr "가방 장비 탭에서 목표 부위의 보유 수량을 확인하고 목표 수량에 도달할 때까지 홈 무기 공방에서 자동 제작 및 수령을 반복합니다."
-
 msgid "按部位与套装或品质选择目标装备，自动按优先级选用常规原料配方，不消耗织造图谱。"
 msgstr "부위와 세트 또는 등급별로 목표 장비를 선택합니다. 우선순위에 따라 일반 재료 레시피를 자동 선택하며 직조 도감은 소모하지 않습니다."
-
-msgid "背包中该目标装备需达到的总件数；已有数量达标即停，不足时按波次排产、收取并重数。"
-msgstr "가방에 보유할 목표 장비의 총 개수입니다. 이미 달성했으면 즉시 종료하며, 부족하면 제작·수령·재확인을 반복합니다."
 
 msgid "请选择有效的目标装备。"
 msgstr "유효한 목표 장비를 선택해 주세요."
@@ -3669,17 +3654,11 @@ msgstr "일치하는 장비가 없습니다"
 msgid "制作时按目标部位自动盘点"
 msgstr "제작 시 대상 부위를 자동으로 확인합니다"
 
-msgid "检查补货规则"
-msgstr "보충 규칙 확인"
-
 msgid "仅检查补货规则"
 msgstr "보충 규칙만 확인"
 
 msgid "仅检查已启用规则涉及的物品，低于阈值时登记补货。"
 msgstr "활성화된 규칙의 대상만 확인하고 재고가 기준 수량보다 적으면 보충을 요청합니다."
-
-msgid "正在检查补货规则…"
-msgstr "보충 규칙 확인 중…"
 
 msgid "仅检查已启用规则的物品。低于阈值时登记请求，已有待办时跳过。"
 msgstr "활성화된 규칙의 대상만 확인합니다. 재고가 기준 수량보다 적으면 보충을 요청하고, 처리 중인 요청이 있는 항목은 건너뜁니다."
@@ -3690,8 +3669,13 @@ msgstr "제작 시작 시 확인"
 msgid "上次核验 {time}"
 msgstr "마지막 검증 {time}"
 
-msgid "预计核对工位时间 {time}"
-msgstr "생산 슬롯 확인 예정 {time}"
+#: src/gui/home_terminal_tab.py
+msgid "预计最早完成 {time}"
+msgstr "가장 이른 완료 예정 시각 {time}"
+
+#: src/gui/home_terminal_tab.py
+msgid "预计已有批次完成，等待收取"
+msgstr "완료 예정 시각이 지난 제작분이 수령 대기 중입니다"
 
 msgid "开工时检查原料，收取后确认进度。"
 msgstr "제작을 시작할 때 재료를 확인하고 수령 후 진행 상황을 확인합니다."
@@ -3714,8 +3698,9 @@ msgstr "바로 제작을 요청할 수 있습니다. 재료는 제작을 시작�
 msgid "取消未完成的请求？已开工的批次会继续生产，相关工位记录将保留。"
 msgstr "완료되지 않은 요청을 취소할까요? 이미 시작한 생산은 계속되며 해당 슬롯 기록도 유지됩니다."
 
-msgid "请先核对在制工位，再更新库存。"
-msgstr "재고를 갱신하기 전에 생산 중인 슬롯을 확인하세요."
+#: src/gui/home_terminal_tab.py src/home/scheduler.py src/tasks/onetime/super_queue_task.py
+msgid "请先核对开工结果，再更新库存。"
+msgstr "제작이 시작되었는지 확인한 후 재고를 갱신하세요."
 
 msgid "待补产订单"
 msgstr "추가 생산 대기 주문"
@@ -3750,26 +3735,11 @@ msgstr "수동 확인"
 msgid "工位 {index}"
 msgstr "슬롯 {index}"
 
-msgid "请先核对游戏中的工位。仍在制作或仅收取部分时，请取消并等待。"
-msgstr "먼저 게임에서 생산 슬롯을 확인하세요. 아직 제작 중이거나 일부만 수령했다면 취소하고 기다려 주세요."
-
 msgid "选择核对结果"
 msgstr "확인 결과 선택"
 
-msgid "已全部收取"
-msgstr "모두 수령함"
-
 msgid "确认未开工"
 msgstr "미시작 확인"
-
-msgid "放弃此批次"
-msgstr "이 생산 기록 삭제"
-
-msgid "仅清除本批工位记录，不计入已收取。原请求保留，下次制作可能重新排产。"
-msgstr "이 생산분의 슬롯 기록만 삭제하고 수령 수량에는 반영하지 않습니다. 요청은 유지되며 다음 제작 시 다시 생산 예약될 수 있습니다."
-
-msgid "点击「制作」自动核对工位，或在制作详情中手动核对。"
-msgstr "‘제작’을 눌러 슬롯을 자동으로 확인하거나 ‘제작 상세’에서 직접 확인하세요."
 
 msgid "原订单已不在看板，已解除对应预留。"
 msgstr "기존 주문이 게시판에서 사라져 해당 주문의 물품 예약을 해제했습니다."
@@ -3789,9 +3759,6 @@ msgstr "장비 요청 편집"
 msgid "已入包 {done} / {quantity}"
 msgstr "획득 {done} / {quantity}"
 
-msgid "在开工盘点的起始件数基础上新增制作，新入包满设定件数即停，不消耗织造图谱。"
-msgstr "시작 시 확인한 보유 수량을 기준으로 추가 제작하며, 설정한 수량만큼 새로 획득하면 중지합니다(직조 도감 미소모)."
-
 msgid "配方"
 msgstr "레시피"
 
@@ -3803,12 +3770,6 @@ msgstr "원소 입자"
 
 msgid "装备锻造"
 msgstr "장비 단조"
-
-msgid "正在盘点并锻造目标装备…"
-msgstr "대상 장비를 확인하고 단조 중…"
-
-msgid "正在锻造目标装备…"
-msgstr "대상 장비 단조 중…"
 
 msgid "已停止。未完成的装备请求已保留。"
 msgstr "중지했습니다. 완료되지 않은 장비 요청은 대기 상태로 유지됩니다."
@@ -3822,20 +3783,8 @@ msgstr "일부 장비 요청을 완료하지 못해 대기 상태로 유지합�
 msgid "部分请求原料不足或未解锁，已保留请求。"
 msgstr "일부 요청의 재료가 부족하거나 레시피가 잠겨 있어 대기 상태로 유지합니다."
 
-msgid "道具按背包净增量确认；装备在开工盘点的起始件数基础上按新增入包件数核销。"
-msgstr "아이템은 가방 순증가량으로, 장비는 시작 시 확인한 보유 수량 대비 신규 획득 수량으로 확인합니다."
-
-msgid "装备在开工盘点的起始件数基础上按新增入包件数核销。双击装备行可修改数量或删除。"
-msgstr "장비는 시작 시 확인한 보유 수량을 기준으로 신규 획득 수량을 계산합니다. 장비 행을 더블클릭하여 수정하거나 삭제할 수 있습니다."
-
 msgid "还没有制作请求。请在道具或装备页选择目标。"
 msgstr "제작 요청이 없습니다. 아이템 또는 장비 탭에서 대상을 선택하세요."
-
-msgid "请先在游戏中核对锻造队列，再点击「制作」确认。"
-msgstr "게임 내 단조 대기열을 확인한 후 「제작」을 눌러 확인하세요."
-
-msgid "上次锻造未能确认开工。请核对游戏中的锻造队列，确认后将收取并重新盘点装备。"
-msgstr "지난 단조 작업이 시작되었는지 확인할 수 없습니다. 게임 내 단조 대기열을 확인하세요. 확인 후 장비를 수령하고 보유 수량을 다시 계산합니다."
 
 msgid "已核对"
 msgstr "확인했습니다"
@@ -4406,9 +4355,6 @@ msgstr "실행 모드"
 msgid "请选择执行模式。"
 msgstr "실행 모드를 선택하세요."
 
-msgid "单轮补产"
-msgstr "한 번 채우기"
-
 msgid "定量生产"
 msgstr "목표 수량 생산"
 
@@ -4926,3 +4872,215 @@ msgstr "로그인 상태가 변경되었습니다. 계정을 다시 확인하세
 #: src/tasks/account_batch.py
 msgid "未能确认切换账号，已停止当前编排。"
 msgstr "계정 전환을 확인할 수 없어 현재 일괄 실행을 중지했습니다."
+
+#: src/gui/home_rule_table.py
+msgid "拖动排序"
+msgstr "드래그하여 순서 변경"
+
+#: src/gui/home_rule_table.py src/gui/home_terminal_tab.py
+msgid "目标库存"
+msgstr "목표 재고"
+
+#: src/gui/home_rule_table.py src/gui/home_terminal_tab.py
+msgid "最小下单数量"
+msgstr "최소 주문 수량"
+
+#: src/gui/home_rule_table.py src/gui/home_terminal_tab.py
+msgid "自动"
+msgstr "자동"
+
+#: src/gui/home_terminal_tab.py
+msgid "拖动左侧手柄调整补货顺序，双击编辑。MAX 按可用原料和空位补产。"
+msgstr "왼쪽 손잡이를 드래그해 보충 순서를 바꾸고 더블 클릭해 편집하세요. MAX는 사용 가능한 재료와 빈 슬롯으로 최대한 보충합니다."
+
+#: src/gui/home_terminal_tab.py
+msgid "最小下单数量不能超过目标库存。"
+msgstr "최소 주문 수량은 목표 재고를 초과할 수 없습니다."
+
+#: src/gui/home_terminal_tab.py
+msgid "本轮可补数量不足时跳过，达到时按实际可补数量制作"
+msgstr "이번에 보충할 수 있는 수량이 최소 주문 수량에 못 미치면 건너뜁니다. 그 이상이면 보충 가능한 수량만큼 제작합니다."
+
+#: src/gui/home_terminal_tab.py
+msgid "待排"
+msgstr "예약 대기"
+
+#: src/gui/home_terminal_tab.py
+msgid "预计"
+msgstr "예정"
+
+#: src/gui/home_terminal_tab.py
+msgid "可做 {count}，未满 {minimum}"
+msgstr "제작 가능 {count}개 (최소 {minimum}개)"
+
+#: src/gui/home_terminal_tab.py
+msgid "缺口 {count}，未满 {minimum}"
+msgstr "부족분 {count}개 (최소 {minimum}개)"
+
+#: src/gui/home_terminal_tab.py
+msgid "可补 {count}"
+msgstr "보충 가능 {count}개"
+
+#: src/gui/home_terminal_tab.py
+msgid "待查料"
+msgstr "재료 확인 대기"
+
+#: src/gui/home_terminal_tab.py
+msgid "工位已满"
+msgstr "빈 슬롯 없음"
+
+#: src/gui/home_terminal_tab.py
+msgid "配方或建筑不可用"
+msgstr "레시피 또는 건물 사용 불가"
+
+#: src/gui/home_terminal_tab.py
+msgid "无法识别"
+msgstr "인식 불가"
+
+#: src/gui/home_terminal_tab.py
+msgid "等待前置"
+msgstr "선행 제작 대기"
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "没有待办"
+msgstr "대기 중인 요청 없음"
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "本轮没有可排产的请求。"
+msgstr "이번에는 생산을 예약할 수 있는 요청이 없습니다."
+
+#: src/gui/account_batch_editor.py src/gui/home_terminal_tab.py src/gui/super_queue_tab.py src/remote/events.py src/remote/plans.py src/tasks/onetime/home_inventory_task.py src/tasks/onetime/super_queue_task.py
+msgid "单轮制作"
+msgstr "한 번 제작"
+
+#: src/gui/home_terminal_tab.py src/tasks/onetime/home_inventory_task.py
+msgid "循环制作"
+msgstr "반복 제작"
+
+#: src/gui/home_terminal_tab.py
+msgid "制作前收取产物并盘点背包"
+msgstr "제작 전 생산물 수령 및 가방 확인"
+
+#: src/gui/home_terminal_tab.py
+msgid "每轮先收取制作和牧场产物，再扫描常规背包。关闭后只用现场能核实的数量，不等下一轮。"
+msgstr "매 회차마다 제작품과 목장 생산물을 수령한 후 가방의 일반 아이템을 확인합니다. 끄면 현장에서 확인한 수량만 사용하고 다음 회차를 기다리지 않습니다."
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "锻造后无法确认已返回家园，已停止本次调度。"
+msgstr "단조 후 홈으로 돌아왔는지 확인할 수 없어 대기열 실행을 중지했습니다."
+
+#: src/gui/home_terminal_tab.py src/tasks/onetime/home_order_task.py src/tasks/onetime/super_queue_task.py
+msgid "部分物品已冻结，请手动核对开工结果。"
+msgstr "일부 아이템이 보류되었습니다. 제작이 시작되었는지 직접 확인해 주세요."
+
+#: src/tasks/onetime/super_queue_task.py
+msgid "自动收取已关闭，请收取产物后再制作。"
+msgstr "자동 수령이 꺼져 있습니다. 생산물을 수령한 후 다시 제작하세요."
+
+#: src/gui/home_terminal_tab.py
+msgid "已冻结，待核对"
+msgstr "보류 중 · 확인 필요"
+
+#: src/gui/home_terminal_tab.py
+msgid "选择要核对的批次"
+msgstr "확인할 제작 건 선택"
+
+#: src/gui/queue_group_editor.py
+msgid "按需重复单轮制作，等待时可运行其他成员。请在组外下单，MAX 可能持续消耗原料。"
+msgstr "필요에 따라 한 회차씩 제작합니다. 대기 중에는 다른 작업을 실행할 수 있습니다. 주문은 그룹 밖에서 등록하세요. MAX는 재료를 계속 소모할 수 있습니다."
+
+#: src/gui/home_terminal_tab.py
+msgid "已开工 / 请求"
+msgstr "시작 / 요청"
+
+#: src/gui/home_terminal_tab.py
+msgid "请在制作详情中手动核对锻造是否已开工。"
+msgstr "제작 상세에서 단조가 시작되었는지 직접 확인해 주세요."
+
+#: src/gui/home_terminal_tab.py
+msgid "装备按确认开工的锻造次数计数。双击装备行可编辑请求。"
+msgstr "장비는 시작이 확인된 단조 횟수로 계산합니다. 장비 행을 두 번 클릭하면 요청을 수정할 수 있습니다."
+
+#: src/gui/home_terminal_tab.py
+msgid "启动制作时核实库存和原料，按确认开工量记录进度。"
+msgstr "제작을 시작할 때 재고와 재료를 확인하고 시작이 확인된 수량만큼 진행도를 기록합니다."
+
+#: src/gui/home_terminal_tab.py
+msgid "锻造次数"
+msgstr "단조 횟수"
+
+#: src/gui/home_terminal_tab.py
+msgid "请确认本批是否已开工。无法确认整批结果时，请取消。"
+msgstr "이번 제작을 시작했나요? 전체 수량의 시작 여부를 확인할 수 없으면 취소하세요."
+
+#: src/gui/home_terminal_tab.py
+msgid "按启用的规则、道具请求和锻造次数制作一轮，不等待出炉。"
+msgstr "활성화된 규칙, 아이템 요청 및 단조 횟수에 따라 한 번 제작하고 완료를 기다리지 않습니다."
+
+#: src/gui/home_terminal_tab.py
+msgid "有可推进的需求时继续制作。MAX 可能持续消耗原料，可随时停止。"
+msgstr "진행할 수 있는 요청이 있으면 계속 제작합니다. MAX는 재료를 계속 소모할 수 있습니다. 언제든지 중지할 수 있습니다."
+
+#: src/gui/home_item_grid.py src/gui/home_terminal_tab.py
+msgid "请重新填写锻造次数"
+msgstr "단조 횟수를 다시 입력해 주세요"
+
+#: src/gui/home_terminal_tab.py
+msgid "按现料和空位制作"
+msgstr "보유 재료와 빈 슬롯으로 제작"
+
+#: src/gui/home_item_grid.py src/gui/home_terminal_tab.py
+msgid "登记锻造次数"
+msgstr "단조 횟수 등록"
+
+#: src/gui/home_terminal_tab.py
+msgid "每次确认开工计一次，不保证获得所选装备，不消耗织造图谱。随队制作、路线和日常等自动入口也会执行已登记的锻造次数。"
+msgstr "단조 시작이 확인될 때마다 1회로 계산합니다. 선택한 장비 획득은 보장되지 않으며 직조 도안은 소모하지 않습니다. 대기열, 경로, 일일 임무의 자동 제작도 등록된 단조 횟수를 실행합니다."
+
+#: src/gui/home_terminal_tab.py
+msgid "确认已开工"
+msgstr "시작됨 확인"
+
+#: src/gui/home_terminal_tab.py
+msgid "确认未开工后，下次制作可能重新排产。"
+msgstr "시작되지 않았다고 확인하면 다음 제작 때 다시 예약될 수 있습니다."
+
+#: src/gui/home_terminal_tab.py
+msgid "收集家园产物，盘点常规道具并更新补货规则状态。"
+msgstr "홈 생산물을 수령하고 일반 아이템의 재고와 보충 규칙 상태를 갱신합니다."
+
+#: src/gui/home_terminal_tab.py
+msgid "本次登记将创建新请求。"
+msgstr "새 요청으로 등록됩니다."
+
+#: src/gui/home_terminal_tab.py
+msgid "正在单轮制作…"
+msgstr "한 번 제작 중…"
+
+#: src/gui/home_terminal_tab.py
+msgid "缺口 {count}"
+msgstr "{count}개 부족"
+
+#: src/gui/home_terminal_tab.py
+msgid "正在循环制作…"
+msgstr "반복 제작 중…"
+
+#: src/gui/home_terminal_tab.py
+msgid "循环制作 · 等待工位空闲或前置材料完成，下次制作 {time}"
+msgstr "반복 제작 · 빈 슬롯 또는 선행 재료 대기 중. 다음 제작 {time}"
+
+#: src/gui/home_item_grid.py
+msgid "已开工 {started} / {quantity} 次，剩余 {remaining} 次"
+msgstr "시작한 단조 {started} / {quantity}회, 남은 횟수 {remaining}회"
+
+#: src/gui/home_item_grid.py
+msgid "已开工"
+msgstr "시작됨"
+
+#: src/gui/super_queue_tab.py src/tasks/onetime/daily_task.py
+msgid "按当前账号的补货规则和已登记请求执行单轮制作，包括装备锻造，不等待出炉。"
+msgstr "현재 계정의 보충 규칙과 등록된 요청에 따라 장비 단조를 포함해 한 번 제작하고 완료를 기다리지 않습니다."
+
+#: src/tasks/onetime/run_route_task.py
+msgid "每条路线结束后检查间隔，到时执行单轮制作，包括已登记的装备锻造。单条调试不触发。"
+msgstr "각 경로가 끝날 때마다 설정한 간격이 지났으면 등록된 장비 단조를 포함해 한 번 제작합니다. 단일 경로 테스트는 제외됩니다."
