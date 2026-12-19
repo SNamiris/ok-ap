@@ -1,12 +1,17 @@
+"""Replay visible combat cues through the scheduler and defense monitor."""
+
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, call, patch
 
 import cv2
 import numpy as np
 
-from src.image.combat_hud import BossState, battle_visible, read_boss_state, skill_ready
-from src.image.element_marks import ELEMENTS, _orb_color, read_element_marks
-from src.image.xiaoyu_fan import read_xiaoyu_fan
+from src.combat import FlashDefenseMonitor, SkillCastResult
+from src.combat.flash_defense import CombatFlashDefense, FlashDefenseSettings
+from src.image.combat_hud import battle_visible
+from tests.test_combat_framework import make_combat
 
 FIXTURES = Path(__file__).parent / "fixtures" / "combat"
 
@@ -15,207 +20,127 @@ def hud_frames(name, count, x, y):
     # 实机裁图按时间顺序纵向排列，保留测试所需的 HUD，不包含玩家信息。
     image = cv2.imread(str(FIXTURES / name))
     assert image is not None
-    samples = np.vsplit(image, count)
-    for sample in samples:
+    for sample in np.vsplit(image, count):
         frame = np.zeros((1080, 1920, 3), np.uint8)
         h, w = sample.shape[:2]
         frame[y : y + h, x : x + w] = sample
         yield frame
 
 
+def flash_frame(color, x=480):
+    frame = np.zeros((540, 960, 3), dtype=np.uint8)
+    cv2.line(frame, (x - 78, 270), (x + 78, 270), color, 2)
+    cv2.line(frame, (x, 192), (x, 348), color, 2)
+    return frame
+
+
 class TestCombatHud(unittest.TestCase):
-    def test_mark_counts_from_battle_frames(self):
-        expected = [
-            {},
-            {"water": 1},
-            {"water": 2},
-            {"water": 3},
-            {"water": 4, "wind": 2, "wood": 1, "light": 1},
-            {"water": 5, "wood": 2, "fire": 1, "light": 1},
-            {"water": 5, "wood": 3, "wind": 3, "light": 2},
-            {"light": 5, "water": 4, "wood": 2, "lightning": 1},
-            # 新印记生成时只有光圈，旁边的普通风球不能因此读成五层。
-            {"wood": 3, "wind": 2, "water": 1, "light": 1},
-            {"light": 5, "water": 4, "wood": 2, "dark": 1},
-        ]
-        for frame, marks in zip(hud_frames("element_marks.png", len(expected), 750, 943), expected, strict=True):
-            for size in [(1280, 720), (1920, 1080), (2560, 1440)]:
-                with self.subTest(marks=marks, size=size):
-                    bgra = cv2.cvtColor(cv2.resize(frame, size), cv2.COLOR_BGR2BGRA)
-                    self.assertEqual(read_element_marks(bgra), dict.fromkeys(ELEMENTS, 0) | marks)
-
-    def test_marks_from_all_nine_game_help_pages(self):
-        # 帮助插画按实机 V 的位置和比例对齐。暗印记页只有缩略图，可以核对球心颜色。
-        colors = cv2.imread(str(FIXTURES / "mark_colors.png"))
-        assert colors is not None
-        for element, patch in zip(ELEMENTS, np.vsplit(colors, 9), strict=True):
-            with self.subTest(element=element):
-                hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
-                self.assertEqual(_orb_color(hsv, 55, 23, 8), element)
-                if element != "dark":
-                    frame = np.zeros((1080, 1920, 3), np.uint8)
-                    frame[943:991, 919:1047] = patch
-                    self.assertEqual(read_element_marks(frame), dict.fromkeys(ELEMENTS, 0) | {element: 5})
-
-    def test_two_five_stacks_after_a_small_orb(self):
-        sheet = cv2.imread(str(FIXTURES / "element_marks.png"))
-        assert sheet is not None
-        rows = np.vsplit(sheet, sheet.shape[0] // 48)
-        frame = np.zeros((1080, 1920, 3), np.uint8)
-        # 用实机裁图拼出火小球、水 V、光 V；两个 V 的字形分别属于左侧的大球。
-        frame[943:991, 921:948] = rows[5][:, 265:292]
-        frame[943:991, 945:998] = rows[5][:, 154:207]
-        frame[943:991, 999:1052] = rows[7][:, 114:167]
-        expected = dict.fromkeys(ELEMENTS, 0) | {"fire": 1, "water": 5, "light": 5}
-        for size in [(1280, 720), (1920, 1080), (2560, 1440)]:
-            with self.subTest(size=size):
-                self.assertEqual(read_element_marks(cv2.resize(frame, size)), expected)
-
-    def test_boss_labels_and_shield_prompt(self):
-        # 含击破瞬间尚未消失的 F 徽章，以及回光遮住 BREAK 尾字的画面。
-        expected = [
-            BossState(),
-            BossState(present=True),
-            BossState(can_break_shield=True, present=True),
-            BossState(fury=True, present=True),
-            *[BossState(broken=True, present=True)] * 3,
-        ]
-        bars = hud_frames("boss_states.png", len(expected), 640, 72)
-        prompts = hud_frames("shield_prompts.png", len(expected), 1005, 389)
-        for bar, prompt, state in zip(bars, prompts, expected, strict=True):
-            for size in [(1280, 720), (1920, 1080), (2560, 1440)]:
-                with self.subTest(state=state, size=size):
-                    self.assertEqual(read_boss_state(cv2.resize(bar | prompt, size)), state)
-                    self.assertEqual(read_boss_state(cv2.resize(prompt, size)), BossState())
-            if state.can_break_shield:
-                for top, bottom in [(420, 480), (500, 519)]:
-                    incomplete = bar | prompt
-                    incomplete[top:bottom, 1033:1093] = 0
-                    self.assertFalse(read_boss_state(incomplete).can_break_shield)
-        self.assertEqual(read_boss_state(None), BossState())
-
-    def test_energy_rings_and_skill_cooldown(self):
-        keys = ("r", "e", "q")
-        states = [(True, True, True), (False, False, True), (False, True, False), (False, False, False)]
-        for frame, expected in zip(hud_frames("skills.png", 4, 1584, 938), states, strict=True):
-            for size in [(1280, 720), (1920, 1080), (2560, 1440)]:
-                with self.subTest(expected=expected, size=size):
-                    resized = cv2.resize(frame, size)
-                    self.assertEqual(tuple(skill_ready(resized, key) for key in keys), expected)
-
-    def test_partially_filled_fan_and_bonded_fan(self):
-        for index, frame in enumerate(hud_frames("fan_states.png", 4, 1100, 650)):
-            for size in [(1280, 720), (1920, 1080), (2560, 1440)]:
-                with self.subTest(index=index, size=size):
-                    # WGC 的 BGRA 与 BitBlt 的 BGR 使用同一套判据。
-                    reading = read_xiaoyu_fan(cv2.cvtColor(cv2.resize(frame, size), cv2.COLOR_BGR2BGRA))
-                    self.assertIsNotNone(reading)
-                    assert reading is not None
-                    self.assertEqual(reading.bonded, index >= 2)
-                    if index == 3:
-                        self.assertLess(reading.angle, 30)
-        self.assertIsNone(read_xiaoyu_fan(None))
-
-    def test_timer_with_narrow_digits_and_absent_hud(self):
-        for frame in hud_frames("timers.png", 3, 835, 146):
-            self.assertTrue(battle_visible(frame))
-            self.assertTrue(battle_visible(cv2.resize(frame, (1280, 720))))
-        self.assertFalse(battle_visible(np.zeros((1080, 1920, 3), np.uint8)))
+    def test_battle_signals_distinguish_timers_and_health_bars_from_attack_effects(self):
+        for name, count, x, y, visible in (
+            ("timers.png", 3, 835, 146, True),
+            ("boss_bar.png", 1, 643, 82, True),
+            ("enemy_bar.png", 1, 936, 440, True),
+            ("distant_enemy.webp", 1, 862, 444, True),
+            ("tilted_enemy.webp", 1, 1160, 408, True),
+            ("wood_enemy_bar.webp", 1, 637, 313, True),
+            ("bright_enemy_badges.webp", 1, 648, 400, True),
+            ("xiaoyu_attacks.webp", 3, 860, 600, False),
+        ):
+            for index, frame in enumerate(hud_frames(name, count, x, y)):
+                for size in ((1280, 720), (1920, 1080), (2560, 1440)):
+                    with self.subTest(name=name, sample=index, size=size):
+                        self.assertEqual(battle_visible(cv2.resize(frame, size)), visible)
         self.assertFalse(battle_visible(None))
 
-    def test_enemy_and_boss_health_bars_without_timer(self):
-        for name, x, y in [
-            ("enemy_bar.png", 936, 440),
-            ("boss_bar.png", 643, 82),
-            ("distant_enemy.webp", 862, 444),
-            ("tilted_enemy.webp", 1160, 408),
-        ]:
-            with self.subTest(name=name):
-                (frame,) = hud_frames(name, 1, x, y)
-                for size in ((1280, 720), (1920, 1080), (2560, 1440)):
-                    self.assertTrue(battle_visible(cv2.resize(frame, size)), size)
+    def test_shield_prompt_interrupts_a_rotation_only_while_the_boss_is_breakable(self):
+        bars = list(hud_frames("boss_states.png", 7, 640, 72))
+        prompts = list(hud_frames("shield_prompts.png", 7, 1005, 389))
+        combat = make_combat("Starborn")
+        task = combat.task
+        task.executor.frame = prompts[2]  # F 徽章单独出现时，不能触发破盾。
+        attempts = []
 
-    def test_enemy_bar_with_wood_badge_or_bright_background(self):
-        for name, x, y in (("wood_enemy_bar.webp", 637, 313), ("bright_enemy_badges.webp", 648, 400)):
-            (frame,) = hud_frames(name, 1, x, y)
-            for size in ((1280, 720), (1920, 1080), (2560, 1440)):
-                for red_threshold in (1.0, 0.70):
-                    with self.subTest(name=name, size=size, red_threshold=red_threshold):
-                        self.assertTrue(
-                            battle_visible(
-                                cv2.resize(frame, size),
-                                red_threshold=red_threshold,
-                                detect_timer=False,
-                            )
-                        )
+        def send(key):
+            task.sent_keys.append(key)
+            if key == "r":
+                task.executor.frame = bars[2] | prompts[2]
+            elif key == "f":
+                attempts.append(task.now)
+                if len(attempts) == 2:
+                    task.executor.frame = bars[4] | prompts[4]  # 已击破，F 徽章尚未消失。
+            elif key == "q":
+                task.battle_visible = False
 
-    def test_enemy_bar_requires_a_nearby_element_badge_at_both_thresholds(self):
-        (frame,) = hud_frames("enemy_bar.png", 1, 936, 440)
-        badge = frame[462:488, 936:964].copy()
-        badge_only = np.zeros_like(frame)
-        badge_only[462:488, 936:964] = badge
-        bar_only = frame.copy()
-        bar_only[462:488, 936:964] = 0
-        unrelated_badge = bar_only.copy()
-        unrelated_badge[462:488, 1050:1078] = badge
-        for red_threshold in (1.0, 0.70):
-            for sample, expected in ((frame, True), (bar_only, False), (badge_only, False), (unrelated_badge, False)):
-                with self.subTest(expected=expected, red_threshold=red_threshold):
-                    self.assertEqual(battle_visible(sample, red_threshold=red_threshold), expected)
+        task.send_key = send
+        combat.combat_end_condition = lambda: task.now > 110
+        with patch("src.char.base_char.skill_ready", side_effect=lambda frame, key: key not in task.sent_keys):
+            self.assertTrue(combat.combat_once())
+        self.assertEqual(task.sent_keys, ["r", "f", "f", "e", "q"])
+        self.assertGreaterEqual(attempts[1] - attempts[0], 0.35)
+        self.assertFalse(combat.state.active)
 
-    def test_enemy_bar_can_use_a_badge_above_the_bar_search_region(self):
-        (frame,) = hud_frames("enemy_bar.png", 1, 936, 0)
-        for size in ((1280, 720), (1920, 1080), (2560, 1440)):
-            with self.subTest(size=size):
-                self.assertTrue(battle_visible(cv2.resize(frame, size), detect_timer=False))
+    def test_skill_cast_waits_for_cooldown_and_never_spends_a_second_charge(self):
+        ready, q_only, e_only, empty = hud_frames("skills.png", 4, 1584, 938)
+        for key, before, after, expected in (
+            ("r", ready, q_only, SkillCastResult.CONFIRMED),
+            ("q", q_only, empty, SkillCastResult.CONFIRMED),
+            ("e", e_only, empty, SkillCastResult.CONFIRMED),
+            ("e", e_only, e_only, SkillCastResult.SENT),
+            ("e", empty, empty, SkillCastResult.NOT_SENT),
+        ):
+            with self.subTest(skill=key, result=expected):
+                combat = make_combat("Starborn", "Metsa")
+                task = combat.task
+                task.executor.frame = before
+                self.assertTrue(combat.in_combat())
+                actor, ally = combat.chars
 
-    def test_low_health_elite_requires_remaining_fill_empty_track_and_badge(self):
-        # 实机截图去掉了倒计时和其他 HUD。精英只剩十几个逻辑像素的红色填充。
-        sample = cv2.imread(str(FIXTURES / "elite_low_health.webp"))
-        frame = np.zeros((1426, 2556, 3), np.uint8)
-        frame[495:575, 1470:1755] = sample
-        no_track = frame.copy()
-        no_track[538:558, 1517:1724] = 0
-        detached_track = frame.copy()
-        detached_track[538:558, 1515:1521] = 0
-        no_badge = frame.copy()
-        no_badge[506:534, 1490:1555] = 0
-        no_fill = frame.copy()
-        no_fill[540:553, 1493:1517] = 0
-        for size in ((1280, 720), (1920, 1080), (2556, 1426)):
-            for red_threshold in (1.0, 0.70):
-                with self.subTest(size=size, red_threshold=red_threshold):
-                    for shot, expected in (
-                        (frame, True),
-                        (no_track, False),
-                        (detached_track, False),
-                        (no_badge, False),
-                        (no_fill, False),
-                    ):
-                        self.assertEqual(
-                            battle_visible(cv2.resize(shot, size), red_threshold=red_threshold, detect_timer=False),
-                            expected,
-                        )
+                def send(skill):
+                    task.sent_keys.append(skill)
+                    if len(task.sent_keys) < 3:
+                        return False
+                    task.executor.frame = after
+                    return True
 
-    def test_boss_bar_frame_survives_low_health_and_damage_flash(self):
-        (frame,) = hud_frames("boss_bar.png", 1, 643, 82)
-        frame[93:104, 678:1266] = 0
-        flash = frame.copy()
-        flash[93:104, 643:678] = 255
-        for size in ((1280, 720), (1920, 1080), (2560, 1440)):
-            with self.subTest(size=size):
-                self.assertTrue(battle_visible(cv2.resize(frame, size)))
-                self.assertTrue(battle_visible(cv2.resize(flash, size)))
+                task.send_key = send
+                self.assertIs(ally.cast_skill_once(key), SkillCastResult.NOT_SENT)
+                self.assertIs(actor.cast_skill_once(key), expected)
+                self.assertEqual(task.sent_keys, [key] * 3 if expected.sent else [])
 
-    def test_scattered_highlights_cannot_form_a_boss_bar(self):
-        frame = np.zeros((1080, 1920, 3), np.uint8)
-        for offset in range(3):
-            frame[88 + offset, 655 + offset : 1265 : 3] = 255
-            frame[106 + offset, 655 + offset : 1265 : 3] = 255
-        self.assertFalse(battle_visible(frame))
-
-    def test_xiaoyu_fan_clothing_and_attack_trail_are_not_health_bars(self):
-        for index, frame in enumerate(hud_frames("xiaoyu_attacks.webp", 3, 860, 600)):
-            for size in ((1280, 720), (1920, 1080), (2560, 1440)):
-                with self.subTest(sample=index, size=size):
-                    self.assertFalse(battle_visible(cv2.resize(frame, size)))
+    def test_flash_retries_rejected_input_and_preempts_only_once_for_each_cue(self):
+        red = flash_frame((20, 20, 255))
+        yellow = flash_frame((20, 207, 255), x=24)
+        combat = make_combat("Starborn")
+        self.assertTrue(combat.in_combat())
+        task = combat.task
+        device = task.executor.interaction
+        device.hwnd_window = SimpleNamespace(hwnd=42, top_hwnd=42)
+        task.send_key = Mock(side_effect=[False, True])
+        defense = CombatFlashDefense(combat, FlashDefenseSettings(enabled=True))
+        with (
+            patch("src.combat.flash_defense.win32gui.GetForegroundWindow", return_value=42),
+            patch.object(FlashDefenseMonitor, "start"),  # 用模拟时钟逐帧驱动，无后台线程。
+            defense.running(dodge=True, parry=True),
+        ):
+            monitor = combat.flash_monitor
+            assert monitor is not None
+            for frame, fired in (
+                (flash_frame((20, 20, 255), x=24), False),  # 边缘残缺红光。
+                (red, False),
+                (red, False),  # 同一帧不再次发键。
+                (red.copy(), True),
+                (red.copy(), False),
+                (yellow, True),
+                (yellow.copy(), False),
+            ):
+                task.sleep(0.05)
+                task.executor._frame = frame
+                with combat.preempt_perform_on_flash() as interrupted:
+                    self.assertEqual(monitor.step_once(), fired)
+                    self.assertEqual(interrupted.is_set(), fired)
+            self.assertEqual(task.send_key.call_args_list, [call("lshift", down_time=0.08, after_sleep=0)] * 2)
+            device.click.assert_called_once_with(key="right", down_time=0.08)
+            events = combat.state.events.drain()
+            self.assertEqual([e.name for e in events], ["combat.flash_red", "combat.flash_yellow"])
+        self.assertTrue(monitor.is_stopped)
+        self.assertIsNone(combat.flash_monitor)

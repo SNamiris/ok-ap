@@ -88,11 +88,10 @@
 
 ## 本机回归测试
 
-使用 Windows 桌面和已安装的 Edge 运行下列命令。
-浏览器测试使用临时配置和本地生成的视频，验证最小化取帧、后台键鼠和模拟路段。
-官网登录与真实地图路线需要另行验证。
+离线测试使用模拟设备，检查路线按键在云端转向后的恢复条件，以及切换设备时的松键和截图设置。
 
 ```powershell
-$env:OK_AP_CLOUD_TEST = "1"
-uv run --locked python -m unittest discover -s tests -p test_cloud_browser.py
+uv run --locked python -m unittest tests.test_cloud_game tests.test_cloud_window_choice
 ```
+
+浏览器最小化取帧、后台键鼠、官网登录和真实地图路线需在 Windows 桌面与 Edge 中另行验证。

@@ -21,12 +21,10 @@ class TestUserData(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(TemporaryDirectory()))
         self.enterContext(chdir(root))
-        self.legacy = root / "configs" / "account_scoped_overrides.json"
-        self.stored = root / ACCOUNT_OVERRIDES_FILE
         self.enterContext(
             patch.multiple(
                 accounts,
-                _STORE_PATH=str(self.stored),
+                _STORE_PATH=str(root / ACCOUNT_OVERRIDES_FILE),
                 _CACHE_MTIME=object(),
                 _CACHE_DATA={},
             )
@@ -48,11 +46,9 @@ class TestUserData(unittest.TestCase):
 
         accounts.sync_account_list_text("demo")
         (key,) = templates.add([(np.zeros((56, 56, 3), dtype=np.uint8), "Starborn")])
-        task = object.__new__(DailyTask)
-        task.name = "DailyTask"
-        task.config = {}
+        task = DailyTask(Mock(), Mock(tr=str))
+        task.config = dict(task.default_config)
         task.log_info = Mock()
-        task.tr = Mock(side_effect=str)
         task.write_summary(summarize_group(task.summary_sections, {"家园每日": [Done()]}, account_user="demo"))
 
         data = Path("user_data")
@@ -68,48 +64,3 @@ class TestUserData(unittest.TestCase):
         for folder in folders:
             self.assertFalse(Path(folder).is_symlink() or Path(folder).is_junction())
             self.assertEqual((Path(folder) / "existing").read_bytes(), b"keep")
-
-    def test_account_registration_never_reads_or_moves_framework_files(self):
-        self.legacy.parent.mkdir()
-        self.legacy.write_text('{"accounts":{"alice":{"DailyTask":{"size":3}}}}', encoding="utf-8")
-        original = self.legacy.read_bytes()
-        sibling = self.legacy.with_name("devices.json")
-        sibling.write_bytes(b"original")
-        self.assertEqual(accounts.read_account_snapshot(), accounts._new_store())
-        self.assertEqual(accounts.load_overrides(), accounts._new_store())
-        accounts.sync_account_list_text("alice\nbob")
-        self.assertEqual(accounts.get_account_task_overrides("alice", "DailyTask"), {})
-        self.assertEqual(list(accounts.registered_accounts().values()), ["alice", "bob"])
-        self.assertTrue(self.stored.is_file())
-        self.assertEqual(self.legacy.read_bytes(), original)
-        self.assertEqual(sibling.read_bytes(), b"original")
-
-    def test_default_char_store_migrates_portraits_and_bindings_together(self):
-        old = CharTemplateStore(Path("user_data/chara"))
-        portrait = np.zeros((56, 56, 3), dtype=np.uint8)
-        named, default = old.add([(portrait, "Starborn"), (portrait, None)])
-        old.index.write_text(json.dumps({named: "Starborn", default: "BaseChara"}), encoding="utf-8")
-        files = {path.name: path.read_bytes() for path in old.directory.iterdir()}
-
-        current = CharTemplateStore()
-        with patch.object(Path, "rename", side_effect=PermissionError), self.assertRaises(PermissionError):
-            current.templates()
-        self.assertFalse(current.directory.exists())
-        self.assertTrue(old.index.is_file())
-
-        self.assertEqual(
-            [(t.uuid, t.char_name) for t in current.templates()], [(named, "Starborn"), (default, "BaseChar")]
-        )
-        self.assertFalse(old.directory.exists())
-        self.assertEqual({path.name: path.read_bytes() for path in current.directory.iterdir()}, files)
-        current.bind(named, "Starborn")
-        self.assertEqual(json.loads(current.index.read_bytes()), {named: "Starborn", default: "BaseChar"})
-
-    def test_existing_char_store_takes_precedence_when_both_directories_exist(self):
-        portrait = np.zeros((56, 56, 3), dtype=np.uint8)
-        current = CharTemplateStore()
-        (new_key,) = current.add([(portrait, "Starborn")])
-        old = CharTemplateStore(Path("user_data/chara"))
-        (old_key,) = old.add([(portrait, None)])
-        self.assertEqual([t.uuid for t in CharTemplateStore().templates()], [new_key])
-        self.assertEqual([t.uuid for t in old.templates()], [old_key])

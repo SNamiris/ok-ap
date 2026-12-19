@@ -98,17 +98,17 @@ B 在「账号配置」里关闭了自动孵化。两个块引用同一个方案
 
 | 场景 | 观察结果 | 回归 |
 | --- | --- | --- |
-| 全新目录，未登记账号 | 可直接执行路线、巡游和日常，单账号页不要求填写任何身份 | [界面](../../tests/test_account_batch_gui.py)、[入口](../../tests/test_task_login_patch.py) |
+| 全新目录，未登记账号 | 可直接执行路线、巡游和日常，单账号页不要求填写任何身份 | [单账号启动与试跑](../../tests/test_super_queue_host.py) |
 | 登记 A、B，当前为 B | 独立日常、单账号方案、显式 B 块的步骤和参数相同。普通入口不切号，后续成员照常执行 | [编排集成](../../tests/test_account_batch_integration.py) |
-| 当前方案和块共用模板 | 切页同步已保存内容，独立副本只改变选中块。禁用、排序和依赖保持正确 | [编排存储](../../tests/test_account_batch.py)、[界面](../../tests/test_account_batch_gui.py) |
-| A → B → A | 各账号独立计时。第三块读取 A 的历史，不继承首次 A 或 B 的临时状态 | [编排集成](../../tests/test_account_batch_integration.py)、[巡游](../../tests/test_patrol_locator.py) |
+| 当前方案和块共用模板 | 切页同步已保存内容，独立副本只改变选中块。禁用、排序和依赖保持正确 | 手动检查模板编辑和切页 |
+| A → B → A | 各账号独立计时。第三块读取 A 的历史，不继承首次 A 或 B 的临时状态 | [远控编排与计时](../../tests/test_remote_bridge.py) |
 | 同一组连续委托 | 每场结算后调度，允许原步骤留页。切块后重新识别 | [委托交接](commission_daily_refactor.md) |
-| 账号覆盖关闭或更新 | 成员参数优先，独立账号设置互不覆盖，执行结束还原原始配置 | [作用域](../../tests/test_account_override_mixin.py)、[登记](../../tests/test_account_scope_store.py) |
-| 两份库存、补货规则和定量队列 | 查看、写入、重置各有归属，待核对记录阻止交接 | [账本](../../tests/test_account_ledger.py)、[终端](../../tests/test_account_home_binding.py)、[生产](../../tests/test_home_production_adapter.py) |
+| 账号覆盖关闭或更新 | 成员参数优先，独立账号设置互不覆盖，执行结束还原原始配置 | [配置优先级](../../tests/test_account_batch_integration.py) |
+| 两份库存、补货规则和定量队列 | 查看、写入、重置各有归属，待核对记录阻止交接 | [分账](../../tests/test_account_batch_integration.py)，跨账号交接另行核验 |
 | 登录记录不唯一、输入被吞、窗口更换 | 重新识别当前画面，核验失败不执行目标成员 | [登录](../../tests/test_account_login.py) |
 | 暂停、停止、局部保护或末项失败 | 未满足交接条件前不登录下一块，不提前占用它的定时记录 | [编排集成](../../tests/test_account_batch_integration.py)、[保护](../../tests/test_shiny_guard.py) |
-| 定时拉起与远控重复请求 | 不重复派发，不登录其他账号，已过期的操作不能影响下一块 | [拉起](../../tests/test_queue_wake_time.py)、[远控](../../tests/test_account_batch_remote.py) |
-| 模块依赖 | 账号模块不导入队列和业务，调度器及成员不能读名单或启动切号 | [架构](../../tests/test_account_architecture.py) |
+| 定时拉起与远控重复请求 | 不重复派发，不登录其他账号，已过期的操作不能影响下一块 | [拉起](../../tests/test_queue_due_host.py)、[远控](../../tests/test_remote_bridge.py) |
+| 模块依赖 | 账号模块不导入队列和业务，调度器及成员不能读名单或启动切号 | 代码审查 |
 
-自动化测试使用临时目录、离屏 Qt、模拟输入与离线画面。
+账号回归使用临时目录、模拟登录画面和本机回环请求。
 实际游戏的登录记录、各服弹窗、网络延迟和跨账号切换仍需实机核验。

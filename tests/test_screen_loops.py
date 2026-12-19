@@ -5,10 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, call, patch
 
-from ok import Box
-
 from src.core.base_game_task import BaseGameTask
-from src.interaction.key import move_keys
+from src.interaction.key import InputReleaseError, move_keys
 
 GAME_INPUTS = {
     "click",
@@ -85,6 +83,12 @@ class ScreenLoopTests(unittest.TestCase):
             "wait_for_feature",
             "wait_for_ocr",
         }
+        for source in (
+            "for frame in self.loop():\n if target(frame):\n  self.click(hit)\n  break",
+            "self.send_key('f')\nself.sleep(1)\nfor frame in self.loop():\n pass",
+        ):
+            self.assertEqual(len(list(_single_input_exits(ast.parse(source)))), 1)
+
         bad = []
         root = Path(__file__).resolve().parents[1]
         for path in (*root.joinpath("src").rglob("*.py"), *root.joinpath("cloud").rglob("*.py")):
@@ -104,80 +108,26 @@ class ScreenLoopTests(unittest.TestCase):
                     bad.append(f"{path.relative_to(root)}:{node.lineno} {name}")
         self.assertEqual(bad, [], "Game transitions must use fresh screenshots in task.loop")
 
-    def test_detects_blind_exits_and_separate_post_input_polls(self):
-        for source in (
-            "for frame in self.loop():\n if target(frame):\n  self.click(hit)\n  break",
-            "self.send_key('f')\nself.sleep(1)\nfor frame in self.loop():\n pass",
+    def test_movement_releases_only_accepted_keys_in_reverse_order(self):
+        # 组合键按到一半被吞，或移动被取消，都必须释放已按下的键。
+        for pressed, released, error, expected in (
+            ([True, False], [True], None, "w"),
+            ([True, True], [True, True], InterruptedError, "dw"),
+            ([True, True], [False, False, True], InputReleaseError, "ddw"),
         ):
-            self.assertEqual(len(list(_single_input_exits(ast.parse(source)))), 1)
-
-    def test_framework_keeps_negative_receipts_for_clicks_and_keys(self):
-        task = object.__new__(BaseGameTask)
-        task._executor = Mock()
-        task._executor.method.width, task._executor.method.height = 1920, 1080
-        task.out_of_ratio = lambda: False
-        device = task._executor.interaction
-        device.click.return_value = device.send_key.return_value = device.send_key_down.return_value = False
-        self.assertFalse(task.send_key("f"))
-        self.assertFalse(task.click())
-        self.assertFalse(task.click(0.5, 0.5))
-        self.assertEqual(device.click.call_args.args[:2], (960, 540))
-        self.assertFalse(task.click(Box(10, 10, 30, 30)))
-        task.click_with_alt(100, 200)
-        self.assertEqual(device.click.call_count, 3)
-        device.send_key_up.assert_not_called()
-        device.send_key.return_value = None
-        self.assertTrue(task.send_key("f"))
-
-    def test_key_release_only_retries_explicit_refusal_and_fails_closed(self):
-        task = object.__new__(BaseGameTask)
-        task._executor = Mock()
-        device = task._executor.interaction
-        device.send_key_up.side_effect = [False, True, None, False, False]
-        self.assertTrue(task.send_key_up("alt"))
-        self.assertTrue(task.send_key_up("w"))
-        with self.assertRaises(RuntimeError):
-            task.send_key_up("d")
-        self.assertEqual(device.send_key_up.call_args_list, [call(k) for k in ("alt", "alt", "w", "d", "d")])
-
-    def test_cancel_during_down_releases_the_original_device(self):
-        task = object.__new__(BaseGameTask)
-        task._executor = Mock()
-        device = task._executor.interaction
-
-        def cancel(timeout):
-            task._executor.interaction = Mock()
-            raise InterruptedError
-
-        task.sleep = cancel
-        with self.assertRaises(InterruptedError):
-            task.send_key_down("w", after_sleep=0.1)
-        device.send_key_up.assert_called_once_with("w")
-        task._executor.interaction.send_key_up.assert_not_called()
-
-    def test_reconnect_mid_alt_chord_releases_without_clicking_the_new_device(self):
-        task = object.__new__(BaseGameTask)
-        task._executor = Mock()
-        original = task.executor.interaction
-        task.sleep = Mock(side_effect=lambda _: setattr(task.executor, "interaction", Mock()))
-        task.click_with_alt(100, 200)
-        original.send_key_up.assert_called_once_with("alt")
-        original.click.assert_not_called()
-        task.executor.interaction.click.assert_not_called()
-        task.executor.interaction.send_key_up.assert_not_called()
-
-    def test_partial_chord_releases_only_accepted_keys_in_reverse_order(self):
-        task = Mock()
-        task.send_key_down.side_effect = [True, True, False]
-        self.assertFalse(move_keys(task, "was", 1))
-        self.assertEqual(task.send_key_up.call_args_list, [call("a"), call("w")])
-
-    def test_interrupted_chord_releases_all_directions_even_if_one_release_fails(self):
-        task = Mock()
-        task.send_key_up.side_effect = [RuntimeError("release"), None]
-        with (
-            patch("src.interaction.key.time.sleep", side_effect=InterruptedError),
-            self.assertRaisesRegex(RuntimeError, "release"),
-        ):
-            move_keys(task, "wd", 1)
-        self.assertEqual(task.send_key_up.call_args_list, [call("d"), call("w")])
+            with self.subTest(pressed=pressed, released=released):
+                task = BaseGameTask(Mock(), Mock())
+                device = task.executor.interaction
+                device.send_key_down.side_effect = pressed
+                device.send_key_up.side_effect = released
+                interruption = InterruptedError if error is InterruptedError else None
+                with patch("src.interaction.key.time.sleep", side_effect=interruption) as hold:
+                    if error is None:
+                        self.assertFalse(move_keys(task, "wd", 1))
+                        hold.assert_not_called()
+                    else:
+                        with self.assertRaises(error):
+                            move_keys(task, "wd", 1)
+                        hold.assert_called_once_with(1)
+                self.assertEqual(device.send_key_down.call_args_list, [call("w"), call("d")])
+                self.assertEqual(device.send_key_up.call_args_list, [call(key) for key in expected])

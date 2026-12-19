@@ -270,7 +270,6 @@ MAX 交给游戏选量，不能沿用定量的重发条件。工位已占用但�
 
 ## 扩展与回归
 
-[依赖测试](../../tests/test_home_architecture.py)检查模块导入方向。
 共享组件不导入任务入口、GUI 或业务调度。
 单帧识别放在 `src/image/`，跨帧操作放在 `src/home/`。
 新增资源遵守[目录职责](development.md#目录职责)和[配方提取约定](development.md#家园配方和家园终端)。
@@ -278,10 +277,9 @@ MAX 交给游戏选量，不能沿用定量的重发条件。工位已占用但�
 ```powershell
 $env:QT_QPA_PLATFORM = "offscreen"
 uv run --locked python -m unittest discover -s tests -p "test_home*.py"
-uv run --locked python -m unittest tests.test_account_ledger tests.test_account_batch_integration
-uv run --locked python -m unittest `
-    tests.test_daily_settings tests.test_task_login_patch `
-    tests.test_seed_shop_task tests.test_extract_home tests.test_extract_recipes
+uv run --locked python -m unittest tests.test_super_queue_host `
+    tests.test_account_batch_integration tests.test_daily_queue_adapter `
+    tests.test_seed_shop_task tests.test_extract_recipes
 ```
 
 实机检查重点包括已定位配方的精确读数与缩写弹窗、定向翻页覆盖、同类建筑定位、品质选择、

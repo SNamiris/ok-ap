@@ -1255,16 +1255,15 @@ META = {
   帧时间戳，音游在此后端及其他无时间戳的后端使用截图耗时的中点估计。
 - 停用、暂停、失焦、退出、截图中断和异常均清理持键；清理直接调用交互层，避免框架
   `check_enabled()` 在停用后阻止 key-up。看门线程只负责终止输入，不截图也不按新键。
-- `tests/test_auto_rhythm_task.py` 覆盖真实截图、640×360 到 4K、超宽屏/竖屏/窗口比例、
-  BGRA、三色短音符、连续同色、遮挡、粘连长条、10..144 FPS、不同速度/处理延迟、
-  定时输入与停止清理；`test_capture_timestamp_patch.py` 验证 WGC 时间戳保留。
+- [小游戏测试](../../tests/test_minigame_triggers.py)以真实截图验证长条时序、过期输入和中断松键。
+  [取帧时间戳测试](../../tests/test_capture_timestamp_patch.py)验证 WGC 帧时间与读取线程的对应关系。
   `tests/fixtures/rhythm/other_pc_*.png` 来自其他电脑的参考录像，详见同目录 README。
   截图只保留识别区域，其余画面置黑；测试不连接游戏，不发送真实按键。
 
 2026-09-29 授权本机实机验证（1920×1080、ForegroundBitBlt）结果为 259 次 Perfect，
 Good / Normal / Miss / Wrong 全部为 0，总完成度 99.86%；另用 WGC 实机验证，
 同样 259 次 Perfect、其余判定为 0，总完成度 100.00%。参考录像的 2107 帧音游画面
-另作离线复核。447 项完整测试通过，其中包含分辨率矩阵和时序、停止清理等回归；
+另作离线复核。当时的 447 项测试通过，其中包含分辨率矩阵和时序、停止清理等回归；
 未修改 `src/config.py` 的分辨率设置。
 
 ## 祖赞卡之梯：自动放置图腾
@@ -1804,15 +1803,16 @@ OCR 数据在 `assets/lang/commission.json`，下拉菜单的本地化名称在 
 
 ## 测试
 
-- 测试位于 `tests/`，使用 `unittest`。
-- 全部跑：`uv run python -m unittest discover -s tests`
-  或逐文件跑：`./run_tests.ps1`（CI 在打 tag 时也跑它）。
+在仓库根目录运行 `uv run --locked python -m unittest discover -s tests`。
+需要逐文件隔离进程时运行 `./run_tests.ps1`。
 
-> ⚠️ 不要用 `python -m ok.test.RunTests` —— 它在跑完测试后会在 `ok.quit()` 处抛
-> `AttributeError`，退出码非 0。
+> 不要使用 `python -m ok.test.RunTests`。框架在 `ok.quit()` 处可能抛出
+> `AttributeError`，导致测试结束后退出码非零。
 
-写视觉/任务逻辑的测试时用框架的 `TaskTestCase` + `set_image()`（静态图驱动），
-它可以断言"识别结果"与"决策方向"，但不能断言真实输入效果。
+优先从可保存的配置、正式入口或合法队列验证单账号流程。
+同一行为的不同输入可用 `subTest` 区分。模拟画面、输入反馈和时钟，把配置、计时和账本放在临时目录，
+让实际流程建立预留与工位。核对状态变化和最终结果，单凭发送次数无法证明游戏已结算。
+多账号交接、迁移和异常恢复按专项范围验证。
 
 ## 运行
 

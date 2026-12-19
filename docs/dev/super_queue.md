@@ -174,9 +174,9 @@
 跨块后使用新的 `run_id` 和跳过标识。
 单任务、单方案和定时拉起都沿用当前会话。只有显式启动编排或选中的账号块才会登录指定账号。
 
-修改时可分别运行[时刻与重启测试](../../tests/test_queue_wake_time.py)、
-[到期批次测试](../../tests/test_queue_due_host.py)、[桌面编辑测试](../../tests/test_queue_desktop_wake.py)
-和[本机桥回环测试](../../tests/test_remote_bridge.py)。测试使用临时方案和模拟输入。
+修改后可运行[定时与到期批次测试](../../tests/test_queue_due_host.py)、
+[队列宿主测试](../../tests/test_super_queue_host.py)和[本机桥回环测试](../../tests/test_remote_bridge.py)。
+测试使用临时方案和模拟输入。
 
 ## 5. 在当前仓库中实现
 
@@ -478,14 +478,10 @@ def run(self):
 实现可参照 `SuperQueueTask._produce`。任务只有明确声明 `queue_replay_safe` 时才会在
 `run()` 抛出异常后按成员的重试策略重试。下次启动总是从头执行。
 
-[调度测试](../../tests/test_super_queue.py)覆盖定时、冷却和重新启动。
-[任务组测试](../../tests/test_queue_groups.py)核对整轮计时、插队和失败预算。
-[预设测试](../../tests/test_queue_presets.py)与[保护测试](../../tests/test_shiny_guard.py)覆盖方案和冻结范围。
-[宿主与界面测试](../../tests/test_super_queue_host.py)覆盖中途停止后换方案、试跑失败与账号配置。
-[巡游测试](../../tests/test_patrol.py)覆盖重飞、断点和报告。
-[框架接入测试](../../tests/test_task_login_patch.py)覆盖全局暂停与游戏启动期间的互斥。
-[终端测试](../../tests/test_home_terminal.py)覆盖手动预设、随队制作和待核对提示。
-[账本测试](../../tests/test_home_ledger_demand.py)检查各账号的独立账本与共用产出，
+[队列宿主测试](../../tests/test_super_queue_host.py)覆盖任务组重试、暂停、停止重启和界面试跑的冷却隔离。
+[定时测试](../../tests/test_queue_due_host.py)检查插队边界及到期请求防重。
+[保护测试](../../tests/test_shiny_guard.py)与[巡游测试](../../tests/test_patrol.py)检查闪光停机、区域保护、恢复和松键。
+[终端测试](../../tests/test_home_terminal.py)检查备料、盘点与未确认开工后的恢复。
 [工位测试](../../tests/test_home_slot_collect.py)检查收取证据，
 [看板测试](../../tests/test_home_board_demand.py)覆盖重复卡片、持有量和原单复查。
 

@@ -89,17 +89,19 @@
 | 延迟扣费、连续吞输入、章节或消耗变化、来源消失 | 仅在有效来源页重试，未知帧不操作。无法确认结算时零重打，退出失败不触发下一项业务 |
 | 暂停、停止、失败和汇总 | 暂停不计超时，停止后无额外输入。单账号日常中委托失败时按依赖跳过活跃和月卡，独立项沿用原策略，汇总不重复 |
 
-先在[委托测试](../../tests/test_commission_daily_task.py)覆盖逐帧输入，再在
-[日常适配测试](../../tests/test_daily_queue_adapter.py)和[宿主测试](../../tests/test_super_queue_host.py)
-覆盖真实调度顺序。多账号用模拟登录，保留真实的账号编排、日常展开和队列派发。
-至少一条跨层用例应从手动入口运行到第二场，不能同时替换掉结算核验和退出动作。
+[委托测试](../../tests/test_commission_daily_task.py)核对逐帧输入与扣费证据。
+[日常适配测试](../../tests/test_daily_queue_adapter.py)从日常入口验证连续两场委托的执行顺序、
+结算存疑时跳过依赖奖励和只生成一次汇总。
+[宿主测试](../../tests/test_super_queue_host.py)核对重试、暂停与重新启动。
+涉及切号时，另跑[账号编排](../../tests/test_account_batch_integration.py)。
+跨层实机验收从手动入口运行到第二场，核对结算和退出动作。
 
 ```powershell
 uv run --locked python -m unittest tests.test_commission_daily_task `
-    tests.test_daily_queue_adapter tests.test_daily_settings `
-    tests.test_daily_summary_status tests.test_task_login_patch
-uv run --locked python -m unittest tests.test_super_queue `
-    tests.test_super_queue_host tests.test_queue_entry_compat tests.test_queue_groups
+    tests.test_daily_queue_adapter
+uv run --locked python -m unittest `
+    tests.test_super_queue_host tests.test_queue_due_host `
+    tests.test_account_batch_integration tests.test_task_login_patch
 ```
 
 若实测出现错关、重复结算或交接失败，优先回退第 3 步的页面复用，恢复队列逐场归位。
