@@ -33,11 +33,13 @@ msgstr "One account name per line, no password needed"
 msgid "配置默认隐藏，选择后展开对应配置项。"
 msgstr "Settings are hidden by default; select to expand."
 
-msgid "清空当前任务覆盖"
-msgstr "Clear Current Task Override"
+#: src/gui/account_config_tab.py
+msgid "重置当前任务"
+msgstr "Reset Current Task"
 
-msgid "清空当前账号全部覆盖"
-msgstr "Clear All Account Overrides"
+#: src/gui/account_config_tab.py
+msgid "重置全部任务"
+msgstr "Reset All Tasks"
 
 msgid "请先选择账号"
 msgstr "Select an account first"
@@ -60,11 +62,21 @@ msgstr "Current account settings saved"
 msgid "账号列表已保存（新建 {created}，复用 {reused}）"
 msgstr "Account list saved (created {created}, reused {reused})"
 
-msgid "已清空：{account} / {task} 覆盖"
-msgstr "Cleared override: {account} / {task}"
+#: src/gui/account_config_tab.py
+msgid "恢复默认设置"
+msgstr "Restore Defaults"
 
-msgid "已清空账号全部覆盖：{account}"
-msgstr "Cleared all account overrides: {account}"
+#: src/gui/account_config_tab.py
+msgid "确定要将账号「{account}」的「{task}」恢复为默认设置吗？"
+msgstr "Restore the default settings for “{task}” on account “{account}”?"
+
+#: src/gui/account_config_tab.py
+msgid "确定要将账号「{account}」的所有任务恢复为默认设置吗？"
+msgstr "Restore the default settings for all tasks on account “{account}”?"
+
+#: src/gui/account_config_tab.py
+msgid "已恢复默认设置"
+msgstr "Defaults restored"
 
 msgid "账号"
 msgstr "Account"
@@ -84,8 +96,9 @@ msgstr "Account Settings"
 msgid "账号配置中心"
 msgstr "Account Settings Center"
 
-msgid "账号任务覆盖操作"
-msgstr "Account Task Override Actions"
+#: src/gui/account_config_tab.py
+msgid "账号任务设置"
+msgstr "Account Task Settings"
 
 msgid "账号任务选择"
 msgstr "Account Task Selection"
@@ -4799,8 +4812,12 @@ msgid "未能确认活动入口、关卡或体力，已停止委托。"
 msgstr "Commission stopped. Could not confirm the event, stage, or stamina."
 
 #: src/gui/account_config_tab.py
-msgid "只保存修改过的参数。其余参数沿用任务设置。"
-msgstr "Only your changes are saved. All other values follow the task settings."
+msgid "每个账号独立保存任务设置。切换账号或任务时自动保存修改。"
+msgstr "Each account has its own task settings. Changes are saved automatically when you switch accounts or tasks."
+
+#: src/gui/account_config_tab.py
+msgid "当前账号已被移除，请重新选择。"
+msgstr "This account has been removed. Select another account."
 
 #: src/gui/account_config_tab.py
 msgid "按账号和任务配置独立参数。先保存账号列表，再选择账号和任务。"
@@ -4987,10 +5004,6 @@ msgid "成员参数"
 msgstr "Member settings"
 
 #: src/gui/account_batch_editor.py
-msgid "应用账号配置"
-msgstr "Apply account settings"
-
-#: src/gui/account_batch_editor.py
 msgid "任务设置"
 msgstr "Task settings"
 
@@ -5013,10 +5026,6 @@ msgstr "A test run signs in to the game and may make purchases or deliver items.
 #: src/gui/account_batch_editor.py
 msgid "无法读取账号编排，请检查账号和方案。"
 msgstr "Could not load the account batch. Check the accounts and plans."
-
-#: src/gui/account_batch_editor.py
-msgid "未应用账号配置。"
-msgstr "Account settings are not applied."
 
 #: src/gui/account_batch_editor.py
 msgid "预览不会登录或操作游戏。"

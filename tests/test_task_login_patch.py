@@ -14,7 +14,9 @@ from ok.task.TaskExecutor import TaskExecutor
 
 from src.config import config
 from src.patches import task_login_patch
+from src.tasks.onetime.commission_daily_task import CommissionDailyTask
 from src.tasks.onetime.home_inventory_task import HomeInventoryTask
+from src.tasks.onetime.seed_shop_task import SeedShopTask
 
 
 class TestTaskLoginPatch(unittest.TestCase):
@@ -39,6 +41,23 @@ class TestTaskLoginPatch(unittest.TestCase):
         self.enterContext(patch("ok.task.TaskExecutor.communicate"))
         self.enterContext(patch("ok.task.task.communicate"))
         task_login_patch.install_task_login_patch()
+
+    def test_daily_launch_defers_navigation_until_account_settings_are_bound(self):
+        executor = Mock()
+        for cls in (CommissionDailyTask, SeedShopTask):
+            with self.subTest(task=cls.__name__):
+                task = cls(executor, SimpleNamespace(tr=str))
+                task.config = dict(task.default_config)
+                if isinstance(task, SeedShopTask):
+                    task.config["红茄种子"] = True
+                executor.current_task = task
+                with (
+                    patch.object(task, "should_ensure_main_on_start") as check,
+                    patch.object(task, "ensure_main") as go,
+                ):
+                    TaskExecutor._prepare_task_for_run(executor, is_trigger_task=False)
+                    check.assert_not_called()
+                    go.assert_not_called()
 
     def test_real_templates_login_to_main_for_non_daily_task(self):
         templates = Path(__file__).resolve().parents[1] / "ok_templates"

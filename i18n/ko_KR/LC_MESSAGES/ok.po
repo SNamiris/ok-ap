@@ -33,11 +33,13 @@ msgstr "한 줄에 계정 이름 하나, 비밀번호 불필요"
 msgid "配置默认隐藏，选择后展开对应配置项。"
 msgstr "설정은 기본적으로 숨겨져 있으며 선택하면 펼쳐집니다."
 
-msgid "清空当前任务覆盖"
-msgstr "현재 작업 재정의 지우기"
+#: src/gui/account_config_tab.py
+msgid "重置当前任务"
+msgstr "현재 작업 초기화"
 
-msgid "清空当前账号全部覆盖"
-msgstr "계정의 모든 재정의 지우기"
+#: src/gui/account_config_tab.py
+msgid "重置全部任务"
+msgstr "모든 작업 초기화"
 
 msgid "请先选择账号"
 msgstr "먼저 계정을 선택하세요"
@@ -60,11 +62,21 @@ msgstr "현재 계정 설정이 저장되었습니다"
 msgid "账号列表已保存（新建 {created}，复用 {reused}）"
 msgstr "계정 목록이 저장되었습니다 (새로 만듦 {created}, 재사용 {reused})"
 
-msgid "已清空：{account} / {task} 覆盖"
-msgstr "재정의가 지워졌습니다: {account} / {task}"
+#: src/gui/account_config_tab.py
+msgid "恢复默认设置"
+msgstr "기본값 복원"
 
-msgid "已清空账号全部覆盖：{account}"
-msgstr "계정의 모든 재정의가 지워졌습니다: {account}"
+#: src/gui/account_config_tab.py
+msgid "确定要将账号「{account}」的「{task}」恢复为默认设置吗？"
+msgstr "‘{account}’ 계정의 ‘{task}’ 작업 설정을 기본값으로 복원하시겠습니까?"
+
+#: src/gui/account_config_tab.py
+msgid "确定要将账号「{account}」的所有任务恢复为默认设置吗？"
+msgstr "‘{account}’ 계정의 모든 작업 설정을 기본값으로 복원하시겠습니까?"
+
+#: src/gui/account_config_tab.py
+msgid "已恢复默认设置"
+msgstr "기본값으로 복원했습니다"
 
 msgid "账号"
 msgstr "계정"
@@ -84,8 +96,9 @@ msgstr "계정 설정"
 msgid "账号配置中心"
 msgstr "계정 설정 센터"
 
-msgid "账号任务覆盖操作"
-msgstr "계정 작업 재정의 작업"
+#: src/gui/account_config_tab.py
+msgid "账号任务设置"
+msgstr "계정별 작업 설정"
 
 msgid "账号任务选择"
 msgstr "계정 작업 선택"
@@ -4609,8 +4622,12 @@ msgid "未能确认活动入口、关卡或体力，已停止委托。"
 msgstr "이벤트 입구, 스테이지 또는 스태미나를 확인할 수 없어 의뢰를 중지했습니다."
 
 #: src/gui/account_config_tab.py
-msgid "只保存修改过的参数。其余参数沿用任务设置。"
-msgstr "변경한 항목만 저장합니다. 나머지 항목에는 작업 설정이 적용됩니다."
+msgid "每个账号独立保存任务设置。切换账号或任务时自动保存修改。"
+msgstr "작업 설정은 계정별로 저장됩니다. 계정이나 작업을 전환하면 변경 사항이 자동으로 저장됩니다."
+
+#: src/gui/account_config_tab.py
+msgid "当前账号已被移除，请重新选择。"
+msgstr "현재 계정이 삭제되었습니다. 다른 계정을 선택하세요."
 
 #: src/gui/account_config_tab.py
 msgid "按账号和任务配置独立参数。先保存账号列表，再选择账号和任务。"
@@ -4797,10 +4814,6 @@ msgid "成员参数"
 msgstr "항목 설정"
 
 #: src/gui/account_batch_editor.py
-msgid "应用账号配置"
-msgstr "계정 설정 적용"
-
-#: src/gui/account_batch_editor.py
 msgid "任务设置"
 msgstr "작업 설정"
 
@@ -4823,10 +4836,6 @@ msgstr "시험 실행 중에도 실제로 게임에 로그인하며 아이템을
 #: src/gui/account_batch_editor.py
 msgid "无法读取账号编排，请检查账号和方案。"
 msgstr "실행 목록을 불러올 수 없습니다. 계정과 계획을 확인하세요."
-
-#: src/gui/account_batch_editor.py
-msgid "未应用账号配置。"
-msgstr "계정 설정을 적용하지 않습니다."
 
 #: src/gui/account_batch_editor.py
 msgid "预览不会登录或操作游戏。"

@@ -33,11 +33,13 @@ msgstr "1行にアカウント名を1つ、パスワード不要"
 msgid "配置默认隐藏，选择后展开对应配置项。"
 msgstr "設定は既定で非表示です。選択すると展開されます。"
 
-msgid "清空当前任务覆盖"
-msgstr "現在のタスク上書きをクリア"
+#: src/gui/account_config_tab.py
+msgid "重置当前任务"
+msgstr "現在のタスクをリセット"
 
-msgid "清空当前账号全部覆盖"
-msgstr "アカウントの全上書きをクリア"
+#: src/gui/account_config_tab.py
+msgid "重置全部任务"
+msgstr "すべてのタスクをリセット"
 
 msgid "请先选择账号"
 msgstr "先にアカウントを選択してください"
@@ -60,11 +62,21 @@ msgstr "現在のアカウント設定を保存しました"
 msgid "账号列表已保存（新建 {created}，复用 {reused}）"
 msgstr "アカウントリストを保存しました（新規 {created}、再利用 {reused}）"
 
-msgid "已清空：{account} / {task} 覆盖"
-msgstr "上書きをクリアしました：{account} / {task}"
+#: src/gui/account_config_tab.py
+msgid "恢复默认设置"
+msgstr "初期設定に戻す"
 
-msgid "已清空账号全部覆盖：{account}"
-msgstr "アカウントの全上書きをクリアしました：{account}"
+#: src/gui/account_config_tab.py
+msgid "确定要将账号「{account}」的「{task}」恢复为默认设置吗？"
+msgstr "アカウント「{account}」の「{task}」を初期設定に戻しますか？"
+
+#: src/gui/account_config_tab.py
+msgid "确定要将账号「{account}」的所有任务恢复为默认设置吗？"
+msgstr "アカウント「{account}」のすべてのタスクを初期設定に戻しますか？"
+
+#: src/gui/account_config_tab.py
+msgid "已恢复默认设置"
+msgstr "初期設定に戻しました"
 
 msgid "账号"
 msgstr "アカウント"
@@ -84,8 +96,9 @@ msgstr "アカウント設定"
 msgid "账号配置中心"
 msgstr "アカウント設定センター"
 
-msgid "账号任务覆盖操作"
-msgstr "アカウントタスク上書き操作"
+#: src/gui/account_config_tab.py
+msgid "账号任务设置"
+msgstr "アカウント別のタスク設定"
 
 msgid "账号任务选择"
 msgstr "アカウントタスク選択"
@@ -6552,8 +6565,12 @@ msgid "未能确认活动入口、关卡或体力，已停止委托。"
 msgstr "イベントの入口、ステージ、またはスタミナを確認できなかったため、依頼を停止しました。"
 
 #: src/gui/account_config_tab.py
-msgid "只保存修改过的参数。其余参数沿用任务设置。"
-msgstr "変更した項目だけを保存します。ほかの項目にはタスクの設定が適用されます。"
+msgid "每个账号独立保存任务设置。切换账号或任务时自动保存修改。"
+msgstr "タスク設定はアカウントごとに保存されます。アカウントやタスクを切り替えると、変更が自動的に保存されます。"
+
+#: src/gui/account_config_tab.py
+msgid "当前账号已被移除，请重新选择。"
+msgstr "現在のアカウントは削除されました。別のアカウントを選択してください。"
 
 #: src/gui/super_queue_tab.py
 msgid "单账号"
@@ -6724,10 +6741,6 @@ msgid "成员参数"
 msgstr "項目の設定"
 
 #: src/gui/account_batch_editor.py
-msgid "应用账号配置"
-msgstr "アカウント設定を適用"
-
-#: src/gui/account_batch_editor.py
 msgid "任务设置"
 msgstr "タスク設定"
 
@@ -6750,10 +6763,6 @@ msgstr "試運転でも実際にゲームにログインし、アイテムを購
 #: src/gui/account_batch_editor.py
 msgid "无法读取账号编排，请检查账号和方案。"
 msgstr "実行リストを読み込めません。アカウントとプランを確認してください。"
-
-#: src/gui/account_batch_editor.py
-msgid "未应用账号配置。"
-msgstr "アカウント設定は適用されません。"
 
 #: src/gui/account_batch_editor.py
 msgid "预览不会登录或操作游戏。"

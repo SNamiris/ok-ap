@@ -33,11 +33,13 @@ msgstr "Un nombre de cuenta por línea, sin contraseña"
 msgid "配置默认隐藏，选择后展开对应配置项。"
 msgstr "La configuración está oculta por defecto; seleccione para expandir."
 
-msgid "清空当前任务覆盖"
-msgstr "Borrar anulación de tarea actual"
+#: src/gui/account_config_tab.py
+msgid "重置当前任务"
+msgstr "Restablecer la tarea actual"
 
-msgid "清空当前账号全部覆盖"
-msgstr "Borrar todas las anulaciones de cuenta"
+#: src/gui/account_config_tab.py
+msgid "重置全部任务"
+msgstr "Restablecer todas las tareas"
 
 msgid "请先选择账号"
 msgstr "Seleccione primero una cuenta"
@@ -60,11 +62,21 @@ msgstr "Configuración de cuenta actual guardada"
 msgid "账号列表已保存（新建 {created}，复用 {reused}）"
 msgstr "Lista de cuentas guardada (creadas {created}, reutilizadas {reused})"
 
-msgid "已清空：{account} / {task} 覆盖"
-msgstr "Anulación borrada: {account} / {task}"
+#: src/gui/account_config_tab.py
+msgid "恢复默认设置"
+msgstr "Restaurar valores predeterminados"
 
-msgid "已清空账号全部覆盖：{account}"
-msgstr "Todas las anulaciones de cuenta borradas: {account}"
+#: src/gui/account_config_tab.py
+msgid "确定要将账号「{account}」的「{task}」恢复为默认设置吗？"
+msgstr "¿Quieres restaurar los valores predeterminados de «{task}» en la cuenta «{account}»?"
+
+#: src/gui/account_config_tab.py
+msgid "确定要将账号「{account}」的所有任务恢复为默认设置吗？"
+msgstr "¿Quieres restaurar los valores predeterminados de todas las tareas de la cuenta «{account}»?"
+
+#: src/gui/account_config_tab.py
+msgid "已恢复默认设置"
+msgstr "Se han restaurado los valores predeterminados"
 
 msgid "账号"
 msgstr "Cuenta"
@@ -84,8 +96,9 @@ msgstr "Configuración de cuenta"
 msgid "账号配置中心"
 msgstr "Centro de configuración de cuenta"
 
-msgid "账号任务覆盖操作"
-msgstr "Acciones de anulación de tarea de cuenta"
+#: src/gui/account_config_tab.py
+msgid "账号任务设置"
+msgstr "Ajustes de tareas por cuenta"
 
 msgid "账号任务选择"
 msgstr "Selección de tarea de cuenta"
@@ -4855,8 +4868,12 @@ msgid "未能确认活动入口、关卡或体力，已停止委托。"
 msgstr "Se detuvo el encargo porque no se pudo confirmar el evento, la fase o la energía."
 
 #: src/gui/account_config_tab.py
-msgid "只保存修改过的参数。其余参数沿用任务设置。"
-msgstr "Solo se guardan los cambios. Los demás valores se toman de los ajustes de la tarea."
+msgid "每个账号独立保存任务设置。切换账号或任务时自动保存修改。"
+msgstr "Cada cuenta tiene sus propios ajustes de tareas. Los cambios se guardan automáticamente al cambiar de cuenta o de tarea."
+
+#: src/gui/account_config_tab.py
+msgid "当前账号已被移除，请重新选择。"
+msgstr "Se ha eliminado la cuenta actual. Selecciona otra cuenta."
 
 #: src/gui/account_config_tab.py
 msgid "按账号和任务配置独立参数。先保存账号列表，再选择账号和任务。"
@@ -5043,10 +5060,6 @@ msgid "成员参数"
 msgstr "Ajustes del miembro"
 
 #: src/gui/account_batch_editor.py
-msgid "应用账号配置"
-msgstr "Aplicar ajustes de la cuenta"
-
-#: src/gui/account_batch_editor.py
 msgid "任务设置"
 msgstr "Ajustes de la tarea"
 
@@ -5069,10 +5082,6 @@ msgstr "La prueba inicia sesión en el juego y puede realizar compras o entregar
 #: src/gui/account_batch_editor.py
 msgid "无法读取账号编排，请检查账号和方案。"
 msgstr "No se pudo cargar el lote de cuentas. Revisa las cuentas y los planes."
-
-#: src/gui/account_batch_editor.py
-msgid "未应用账号配置。"
-msgstr "No se aplican los ajustes de la cuenta."
 
 #: src/gui/account_batch_editor.py
 msgid "预览不会登录或操作游戏。"

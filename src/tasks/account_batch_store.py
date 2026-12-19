@@ -20,7 +20,6 @@ class AccountBlock:
     plan_id: str
     id: str = field(default_factory=new_id)
     enabled: bool = True
-    use_overrides: bool = True
 
     def __post_init__(self):
         if (
@@ -28,15 +27,15 @@ class AccountBlock:
             or not valid_id(self.plan_id)
             or not is_account_id(self.account_id)
             or type(self.enabled) is not bool
-            or type(self.use_overrides) is not bool
         ):
             raise ValueError("Invalid account block")
 
     @classmethod
     def parse(cls, raw):
-        if not isinstance(raw, dict) or raw.keys() != {"id", "account_id", "plan_id", "enabled", "use_overrides"}:
+        # Preserve saved block identities, but never let a retired flag bypass account settings.
+        if not isinstance(raw, dict) or raw.keys() - {"use_overrides"} != {"id", "account_id", "plan_id", "enabled"}:
             raise ValueError("Invalid account block fields")
-        return cls(**raw)
+        return cls(raw["account_id"], raw["plan_id"], id=raw["id"], enabled=raw["enabled"])
 
     def copy_row(self, *, account_id: str | None = None):
         return replace(self, id=new_id(), account_id=self.account_id if account_id is None else account_id)
@@ -175,7 +174,7 @@ def preview_batch(
     sources = []
     for index, block in enumerate(batch.blocks, 1):
         try:
-            scope = AccountScope.from_snapshot(block.account_id, accounts, use_overrides=block.use_overrides)
+            scope = AccountScope.from_snapshot(block.account_id, accounts)
         except ValueError:
             scope = None
             issues.append(BatchIssue(block.id, index, "账号未登记或标识不唯一。"))
@@ -183,8 +182,8 @@ def preview_batch(
         if ref is None:
             issues.append(BatchIssue(block.id, index, errors.get(block.plan_id, "找不到引用的方案。")))
         if block.enabled:
-            overrides = accounts["accounts"].get(block.account_id) if block.use_overrides else None
-            sources.append((ref[2] if ref else None, scope.username if scope else None, overrides))
+            settings = accounts["accounts"].get(block.account_id)
+            sources.append((ref[2] if ref else None, scope.username if scope else None, settings))
         if ref is not None and scope is not None:
             name, plan, _ = ref
             prepared.append(PreparedBlock(block, deepcopy(plan), scope.username, name, scope))

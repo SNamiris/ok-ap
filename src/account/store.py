@@ -8,6 +8,7 @@ import threading
 import uuid
 from collections.abc import Callable, Mapping
 from contextlib import contextmanager, suppress
+from itertools import chain
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
@@ -51,6 +52,8 @@ class _Unset:
 
 _UNSET = _Unset()
 _STORE_PATH = get_relative_path(ACCOUNT_OVERRIDES_FILE)
+_SETTINGS_VERSION = 1
+_TASK_DEFAULTS: AccountTaskOverrides = {}
 _LOCK = threading.Lock()
 _CACHE_MTIME: float | _Unset | None = _UNSET
 _EMPTY_STORE: AccountOverridesStore = {
@@ -119,14 +122,24 @@ def _write_lock():
             lock.unlock()
 
 
-def _atomic_write_json(data: AccountOverridesStore) -> float:
+def _atomic_write_json(data: AccountOverridesStore, *, backup_legacy: bool = False) -> float:
     ensure_dir_for_file(_STORE_PATH)
-    tmp_path = f"{_STORE_PATH}.tmp"
-    with open(tmp_path, "w", encoding="utf-8") as fp:
-        json.dump(data, fp, ensure_ascii=False, indent=2)
-        fp.flush()
-        os.fsync(fp.fileno())
-    os.replace(tmp_path, _STORE_PATH)
+    tmp_path = Path(f"{_STORE_PATH}.tmp")
+    try:
+        with tmp_path.open("w", encoding="utf-8") as fp:
+            json.dump({"task_settings_version": _SETTINGS_VERSION, **data}, fp, ensure_ascii=False, indent=2)
+            fp.flush()
+            os.fsync(fp.fileno())
+        if backup_legacy:
+            # Keep the original bytes, including settings that are no longer read.
+            original = Path(_STORE_PATH).read_bytes()
+            with open(f"{_STORE_PATH}.legacy-{uuid.uuid4().hex}.bak", "xb") as backup:
+                backup.write(original)
+                backup.flush()
+                os.fsync(backup.fileno())
+        os.replace(tmp_path, _STORE_PATH)
+    finally:
+        tmp_path.unlink(missing_ok=True)
     return os.path.getmtime(_STORE_PATH)
 
 
@@ -165,12 +178,16 @@ def _snapshot_fields(pairs):
     return fields
 
 
-def _normalize(data: object) -> AccountOverridesStore:
+def _normalize(data: object, *, from_disk: bool = False) -> AccountOverridesStore:
     if not isinstance(data, Mapping):
         raise TypeError("Account overrides must be a mapping")
     registry = data.get("account_registry", {})
     inactive = data.get("inactive_account_ids", {})
-    accounts = data.get("accounts", {})
+    # An unversioned file contains sparse overrides. Preserve the identities only.
+    version = data.get("task_settings_version", _SETTINGS_VERSION)
+    if type(version) is not int or version != _SETTINGS_VERSION:
+        raise ValueError("Unsupported account settings version")
+    accounts = {} if from_disk and "task_settings_version" not in data else data.get("accounts", {})
     if not all(isinstance(field, Mapping) for field in (registry, inactive, accounts)):
         raise ValueError("Invalid account registry")
 
@@ -190,19 +207,55 @@ def _normalize(data: object) -> AccountOverridesStore:
         normalized["inactive_account_ids"][name] = uid
         known.add(uid)
 
-    # Overrides never create registrations. Keep removed accounts' settings under
+    # Settings never create registrations. Keep removed accounts' settings under
     # the original ID so registering the same username again restores its data.
     for uid, tasks in accounts.items():
         if uid not in known or not isinstance(tasks, Mapping):
             continue
-        overrides = {
-            task: dict(values)
+        settings = {
+            task: copy.deepcopy(dict(values))
             for task, values in tasks.items()
             if isinstance(task, str) and task and isinstance(values, Mapping)
         }
-        if overrides:
-            normalized["accounts"][uid] = overrides
+        normalized["accounts"][uid] = settings
     return normalized
+
+
+def _fill_defaults(data: AccountOverridesStore, defaults: AccountTaskOverrides) -> None:
+    """Only copy missing values. An empty list or a disabled switch is an explicit choice."""
+    for uid in chain(data["account_registry"], data["inactive_account_ids"].values()):
+        settings = data["accounts"].setdefault(uid, {})
+        for task_name, values in defaults.items():
+            task = settings.setdefault(task_name, {})
+            for key, default in values.items():
+                if key not in task:
+                    task[key] = copy.deepcopy(default)
+
+
+def initialize_task_settings(defaults: Mapping[str, Mapping[str, TaskConfigValue]]) -> AccountOverridesStore:
+    """Publish the built-in task defaults and complete all existing account records."""
+    template = {name: copy.deepcopy(dict(values)) for name, values in defaults.items()}
+    return _update_store(lambda data: data, defaults=template)
+
+
+def get_task_defaults(task_name: str) -> TaskOverrideMap:
+    return copy.deepcopy(_TASK_DEFAULTS.get(task_name, {}))
+
+
+def reset_account_settings(account_id: str, task_name: str | None = None) -> AccountOverridesStore:
+    """Restore one task or all tasks from the initialized template under the write lock."""
+
+    def reset(data: AccountOverridesStore) -> AccountOverridesStore:
+        uid = resolve_registered_account(account_id, data)
+        if not _TASK_DEFAULTS or (task_name is not None and task_name not in _TASK_DEFAULTS):
+            raise ValueError("Missing account task defaults")
+        if task_name is None:
+            data["accounts"].pop(uid, None)
+        else:
+            data["accounts"].get(uid, {}).pop(task_name, None)
+        return data
+
+    return update_overrides(reset)
 
 
 def resolve_registered_account(account: str, data: AccountOverridesStore) -> str:
@@ -235,7 +288,7 @@ def read_account_snapshot(path: str | Path | None = None) -> AccountOverridesSto
             return _new_store()
     if not isinstance(raw, dict):
         raise ValueError("Invalid account registry")
-    return _normalize(raw)
+    return _normalize(raw, from_disk=True)
 
 
 def account_names(data: AccountOverridesStore) -> dict[str, str]:
@@ -278,7 +331,7 @@ def load_overrides(force: bool = False) -> AccountOverridesStore:
             normalized = _new_store()
         else:
             raw_data, current_mtime = _load_store_json()
-            normalized = _normalize(raw_data)
+            normalized = _normalize(raw_data, from_disk=True)
 
         _CACHE_DATA = normalized
         _CACHE_MTIME = current_mtime
@@ -286,34 +339,35 @@ def load_overrides(force: bool = False) -> AccountOverridesStore:
 
 
 def save_overrides(data: AccountOverridesStore | Mapping[str, object]) -> AccountOverridesStore:
-    global _CACHE_MTIME
-    global _CACHE_DATA
-
-    normalized = _normalize(data)
-
-    with _write_lock():
-        _CACHE_MTIME = _atomic_write_json(normalized)
-        _CACHE_DATA = normalized
-
-    return copy.deepcopy(normalized)
+    return update_overrides(lambda _: _normalize(data))
 
 
 def update_overrides(updater: Callable[[AccountOverridesStore], AccountOverridesStore]) -> AccountOverridesStore:
-    global _CACHE_MTIME
-    global _CACHE_DATA
+    return _update_store(updater)
+
+
+def _update_store(
+    updater: Callable[[AccountOverridesStore], AccountOverridesStore], *, defaults: AccountTaskOverrides | None = None
+) -> AccountOverridesStore:
+    global _CACHE_MTIME, _CACHE_DATA, _TASK_DEFAULTS
 
     with _write_lock():
+        legacy = False
         if os.path.exists(_STORE_PATH):
             raw_current, current_mtime = _load_store_json()
-            current = _normalize(raw_current)
+            legacy = "task_settings_version" not in raw_current
+            current = _normalize(raw_current, from_disk=True)
         else:
             current_mtime = None
             current = _new_store()
 
         updated = _normalize(updater(copy.deepcopy(current)))
-        if updated != current or list(updated["account_registry"]) != list(current["account_registry"]):
-            current_mtime = _atomic_write_json(updated)
+        _fill_defaults(updated, defaults if defaults is not None else _TASK_DEFAULTS)
+        if legacy or updated != current or list(updated["account_registry"]) != list(current["account_registry"]):
+            current_mtime = _atomic_write_json(updated, backup_legacy=legacy)
 
+        if defaults is not None:
+            _TASK_DEFAULTS = defaults
         _CACHE_DATA = updated
         _CACHE_MTIME = current_mtime
         return copy.deepcopy(updated)

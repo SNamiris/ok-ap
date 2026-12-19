@@ -7,17 +7,22 @@ from collections.abc import Mapping
 from ok import BaseTask, ConfigOption, Icon
 from ok.ui.qt.kit.buttons import Button
 from ok.ui.qt.kit.cards import SettingRow
+from ok.ui.qt.kit.dialogs import Dialog
 from ok.ui.qt.kit.inputs import ComboBox
 from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.settings.config_section import ConfigSection
 from ok.ui.qt.widget.CustomTab import CustomTab
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QTextEdit, QVBoxLayout, QWidget
 
 from src.account.context import coerce_value
+from src.account.settings import task_defaults
 from src.account.store import (
     AccountOverridesStore,
+    UnregisteredAccountError,
     account_names,
     load_overrides,
+    reset_account_settings,
     sync_account_list_text,
     update_overrides,
 )
@@ -26,19 +31,8 @@ from src.core.base_game_task import TaskConfigValue
 _EDITOR_CARD_CACHE_MAX = 16
 
 
-def _edit_account(account_id: str, edit) -> AccountOverridesStore:
-    """A second instance may have removed the selection since the page was opened."""
-
-    def apply(latest):
-        if account_id in latest["account_registry"]:
-            edit(latest)
-        return latest
-
-    return update_overrides(apply)
-
-
 class InMemoryConfig(dict[str, TaskConfigValue]):
-    """A lightweight config object used by ConfigSection for account overrides."""
+    """An isolated editing copy of one account's task settings."""
 
     def __init__(self, initial: Mapping[str, TaskConfigValue], defaults: Mapping[str, TaskConfigValue]):
         super().__init__(copy.deepcopy(dict(initial)))
@@ -55,7 +49,6 @@ class InMemoryConfig(dict[str, TaskConfigValue]):
 class AccountConfigTab(CustomTab):
     def __init__(self):
         super().__init__()
-        self._loaded_once = False
         self._building = False
 
         self.overrides_data: AccountOverridesStore = {
@@ -89,11 +82,12 @@ class AccountConfigTab(CustomTab):
 
     def showEvent(self, event):
         super().showEvent(event)
-        if not self._loaded_once and self.executor is not None:
-            self._loaded_once = True
-            self.refresh_from_source()
-        elif self.executor is not None:
+        if self.executor is not None:
             self.sync_from_source()
+
+    def hideEvent(self, event):
+        self._save_pending_changes()
+        super().hideEvent(event)
 
     # ---------- UI ----------
     def _build_ui(self):
@@ -145,14 +139,14 @@ class AccountConfigTab(CustomTab):
 
         action_row = QWidget()
         action_layout = QHBoxLayout(action_row)
-        action_layout.addWidget(Label(self.tr("账号任务覆盖操作"), "strong"))
+        action_layout.addWidget(Label(self.tr("账号任务设置"), "strong"))
         action_layout.addStretch(1)
         self.save_current_config_button = Button(self.tr("保存当前账号配置"), variant="primary")
-        self.clear_task_override_button = Button(self.tr("清空当前任务覆盖"))
-        self.clear_account_override_button = Button(self.tr("清空当前账号全部覆盖"))
+        self.reset_task_button = Button(self.tr("重置当前任务"))
+        self.reset_account_button = Button(self.tr("重置全部任务"))
         action_layout.addWidget(self.save_current_config_button)
-        action_layout.addWidget(self.clear_task_override_button)
-        action_layout.addWidget(self.clear_account_override_button)
+        action_layout.addWidget(self.reset_task_button)
+        action_layout.addWidget(self.reset_account_button)
         selector_layout.addWidget(action_row)
 
         self.add_card(self.tr("账号任务选择"), selector_widget)
@@ -178,8 +172,8 @@ class AccountConfigTab(CustomTab):
         self.account_selector.currentTextChanged.connect(self.on_account_changed)
         self.task_selector.currentTextChanged.connect(self.on_task_changed)
         self.save_current_config_button.clicked.connect(self.save_current_account_config)
-        self.clear_task_override_button.clicked.connect(self.clear_current_task_override)
-        self.clear_account_override_button.clicked.connect(self.clear_current_account_overrides)
+        self.reset_task_button.clicked.connect(lambda: self._reset_settings(all_tasks=False))
+        self.reset_account_button.clicked.connect(lambda: self._reset_settings(all_tasks=True))
 
     def _set_status(self, text: str):
         self.status_label.setText(text)
@@ -203,13 +197,8 @@ class AccountConfigTab(CustomTab):
             return []
         tasks = []
         seen = set()
-        for task in list(getattr(self.executor, "onetime_tasks", [])) + list(
-            getattr(self.executor, "trigger_tasks", [])
-        ):
-            # Parameter overrides are independent of how a task is launched.
-            if not getattr(task, "supports_account_overrides", False) and not getattr(
-                task, "sub_task_default_config", None
-            ):
+        for task in self.executor.onetime_tasks:
+            if not task_defaults(task):
                 continue
             class_name = task.__class__.__name__
             if class_name in seen:
@@ -269,44 +258,26 @@ class AccountConfigTab(CustomTab):
         self._save_pending_changes()
         self.render_task_editor()
 
-    def _config_key_set(self, task, attribute: str) -> set[str]:
-        value = getattr(task, attribute, None)
-        if isinstance(value, str):
-            return {value}
-        if isinstance(value, (list, tuple, set)):
-            return {str(key) for key in value}
-        return set()
-
     def _editor_card_key(self, account_id: str, task_class: str) -> str:
         return f"{account_id}::{task_class}"
 
     def _evict_editor_cache(self):
         while len(self._editor_cards) > _EDITOR_CARD_CACHE_MAX:
-            self._editor_cards.popitem(last=False)
+            _, card = self._editor_cards.popitem(last=False)
+            card.deleteLater()
+
+    def _discard_editors(self, account_id: str, task_class: str | None = None):
+        for key in list(self._editor_cards):
+            if key.startswith(f"{account_id}::") and (
+                task_class is None or key == self._editor_card_key(account_id, task_class)
+            ):
+                self._editor_cards.pop(key).deleteLater()
 
     def _build_virtual_config(self, task, account_id: str):
-        accounts = self.overrides_data.get("accounts") or {}
-        account_map = accounts.get(account_id, {})
-        task_class = task.__class__.__name__
-        task_override = account_map.get(task_class, {}) if isinstance(account_map, dict) else {}
-
-        blacklist = self._config_key_set(task, "account_config_blacklist")
-        whitelist = self._config_key_set(task, "account_config_whitelist")
-
-        defaults: dict[str, TaskConfigValue] = {}
-        initial: dict[str, TaskConfigValue] = {}
-        editable_keys: list[str] = []
-        for key, default_value in (task.default_config or {}).items():
-            if key in blacklist or str(key).startswith("_"):
-                continue
-            if key in whitelist or isinstance(default_value, (bool, int, float, str, list)):
-                base = (task.config or {}).get(key, default_value)
-                value = coerce_value(base, task_override.get(key, base))
-                defaults[key] = default_value
-                initial[key] = value
-                editable_keys.append(key)
-
-        return InMemoryConfig(initial, defaults), editable_keys
+        defaults = task_defaults(task)
+        record = self.overrides_data["accounts"].get(account_id, {}).get(type(task).__name__, {})
+        initial = {key: coerce_value(default, record.get(key, default)) for key, default in defaults.items()}
+        return InMemoryConfig(initial, defaults)
 
     def render_task_editor(self):
         if self.current_editor_card is not None:
@@ -328,7 +299,7 @@ class AccountConfigTab(CustomTab):
         task_class = task.__class__.__name__
         cache_key = self._editor_card_key(account_id, task_class)
 
-        virtual_config, editable_keys = self._build_virtual_config(task, account_id)
+        virtual_config = self._build_virtual_config(task, account_id)
         if cache_key in self._editor_cards:
             card = self._editor_cards[cache_key]
             if card.config == card.config.initial and card.config != virtual_config:
@@ -347,7 +318,7 @@ class AccountConfigTab(CustomTab):
             self.editor_empty_label.hide()
             return
 
-        if not editable_keys:
+        if not virtual_config:
             self.editor_empty_label.setText(self.tr("该任务暂无可编辑配置项"))
             self.editor_empty_label.show()
             return
@@ -355,11 +326,11 @@ class AccountConfigTab(CustomTab):
 
         config_description = dict(task.config_description or {})
         config_type = dict(task.config_type or {})
-        config_type = {key: value for key, value in config_type.items() if key in editable_keys}
+        config_type = {key: value for key, value in config_type.items() if key in virtual_config}
 
         option = ConfigOption(
             task.name,
-            description=self.tr("只保存修改过的参数。其余参数沿用任务设置。"),
+            description=self.tr("每个账号独立保存任务设置。切换账号或任务时自动保存修改。"),
             config_description=config_description,
             config_type=config_type,
         )
@@ -377,54 +348,48 @@ class AccountConfigTab(CustomTab):
         self.current_account_name = account_name
         self.current_editor_card = card
 
-    # ---------- 保存 / 清空 ----------
-    def _apply_current_task_override(self) -> bool:
-        if self.current_virtual_config is None or self.current_task is None or not self.current_account_id:
+    # ---------- 保存 / 重置 ----------
+    def _save_pending_changes(self, show_status: bool = False) -> bool:
+        config = self.current_virtual_config
+        account_id = self.current_account_id
+        if config is None or self.current_task is None or not account_id:
             return False
 
-        # Merge only edits into the latest snapshot. Neither an untouched default nor a
-        # concurrently edited field may be overwritten when switching accounts.
-        config = self.current_virtual_config
+        # The selectors already point at the next task when this runs. Save the
+        # previous editor's changes into its own account's latest full record.
+        task_class = type(self.current_task).__name__
         edits = {
             key: copy.deepcopy(config[key])
             for key, original in config.initial.items()
             if key in config and config[key] != original
         }
         if not edits:
-            return False
-        accounts = self.overrides_data.setdefault("accounts", {})
-        account_map = accounts.setdefault(self.current_account_id, {})
-        values = account_map.setdefault(type(self.current_task).__name__, {})
-        changed = any(key not in values or values[key] != value for key, value in edits.items())
-        values.update(edits)
-        return changed
-
-    def _save_pending_changes(self, show_status: bool = False) -> bool:
-        if self.current_virtual_config is None or self.current_task is None:
-            return False
-        # Browsing an account must not silently pin global values as overrides.
-        if self.current_virtual_config == self.current_virtual_config.initial:
             if show_status:
                 self._set_status(self.tr("当前账号配置没有变化"))
             return False
-        changed = False
 
         def merge(latest):
-            nonlocal changed
-            self.overrides_data = latest
-            changed = self._apply_current_task_override()
+            if account_id in latest["account_registry"]:
+                tasks = latest["accounts"].setdefault(account_id, {})
+                tasks.setdefault(task_class, {}).update(edits)
+            return latest
 
-        self.overrides_data = _edit_account(self.current_account_id, merge)
-        self.current_virtual_config.initial = copy.deepcopy(dict(self.current_virtual_config))
-        if self.current_account_id not in self.overrides_data["account_registry"]:
+        try:
+            self.overrides_data = update_overrides(merge)
+        except (OSError, ValueError, RuntimeError) as error:
+            self._set_status(self.tr("操作失败。{error}").format(error=error))
+            return False
+        config.initial = copy.deepcopy(dict(config))
+        if account_id not in self.overrides_data["account_registry"]:
+            self._discard_editors(account_id)
             self.rebuild_account_selector()
             self.render_task_editor()
+            self._set_status(self.tr("当前账号已被移除，请重新选择。"))
             return False
         if show_status:
-            account = self.current_account_name or self.current_account_id
-            message = self.tr("已保存当前账号配置" if changed else "当前账号配置没有变化")
-            self._set_status(f"{message}：{account}")
-        return changed
+            self.render_task_editor()
+            self._set_status(f"{self.tr('已保存当前账号配置')}：{self.current_account_name or account_id}")
+        return True
 
     def save_base_settings(self):
         self._save_pending_changes()
@@ -446,52 +411,45 @@ class AccountConfigTab(CustomTab):
             return
         self._save_pending_changes(show_status=True)
 
-    def clear_current_task_override(self):
+    def _reset_settings(self, *, all_tasks: bool):
         account_id = self.account_selector.currentData()
         task = self._current_task()
-        if not account_id or task is None:
+        if not account_id or (not all_tasks and task is None):
             self._set_status(self.tr("请先选择账号与任务"))
             return
-        task_class = task.__class__.__name__
-
-        def clear_task(latest):
-            accounts = latest["accounts"]
-            account_map = accounts.get(account_id, {})
-            account_map.pop(task_class, None)
-            if not account_map:
-                accounts.pop(account_id, None)
-
-        self.overrides_data = _edit_account(account_id, clear_task)
-        self._editor_cards.pop(self._editor_card_key(account_id, task_class), None)
-        if account_id not in self.overrides_data["account_registry"]:
-            self.rebuild_account_selector()
-            self.render_task_editor()
-            return
-        self.render_task_editor()
-        self._set_status(
-            self.tr("已清空：{account} / {task} 覆盖").format(
-                account=self.current_account_name or account_id, task=task.name
+        account = self.account_selector.currentText()
+        if all_tasks:
+            message = self.tr("确定要将账号「{account}」的所有任务恢复为默认设置吗？").format(account=account)
+        else:
+            assert task is not None
+            message = self.tr("确定要将账号「{account}」的「{task}」恢复为默认设置吗？").format(
+                account=account, task=self.tr(task.name)
             )
+        dialog = Dialog(
+            self,
+            self.tr("恢复默认设置"),
+            message,
+            ok_text=self.tr("恢复默认设置"),
+            cancel_text=self.tr("取消"),
+            danger=True,
         )
-
-    def clear_current_account_overrides(self):
-        account_id = self.account_selector.currentData()
-        if not account_id:
-            self._set_status(self.tr("请先选择账号"))
+        dialog.message_label.setTextFormat(Qt.TextFormat.PlainText)
+        try:
+            if not dialog.exec():
+                return
+        finally:
+            dialog.deleteLater()
+        task_class = None if all_tasks else type(task).__name__
+        try:
+            self.overrides_data = reset_account_settings(account_id, task_class)
+        except UnregisteredAccountError:
+            self._discard_editors(account_id)
+            self.sync_from_source()
+            self._set_status(self.tr("当前账号已被移除，请重新选择。"))
             return
-
-        def clear_account(latest):
-            latest["accounts"].pop(account_id, None)
-
-        self.overrides_data = _edit_account(account_id, clear_account)
-        keys_to_remove = [k for k in self._editor_cards if k.startswith(f"{account_id}::")]
-        for k in keys_to_remove:
-            self._editor_cards.pop(k, None)
-        if account_id not in self.overrides_data["account_registry"]:
-            self.rebuild_account_selector()
-            self.render_task_editor()
+        except (OSError, ValueError, RuntimeError) as error:
+            self._set_status(self.tr("操作失败。{error}").format(error=error))
             return
+        self._discard_editors(account_id, task_class)
         self.render_task_editor()
-        self._set_status(
-            self.tr("已清空账号全部覆盖：{account}").format(account=self.current_account_name or account_id)
-        )
+        self._set_status(f"{self.tr('已恢复默认设置')}：{account}")

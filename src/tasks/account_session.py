@@ -7,6 +7,7 @@ from pathlib import Path
 
 from src.account.context import AccountScope
 from src.account.session import active_account, bind_session, session_account
+from src.account.settings import uses_account_settings
 from src.account.store import read_account_snapshot, resolve_registered_account
 from src.home.account_ledger import ledger_for
 from src.home.terminal import TerminalStore
@@ -99,13 +100,15 @@ class QueueEnvironment:
 
     def settings_sources(self, task, options=None):
         values = validated_options(task, options or {})
-        overrides = (self.scope.lookup(type(task).__name__) or {}) if self.scope.lookup else {}
-        blocked = getattr(task, "account_config_blacklist", ())
+        record = (self.scope.lookup(type(task).__name__) or {}) if self.scope.lookup else {}
         sources = {}
         for key in task.default_config:
-            source = "task" if key in (task.config or {}) else "default"
-            if key in overrides and key not in blocked and not key.startswith("_"):
+            if key in record and key != "Exit After Task" and not key.startswith("_"):
                 source = "account"
+            elif self.scope.account_id and uses_account_settings(task):
+                source = "default"
+            else:
+                source = "task" if key in (task.config or {}) else "default"
             sources[key] = "member" if key in values else source
         return sources
 

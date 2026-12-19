@@ -33,11 +33,13 @@ msgstr "每行一个账号名，无需密码"
 msgid "配置默认隐藏，选择后展开对应配置项。"
 msgstr "配置默认隐藏，选择后展开对应配置项。"
 
-msgid "清空当前任务覆盖"
-msgstr "清空当前任务覆盖"
+#: src/gui/account_config_tab.py
+msgid "重置当前任务"
+msgstr "重置当前任务"
 
-msgid "清空当前账号全部覆盖"
-msgstr "清空当前账号全部覆盖"
+#: src/gui/account_config_tab.py
+msgid "重置全部任务"
+msgstr "重置全部任务"
 
 msgid "请先选择账号"
 msgstr "请先选择账号"
@@ -60,11 +62,21 @@ msgstr "已保存当前账号配置"
 msgid "账号列表已保存（新建 {created}，复用 {reused}）"
 msgstr "账号列表已保存（新建 {created}，复用 {reused}）"
 
-msgid "已清空：{account} / {task} 覆盖"
-msgstr "已清空：{account} / {task} 覆盖"
+#: src/gui/account_config_tab.py
+msgid "恢复默认设置"
+msgstr "恢复默认设置"
 
-msgid "已清空账号全部覆盖：{account}"
-msgstr "已清空账号全部覆盖：{account}"
+#: src/gui/account_config_tab.py
+msgid "确定要将账号「{account}」的「{task}」恢复为默认设置吗？"
+msgstr "确定要将账号「{account}」的「{task}」恢复为默认设置吗？"
+
+#: src/gui/account_config_tab.py
+msgid "确定要将账号「{account}」的所有任务恢复为默认设置吗？"
+msgstr "确定要将账号「{account}」的所有任务恢复为默认设置吗？"
+
+#: src/gui/account_config_tab.py
+msgid "已恢复默认设置"
+msgstr "已恢复默认设置"
 
 msgid "账号"
 msgstr "账号"
@@ -84,8 +96,9 @@ msgstr "账号配置"
 msgid "账号配置中心"
 msgstr "账号配置中心"
 
-msgid "账号任务覆盖操作"
-msgstr "账号任务覆盖操作"
+#: src/gui/account_config_tab.py
+msgid "账号任务设置"
+msgstr "账号任务设置"
 
 msgid "账号任务选择"
 msgstr "账号任务选择"
@@ -6516,8 +6529,12 @@ msgid "未能确认活动入口、关卡或体力，已停止委托。"
 msgstr "未能确认活动入口、关卡或体力，已停止委托。"
 
 #: src/gui/account_config_tab.py
-msgid "只保存修改过的参数。其余参数沿用任务设置。"
-msgstr "只保存修改过的参数。其余参数沿用任务设置。"
+msgid "每个账号独立保存任务设置。切换账号或任务时自动保存修改。"
+msgstr "每个账号独立保存任务设置。切换账号或任务时自动保存修改。"
+
+#: src/gui/account_config_tab.py
+msgid "当前账号已被移除，请重新选择。"
+msgstr "当前账号已被移除，请重新选择。"
 
 #: src/gui/super_queue_tab.py
 msgid "单账号"
@@ -6688,10 +6705,6 @@ msgid "成员参数"
 msgstr "成员参数"
 
 #: src/gui/account_batch_editor.py
-msgid "应用账号配置"
-msgstr "应用账号配置"
-
-#: src/gui/account_batch_editor.py
 msgid "任务设置"
 msgstr "任务设置"
 
@@ -6714,10 +6727,6 @@ msgstr "试跑也会真实登录，可能发生购买和交付。"
 #: src/gui/account_batch_editor.py
 msgid "无法读取账号编排，请检查账号和方案。"
 msgstr "无法读取账号编排，请检查账号和方案。"
-
-#: src/gui/account_batch_editor.py
-msgid "未应用账号配置。"
-msgstr "未应用账号配置。"
 
 #: src/gui/account_batch_editor.py
 msgid "预览不会登录或操作游戏。"

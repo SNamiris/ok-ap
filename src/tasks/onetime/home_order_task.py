@@ -14,6 +14,7 @@ from src.tasks.queue_members import run_as_preset
 
 
 class HomeOrderTask(BaseGameTask):
+    account_settings = True
     uses_home = True
     submits_home_orders = True
     queue_replay_safe = True

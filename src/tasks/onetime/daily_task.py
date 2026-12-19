@@ -11,15 +11,9 @@ from src.tasks.queue_members import InvalidMember, run_as_preset
 class DailyTask(BaseGameTask):
     """为当前会话提交一次日常预设。"""
 
-    supports_account_overrides = True
+    account_settings = True
     summary_sections = ("家园每日", "自动孵化", AUTO_KEY, "一键家园订单", "委托每日", "每日收菜", "自动买种子")
     uses_home = True
-    # 这些是全账号共用的开关，按账号覆盖没有意义
-    account_config_blacklist = {
-        "生成汇总文件",
-        "自动打开汇总文件",
-        "Exit After Task",
-    }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

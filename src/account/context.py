@@ -1,9 +1,10 @@
-"""One identity and one snapshot of overrides per execution or login round."""
+"""One identity and one snapshot of task settings per execution or login round."""
 
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 
+from src.account.settings import uses_account_settings
 from src.account.store import AccountOverridesStore, is_account_id, read_account_snapshot, resolve_registered_account
 
 
@@ -74,26 +75,28 @@ class AccountScope:
         return cls.from_snapshot(account_id, read_account_snapshot()) if account_id != "" else cls()
 
     @classmethod
-    def from_snapshot(cls, account_id: str, data: AccountOverridesStore, *, use_overrides: bool = True):
+    def from_snapshot(cls, account_id: str, data: AccountOverridesStore):
         """Bind an execution to one registered ID and an isolated copy of its settings."""
         if account_id == "":
             return cls()
         uid = resolve_registered_account(account_id, data)
         if uid != account_id:
             raise ValueError("Execution requires an account ID")
-        lookup = deepcopy(data["accounts"].get(uid, {})).get if use_overrides else None
+        lookup = deepcopy(data["accounts"].get(uid, {})).get
         return cls(uid, data["account_registry"][uid]["username"], lookup)
 
     def config_for(self, task, options=None):
-        """Member parameters > account values > framework settings > defaults."""
+        """Account daily settings are independent of the local panel. Apply explicit member options last."""
         defaults = getattr(task, "default_config", None) or getattr(task, "sub_task_default_config", {})
-        settings = deepcopy({**defaults, **(task.config or {})})
+        settings = deepcopy(defaults)
+        if not self.account_id or not uses_account_settings(task):
+            # Config holds a bound validator and saves on assignment. Copy only its values.
+            settings.update(deepcopy(dict(task.config or {})))
         if self.lookup is not None:
-            overrides = self.lookup(type(task).__name__) or {}
-            forbidden = getattr(task, "account_config_blacklist", ())
-            for key, value in overrides.items():
-                if key in defaults and key not in forbidden and not key.startswith("_"):
-                    settings[key] = deepcopy(coerce_value(settings[key], value))
+            record = self.lookup(type(task).__name__) or {}
+            for key, value in record.items():
+                if key in defaults and key != "Exit After Task" and not key.startswith("_"):
+                    settings[key] = deepcopy(coerce_value(defaults[key], value))
         if options:
             settings.update(deepcopy(options))
         return settings

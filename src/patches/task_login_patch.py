@@ -26,6 +26,7 @@ from ok.task.exceptions import ExecutorBusyException
 from ok.task.TaskExecutor import error_screenshot_name
 from ok.util.process import prevent_sleeping
 
+from src.account.settings import uses_account_settings
 from src.core import game_window
 from src.core.base_game_task import BaseGameTask
 from src.core.game_window import discard_frames
@@ -486,7 +487,9 @@ def install_task_login_patch():
         if not isinstance(task, BaseGameTask):
             return
         task._logged_in = False
-        if not task.should_ensure_main_on_start():
+        # The queue checks the starting page after binding this account. An
+        # earlier check would use the local shop list or leave a selected event stage.
+        if uses_account_settings(task) or not task.should_ensure_main_on_start():
             return
         logger.info(f"ensure main before running onetime task: {task.name}")
         prevent_sleeping(True)

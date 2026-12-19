@@ -93,6 +93,14 @@ class WindowChoiceApp(OK):
         self.cloud_browser = cloud_browser
         super().__init__(config)
 
+    def do_init(self):
+        # Both Qt and headless construct Globals before TaskManager. The executor is
+        # fully registered here, before OK.start() can dispatch a shortcut or timer.
+        initialized = super().do_init()
+        if initialized and og.my_app is not None:
+            og.my_app.on_tasks_ready(self.task_executor)
+        return initialized
+
     def init_device_manager(self):
         if self.device_manager is None:
             self.device_manager = WindowDevices(

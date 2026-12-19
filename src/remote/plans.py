@@ -275,7 +275,7 @@ class PlanService:
                     "plan_name": safe_text(names.get(block.id, ""), private=private),
                     "enabled": block.enabled,
                     "runnable": block.enabled and block.id not in invalid,
-                    "use_overrides": block.use_overrides,
+                    "use_overrides": True,  # Read-only bridge v2 field. Blocks always use their account.
                 }
                 for block in batch.blocks
             ]

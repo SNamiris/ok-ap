@@ -9,7 +9,6 @@ from ok.ui.qt.kit.inputs import ComboBox
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QCheckBox,
     QFormLayout,
     QHBoxLayout,
     QLineEdit,
@@ -95,19 +94,16 @@ class AccountBatchEditor(QWidget):
         self.plan = ComboBox()
         self.account.setAccessibleName(self.tr("账号"))
         self.plan.setAccessibleName(self.tr("方案名称"))
-        self.overrides = QCheckBox(self.tr("应用账号配置"))
         form = QFormLayout()
         layout.addLayout(form)
         form.addRow(self.tr("账号"), self.account)
         form.addRow(self.tr("方案"), self.plan)
-        layout.addWidget(self.overrides)
         self.rows.itemDoubleClicked.connect(lambda *_: self.toggle())
         self.rows.currentRowChanged.connect(self._picked)
         self.rows.itemChanged.connect(self._checked)
         self.rows.model().rowsMoved.connect(self._reordered)
         self.account.currentIndexChanged.connect(lambda *_: self._change(account_id=self.account.currentData()))
         self.plan.currentIndexChanged.connect(lambda *_: self._change(plan_id=self.plan.currentData()))
-        self.overrides.toggled.connect(lambda value: self._change(use_overrides=value))
 
     def tr(self, sourceText, /, disambiguation=None, n=-1):
         return self.page.tr(sourceText)
@@ -213,9 +209,7 @@ class AccountBatchEditor(QWidget):
         block = self.current
         self._choices(self.account, self.accounts, block.account_id if block else "")
         self._choices(self.plan, {uid: d.name for uid, d in self.drafts.items()}, block.plan_id if block else "")
-        with QSignalBlocker(self.overrides):
-            self.overrides.setChecked(bool(block and block.use_overrides))
-        for widget in (self.account, self.plan, self.overrides, self.copy_button, self.remove, self.fold):
+        for widget in (self.account, self.plan, self.copy_button, self.remove, self.fold):
             widget.setEnabled(block is not None)
         self.up.setEnabled(index > 0)
         self.down.setEnabled(0 <= index < len(self.batch.blocks) - 1)
@@ -609,8 +603,6 @@ class AccountBatchEditor(QWidget):
             lines.append(f"#{index} · {item.username} · {item.plan_name} · {status}")
             if not block.enabled:
                 continue
-            if not block.use_overrides:
-                lines.append(self.tr("未应用账号配置。"))
             try:
                 lines.extend(self._steps(item, trial=trial))
             except (KeyError, TypeError, ValueError, OSError, RuntimeError) as exc:
