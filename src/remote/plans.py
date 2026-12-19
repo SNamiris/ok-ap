@@ -25,6 +25,7 @@ _STEPS = {
     "harvest": "家园收菜",
     "add_seeds": "自动添加种子",
     "hatch": "自动孵化",
+    "home_order": "一键家园订单",
     "commission": "委托",
     "mail": "领取邮件",
     "shop": "免费惊喜盒",
@@ -42,6 +43,7 @@ _RISKS = {
     "mail": "可能删除已读邮件",
     "SeedShopTask": "购买种子",
     "HomeOrderTask": "提交订单",
+    "home_order": "提交订单",
     "HomeInventoryTask": "核对背包库存",
     "ChiyoTask": "活动消费",
 }

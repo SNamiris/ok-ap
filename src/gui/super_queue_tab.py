@@ -945,8 +945,9 @@ class SuperQueueTab(CustomTab):
             if not m.label and m.target.rsplit(".", 1)[-1] in _COMPOSITE_TASKS:
                 name = self.choices("task").get(m.target, m.target)
             return f"{name} · {len(m.children)}"
-        if m.kind == "daily_step" and m.target == "replenish":
-            label = self.kinds["replenish"]
+        if m.kind == "daily_step" and m.target in ("replenish", "home_order"):
+            # These steps already have dedicated entries in the member picker.
+            label = self.kinds["replenish"] if m.target == "replenish" else self.tr("一键家园订单")
             if m.label and m.label not in (label, m.options.get("section")):
                 return f"{m.label} · {label}"
             return label

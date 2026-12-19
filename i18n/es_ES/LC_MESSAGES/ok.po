@@ -121,8 +121,9 @@ msgstr "Mostrar recuadros de depuración"
 msgid "家园每日"
 msgstr "Diario del hogar"
 
-msgid "完成家园每日任务"
-msgstr "Completa las tareas diarias del hogar"
+#: src/tasks/onetime/home_daily_task.py
+msgid "收取建筑和牧场产物，可用背包里的种子补充种子仓库。"
+msgstr "Recoge los productos de los edificios y del rancho. También puedes reponer las semillas del almacén con las que llevas en la mochila."
 
 msgid "收菜并领取已孵化的奇波。可在「家园每日」中开启自动孵蛋、自动买种子和自动添加种子。"
 msgstr ""
@@ -209,11 +210,6 @@ msgid "未能确认孵化已开始，已停止放入奇波蛋。"
 msgstr ""
 "No se pudo confirmar el inicio de la incubación. Se han dejado de añadir "
 "huevos de Kibo."
-
-msgid "在「自动买种子」任务中勾选种子。每种买到当日上限，未勾选时跳过。"
-msgstr ""
-"Elige las semillas en la tarea «Comprar semillas». Se comprará cada tipo "
-"hasta el límite diario. Si no eliges ninguna, se omitirá la tienda."
 
 msgid "未能确认孵化领取结果。"
 msgstr "No se pudo confirmar si se recogió el Kibo recién nacido."
@@ -1801,9 +1797,9 @@ msgstr "En cola"
 msgid "自动添加种子"
 msgstr "Añadir semillas automáticamente"
 
-msgid "进入耕作小屋，在种子仓库点击一键添加。"
-msgstr ""
-"Entra en la cabaña de cultivo y pulsa Añadir todo en el almacén de semillas."
+#: src/tasks/onetime/home_daily_task.py
+msgid "在耕作小屋使用一键添加，将背包里的种子放入种子仓库。"
+msgstr "Usa «Añadir todo» en la cabaña de cultivo para pasar las semillas de la mochila al almacén de semillas."
 
 msgid "自动买种子"
 msgstr "Comprar semillas"
@@ -4045,10 +4041,13 @@ msgstr ""
 "Tras la cosecha, llena una vez los espacios de la cocina según la cola y la "
 "calidad de ingredientes de cada plato."
 
-msgid "收菜后按「家园每日」设置依次添加种子、处理孵化桩。"
-msgstr ""
-"Después de cosechar, añade semillas y revisa las incubadoras según los "
-"ajustes de «Diario del hogar»."
+#: src/tasks/onetime/daily_task.py
+msgid "收取建筑和牧场产物，按「家园每日」设置补充种子。"
+msgstr "Recoge los productos de los edificios y del rancho y repón las semillas según los ajustes de «Diario del hogar»."
+
+#: src/tasks/onetime/daily_task.py
+msgid "先交付已备齐的订单，再补产并回访交付。开启随队制作时由队列跟进。"
+msgstr "Entrega primero los pedidos listos, fabrica lo que falta y vuelve para hacer las entregas pendientes. Si activas «Fabricar con la cola», la cola se encarga de las visitas posteriores."
 
 msgid "最短循环时间 (ms)"
 msgstr "Tiempo mínimo por ciclo (ms)"
@@ -4278,8 +4277,8 @@ msgstr ""
 "({product})."
 
 #: src/tasks/onetime/daily_task.py
-msgid "购买在「自动买种子」任务中勾选的种子。"
-msgstr "Compra las semillas seleccionadas en la tarea «Comprar semillas»."
+msgid "在日常最后购买「自动买种子」中勾选的种子，每种买到当日上限。"
+msgstr "Al final de la rutina, compra cada tipo de semilla seleccionado en «Comprar semillas» hasta alcanzar su límite diario."
 
 msgid "料理生产"
 msgstr "Preparar platos"
@@ -4762,11 +4761,6 @@ msgstr "Primero desactiva la protección de variocolor."
 msgid "请至少启用一项日常任务。"
 msgstr "Activa al menos una tarea diaria."
 
-msgid "家园每日和一键日常不能同时启用自动买种子。"
-msgstr ""
-"Activa Comprar semillas en Diario del hogar o en Rutina diaria. Solo una de "
-"las dos tareas puede comprar semillas."
-
 msgid "发现闪光，已冻结相关任务。"
 msgstr ""
 "Se ha detectado un Kibo variocolor. Las tareas afectadas quedan suspendidas."
@@ -4800,8 +4794,8 @@ msgid "一键日常"
 msgstr "Rutina diaria"
 
 #: src/tasks/onetime/daily_task.py
-msgid "按当前账号的设置执行已勾选的日常任务，完成后可生成汇总报告。"
-msgstr "Ejecuta las tareas diarias seleccionadas con los ajustes de la cuenta actual. Al terminar, puedes generar un informe resumido."
+msgid "按顺序执行勾选的任务。已核验账号使用「账号配置」，未核验时使用本机设置。"
+msgstr "Ejecuta las tareas seleccionadas en orden. Las cuentas verificadas usan «Configuración de cuenta». En los demás casos se usan los ajustes locales."
 
 msgid "生成汇总后自动用系统默认程序打开它"
 msgstr "Abrir el informe en la aplicación predeterminada al terminar."

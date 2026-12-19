@@ -121,8 +121,9 @@ msgstr "Show debug boxes"
 msgid "家园每日"
 msgstr "Home Daily"
 
-msgid "完成家园每日任务"
-msgstr "Complete home daily tasks"
+#: src/tasks/onetime/home_daily_task.py
+msgid "收取建筑和牧场产物，可用背包里的种子补充种子仓库。"
+msgstr "Collect products from buildings and the ranch. You can also refill seed storage from your backpack."
 
 msgid "收菜并领取已孵化的奇波。可在「家园每日」中开启自动孵蛋、自动买种子和自动添加种子。"
 msgstr ""
@@ -205,11 +206,6 @@ msgstr ""
 msgid "未能确认孵化已开始，已停止放入奇波蛋。"
 msgstr ""
 "Could not verify that incubation started. No more Kibo eggs will be added."
-
-msgid "在「自动买种子」任务中勾选种子。每种买到当日上限，未勾选时跳过。"
-msgstr ""
-"Select seeds in the “Buy seeds” task. Each selected seed is bought up to its"
-" daily limit. If none are selected, the shop is skipped."
 
 msgid "未能确认孵化领取结果。"
 msgstr "Could not confirm that the hatched Kibo was collected."
@@ -1764,8 +1760,9 @@ msgstr "Queued"
 msgid "自动添加种子"
 msgstr "Automatically add seeds"
 
-msgid "进入耕作小屋，在种子仓库点击一键添加。"
-msgstr "Open the farming hut and use Add All in seed storage."
+#: src/tasks/onetime/home_daily_task.py
+msgid "在耕作小屋使用一键添加，将背包里的种子放入种子仓库。"
+msgstr "Use “Add All” in the farm hut to move seeds from your backpack into seed storage."
 
 msgid "自动买种子"
 msgstr "Buy seeds"
@@ -3994,10 +3991,13 @@ msgstr ""
 "After harvesting, fill free kitchen slots once using the Cooking queue and "
 "each dish’s ingredient quality setting."
 
-msgid "收菜后按「家园每日」设置依次添加种子、处理孵化桩。"
-msgstr ""
-"Harvest, then add seeds and check hatch stations according to your Home "
-"Daily settings."
+#: src/tasks/onetime/daily_task.py
+msgid "收取建筑和牧场产物，按「家园每日」设置补充种子。"
+msgstr "Collect products from buildings and the ranch, then restock seeds according to your Home Daily settings."
+
+#: src/tasks/onetime/daily_task.py
+msgid "先交付已备齐的订单，再补产并回访交付。开启随队制作时由队列跟进。"
+msgstr "Deliver ready orders first, then craft missing items and return to deliver them. With “Craft with queue” on, the queue handles follow-up visits."
 
 msgid "最短循环时间 (ms)"
 msgstr "Minimum cycle time (ms)"
@@ -4225,8 +4225,8 @@ msgid "无法确认磨坊配方或原料品质（{product}）。"
 msgstr "Could not verify the mill recipe or ingredient quality ({product})."
 
 #: src/tasks/onetime/daily_task.py
-msgid "购买在「自动买种子」任务中勾选的种子。"
-msgstr "Buy the seeds selected in the “Buy seeds” task."
+msgid "在日常最后购买「自动买种子」中勾选的种子，每种买到当日上限。"
+msgstr "At the end of the routine, buy each seed selected in “Buy seeds” up to its daily limit."
 
 msgid "料理生产"
 msgstr "Cook dishes"
@@ -4707,11 +4707,6 @@ msgstr "Clear shiny protection first."
 msgid "请至少启用一项日常任务。"
 msgstr "Enable at least one daily task."
 
-msgid "家园每日和一键日常不能同时启用自动买种子。"
-msgstr ""
-"Enable Buy seeds in either Home Daily or Daily Routine. Only one can buy "
-"seeds."
-
 msgid "发现闪光，已冻结相关任务。"
 msgstr "Shiny Kibo spotted. Affected tasks are on hold."
 
@@ -4743,8 +4738,8 @@ msgid "一键日常"
 msgstr "Daily Routine"
 
 #: src/tasks/onetime/daily_task.py
-msgid "按当前账号的设置执行已勾选的日常任务，完成后可生成汇总报告。"
-msgstr "Run the selected daily tasks using the current account’s settings. You can generate a summary report afterward."
+msgid "按顺序执行勾选的任务。已核验账号使用「账号配置」，未核验时使用本机设置。"
+msgstr "Run selected tasks in order. Verified accounts use Account Settings. Otherwise, local settings apply."
 
 msgid "生成汇总后自动用系统默认程序打开它"
 msgstr "Open the report in the default app when it is ready."

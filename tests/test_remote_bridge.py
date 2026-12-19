@@ -17,6 +17,11 @@ from src.remote.local_bridge import LocalBridge
 from src.super_queue.model import Member, Plan, Schedule
 from src.super_queue.store import TimingStore, save_plan
 from src.tasks.account_batch_store import AccountBatch, AccountBlock, save_batch
+from src.tasks.onetime.daily_task import DailyTask
+from src.tasks.onetime.home_daily_task import HomeDailyTask
+from src.tasks.onetime.home_hatch_task import HomeHatchTask
+from src.tasks.onetime.home_order_task import HomeOrderTask
+from src.tasks.onetime.seed_shop_task import SeedShopTask
 from tests.test_super_queue_host import QueueFixture
 
 
@@ -73,6 +78,37 @@ class RemoteTests(QueueFixture):
         self.assertTrue(self.request("/health")[1]["ready"])
         self.bridge.stop()
         self.assertFalse(self.bridge.path.exists() or self.bridge.thread.is_alive())
+
+    def test_daily_preview_lists_hatching_orders_and_shopping_separately(self):
+        for cls in (DailyTask, HomeDailyTask, HomeHatchTask, HomeOrderTask, SeedShopTask):
+            task = cls(self.executor, self.app)
+            task.config = dict(task.default_config)
+            self.executor.onetime_tasks.append(task)
+        home = Member(
+            "task",
+            f"{HomeDailyTask.__module__}.HomeDailyTask",
+            options={"自动添加种子": True},
+        )
+        daily = Member(
+            "task",
+            f"{DailyTask.__module__}.DailyTask",
+            options={"家园每日": False, "自动孵化": True, "自动生产": True, "一键家园订单": True, "自动买种子": True},
+        )
+        plan = Plan((home, daily), production=False, repeat=False)
+        self.assertTrue(save_plan("daily", plan, self.plans))
+        original = self.plans.read_bytes()
+        code, response = self.request("/plans/" + plan.id)
+        self.assertEqual(code, 200)
+        garden, routine = response["plan"]["members"]
+        self.assertEqual([step["name"] for step in garden["children"]], ["家园收菜", "自动添加种子"])
+        self.assertFalse(garden["risks"])
+        self.assertEqual(
+            [step["name"] for step in routine["children"]], ["自动孵化", "单轮制作", "一键家园订单", "自动买种子"]
+        )
+        self.assertIn("提交订单", routine["risks"])
+        self.assertIn("购买种子", routine["risks"])
+        self.assertEqual(self.plans.read_bytes(), original)
+        self.controller.start.assert_not_called()
 
     def test_saved_plan_rejects_stale_revision_and_replays_only_the_receipt(self):
         plan = Plan((self.member,), production=False, repeat=False)

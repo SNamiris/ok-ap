@@ -11,6 +11,19 @@ from src.config import config
 HIDDEN = {"SuperQueueTask", "HomeInventoryTask", "HomeProductionTask", "HomeReplenishTask", "LegacyIncubateShortcut"}
 
 EXPECTED_VISIBLE_KEYS = {
+    "DailyTask": [
+        "家园每日",
+        "自动孵化",
+        "自动生产",
+        "一键家园订单",
+        "委托每日",
+        "每日收菜",
+        "自动买种子",
+        "生成汇总文件",
+        "自动打开汇总文件",
+    ],
+    "HomeDailyTask": ["自动添加种子"],
+    "HomeHatchTask": ["孵化模式", "选蛋策略", "允许特殊标志蛋"],
     "AutoPickupTask": ["挖矿", "砍树", "拾取", "挖矿黑名单", "砍树黑名单", "拾取黑名单"],
     "AutoSprintTask": [
         "快速奔跑角色数量",

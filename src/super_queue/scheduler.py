@@ -172,6 +172,14 @@ class Scheduler:
     def action(self, run: Run) -> Member:
         return self._steps[run.action_id] if run.action_id else self.members[run.member_id]
 
+    def unfinished_runs(self):
+        """Include parked group steps even while a sibling is the published run."""
+        for key, run in self.state.runs.items():
+            if key in self._pending:
+                yield from self._pending[key].values()
+            else:
+                yield run
+
     def pending_run(self, key: str, now: float) -> Run | None:
         """Read the existing step selected for this key without claiming a new occurrence."""
         action_id = self._next_action(self.members[key], self._blocked | self._frozen, now)

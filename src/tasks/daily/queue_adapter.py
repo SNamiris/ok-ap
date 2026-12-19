@@ -11,13 +11,14 @@ from src.home.hatch import HatchClaimFailed
 from src.home.hatch_config import validate_settings
 from src.interaction.mouse import InputFocusError
 from src.super_queue.model import Member, digest
-from src.super_queue.scheduler import Done, Run, Yield
+from src.super_queue.scheduler import Defer, Done, Run, Yield
 from src.tasks.daily.daily_summary import section_label, summarize_group
 from src.tasks.onetime.claim_daily_task import ClaimDailyTask
 from src.tasks.onetime.commission_daily_task import CommissionDailyTask, CommissionUnconfirmed
 from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
+from src.tasks.onetime.home_order_task import HomeOrderTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
 from src.tasks.queue_members import InvalidMember, MemberSession, ReviewRequired
 
@@ -31,6 +32,7 @@ _STEPS = {
     "harvest": HomeDailyTask,
     "add_seeds": HomeDailyTask,
     "hatch": HomeHatchTask,
+    "home_order": HomeOrderTask,
     "seed": SeedShopTask,
     "commission": CommissionDailyTask,
     **dict.fromkeys(_CLAIMS, ClaimDailyTask),
@@ -58,10 +60,6 @@ def _compile(row, settings, home, *, tr=str):
     kind = _PRESETS[row.target]
     daily = kind is DailyTask
     visit = kind is HomeDailyTask or (daily and settings.get("家园每日", True))
-    purchase = daily and settings.get("自动买种子")
-    buy_in_home = visit and home.get("自动买种子")
-    if purchase and buy_in_home:
-        raise InvalidMember(tr("家园每日和一键日常不能同时启用自动买种子。"))
     steps = []
 
     def add(target, section, *, after=None, **options):
@@ -83,25 +81,22 @@ def _compile(row, settings, home, *, tr=str):
 
     if visit:
         harvest = add("harvest", "家园每日")
-        if home.get("自动添加种子") and not buy_in_home:
+        if home.get("自动添加种子"):
             add("add_seeds", "家园每日", after=harvest)
-        if home.get("自动孵化", True):
-            add("hatch", "家园每日", after=harvest)
-        # The shop re-enters home from the main HUD and needs no harvest result.
-        if buy_in_home:
-            shop = add("seed", "家园每日")
-            if home.get("自动添加种子"):
-                add("add_seeds", "家园每日", after=shop)
+    if daily and settings.get("自动孵化", True):
+        add("hatch", "自动孵化")
     if daily and settings.get(AUTO_KEY) is True:
         # The terminal checks its own slots even when ordinary harvest is pending.
         add("replenish", AUTO_KEY)
+    if daily and settings.get("一键家园订单"):
+        add("home_order", "一键家园订单")
     commission = None
     if kind is CommissionDailyTask or (daily and settings.get("委托每日")):
         commission = add("commission", "委托每日", until_empty=True)
     if kind is ClaimDailyTask or (daily and settings.get("每日收菜")):
         for name in _CLAIMS:
             add(name, "每日收菜", after=commission if name in ("activity", "monthly") else None)
-    if purchase:
+    if daily and settings.get("自动买种子"):
         add("seed", "自动买种子")
     if not steps:
         raise InvalidMember(tr("请至少启用一项日常任务。"))
@@ -271,9 +266,9 @@ def _perform(task, ctx, shared):
         return _commission(task, ctx)
     if key in _CLAIMS:
         return getattr(task, _CLAIMS[key])()
-    if key == "seed":
-        return task.run()
-    return task.run(shared_visit=True) if shared else task.run()
+    if key == "hatch" and shared:
+        return task.run(shared_visit=True)
+    return task.run()
 
 
 def execute_daily_step(host, ctx):
@@ -352,7 +347,7 @@ def execute_daily_step(host, ctx):
         if result is False or (isinstance(result, Done) and result.result == "failed"):
             capture_failure()
             return result if isinstance(result, Done) else Done("failed", task.tr("任务执行失败"))
-        return result if isinstance(result, (Done, Yield)) else Done()
+        return result if isinstance(result, (Done, Defer, Yield)) else Done()
 
 
 def finish_daily_group(host, ctx):

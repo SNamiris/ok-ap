@@ -33,7 +33,11 @@ class HomeOrderTask(BaseGameTask):
         ctx = vars(self).get("queue_context")
         store = home_store_for(self, ctx)
         ledger = store.read()
-        standalone = ctx is not None and getattr(ctx.host, "preset_owner", None) is self
+        # A daily order owns its follow-up unless the queue already does.
+        standalone = ctx is not None and (
+            getattr(ctx.host, "preset_owner", None) is self
+            or (ctx.member.kind == "daily_step" and not ctx.queue.state.plan.production)
+        )
         if standalone and "board_followup" in ctx.checkpoint:
             if not ctx.checkpoint["board_followup"]:
                 return _result(self, ctx.checkpoint)

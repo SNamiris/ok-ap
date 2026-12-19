@@ -8,7 +8,6 @@ from src.core.config_migration import migrate_hatch_config
 from src.data.feature_list import FeatureList
 from src.data.page import page_home
 from src.home.collection import harvest_production
-from src.home.hatch_config import HOME_KEYS
 from src.icons import Icons
 from src.image.seed_shop import storage_state
 from src.super_queue.scheduler import Done
@@ -21,26 +20,15 @@ class HomeDailyTask(BaseGameTask):
 
     uses_home = True
 
-    config_key_migrations = HOME_KEYS
-    sub_task_default_config: dict = {
-        "自动孵化": True,
-        "自动买种子": False,
-        "自动添加种子": False,
-    }
-    # 与 sub_task_default_config 同键的说明文案
-    sub_task_config_description: dict = {
-        "自动孵化": "按「自动孵化」任务的设置领取奇波或补蛋。",
-        "自动买种子": "在「自动买种子」任务中勾选种子。每种买到当日上限，未勾选时跳过。",
-        "自动添加种子": "进入耕作小屋，在种子仓库点击一键添加。",
-    }
+    sub_task_default_config = {"自动添加种子": False}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "家园每日"
         self.icon = Icons.Task
-        self.description = "完成家园每日任务"
+        self.description = self.tr("收取建筑和牧场产物，可用背包里的种子补充种子仓库。")
         self.default_config.update(self.sub_task_default_config)
-        self.config_description.update(self.sub_task_config_description)
+        self.config_description["自动添加种子"] = self.tr("在耕作小屋使用一键添加，将背包里的种子放入种子仓库。")
 
     def load_config(self):
         # The framework discards obsolete keys when loading this task.

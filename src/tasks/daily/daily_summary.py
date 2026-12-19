@@ -53,7 +53,7 @@ def summarize_group(sections, grouped, *, account_id="", account_user="", interr
             failures[section] = failure.detail or "任务返回 False"
         elif "aborted" in states:
             state = "aborted"
-        elif "pending" in states:
+        elif states & {"pending", "materials"}:
             state = "pending"
         elif not results or "skipped" in states:
             state = "skipped"

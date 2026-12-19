@@ -235,10 +235,16 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         self.session.check_access(self, shiny_guard)
 
     def _member_tasks(self):
-        if not any(m.kind == "task" for m in self._actions.values()):
-            return {}
-        registered_tasks = registered(self.executor)
-        return {m.id: registered_tasks.get(m.target) for m in self._actions.values() if m.kind == "task"}
+        rows = [m for m in self._actions.values() if m.kind == "task"]
+        registered_tasks = registered(self.executor) if rows else {}
+        tasks = {m.id: registered_tasks.get(m.target) for m in rows}
+        # A daily order has the same ownership, skip and reservation rules as a board row.
+        for m in self._actions.values():
+            if m.kind == "daily_step" and m.target == "home_order":
+                from src.tasks.daily.queue_adapter import daily_step_task
+
+                tasks[m.id] = daily_step_task(self.executor, m)
+        return tasks
 
     def _uses_home(self):
         return (
@@ -246,6 +252,15 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             or any(m.kind in ("order", "replenish") or _home_step(m) for m in self._actions.values())
             or any(m.options.get("replenish") for m in self.queue.members.values())
             or any(getattr(task, "uses_home", False) for task in self._tasks.values())
+        )
+
+    def _board_followup_active(self, *, exclude=None):
+        # Only a live step owns the cards. A later launch can resume from the ledger.
+        return any(
+            run is not exclude
+            and run.checkpoint.get("board_followup")
+            and getattr(self._tasks.get(self.queue.action(run).id), "submits_home_orders", False)
+            for run in self.queue.unfinished_runs()
         )
 
     def _check_home(self):
@@ -268,7 +283,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             for req in ledger.pending
             if req.owner in self._actions and self._actions[req.owner].kind == "order"
         }
-        if state.plan.production and state.plan.repeat and ledger.deliver_after:
+        if state.plan.repeat and ledger.deliver_after and (state.plan.production or self._board_followup_active()):
             # A repeating board-only row must not spin while the original cards are reserved.
             owners.update(
                 key
@@ -732,14 +747,17 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                     m.id, int(m.target), m.options.get("quantity", 1), kiln=m.options.get("kiln", False)
                 )
             return Done() if added else Done("pending")
-        if m.kind == "task":
-            # With automatic production enabled, only its post-production check revisits old cards.
-            if (
-                ctx.queue.state.plan.production
-                and getattr(self._tasks.get(m.id), "submits_home_orders", False)
-                and self.session.checked_home(self.tr).deliver_after
-            ):
+        if getattr(self._tasks.get(m.id), "submits_home_orders", False):
+            if self._board_followup_active(exclude=ctx.run):
                 return Done("pending", self.tr("已下单，待制作后再次交付。"))
+            if ctx.queue.state.plan.production:
+                ledger = self.session.checked_home(self.tr)
+                # Normally the supplemental pass revisits old cards. A daily production
+                # step can already have consumed that pass by collecting the last batch.
+                # In that case let the daily order recheck its reservations directly.
+                if ledger.deliver_after and (m.kind != "daily_step" or self._last_round != self._work_key(ledger)):
+                    return Done("pending", self.tr("已下单，待制作后再次交付。"))
+        if m.kind == "task":
             return ctx.task()
         if m.kind == "daily_step":
             from src.tasks.daily.queue_adapter import execute_daily_step
