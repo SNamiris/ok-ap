@@ -100,7 +100,13 @@ class TestTaskLoginPatch(unittest.TestCase):
         task.click = Mock(side_effect=lambda *a, **kw: clicks.append(visible[-1]) or True)
         task.back = Mock()
         task.run = run
-        task.enable()
+        # The original numeric shortcut must not launch the hidden terminal helper.
+        with patch.object(task_login_patch, "communicate"), patch("ok.core.start_controller.communicate"):
+            self.assertIs(StartController._mark_task_enabled(task), False)
+            self.assertFalse(task.enabled)
+            task.requested_store = Mock()
+            StartController._mark_task_enabled(task)
+            self.assertTrue(task.enabled)
         executor.start()
         worker = executor.thread
         assert isinstance(worker, threading.Thread)

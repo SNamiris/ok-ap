@@ -38,10 +38,11 @@ def run_as_preset(task, *, step=None, step_settings=None, allow_idle=False):
 
 
 def registered(executor):
+    """Executable members include legacy rows that are hidden from new task choices."""
     return {
         f"{type(t).__module__}.{type(t).__name__}": t
         for t in executor.onetime_tasks
-        if getattr(t, "visible", True)
+        if (getattr(t, "visible", True) or getattr(t, "allow_hidden_queue_member", False) is True)
         and getattr(t, "owns_game", False) is not True
         and type(t).__name__ not in _PRESET_LAUNCHERS
         and not type(t).__module__.startswith("src.tasks.test.")

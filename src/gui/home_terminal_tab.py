@@ -379,20 +379,6 @@ class HomeTerminalTab(CustomTab):
         was_production = False
         stopped_error = None
         was_stopped = False
-        if not self._busy and self.executor:
-            # Also follow updates launched from the one-time tasks page.
-            for task in self.executor.onetime_tasks:
-                if (
-                    isinstance(task, (HomeInventoryTask, HomeProductionTask))
-                    and self._active(task)
-                    and not vars(task).get("queue_context")
-                ):
-                    rules_only = isinstance(task, HomeInventoryTask) and (task.config or {}).get(
-                        "仅检查补货规则", False
-                    )
-                    self._track_update(task, rules_only=rules_only)
-                    force = True
-                    break
         update_store = self._update_store
         if self._updating and not self._active(self._updating):
             task = self._updating

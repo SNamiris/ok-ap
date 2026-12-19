@@ -19,8 +19,11 @@ def _check_owner(task, store, account):
 
 
 class HomeInventoryTask(BaseGameTask):
+    """The terminal arms explicit refreshes. Existing queue rows may still check rules only."""
+
     uses_home = True
     refreshes_inventory = True
+    allow_hidden_queue_member = True
     scroll_cursor_delay = 0.06
     once_sleep_time = 0.45
     queue_replay_safe = True
@@ -28,10 +31,9 @@ class HomeInventoryTask(BaseGameTask):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "更新背包库存"
-        self.description = "一键收集家园并扫描背包，按补货规则下单。"
+        self.visible = False
         self.icon = Icons.Task
         self.default_config = {"仅检查补货规则": False}
-        self.config_description = {"仅检查补货规则": "仅检查已启用规则涉及的物品，低于阈值时登记补货。"}
         self.rules_only_requested = None
         self.requested_store = None
         self.active_store = None
@@ -42,22 +44,15 @@ class HomeInventoryTask(BaseGameTask):
         if ctx is None:
             store, self.requested_store = self.requested_store, None
             if store is None:
-                store = self.active_store
-            account = session_account(self)
-            if self.executor.current_task is self:
-                try:
-                    if store is not None:
-                        _check_owner(self, store, account)
-                    with _temporary(self, active_store=store):
-                        return run_as_preset(self)
-                finally:
-                    self.rules_only_requested = None
-            if store is None:
-                store = home_store_for(self)
-        else:
-            store = home_store_for(self, ctx)
-            account = self.current_account_id
-        _check_owner(self, store, account)
+                raise ValueError(self.tr("请从超级队列或家园终端启动。"))
+            try:
+                _check_owner(self, store, session_account(self))
+                with _temporary(self, active_store=store):
+                    return run_as_preset(self)
+            finally:
+                self.rules_only_requested = None
+        store = home_store_for(self, ctx)
+        _check_owner(self, store, self.current_account_id)
         runner = TerminalRunner(self, store)
         rules_only = self.rules_only_requested
         if rules_only is None:
@@ -65,7 +60,7 @@ class HomeInventoryTask(BaseGameTask):
         if rules_only:
             runner.check_rules()
         else:
-            if any(pending_conflicts(account)):
+            if any(pending_conflicts(self.current_account_id)):
                 raise ValueError(self.tr("生产与家园待办冲突"))
             runner.refresh()
         self.rules_only_requested = None

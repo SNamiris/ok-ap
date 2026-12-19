@@ -45,6 +45,7 @@ _PRESET_TASKS = frozenset(
         "HomeProductionQueueTask",
         "DailyTask",
         "HomeDailyTask",
+        "HomeInventoryTask",
         "CommissionDailyTask",
         "ClaimDailyTask",
         "HomeHatchTask",
@@ -164,7 +165,9 @@ def _owns_game(task) -> bool:
 
 
 def _has_request(task) -> bool:
-    if type(task).__name__ not in ("SuperQueueTask", "HomeProductionTask") or (task.enabled and task.paused):
+    if type(task).__name__ not in ("SuperQueueTask", "HomeProductionTask", "HomeInventoryTask") or (
+        task.enabled and task.paused
+    ):
         return True
     return any(
         getattr(task, key, None) is not None

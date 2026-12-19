@@ -8,7 +8,7 @@ from ok.ui.qt.widget.CustomTab import CustomTab
 
 from src.config import config
 
-HIDDEN = {"SuperQueueTask", "HomeProductionTask", "LegacyIncubateShortcut"}
+HIDDEN = {"SuperQueueTask", "HomeInventoryTask", "HomeProductionTask", "LegacyIncubateShortcut"}
 
 EXPECTED_VISIBLE_KEYS = {
     "AutoPickupTask": ["挖矿", "砍树", "拾取", "挖矿黑名单", "砍树黑名单", "拾取黑名单"],
@@ -61,6 +61,7 @@ class TestTaskVisibility(unittest.TestCase):
 
         entries = config["onetime_tasks"] + config["trigger_tasks"]
         names = [name for _, name in entries]
+        self.assertEqual(names[18:20], ["HomeInventoryTask", "ChiyoTask"])
         self.assertEqual(len(names), len(set(names)))
         self.assertLessEqual(EXPECTED_VISIBLE_KEYS.keys() | HIDDEN, set(names))
 

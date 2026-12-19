@@ -313,7 +313,7 @@ class MemberDialog(Dialog):
                 assert self.group is not None
                 choices = self.group.choices(selected)
             else:
-                choices = self.page.choices(kind)
+                choices = self.page.choices(kind, selected=selected)
                 if self.is_step and kind == "task":
                     choices = {k: v for k, v in choices.items() if k.rsplit(".", 1)[-1] not in _COMPOSITE_TASKS}
                 if selected and kind == "replenish" and "queue" in selected.options:
@@ -675,7 +675,7 @@ class SuperQueueTab(CustomTab):
         row.addWidget(button)
         return button
 
-    def choices(self, kind):
+    def choices(self, kind, *, selected=None, include_hidden=False):
         if kind == "task":
             if not self.executor:
                 return {}
@@ -686,6 +686,8 @@ class SuperQueueTab(CustomTab):
                     else self.tr(t.name)
                 )
                 for key, t in registered(self.executor).items()
+                # Existing plans may still display and edit a hidden inventory update.
+                if include_hidden or getattr(t, "visible", True) or (selected and selected.target == key)
             }
         if kind == "difficulty":
             return {str(area): self.tr(key) for area, key in MAP_DIFFICULTY_KEYS.items()}
@@ -954,7 +956,7 @@ class SuperQueueTab(CustomTab):
         if m.kind == "daily_step" and m.target == "replenish":
             return f"{self.tr('单轮补产')} · {m.options.get('name', '')}"
         if m.kind not in self._names:
-            self._names[m.kind] = self.choices(m.kind)
+            self._names[m.kind] = self.choices(m.kind, include_hidden=True)
         label = self._names[m.kind].get(m.target, "⚠ " + m.target)
         if m.kind == "difficulty":
             label += " · " + self.tr(DIFFICULTIES[m.options["level"]])

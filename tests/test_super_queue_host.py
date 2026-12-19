@@ -17,7 +17,7 @@ from src.super_queue.control import prepare_start
 from src.super_queue.model import Member, Plan, Schedule
 from src.super_queue.shiny import shiny_guard
 from src.super_queue.store import TimingStore
-from src.tasks.onetime.home_inventory_task import HomeProductionTask
+from src.tasks.onetime.home_inventory_task import HomeInventoryTask, HomeProductionTask
 from src.tasks.onetime.super_queue_task import SuperQueueTask
 from src.tasks.queue_members import registered
 
@@ -142,6 +142,25 @@ class HostCase(QueueFixture):
         page.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
         page.show()
         return page, start
+
+    def test_old_inventory_rows_remain_editable_but_are_not_new_task_choices(self):
+        from src.gui.super_queue_tab import MemberDialog
+        from src.remote.control import RemoteControl
+
+        inventory = HomeInventoryTask(self.executor, self.app)
+        self.executor.onetime_tasks.append(inventory)
+        target = f"{HomeInventoryTask.__module__}.HomeInventoryTask"
+        page, _ = self.queue_page()
+        self.assertNotIn(target, page.choices("task"))
+        remote = RemoteControl(SimpleNamespace(executor=self.executor), accounts_path=self.root / "accounts.json")
+        self.assertNotIn(inventory.name, [item["name"] for item in remote.tasks()])
+        old = Member("task", target, options={"仅检查补货规则": True})
+        self.assertEqual(page._name(old), inventory.name)
+        dialog = MemberDialog(page, old)
+        self.assertEqual(dialog.target.currentData(), target)
+        self.assertTrue(dialog.validate())
+        assert dialog.member is not None
+        self.assertEqual(dialog.member.options, old.options)
 
     def test_trial_runs_once_without_consuming_or_waiting_for_formal_cooldown(self):
         page, start = self.queue_page()

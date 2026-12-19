@@ -35,6 +35,52 @@ class TerminalStartTests(QueueFixture):
     def setUpClass(cls):
         cls.qt = QApplication.instance() or QApplication(["terminal-start", "-platform", "offscreen"])
 
+    def test_terminal_refresh_runs_a_full_scan_despite_the_old_rule_only_setting(self):
+        task = HomeInventoryTask(self.executor, self.app)
+        task.ensure_main = Mock()
+        task.active_time = self.host.active_time
+        task.config = {"仅检查补货规则": True}
+        self.executor.onetime_tasks.append(task)
+        self.executor.get_task_by_class.side_effect = {type(t): t for t in self.executor.onetime_tasks}.__getitem__
+        self.enterContext(patch("src.gui.home_terminal_tab.start_pending", return_value=False))
+
+        def start(owner, tab):
+            self.executor.current_task = owner
+            owner.running = True
+
+        launch = self.enterContext(patch("src.gui.home_terminal_tab.start_task", side_effect=start))
+        claim = self.enterContext(patch("src.home.scheduler.claim_home"))
+        bag = self.enterContext(patch("src.home.scheduler.HomeInventory")).return_value
+        bag.scan.return_value = Counter({WOOD: 42})
+        self.enterContext(patch("src.tasks.onetime.home_inventory_task.pending_conflicts", return_value=(set(), set())))
+        tab = HomeTerminalTab()
+        try:
+            tab.executor = self.executor
+            tab.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+            tab.show()
+            tab.tabs.set_current("inventory")
+            tab.refresh.click()
+            launch.assert_called_once_with(task, tab)
+            try:
+                self.assertTrue(task.run())
+            finally:
+                task.running = False
+                self.executor.current_task = None
+                tab.timer.timeout.emit()
+            self.assertIsNone(task.requested_store)
+            self.assertFalse(tab.stop.isVisible())
+            claim.assert_called_once_with(task)
+            bag.scan.assert_called_once_with()
+            self.assertEqual(self.home.read().stock, {WOOD: 42})
+            self.assertEqual(task.config, {"仅检查补货规则": True})
+            with self.assertRaisesRegex(ValueError, "家园终端"):
+                task.run()
+        finally:
+            tab.timer.stop()
+            tab.close()
+            tab.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
     def test_production_requests_connection_only_for_an_idle_matching_session(self):
         self.executor.device_manager.capture_method = None
         with self.home.edit() as state:
@@ -168,14 +214,7 @@ class RunnerTests(unittest.TestCase):
             return Counter({WOOD: 3}) if len(events) == 2 else Counter({BOARD: 1})
 
         self.scan.side_effect = scan
-        task = HomeInventoryTask(Mock(), Mock(tr=str))
-        with (
-            patch("src.tasks.onetime.home_inventory_task.TerminalRunner", return_value=self.runner) as runner,
-            patch("src.tasks.onetime.home_inventory_task.home_store_for", return_value=self.store),
-            patch("src.tasks.onetime.home_inventory_task.pending_conflicts", return_value=(set(), set())),
-        ):
-            task.run()
-        runner.assert_called_once_with(task, self.store)
+        self.runner.refresh()
         self.assertEqual(events, ["claim", "scan"])
         self.assertFalse(self.started)
         self.assertEqual(self.store.read().pending[0].item, BOARD)
