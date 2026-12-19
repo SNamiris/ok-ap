@@ -115,6 +115,21 @@ def active_recipe_tab_index(frame: MatLike | None, tab_count: int) -> int | None
     return _active_tab_index_on_band(*band, tab_count)
 
 
+def recipe_tab_active_at(frame: MatLike | None, x: float) -> bool | None:
+    """Check the icon above a localized tab label when the bar has no fixed layout."""
+    band = _tab_bar_band(frame)
+    cx = round(x * 1920)
+    left, right = _RECIPE_TAB_BAND[2:]
+    if band is None or not left + _RECIPE_TAB_HALF_WIDTH <= cx <= right - _RECIPE_TAB_HALF_WIDTH:
+        return None
+    ink, orange = _tab_slot_metrics(*band, cx)
+    if ink < _RECIPE_TAB_MIN_INK:
+        return None
+    if orange >= _RECIPE_TAB_ACTIVE_ORANGE:
+        return True
+    return False if orange <= _RECIPE_TAB_INACTIVE_ORANGE else None
+
+
 def _building_tab_state(frame: MatLike | None, building: HomeBuilding) -> tuple[tuple[int, ...], int] | None:
     if not building.has_recipe_tabs:
         return None
