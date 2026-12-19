@@ -8,16 +8,8 @@ from src.data.home_buildings import HomeBuilding
 from src.data.page import page_home, page_main
 from src.home.buildings import BuildingNavigator
 from src.image.button_detector import ButtonThresholds
+from src.image.raid_notice import raid_notice_visible
 
-# 左侧「危机讨伐」通知的浅色倒计时条会盖住领取区。限制字带宽高比和密度，排除队列里的蛋。
-_NOTICE_TIMER = ButtonThresholds.for_light_button(
-    text_upper=(180, 100, 180),
-    backdrop_lower=(0, 0, 205),
-    min_backdrop_ratio=0.78,
-    center_x_range=(0.05, 0.95),
-    min_band_aspect=3,
-    max_band_density=0.65,
-)
 # 右侧纸页倾斜，分别取「多人挑战」「单人挑战」按钮内侧。
 _CHALLENGE_BOXES = ((0.610, 0.780, 0.700, 0.808), (0.740, 0.805, 0.830, 0.833))
 _CHALLENGE_BUTTON = ButtonThresholds.for_dark_button(
@@ -80,12 +72,7 @@ class HatchCollector:
         )
 
     def _notice_visible(self, frame) -> bool:
-        return (
-            self.task.find_button(
-                self.task.box_of_screen(0.070, 0.540, 0.127, 0.570), frame=frame, thresholds=_NOTICE_TIMER
-            )
-            is not None
-        )
+        return raid_notice_visible(frame)
 
     def _claim_once(self, area: Box, index: int) -> bool:
         """只有看到结果并回到生产队列才计数。通知消失后重新定位篮子。"""
