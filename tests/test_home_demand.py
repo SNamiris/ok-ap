@@ -1,4 +1,4 @@
-"""Compare targeted counts and known inventory across all terminal recipes."""
+"""Check full inventory planning and the optional recipe-panel mode against the catalogue."""
 
 import unittest
 from collections import Counter
@@ -25,8 +25,7 @@ class DemandTests(unittest.TestCase):
                     orders = [Order(item, 1)]
                     expected = plan_items(orders, stock, kiln=True)
                     full = dict.fromkeys(BACKPACK_ITEMS, 0) | stock
-                    accepted_full, planned, _ = plan_demand(orders, read, stock=full, kiln=True)
-                    self.assertFalse(requested)
+                    accepted_full, planned, _ = plan_demand(orders, stock=full, kiln=True)
                     accepted, partial, seen = plan_demand(orders, read, kiln=True)
                     self.assertEqual((accepted_full, planned), (accepted, partial))
                     self.assertEqual(partial.missing, expected.missing)

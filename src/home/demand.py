@@ -1,7 +1,8 @@
-"""Resolve the quantities needed by one home visit, without an inventory snapshot."""
+"""Plan from a full inventory or, with automatic inventory disabled, from recipe panels."""
 
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import replace
 from functools import cache
 
 from src.data.home_buildings import HomeBuilding
@@ -66,18 +67,23 @@ def _mill_materials(item, quantity, available, buildings):
 
 def plan_demand(
     orders: Iterable[Order],
-    read_counts: Callable[[set[int]], Mapping[int, int]],
+    read_panel: Callable[[set[int]], Mapping[int, int]] | None = None,
     *,
     stock: Mapping[int, int] | None = None,
     reserved: Mapping[int, int] | None = None,
+    incoming: Mapping[int, int] | None = None,
     kiln: bool = False,
     buildings: set[HomeBuilding] | None = None,
     board: bool = False,
+    partial: bool = False,
+    frozen: frozenset[int] | set[int] = frozenset(),
 ) -> tuple[list[Order], Plan, Counter[int]]:
     """Return accepted requests, jobs and raw counts before subtracting reservations.
 
-    A missing key means unobserved, including when the caller supplies a Counter.
-    Only explicit zeroes establish absence. Particles are confirmed at the kiln.
+    Full scans supply zeroes for absent items. Panel-only visits can leave
+    quantities unknown. Particles are confirmed separately at the kiln.
+    Confirmed incoming components can satisfy a future step, but are never
+    returned as observed stock or made available to a start on this visit.
     """
     requests = list(orders)
     for order in requests:
@@ -90,7 +96,8 @@ def plan_demand(
     observed = Counter(stock)
     ingredients = cache(_ingredients)
     protected = reserved or {}
-    for counts in (observed, protected):
+    future = incoming or {}
+    for counts in (observed, protected, future):
         for key, value in counts.items():
             if (
                 type(key) is not int
@@ -99,27 +106,42 @@ def plan_demand(
                 or value < 0
             ):
                 raise HomeReadError(f"Invalid home count for {key}")
-    free = Counter({k: max(0, v - protected.get(k, 0)) for k, v in observed.items()})
 
-    def read(keys: set[int]) -> None:
+    def available(key, count):
+        return max(0, count + future.get(key, 0) - protected.get(key, 0))
+
+    free = Counter({k: available(k, v) for k, v in observed.items()})
+    unverified: set[int] = set()
+    complete = BACKPACK_ITEMS.keys() <= observed.keys()
+
+    def read(keys: set[int], *, replan=False) -> None:
         if not keys:
             return
-        if not keys < BACKPACK_ITEMS.keys():
-            raise HomeReadError("Expected a targeted backpack query")
-        result = read_counts(keys.copy())
+        if not keys <= BACKPACK_ITEMS.keys():
+            raise HomeReadError("Unconfirmed production materials")
+        result = read_panel(keys.copy()) if read_panel is not None else {}
         if not isinstance(result, Mapping):
-            raise HomeReadError("Expected confirmed backpack counts")
+            raise HomeReadError("Expected confirmed recipe panel counts")
+        if partial and not board and replan:
+            # Never retry an unreadable balance by recipe. Only requests still
+            # depending on it are blocked after planning with the known values.
+            unverified.update(keys.difference(result))
+            keys = keys.intersection(result)
+        elif replan and (verified := keys.intersection(result)):
+            keys = verified
         for key in keys:
             value = result.get(key)
             if type(value) is not int or value < 0:
-                raise HomeReadError(f"Unconfirmed backpack count for {key}")
+                raise HomeReadError(f"Unconfirmed material count for {key}")
             observed[key] = value
-            free[key] = max(0, value - protected.get(key, 0))
+            free[key] = available(key, value)
 
     if board:
         read({o.item for o in requests} - observed.keys())
 
     def candidate(rows: list[Order]) -> Plan:
+        if complete:
+            return _plan_items(rows, free, extra=not board, kiln=kiln, buildings=buildings, frozen=frozen)
         pending: set[int] = set()
 
         def inspect(item, quantity, available):
@@ -132,17 +154,21 @@ def plan_demand(
             pending.update(unknown)
             return not unknown
 
-        # Each provisional pass discovers at least one previously unknown key.
-        # No jobs leave this function until all visited branches have counts.
+        # Each balance is either confirmed or marked unverified once per plan.
         while True:
-            plan = _plan_items(rows, free, extra=not board, kiln=kiln, buildings=buildings, inspect=inspect)
+            plan = _plan_items(
+                rows, free, extra=not board, kiln=kiln, buildings=buildings, inspect=inspect, frozen=frozen
+            )
             if not pending:
                 return plan
-            read(pending)
+            if blocked := pending & unverified:
+                plan.unverified = blocked
+                return plan
+            read(pending, replan=True)
             pending.clear()
 
     plan = candidate(requests)
-    if not plan.missing:
+    if not plan.missing and not plan.unverified:
         return requests, plan, observed
     if board:
         accepted, plan = _select_orders(requests, candidate)
@@ -155,8 +181,24 @@ def plan_demand(
     plan = Plan()
     for request in sorted(requests, key=lambda o: o.item in FOOD_PRIORITIES):
         part = candidate([*accepted, request])
-        if not part.missing:
-            accepted.append(request)
-            plan = part
+        if part.missing or part.unverified:
+            if not partial or request.quantity == 1:
+                continue
+            # Fixed requests can span rounds. Never pay for unusable partial
+            # ingredients: find a feasible number of whole end products first.
+            low, high = 0, request.quantity
+            while high - low > 1:
+                count = (high + low) // 2
+                trial = candidate([*accepted, replace(request, quantity=count)])
+                if trial.missing or trial.unverified:
+                    high = count
+                else:
+                    low, part = count, trial
+            if not low:
+                continue
+            request = replace(request, quantity=low)
+        accepted.append(request)
+        plan = part
     plan.missing = missing
+    plan.unverified = unverified
     return accepted, plan, observed

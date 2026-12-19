@@ -6,7 +6,7 @@ from functools import cache
 from itertools import combinations, product
 
 from src.data.home_buildings import HomeBuilding
-from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, ITEM_RECIPES, TERMINAL_RECIPES
+from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, ITEM_RECIPES, TERMINAL_RECIPES, output_ids
 
 # The nine currencies are interchangeable and only visible in the kiln picker.
 PARTICLES = -1
@@ -19,8 +19,19 @@ class Order:
 
 
 @dataclass(frozen=True, slots=True)
+class RequestPart(Order):
+    """One registered quantity, possibly just the share needed for delivery."""
+
+    request_id: str
+    priority: tuple[int, int]
+    kiln: bool
+
+
+@dataclass(frozen=True, slots=True)
 class Batch(Order):
     inputs: tuple[tuple[int, int], ...]
+    # Prerequisites inherit their parent's position, but never its collection receipt.
+    origin: RequestPart | None = field(default=None, compare=False, repr=False)
 
     @property
     def recipe(self):
@@ -45,6 +56,8 @@ class Plan:
     # Existing end products reserved for delivery, never used as ingredients.
     kept: Counter[int] = field(default_factory=Counter)
     targets: Counter[int] = field(default_factory=Counter)
+    # A balance invalidated by an uncertain start cannot be treated as a shortage.
+    unverified: set[int] = field(default_factory=set)
 
     @property
     def production(self):
@@ -232,19 +245,20 @@ def _food_batches(item, quantity, available, buildings):
     return [*batches, (choices[0], remaining)]
 
 
-def plan_items(orders, stock, *, extra=True, kiln=False, buildings=None) -> Plan:
+def plan_items(orders, stock, *, extra=True, kiln=False, buildings=None, frozen=frozenset()) -> Plan:
     """Reserve shared materials once. Manual requests specify additional units.
 
     A board order instead requests an absolute quantity including existing stock.
     Priority requests accept any grade from the same recipe.
     """
-    return _plan_items(orders, stock, extra=extra, kiln=kiln, buildings=buildings)
+    return _plan_items(orders, stock, extra=extra, kiln=kiln, buildings=buildings, frozen=frozen)
 
 
-def _plan_items(orders, stock, *, extra, kiln, buildings, inspect=None) -> Plan:
+def _plan_items(orders, stock, *, extra, kiln, buildings, inspect=None, frozen=frozenset()) -> Plan:
     """An optional inspector can defer a recipe until its immediate inputs are known."""
     available = Counter(stock)
     plan = Plan()
+    orders = list(orders)
     for order in orders:
         if order.quantity <= 0:
             raise ValueError("Quantity must be positive")
@@ -256,7 +270,7 @@ def _plan_items(orders, stock, *, extra, kiln, buildings, inspect=None) -> Plan:
 
     batches = Counter()
 
-    def require(item, quantity, parents):
+    def require(item, quantity, parents, origin):
         if parents:
             used = min(available[item], quantity)
             if used:
@@ -266,10 +280,12 @@ def _plan_items(orders, stock, *, extra, kiln, buildings, inspect=None) -> Plan:
         if not quantity:
             return
         recipe = TERMINAL_RECIPES.get(item)
+        allow_conversion = origin.kiln if origin is not None else kiln
         if (
             not recipe
             or item in parents
-            or ((parents or not extra) and not kiln and HomeBuilding.ELEMENTAL_KILN in recipe.buildings)
+            or (frozen and not frozen.isdisjoint(output_ids(item)))
+            or ((parents or not extra) and not allow_conversion and HomeBuilding.ELEMENTAL_KILN in recipe.buildings)
             or (buildings is not None and not any(b in buildings for b in recipe.buildings))
         ):
             plan.missing[item] += quantity
@@ -283,9 +299,9 @@ def _plan_items(orders, stock, *, extra, kiln, buildings, inspect=None) -> Plan:
                 for slot in recipe.ingredients:
                     option = next(selected) if slot.affects_quality else slot.options[0]
                     key = option.item.item_id
-                    require(key, option.count * runs, parents | {item})
+                    require(key, option.count * runs, parents | {item}, origin)
                     inputs.append((key, option.count))
-                batches[item, tuple(inputs)] += runs
+                batches[origin, item, tuple(inputs)] += runs
             return
         inputs = []
         for slot in recipe.ingredients:
@@ -304,14 +320,20 @@ def _plan_items(orders, stock, *, extra, kiln, buildings, inspect=None) -> Plan:
                 continue
             else:
                 key, cost = first.item.item_id, first.count
-                require(key, cost * quantity, parents | {item})
+                require(key, cost * quantity, parents | {item}, origin)
             inputs.append((key, cost))
-        batches[item, tuple(inputs)] += quantity
+        batches[origin, item, tuple(inputs)] += quantity
 
-    for item, quantity in sorted(plan.targets.items(), key=lambda pair: pair[0] in FOOD_PRIORITIES):
-        require(item, quantity, set())
+    # Only explicit dispatch needs the originating request. Board planning
+    # shares a single net target across all cards and their intermediates.
+    if extra and all(isinstance(order, RequestPart) for order in orders):
+        for order in orders:
+            require(order.item, order.quantity, set(), order)
+    else:
+        for item, quantity in sorted(plan.targets.items(), key=lambda pair: pair[0] in FOOD_PRIORITIES):
+            require(item, quantity, set(), None)
 
-    for (item, inputs), quantity in batches.items():
+    for (origin, item, inputs), quantity in batches.items():
         # Mandatory inputs may have used a stack that previously covered
         # every flexible slot. Discover its alternatives only if needed.
         if inspect is not None and None in inputs and not inspect(item, quantity, available):
@@ -342,7 +364,7 @@ def _plan_items(orders, stock, *, extra, kiln, buildings, inspect=None) -> Plan:
                 plan.used[key] += count * cost
             for key, cost in missing.items():
                 plan.missing[key] += count * cost
-            plan.jobs.append(Batch(item, count, tuple(chosen)))
+            plan.jobs.append(Batch(item, count, tuple(chosen), origin))
             quantity -= count
     return plan
 
