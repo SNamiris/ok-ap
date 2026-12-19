@@ -86,6 +86,16 @@ Only an individual task can run between steps of a group. Other groups can run
 while the first group waits for its next cycle. **Test one loop** skips scheduled
 work and automatic crafting. Purchases and orders in the test still take effect.
 
+**Home Daily** collects building and ranch products and can add seeds from
+your backpack to seed storage. In **Daily Routine**, you can enable **Auto hatch**,
+**Automatic production** and **Homestead orders** separately. **Buy seeds** runs
+last, so newly purchased seeds stay in your backpack until the next refill.
+
+**On first launch after this update, the app backs up the old account file and
+resets the seven tasks in [account settings](docs/dev/account_batch_refactor.md#账号任务设置)
+to their built-in defaults.** Review each account's daily steps before running
+them. These tasks use local settings until the app verifies an account.
+
 A confirmed shiny stops automation by default. You can instead block tasks
 that could kill it across the current account or just on the affected map.
 Other tasks can then move your character. Clear the protection manually after
@@ -95,7 +105,8 @@ In **Home Terminal**, place a fixed order for extra items or set a stock
 target and minimum order size under **Requests**. Choose **MAX** to make
 as much as the available ingredients and free slots allow. Both types of
 stock rule use ingredients on hand. A fixed order can also schedule
-crafting for missing ingredients.
+crafting for missing ingredients. To scan your backpack without starting
+production, click **Update inventory** in Home Terminal.
 
 Use **Equipment** to place an order for a number of **forging attempts**.
 Each confirmed start counts, regardless of the drop. For example, an order
@@ -140,8 +151,8 @@ installed → Review and trust** and review each version before approving it.
 [Workshop guide in Chinese](docs/workshop.md)
 
 `./user_data/` holds character templates, combat plans, routes, patrols, saved
-queues, shiny protection, Workshop installations, per-account overrides and reports.
-ok-script stores task and UI settings in `configs/`, logs in `logs/`, and
+queues, shiny protection, Workshop installations, per-account task settings and reports.
+ok-script stores local task and UI settings in `configs/`, logs in `logs/`, and
 diagnostic screenshots in `screenshots/` at the installation root.
 
 ## 📥 Download & Install

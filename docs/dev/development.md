@@ -24,10 +24,10 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/core/config_migration.py` | 配置键迁移工具（改键名时使用，防丢用户配置） |
 | `src/core/game_window.py` | 定位游戏窗口，手动截图前后核对捕获目标，仅在子会话内处理截图焦点 |
 | `src/core/gathering.py` | 自动收集和路线收集共用的 F 提示定位、选中行图标与名称检查 |
-| `src/core/user_data.py` | 角色模板、战斗方案、路线及其调度配置、路线方案、账号覆盖、按键映射和日常汇总的持久化路径 |
+| `src/core/user_data.py` | 角色模板、战斗方案、路线及其调度配置、路线方案、账号记录、按键映射和日常汇总的持久化路径 |
 | `src/core/strategies.py`、`strategy_migration.py` | [路线与巡游的内置策略](route_strategy_refactor.md)、重试与闪光风险、旧默认模板识别和可回退迁移 |
 | `src/core/local_meta.py` | 路线、巡游和战斗方案共用的静态名称读取、工坊快照、可选 Python 包加载和清理 |
-| `src/account/` | `store.py` 管理账号注册表与配置覆盖，`context.py` 生成账号快照，`override_mixin.py` 将快照绑定到当前执行的任务，`login.py` 负责游戏登录页的账号切换和核对 |
+| `src/account/` | `store.py` 管理账号登记和任务设置，`context.py` 生成账号快照，`override_mixin.py` 将快照绑定到当前执行的任务，`login.py` 负责游戏登录页的账号切换和核对 |
 | `src/char/` | 角色身份、专属动作 `BaseChar.do_perform()` 和切入条件 |
 | `src/combat/` | `meta.py` 提供默认战斗方案，`registry.py` 管理本地方案、选择与元数据校验。`Combat` 校验实机队伍，管理战斗生命周期和切人。`CombatState` 保存全队状态，`BaseScheduler` 定义调度接口，`DefaultScheduler` 决定默认行动和轮换，`TeamManager` 与 `CharFactory` 识别和实例化队员 |
 | `src/image/team_portraits.py` | 客户区队伍槽位、出战标记和角色头像提取与匹配 |
@@ -349,17 +349,15 @@ uv run --locked python -m unittest discover -s tests -p "test_home*.py"
   （如织造图谱），保留订单等级与需求、背包物品 ID、分类、星级、品质和图标。
   背包物品复用同版本配方、锻造和矿场预览图标，其余物品图标补充到 `items/`。
   更新数据时运行家园订单回归，检查所有中高级需求的产物和图标。
-- 一次性任务和家园终端共用 `HomeInventoryTask`。「更新背包库存」默认先收取并完整扫描常规分类，再更新规则结果。
-  任务配置「仅检查补货规则」跳过收取。
-  有数字目标需要核实时完整扫描一次，只有 MAX 时无需扫描。
-  两种操作都不创建制作候选。单轮制作按本轮读数重新评估规则。
+- 在家园终端点「更新背包库存」会先收取并完整扫描常规分类，再更新规则结果。手动任务页不再提供此入口。
+  盘点不创建制作候选。单轮制作按本轮读数重新评估规则。
 - `HomeInventory(task).scan()` 不接收物品列表。每次遍历所有常规分类，以物品 ID 为键返回数量，不访问装备页。
   完整扫描成功后，未出现的物品按零库存处理。扫描失败时不将库存清零，也不按配方拆分重试。
   滚动重叠按 ID 去重，同图的作物和食材按星级或品质条区分，两个相同图标的罗盘通过详情标题区分。
 - 看板每行最多四张。首次查看缺料的中高级订单时，按等级、数量和图标确定所需物品。普通订单只交现货。
   `BoardScan.counts` 保留本次可靠的持有量。相同物品只抵一次现货，实际交付用看板剩余订单数减少确认。
 - `HomeOrderTask` 先交现货，按整单预留与共用产出登记净缺口。独立预设只跟进原卡，不顺带执行无关规则或锻造。
-  队列中的随队机会可由订单模块复核和交付原卡，不为等待交付延长队列。详见[家园终端](super_queue.md#6-家园终端)。
+  「一键日常」中的 `home_order` 步骤沿用订单任务的设置。不同启动方式的补制和回访规则见[看板交付](super_queue.md#看板交付)。
 - `TerminalState.snapshot` 只接收完整扫描结果，按相邻快照计算库存变化。
   常规制作与锻造共用本轮库存，按已确认的消耗扣减可用量。元素微粒在选料页核对。
   账本归属和交接条件见[账号账本与交接](home_refactor.md#账号账本与交接)。
@@ -928,8 +926,10 @@ OpenCV 定位单个清晰图标，在同一位置核对蓝紫主体、粉耳和�
 正式运行在 `super_queue/timing.json` 保存定时和冷却记录，
 试跑不读写计时。按账号保存的闪光保护在 `super_queue/shiny_holds.json`，由玩家手动解除。
 
-账号登记和覆盖存放在 `configs/account_scoped_overrides.json`。
+账号登记和[完整任务设置](account_batch_refactor.md#账号任务设置)存放在 `configs/account_scoped_overrides.json`。
 界面按登录名登记，生成的稳定 ID 用于引用和分账。
+[启动入口](../../src/globals.py)在所有任务注册完成后读取[账号任务默认值](../../src/account/settings.py)。
+首次升级和登记新账号时按内置默认值建档，后续启动时为新增字段补入默认值。
 账号编排存放在 `configs/account_batches.v1.json`，独立记录上次选择的编排和账号块。
 已核验账号使用 `home/accounts/<账号ID>/terminal.json`，
 本机会话使用 `home/local/terminal.json`。参见[账号账本与交接](home_refactor.md#账号账本与交接)。
@@ -941,15 +941,15 @@ OpenCV 定位单个清晰图标，在同一位置核对蓝紫主体、粉耳和�
 登记冲突、窗口变化或再次出现登录页时，停止当前执行。
 
 `QueueEnvironment` 提供本次执行的配置快照和账本，按账号载入正式计时。
-调度器只接收不含账号字段的 `Plan` 和成员时间记录。生效顺序为成员参数、账号覆盖、任务配置、默认值。
-取消「应用账号配置」只跳过账号覆盖。详见[账号编排与交接](super_queue.md#账号编排与交接)
+调度器只接收不含账号字段的 `Plan` 和成员时间记录。对已纳入账号配置的任务，已核验会话读取对应账号的参数，未核验时读取本地配置。
+成员显式指定的参数仅在该成员执行时优先。详见[账号编排与交接](super_queue.md#账号编排与交接)
 和[验收矩阵](account_batch_refactor.md#验收矩阵)。
 
 `use_account` 用 `ContextVar` 将配置视图绑定到执行中的任务，结束、异常、取消或让位都恢复上层视图。
 框架持有的配置对象和 GUI 线程始终保留原值。各日常步骤从同一个快照读取各自任务的配置键。
 新任务应直接读取 `self.config`，无需替换 `get` 或向其他任务写入账号属性。
 
-ok-script 维护安装根目录的 `configs/`（任务参数和界面设置）、`logs/`、
+ok-script 维护安装根目录的 `configs/`（本地任务参数和界面设置）、`logs/`、
 `screenshots/`、`ok_tasks/` 和 `ok_import/`。
 任务参数的键迁移跟随框架的 `Config.config_folder`。可再生成的主题图标使用 `cache/icons/`。
 
@@ -1732,7 +1732,7 @@ uv run --locked python -m unittest tests.test_chiyo_task tests.test_game_text
 
 ### 每日委托名称的来源
 
-委托配置和账号覆盖保存国服关名。选关时，
+委托配置和账号记录保存国服关名。选关时，
 列表与详情标题都匹配该关已核实的各服名称，因此脚本界面和游戏可以使用不同语言。
 OCR 数据在 `assets/lang/commission.json`，下拉菜单的本地化名称在 gettext
 目录中。待核实的语言节点留空。

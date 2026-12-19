@@ -6,6 +6,31 @@
 都沿用执行器的当前会话。没有核验过的账号时，使用本机会话。
 登记 A、B 不会自动执行两个账号，也不会改变单账号方案的结构。
 
+## 账号任务设置
+
+[账号配置](../../src/gui/account_config_tab.py)管理七项任务，即一键日常、家园每日、自动孵化、一键家园订单、
+委托每日、每日收菜和自动买种子。每个已登记账号独立保存这些任务的完整设置。
+已核验时读取对应账号的记录，未核验时使用本地任务设置。其余任务的配置来源保持不变。
+
+| 操作 | 写入内容 |
+| --- | --- |
+| 首次打开新版 | 备份旧文件，保留登记名单和稳定 ID，为每个账号按内置默认值建档，旧版任务参数不导入 |
+| 登记新账号 | 从当前任务的默认值创建独立记录，不复制本地设置或其他账号的值 |
+| 再次启动 | 已保存的开关和参数保持原值，新任务或新增字段按默认值补齐 |
+| 修改账号任务设置 | 切换账号、切换任务或离开页面时自动保存，也可点「保存当前账号配置」 |
+| 重置当前任务或全部任务 | 确认后将所选账号的对应字段恢复为当前内置默认值，不影响其他账号 |
+
+[启动入口](../../src/globals.py)在任务注册完成后，从[任务声明](../../src/account/settings.py)读取默认值。
+任务通过 `account_settings` 或 `sub_task_default_config` 声明可按账号配置，使用 `default_config` 的公开字段，
+跳过下划线开头的内部参数和框架的 `Exit After Task`。日常里的「自动生产」也按账号记录，具体规则仍保存在家园账本。
+
+[存储层](../../src/account/store.py)用 `task_settings_version` 标记完整记录。首次改写没有该标记的旧文件之前，
+在同目录保存 `account_scoped_overrides.json.legacy-<随机ID>.bak`。备份含登录名，只供本人查阅。
+已停用账号仍保留原 ID。同名账号重新登记后可继续使用已保存的新版设置。
+
+例如，A 选「仅领取」，B 选「领取并补蛋」。即使本地任务改为补蛋，A 仍然只领取。
+若共享方案中的某个孵化成员显式指定「仅领取」，该成员在两个账号下都只领取，B 的账号记录保持不变。
+
 ## 一个方案供多个账号使用
 
 在「单账号」里保存一份含日常、路线、巡游和原子任务的方案。
@@ -48,9 +73,9 @@ B 在「账号配置」里关闭了自动孵化。两个块引用同一个方案
 
 | 数据 | 存储和用途 |
 | --- | --- |
-| [账号登记和覆盖](../../src/account/store.py) | `configs/account_scoped_overrides.json` 保存登记名单、停用的 ID 和各账号的任务参数 |
+| [账号记录](../../src/account/store.py) | `configs/account_scoped_overrides.json` 保存登记名单、停用的 ID 和各账号的完整任务设置 |
 | [单账号方案](../../src/super_queue/model.py) | `configs/super_queue_plans.v2.json` 保存方案、成员、组依赖和调度策略，方案和成员都没有账号字段 |
-| [账号编排](../../src/tasks/account_batch_store.py) | `configs/account_batches.v1.json` 按顺序保存块。块只有 `id`、`account_id`、`plan_id`、`enabled` 和 `use_overrides` |
+| [账号编排](../../src/tasks/account_batch_store.py) | `configs/account_batches.v1.json` 按顺序保存块。块只含 `id`、`account_id`、`plan_id` 和 `enabled` |
 | [定时与冷却](../../src/super_queue/store.py) | `super_queue/timing.json` 按执行账号、方案 ID、成员 ID、类型、目标和生效规则区分 |
 | [家园账本](../../src/home/account_ledger.py) | 已核验账号使用 `home/accounts/<稳定ID>/terminal.json`，本机会话使用 `home/local/terminal.json` |
 | [闪光保护](../../src/super_queue/shiny.py) | `super_queue/shiny_holds.json` 保存保护范围。切号不会解除保护 |
@@ -72,8 +97,7 @@ B 在「账号配置」里关闭了自动孵化。两个块引用同一个方案
    [登录流程](../../src/account/login.py)检查游戏登录记录、选中栏和稳定主界面。
    即使同一账号连续出现，也逐块核验。核验成功后才绑定执行器、输入、采集和当前窗口。
 4. [会话适配层](../../src/tasks/account_session.py)提供当前块的参数、计时和账本。
-   参数按成员显式指定、账号覆盖、任务设置、默认值的顺序取值。
-   取消「应用账号配置」只跳过账号覆盖，账号、账本和计时归属保持不变。
+   每个块都使用对应账号的记录。成员显式参数的优先级更高，仅对当前成员生效。
    [单轮制作](super_queue.md#6-家园终端)从执行账号的账本读取收取和盘点开关、启用规则、道具请求、锻造次数、看板预留、冻结批次和在制工位。
    方案中不保存这些数据的副本。随队制作使用同一本账，排完一轮即交还队列，不为等待出炉延长当前块。
 5. [宿主](../../src/tasks/onetime/super_queue_task.py)调用同一个 `_run_plan`。
@@ -104,7 +128,9 @@ B 在「账号配置」里关闭了自动孵化。两个块引用同一个方案
 | 当前方案和块共用模板 | 切页同步已保存内容，独立副本只改变选中块。禁用、排序和依赖保持正确 | 手动检查模板编辑和切页 |
 | A → B → A | 各账号独立计时。第三块读取 A 的历史，不继承首次 A 或 B 的临时状态 | [远控编排与计时](../../tests/test_remote_bridge.py) |
 | 同一组连续委托 | 每场结算后调度，允许原步骤留页。切块后重新识别 | [委托交接](commission_daily_refactor.md) |
-| 账号覆盖关闭或更新 | 成员参数优先，独立账号设置互不覆盖，执行结束还原原始配置 | [配置优先级](../../tests/test_account_batch_integration.py) |
+| 首次启动、新登记和新增字段 | 按内置默认值初始化，后续补齐新字段时保留各账号已保存的值 | [启动与初始化](../../tests/test_account_startup.py) |
+| 切换和重置账号任务 | 切换前保存当前任务，确认重置时只修改所选账号及任务 | [配置页](../../tests/test_account_config_tab.py) |
+| 调整账号或成员参数 | 成员参数优先，账号间互不影响，执行结束后账号记录和本地设置都不变 | [配置优先级](../../tests/test_account_batch_integration.py) |
 | 两个账号共用含单轮制作的方案 | 库存、规则顺序、请求、锻造进度和工位按账号保存。待核对批次或未解除的交付预留阻止交接 | [分账](../../tests/test_account_batch_integration.py)，跨账号交接另行核验 |
 | 登录记录不唯一、输入被吞、窗口更换 | 重新识别当前画面，核验失败不执行目标成员 | [登录](../../tests/test_account_login.py) |
 | 暂停、停止、局部保护或末项失败 | 未满足交接条件前不登录下一块，不提前占用它的定时记录 | [编排集成](../../tests/test_account_batch_integration.py)、[保护](../../tests/test_shiny_guard.py) |

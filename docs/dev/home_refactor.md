@@ -15,7 +15,7 @@
 flowchart TD
     GUI[家园终端] -->|下单或编辑规则| Store[当前账号的终端账本]
     GUI -->|更新背包库存| Inventory[HomeInventoryTask]
-    Inventory -->|盘点或仅检查规则| Results[更新库存或规则结果]
+    Inventory -->|收取并盘点| Results[更新库存和规则结果]
     Results --> Store
     GUI -->|单轮制作或循环制作| Queue[SuperQueueTask]
     CLI[命令行或远控] --> Queue
@@ -40,8 +40,11 @@ flowchart TD
     Forge --> Nav
     Workshop -->|确认开工| Store
     Forge -->|确认开工| Store
-    Daily[HomeDailyTask] --> Harvest
-    Daily -.-> Hatch[HomeHatchTask]
+    Queue -->|家园每日| Daily[HomeDailyTask]
+    Daily --> Claim[收取建筑和牧场产物]
+    Claim -.->|启用加种| AddSeeds[一键添加背包种子]
+    Queue -->|自动孵化| Hatch[HomeHatchTask]
+    Queue -->|自动买种子| Shop[SeedShopTask]
     Hatch --> Collector[孵化领取]
     Hatch --> Refill[逐桩补蛋]
     Refill --> Collector
@@ -55,7 +58,7 @@ flowchart TD
 | [home_item_grid.py](../../src/gui/home_item_grid.py) | `ItemGrid` 按常规物品 ID 显示库存、变化和可制作标记。`EquipmentGrid` 按装备 ID 展示可锻造装备和待办。中文界面支持混合汉字、全拼和首字母搜索 |
 | [home_terminal_tab.py](../../src/gui/home_terminal_tab.py) | 道具生产计划、锻造次数和候选配方、规则管理、制作启停与手动核对 |
 | [home_rule_table.py](../../src/gui/home_rule_table.py) | 按规则 ID 显示和调整行序，拖动和上下移动共用保存逻辑 |
-| [home_inventory_task.py](../../src/tasks/onetime/home_inventory_task.py) | `HomeInventoryTask` 区分全量盘点和规则检查。终端制作入口与命令行 `-t 7` 通过队列宿主调度 |
+| [home_inventory_task.py](../../src/tasks/onetime/home_inventory_task.py) | 家园终端的主动盘点、制作入口与命令行 `-t 7` 通过队列宿主调度 |
 | [terminal.py](../../src/home/terminal.py) | `TerminalState` 保存快照、有序规则及结果、请求、批次分配、交付预留和锻造进度。`TerminalStore` 校验和原子写入账号账本 |
 | [account_ledger.py](../../src/home/account_ledger.py) | `ledger_for` 按执行账号或本机会话打开独立账本 |
 | [demand.py](../../src/home/demand.py) 与 [planner.py](../../src/home/planner.py) | `plan_demand` 根据本轮库存分配原料、展开前置材料、选取可交付的整单 |
@@ -70,6 +73,8 @@ flowchart TD
 | [production.py](../../src/home/production.py) | `ProductionPanel` 绑定导航器与目标建筑，查找配方、切换页签和品质、读槽位、设置数量、核对开工结果 |
 | [forge.py](../../src/home/forge.py) | 核对套装、难度、选料、预览次数与空槽变化，确认本批实际开工次数 |
 | [harvest.py](../../src/home/harvest.py) | `claim_home(task)` 退出建筑列表、关闭升级弹窗、收取建筑和牧场产物 |
+| [home_daily_task.py](../../src/tasks/onetime/home_daily_task.py) | 收取建筑、牧场产物，按设置将背包里的种子加入种子仓库 |
+| [seed_shop_task.py](../../src/tasks/onetime/seed_shop_task.py) | 进入小铺、选择限购种子和结算。与孵化任务共用[危机讨伐通知识别](../../src/image/raid_notice.py) |
 | [hatch.py](../../src/home/hatch.py) | `HatchCollector` 遍历孵化柱、避开通知遮挡、处理误入讨伐后的恢复。领取结果无法核实时抛出 `HatchClaimFailed` |
 | [home_hatch_task.py](../../src/tasks/onetime/home_hatch_task.py) | 「自动孵化」按本次设置选用领取、筛选补蛋或按序补蛋流程 |
 | [hatch_config.py](../../src/home/hatch_config.py) | 定义孵化开关，校验 `hatch` 步骤设置 |
@@ -107,11 +112,9 @@ flowchart TD
 
 ### 主动盘点与补货
 
-- 「更新背包库存」默认先收取，再完整扫描常规分类，更新库存快照、变化量和规则结果。
+- 在家园终端点「更新背包库存」会先收取，再完整扫描常规分类，更新库存快照、变化量和规则结果。
   历史快照仅用于展示与估算。
-- `HomeInventoryTask` 的「仅检查补货规则」跳过收取，只更新规则结果。
-  有数字目标需要核实时完整扫描一次常规背包，仅有 MAX 时不打开背包。终端没有独立的检查或预览按钮。
-- 两种操作都不生成制作候选、不触发随队制作。每次单轮制作按本轮读数重新评估启用规则。
+- 主动盘点不生成制作候选、不触发随队制作。每次单轮制作按本轮读数重新评估启用规则。
 - 背包识别在目标分类稳定至少 0.18 秒后执行，按每批最多 4 格、间隔 0.06 秒滚动。
   每页按底行位置计算滚轮格数，使下一未读行落在参考坐标 `y = 250` 附近。
   正常翻页后等 0.19 秒，画面未推进时最多再滚两次，每次滚后等 0.35 秒。
@@ -235,18 +238,20 @@ flowchart TD
 
 ## 家园每日和装备制作
 
-家园每日用「自动孵化」开关决定是否调用该任务。孵化桩从当前屏向下按行列倒序检查，误退到外层时丢弃旧坐标，只重扫一次。
-购种单独从主界面进店，不依赖收菜结果。家园购种后的加种只依赖购种完成。
-正常在制时仍可一键收取、购种和加种。收取只处理已到预计时间的批次，无需等所有批次完工。
+[家园每日](../../src/tasks/onetime/home_daily_task.py)只执行收取（`harvest`）和可选的自动添加种子（`add_seeds`）。
+加种依赖收取完成，使用背包里已有的种子。正常在制时也能收取，只处理已到预计时间的批次。
+[一键日常](../../src/tasks/daily/queue_adapter.py)分别调度孵化、自动生产、看板订单和购种。
+关闭家园每日不影响其他步骤。购种最后执行，本轮新买的种子留到下次加种。
 
 ### 自动孵化
 
-手动任务、家园每日、一键日常、队列和远控共用 `HomeHatchTask`。
+手动任务、一键日常、队列和远控共用 `HomeHatchTask`。
+孵化桩从当前屏向下按行列倒序检查，误退到外层时丢弃旧坐标，只重扫一次。
 「仅领取」使用 `HatchCollector`。补蛋时按策略选择 `SelectiveIncubator` 或 `HatchIncubator`。
 两者都在同一次访问中先领取再补蛋。筛选模式沿用蛋名及词条校验，按序模式单独控制是否允许特殊标志蛋。
 
-在框架读取配置前，[迁移函数](../../src/core/config_migration.py)读取家园旧开关和旧孵蛋任务设置。
-这一步只读取独立任务的配置文件。账号覆盖直接使用 `HomeHatchTask` 的当前配置键。
+[账号记录](account_batch_refactor.md#账号任务设置)分别保存日常的「自动孵化」开关和 `HomeHatchTask` 的模式、策略及特殊标志蛋设置。
+默认开启日常孵化，模式为「仅领取」。关闭「家园每日」不改变孵化开关。
 旧数字快捷方式 `-t 16` 保留隐藏的转接位置，调用按序补蛋的同一 `hatch` 步骤，后续任务序号不变。
 
 孵化桩按五列展示奇波蛋。`src/image/home_hatch.py` 通过巢右下角的麦秆定位，滚动后只读完整格子。
@@ -256,6 +261,14 @@ flowchart TD
 
 只有点击开始后，任务才检查弹窗的孵化和星结卡消耗文字。先勾选「本次登录不再提示」，在新帧看到已勾选才确认。
 连续两帧确认空位恰好减少一格后，再从重排后的列表取下一颗。超时后保留现场，不重复提交。
+
+### 自动买种子
+
+从主界面进入小铺后，任务按勾选清单核对商品和当日剩余限额，再统一结算。
+危机讨伐通知可能遮住第二排商品。小铺内每个选购或结算阶段最多额外等待 90 秒，遮挡消失后重新核对。
+只有购物车、数量上限和购买按钮始终符合预期时才按至少 2 秒的间隔补点。
+提交后若遮挡、画面丢失或购物车变化，本次结算只核验到账弹窗。
+超时按普通步骤失败处理，队列重试时重新进店读取剩余限额，不设置会话待核对标记。
 
 ### 装备按锻造次数结单
 
