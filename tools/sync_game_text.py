@@ -18,8 +18,7 @@ from src.data.game_map import map_catalog
 from src.data.home_buildings import HomeBuilding
 from src.data.home_forging import EQUIPMENT_TARGETS, FORGING_RECIPES, ROMAN_DIFFICULTY
 from src.data.home_orders import BACKPACK_ITEMS
-from src.data.home_products import BUILDINGS, HOME_PRODUCTS
-from src.data.home_recipes import RECIPES_BY_ID, Item
+from src.data.home_recipes import HOME_RECIPES, RECIPES_BY_ID, Item
 from src.data.lang import build_matcher
 from tools.game_cdn import CACHE, GameResources, package_language
 
@@ -177,8 +176,23 @@ def game_names(cn: GameText, game: GameText):
 def production_examples(game: GameText, names):
     # Read the official recipe title instead of a graded backpack name. Use the
     # game translation map already checked by game_names, not the OCR patterns.
-    result = {key: [names[product.name]] for key, product in HOME_PRODUCTS.items()}
-    result.update({key: [names[title]] for key, (title, _) in BUILDINGS.items()})
+    result = {key: [names[recipe.name]] for key, recipe in HOME_RECIPES.items()}
+    buildings = {building for recipe in RECIPES_BY_ID.values() for building in recipe.buildings}
+    result.update({b.value: [names[b.display_name]] for b in HomeBuilding if b in buildings})
+    # OCR also recognizes ingredients and menu entries without a named recipe key.
+    for key, title in {
+        "hardwood": "硬木",
+        "bright_tin_ore": "闪锡矿",
+        "mirror_iron_ore": "镜铁矿",
+        "void_iron_ore": "空铁矿",
+        "starbond_shard": "细碎的星结之辉",
+        "hard_stone": "坚岩",
+        "intact_hide": "完整的兽皮",
+        "medium_popo_cake": "中份波波饼",
+        "tomato_baked_eggs": "红茄烘蛋",
+        "large_popo_cake": "大份波波饼",
+    }.items():
+        result[key] = [names[title]]
     for key, tab in {
         "all_recipes": 201,
         "merchandise": 1008,
