@@ -4,15 +4,14 @@ from unittest.mock import Mock, call, patch
 
 from ok import CannotFindException
 
-from src.core.queue_plans import save_plan
-from src.data.home_products import AUTO_KEY, PLAN_KEY
+from src.data.home_replenishment import AUTO_KEY
+from src.home.scheduler import Visit
 from src.super_queue.model import Member, Plan
 from src.tasks.onetime.claim_daily_task import ClaimDailyTask
 from src.tasks.onetime.commission_daily_task import CommissionDailyTask
 from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
-from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
 from tests.test_super_queue_host import QueueFixture
 
@@ -55,14 +54,12 @@ class DailyQueueTests(DailyQueueFixture):
         seed = self.make(SeedShopTask)
         seed.config["红茄种子"] = True
         seed.run = self.actions.buy
-        plans = self.root / "production_plans.json"
-        rows = [{"building": "mill", "product": "salt", "quantity": 4}]
-        save_plan(plans, "day", {"queue": rows})
-        self.make(HomeProductionQueueTask).run_plan = self.actions.produce
+        with self.home.edit() as state:
+            state.request_equipment(50016, 6)
         self.daily.config.update(dict.fromkeys(self.daily.summary_sections, True))
-        self.daily.config[PLAN_KEY] = "day"
         self.commission._get_power = Mock(side_effect=[120, 30, 30, 0])
-        with patch("src.super_queue.store.PRODUCTION_PLANS_FILE", plans):
+        self.actions.produce.return_value = Visit(progressed=True)
+        with patch("src.home.scheduler.TerminalRunner.replenish_once", self.actions.produce):
             self.daily.run()
 
         self.assertEqual(
@@ -70,8 +67,8 @@ class DailyQueueTests(DailyQueueFixture):
             [
                 call.harvest(),
                 call.add(),
-                call.hatch(shared_visit=True),
-                call.produce("day", shared_visit=False, rows=rows),
+                call.hatch(),
+                call.produce(),
                 call.battle(),
                 call.battle(),
                 call.mail(),

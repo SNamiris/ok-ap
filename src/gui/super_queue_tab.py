@@ -35,8 +35,7 @@ from PySide6.QtWidgets import (
 
 from src.account.session import session_account
 from src.account.store import account_label
-from src.core import queue_plans
-from src.core.user_data import PRODUCTION_PLANS_FILE, QUEUE_PLANS_FILE
+from src.core.user_data import QUEUE_PLANS_FILE
 from src.data.home_orders import BACKPACK_ITEMS, ITEM_RECIPES
 from src.gui.account_batch_editor import AccountBatchEditor, PlanDraft
 from src.gui.home_item_grid import priority_names
@@ -176,6 +175,8 @@ class MemberDialog(Dialog):
         if m.kind == "task" and m.options:
             self.options.setPlainText(json.dumps(m.options, ensure_ascii=False, indent=2))
         form = self.strategy = self._form("strategy", self.tr("执行策略"))
+        # The stacked dialog also inherits the minimum width of hidden pages.
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.cooldown = _number(m.cooldown)
         self.origin = _choices({0: self.tr("从结束起算"), 1: self.tr("从开始起算")}, int(m.from_start))
         self.retries = _number(m.retries, 0, 20)
@@ -316,8 +317,6 @@ class MemberDialog(Dialog):
                 choices = self.page.choices(kind, selected=selected)
                 if self.is_step and kind == "task":
                     choices = {k: v for k, v in choices.items() if k.rsplit(".", 1)[-1] not in _COMPOSITE_TASKS}
-                if selected and kind == "replenish" and "queue" in selected.options:
-                    choices.setdefault(selected.target, selected.target)
         except (OSError, TypeError, ValueError) as exc:
             choices = {}
             self.page.message.setText(str(exc))
@@ -328,6 +327,7 @@ class MemberDialog(Dialog):
             if selected:
                 self.target.setCurrentIndex(self.target.findData("current" if group else selected.target))
         self.target.setEnabled(bool(choices))
+        self.form.setRowVisible(self.target, kind != "replenish")
         if self.group is not None:
             self.form.setRowVisible(self.group, group)
         self.form.setRowVisible(self.level, kind == "difficulty")
@@ -357,9 +357,11 @@ class MemberDialog(Dialog):
         self.target.setToolTip(key if key and kind in ("route", "patrol") else "")
         self._clear_error()
         self.hint.setToolTip("")
-        self.form.setRowVisible(self.hint, not key or kind in ("task", "difficulty"))
+        self.form.setRowVisible(self.hint, not key or kind in ("task", "difficulty", "replenish"))
         if not key:
             self.hint.setText(self.tr("没有可用目标，请检查配置。"))
+        elif kind == "replenish":
+            self.hint.setText(self.page.production_hint)
         elif kind == "group":
             assert self.group is not None
             self.group.load(key)
@@ -419,13 +421,6 @@ class MemberDialog(Dialog):
                         if strategy == ORDERED and (special := self.hatch_special.currentData()):
                             settings[SPECIAL] = special == "on"
                 options["settings"] = settings
-            elif kind == "replenish" and not previous:
-                from src.tasks.home_production.models import production_entries
-
-                data = queue_plans.read_plans(PRODUCTION_PLANS_FILE)[target]
-                rows = data.get("queue") if isinstance(data, dict) else None
-                production_entries(rows)
-                options = {"queue": rows}
             elif kind == "task":
                 options = json.loads(self.options.toPlainText().strip() or "{}")
                 if not isinstance(options, dict):
@@ -493,6 +488,7 @@ class SuperQueueTab(CustomTab):
         self._launching = None
         self._started_plan = None
         self._names = {}
+        self.production_hint = self.tr("按当前账号的补货规则和已登记请求执行单轮制作，包括装备锻造，不等待出炉。")
         self.kinds = {
             "route": self.tr("路线"),
             "patrol": self.tr("巡游"),
@@ -500,7 +496,7 @@ class SuperQueueTab(CustomTab):
             "task": self.tr("一次性任务"),
             "group": self.tr("预设任务组"),
             "difficulty": self.tr("设置地图难度"),
-            "replenish": self.tr("单轮补产"),
+            "replenish": self.tr("单轮制作"),
             "daily_step": self.tr("日常步骤"),
         }
         self.shiny_policies = {
@@ -692,7 +688,7 @@ class SuperQueueTab(CustomTab):
         if kind == "difficulty":
             return {str(area): self.tr(key) for area, key in MAP_DIFFICULTY_KEYS.items()}
         if kind == "replenish":
-            return {name: name for name in queue_plans.plan_names(PRODUCTION_PLANS_FILE)}
+            return {"terminal": self.kinds["replenish"]}
         if kind == "daily_step":
             return {
                 "harvest": self.tr("家园收菜"),
@@ -805,7 +801,6 @@ class SuperQueueTab(CustomTab):
         production = _check(self.tr("随队制作"), plan.production)
         repeat = _check(self.tr("循环运行"), plan.repeat)
         shiny_policy = _choices(self.shiny_policies, plan.shiny_policy)
-        threshold = _number(plan.threshold)
         offset = _number(plan.offset or 0, -720, 840)
         local = _check(self.tr("跟随系统时区"), plan.offset is None)
         offset.setDisabled(local.isChecked())
@@ -815,7 +810,7 @@ class SuperQueueTab(CustomTab):
         form.addRow(repeat)
         form.addRow(self.tr("闪光保护"), shiny_policy)
         form.addRow(production)
-        form.addRow(self.tr("等待超过此秒数就挂起"), threshold)
+        form.addRow(Label(self.production_hint, "secondary", word_wrap=True))
         form.addRow(local)
         form.addRow(self.tr("UTC 偏移（分钟）"), offset)
         form.addRow(self.tr("连续失败次数"), limit)
@@ -827,7 +822,6 @@ class SuperQueueTab(CustomTab):
                     repeat=repeat.isChecked(),
                     shiny_policy=shiny_policy.currentData(),
                     production=production.isChecked(),
-                    threshold=threshold.value(),
                     offset=None if local.isChecked() else offset.value(),
                     failure_limit=limit.value(),
                     isolate_seconds=delay.value(),
@@ -951,10 +945,11 @@ class SuperQueueTab(CustomTab):
             if not m.label and m.target.rsplit(".", 1)[-1] in _COMPOSITE_TASKS:
                 name = self.choices("task").get(m.target, m.target)
             return f"{name} · {len(m.children)}"
-        if m.kind == "replenish" and "queue" in m.options:
-            return f"{m.target} · {self.tr(m.options.get('mode', '单轮补产'))}"
         if m.kind == "daily_step" and m.target == "replenish":
-            return f"{self.tr('单轮补产')} · {m.options.get('name', '')}"
+            label = self.kinds["replenish"]
+            if m.label and m.label not in (label, m.options.get("section")):
+                return f"{m.label} · {label}"
+            return label
         if m.kind not in self._names:
             self._names[m.kind] = self.choices(m.kind, include_hidden=True)
         label = self._names[m.kind].get(m.target, "⚠ " + m.target)
@@ -1008,7 +1003,7 @@ class SuperQueueTab(CustomTab):
             headers = [self.tr("成员"), self.tr("时间"), self.tr("状态"), self.tr("详情")]
             if state:
                 for stamp, uid, result, detail in reversed(state.events):
-                    name = self._name(members[uid]) if uid in members else self.tr("单轮补产")
+                    name = self._name(members[uid]) if uid in members else self.kinds["replenish"]
                     rows.append((uid, [name, _stamp(stamp), self.states.get(result, result), detail]))
         else:
             headers = [self.tr("成员"), self.tr("类型"), self.tr("触发方式"), self.tr("下次运行"), self.tr("状态")]
@@ -1043,7 +1038,7 @@ class SuperQueueTab(CustomTab):
                         uid,
                         [
                             self._name(m),
-                            self.kinds.get(m.kind, self.tr("制作")),
+                            self.kinds["replenish" if m == PRODUCTION else m.kind],
                             mode,
                             _stamp(due) if m.enabled else "—",
                             status,
@@ -1090,6 +1085,8 @@ class SuperQueueTab(CustomTab):
             if m:
                 if m.kind == "group":
                     self.save_group.show()
+                    if m.is_production_cycle:
+                        parts.append(self.tr("循环制作"))
                     parts.append(f"{self.tr('最短循环时间 (ms)')} {m.min_cycle_ms}")
                     parts.append(
                         " → ".join(self._name(child) for child in m.children[:5])
@@ -1098,7 +1095,7 @@ class SuperQueueTab(CustomTab):
                 else:
                     parts.append(f"{self.tr('冷却（秒）')} {m.cooldown} · {self.tr('重试次数')} {m.retries}")
             if self.plan.production:
-                parts.append(f"{self.tr('随队制作')} · {self.plan.threshold} s")
+                parts.append(self.tr("随队制作"))
         self.details.setText("   |   ".join(parts))
 
     def _alive(self):

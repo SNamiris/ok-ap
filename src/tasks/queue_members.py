@@ -7,7 +7,7 @@ from src.account.override_mixin import AccountOverrideMixin
 from src.super_queue.scheduler import Defer, Done, Tail, Yield
 
 # These launchers compile a plan and would start a second dispatcher if run as a task.
-_PRESET_LAUNCHERS = {"RunRouteTask", "RunPatrolTask", "HomeProductionQueueTask", "HomeHatchTask"}
+_PRESET_LAUNCHERS = {"RunRouteTask", "RunPatrolTask", "HomeHatchTask"}
 
 
 class ReviewRequired(RuntimeError):

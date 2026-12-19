@@ -137,12 +137,15 @@ class Scheduler:
         self._frozen: frozenset[str] = frozenset()
         self._offered: set[str] = set()
         self._last_offer: str | None = None
+        self._production_cycle = 0
+        self._final_production = False
         self._stopped = False
         self.dirty = False
         self.next_at: float | None = None
 
     @property
-    def _ordinary_done(self):
+    def ordinary_done(self):
+        """A finite plan can still owe visits after admission of new work closes."""
         return not self.state.plan.repeat and all(m == PRODUCTION or m.id in self._completed for m in self.loop)
 
     @property
@@ -164,7 +167,7 @@ class Scheduler:
     @property
     def finished(self):
         """Drain the last action's due work and retries, without waiting for another cycle."""
-        return self._stopped or (self._ordinary_done and not self.state.runs and not self._held_slots)
+        return self._stopped or (self.ordinary_done and not self.state.runs and not self._held_slots)
 
     def action(self, run: Run) -> Member:
         return self._steps[run.action_id] if run.action_id else self.members[run.member_id]
@@ -223,6 +226,25 @@ class Scheduler:
             for m in self.loop[self.state.cursor :]
         )
 
+    def offer_production(self, now: float) -> bool:
+        """Admit one final visit for outstanding work, without opening another timer cycle."""
+        if (
+            self._stopped
+            or self._due_only
+            or self._final_production
+            or not self.finished
+            or PRODUCTION.id not in self.members
+        ):
+            return False
+        history = self.state.history[PRODUCTION.id]
+        if history.isolated or history.blocked_until > now:
+            return False
+        self._final_production = True
+        history.start = now
+        self.state.runs[PRODUCTION.id] = Run(PRODUCTION.id, phase="ready", due=now)
+        self.dirty = True
+        return True
+
     def offer(self, member: Member, now: float) -> bool:
         """Queue a single between-route production visit without adding a recurring row."""
         if member.kind != "replenish" or not member.enabled or member.schedule or member.cooldown or member.depends_on:
@@ -243,7 +265,7 @@ class Scheduler:
 
     def _remember_due(self, key, since, now, *, groups_only=False):
         """Keep one occurrence delayed by input ownership, never a backlog from downtime."""
-        if self._ordinary_done:
+        if self.ordinary_done:
             return
         for uid, rule in self._timed.items():
             if uid == key or uid in self.state.runs or (groups_only and uid not in self._groups):
@@ -301,7 +323,7 @@ class Scheduler:
         """Return a fresh due slot, consuming any missed or overlapping slot exactly once."""
         key = member.id
         h = self.state.history[key]
-        if self._ordinary_done:
+        if self.ordinary_done:
             # The finite launch has closed admission. Drain only the slots
             # actually owed when its last ordinary row finished.
             slot = self._held_slot(member, now)
@@ -315,7 +337,7 @@ class Scheduler:
             reason = "overlap"
         elif self._held_slots.get(key) != slot and member.schedule.is_late(now, slot):
             reason = "late"
-        elif pending and member.kind == "order":
+        elif pending:
             reason = "pending"
         elif now < self._eligible_at(member, now):
             reason = "cooldown"
@@ -328,7 +350,7 @@ class Scheduler:
             self.note(key, now, reason)
         return None
 
-    def select(self, now, *, production=False, blocked=frozenset(), frozen=None, above=-1):
+    def select(self, now, *, production=False, blocked=frozenset(), frozen=None, above=-1, pending_orders=frozenset()):
         """Peek without acquiring work. Record skipped occurrences exactly once."""
         self.next_at = None
         if self.finished:
@@ -359,9 +381,10 @@ class Scheduler:
             if action_id and key in self._pending:
                 run = self._pending[key][action_id]
             priority = 2 if run and run.entry == Entry.WAKE else int(bool(member.schedule))
+            pending = key in pending_orders or (member.kind == "order" and key in blocked)
             if (
                 member.schedule
-                and (slot := self._occurrence(member, now, key in blocked)) is not None
+                and (slot := self._occurrence(member, now, pending)) is not None
                 and action_id is not None
                 and above < 1
             ):
@@ -389,7 +412,7 @@ class Scheduler:
         if above >= 0:
             return None
         timer = min(repeated)[-1] if repeated else None
-        if self._owner or self._ordinary_done:
+        if self._owner or self.ordinary_done:
             return timer
         first_tail = next((key for key in self._tail_peers if key in tails), None)
         for index in range(len(self.loop)):
@@ -401,8 +424,16 @@ class Scheduler:
                 or h.isolated
                 or key in state.runs
                 or not self._next_action(member, excluded)
-                or (member == PRODUCTION and not production)
+                # A supplemental visit cannot start a new cycle while peers cool down.
+                or (member == PRODUCTION and (not production or self._production_cycle == state.cycle))
             ):
+                continue
+            if key in pending_orders:
+                if not state.plan.repeat:
+                    self._completed.add(key)
+                    self.note(key, now, "pending")
+                    if self.ordinary_done:
+                        return None
                 continue
             if (when := self._eligible_at(member, now)) > now:
                 self._later(when)
@@ -445,18 +476,23 @@ class Scheduler:
             if member.schedule:
                 slot = (
                     self._held_slot(member, now)
-                    if self._ordinary_done
+                    if self.ordinary_done
                     else member.schedule.window(now, state.plan.offset)[0]
                 )
                 if slot is None or slot <= h.last_slot:
                     raise RuntimeError("Occurrence already consumed")
                 h.last_slot = slot
                 self._held_slots.pop(key, None)
+                if self.loop == [PRODUCTION] and self._production_cycle == state.cycle:
+                    # Only scheduled members can open another turn in a timer-only plan.
+                    state.cycle += 1
             else:
                 index = self.loop.index(member)
-                if index < state.cursor:
+                if member != PRODUCTION and index < state.cursor:
                     state.cycle += 1
                 state.cursor = index + 1
+                if member == PRODUCTION:
+                    self._production_cycle = state.cycle
             h.start = now
             if member.kind == "group":
                 execution_id = new_id()
@@ -558,6 +594,10 @@ class Scheduler:
             self.note(key, now, "step", result.detail)
             return None
         del self._pending[key]
+        if self.members[key].is_production_cycle:
+            # A one-step production preset reports the terminal's actual result,
+            # including pending reviews and shortages.
+            return result
         failure = next((r for r in run.results.values() if r.result == "failed"), None)
         if failure:
             return failure

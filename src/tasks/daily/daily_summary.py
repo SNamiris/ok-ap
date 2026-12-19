@@ -8,6 +8,8 @@ import webbrowser
 from datetime import datetime
 from pathlib import Path
 
+from src.data.home_replenishment import AUTO_KEY
+
 DEFAULT_KEEP_DAYS = 7
 
 
@@ -69,6 +71,11 @@ def summarize_group(sections, grouped, *, account_id="", account_user="", interr
     }
 
 
+def section_label(section, tr):
+    """Keep the stored switch and report key stable across display name changes."""
+    return tr("单轮制作") if section == AUTO_KEY else tr(section)
+
+
 def build_summary_lines(task, summary: dict) -> list[str]:
     """Render the completed sections of this one group, including interruptions."""
     tr = task.tr
@@ -82,11 +89,11 @@ def build_summary_lines(task, summary: dict) -> list[str]:
     if account := summary["account_user"] or summary["account_id"]:
         lines.extend([f"{tr('账号')}: {account}", ""])
     if current := summary["current_task"]:
-        lines.extend([tr("中断时的任务:"), f"  {tr(current)}", ""])
+        lines.extend([tr("中断时的任务:"), f"  {section_label(current, tr)}", ""])
     if failures := summary["failure_details"]:
         lines.append(tr("失败消息:"))
         for section, message in failures.items():
-            lines.append(f"  - {tr(section)} : {tr(message)}")
+            lines.append(f"  - {section_label(section, tr)} : {tr(message)}")
         lines.append("")
     elif status == "完成" and not summary["pending"]:
         lines.extend(["✅ " + tr("所有任务执行成功！"), ""])
@@ -112,7 +119,8 @@ def build_summary_lines(task, summary: dict) -> list[str]:
     )
     lines.append("")
     for label, items in sections:
-        lines.extend([tr(label), f"  {', '.join(tr(item) for item in items) if items else tr('无')}", ""])
+        names = ", ".join(section_label(item, tr) for item in items)
+        lines.extend([tr(label), f"  {names or tr('无')}", ""])
     return lines
 
 

@@ -8,7 +8,7 @@ from ok.ui.qt.widget.CustomTab import CustomTab
 
 from src.config import config
 
-HIDDEN = {"SuperQueueTask", "HomeInventoryTask", "HomeProductionTask", "LegacyIncubateShortcut"}
+HIDDEN = {"SuperQueueTask", "HomeInventoryTask", "HomeProductionTask", "HomeReplenishTask", "LegacyIncubateShortcut"}
 
 EXPECTED_VISIBLE_KEYS = {
     "AutoPickupTask": ["挖矿", "砍树", "拾取", "挖矿黑名单", "砍树黑名单", "拾取黑名单"],

@@ -198,7 +198,7 @@ config: AppConfig = {
         ["src.tasks.onetime.commission_daily_task", "CommissionDailyTask"],
         ["src.tasks.onetime.claim_daily_task", "ClaimDailyTask"],
         ["src.tasks.onetime.home_order_task", "HomeOrderTask"],
-        ["src.tasks.onetime.home_production_queue_task", "HomeProductionQueueTask"],
+        ["src.tasks.onetime.home_inventory_task", "HomeReplenishTask"],  # -t 7 直接执行终端单轮制作
         ["src.tasks.onetime.seed_shop_task", "SeedShopTask"],
         ["src.tasks.onetime.run_route_task", "RunRouteTask"],
         ["src.tasks.onetime.run_patrol_task", "RunPatrolTask"],

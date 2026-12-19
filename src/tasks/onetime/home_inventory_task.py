@@ -1,15 +1,12 @@
 """Explicit inventory operations and the terminal's finite production preset."""
 
-from time import time
-
 from src.account.session import session_account
 from src.core.base_game_task import BaseGameTask
 from src.home.scheduler import TerminalRunner
 from src.icons import Icons
-from src.super_queue.model import Member, Plan
+from src.super_queue.model import Member, Plan, production_group
 from src.super_queue.scheduler import Defer, Done
 from src.tasks.account_session import home_store_for
-from src.tasks.home_production.conflicts import pending_conflicts
 from src.tasks.queue_members import _temporary, run_as_preset
 
 
@@ -19,10 +16,9 @@ def _check_owner(task, store, account):
 
 
 class HomeInventoryTask(BaseGameTask):
-    """The terminal arms explicit refreshes. Existing queue rows may still check rules only."""
+    """The terminal arms full refreshes. Existing queue rows may still check rules only."""
 
     uses_home = True
-    refreshes_inventory = True
     allow_hidden_queue_member = True
     scroll_cursor_delay = 0.06
     once_sleep_time = 0.45
@@ -34,7 +30,6 @@ class HomeInventoryTask(BaseGameTask):
         self.visible = False
         self.icon = Icons.Task
         self.default_config = {"仅检查补货规则": False}
-        self.rules_only_requested = None
         self.requested_store = None
         self.active_store = None
         self.completed_runs = 0
@@ -45,26 +40,39 @@ class HomeInventoryTask(BaseGameTask):
             store, self.requested_store = self.requested_store, None
             if store is None:
                 raise ValueError(self.tr("请从超级队列或家园终端启动。"))
-            try:
-                _check_owner(self, store, session_account(self))
-                with _temporary(self, active_store=store):
-                    return run_as_preset(self)
-            finally:
-                self.rules_only_requested = None
+            _check_owner(self, store, session_account(self))
+            with _temporary(self, active_store=store):
+                return run_as_preset(self)
         store = home_store_for(self, ctx)
         _check_owner(self, store, self.current_account_id)
         runner = TerminalRunner(self, store)
-        rules_only = self.rules_only_requested
-        if rules_only is None:
-            rules_only = (self.config or {}).get("仅检查补货规则", False)
-        if rules_only:
+        if ctx.host.preset_owner is not self and self.config.get("仅检查补货规则", False):
             runner.check_rules()
         else:
-            if any(pending_conflicts(self.current_account_id)):
-                raise ValueError(self.tr("生产与家园待办冲突"))
             runner.refresh()
-        self.rules_only_requested = None
         self.completed_runs += 1
+
+
+def _production_plan(cycle_name=None):
+    row = production_group(cycle_name) if cycle_name else Member("replenish", "terminal", retries=0)
+    return Plan((row,), repeat=False, production=False)
+
+
+class HomeReplenishTask(BaseGameTask):
+    """A command-line shortcut to the same member used by the terminal button."""
+
+    owns_game = True
+    ensure_main_on_start = False
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.name = self.tr("单轮制作")
+        self.visible = False
+
+    def run(self):
+        from src.tasks.onetime.super_queue_task import SuperQueueTask
+
+        return self.get_task_by_class(SuperQueueTask).run_preset(_production_plan(), owner=self)
 
 
 class HomeProductionTask(BaseGameTask):
@@ -75,54 +83,39 @@ class HomeProductionTask(BaseGameTask):
     ensure_main_on_start = False
     owns_game = True
     uses_home = True
-    target = "src.tasks.onetime.home_inventory_task.HomeProductionTask"
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.name = self.tr("制作")
+        self.name = self.tr("循环制作")
         self.visible = False
         self.requested_store = None
+        self.single_round_requested = False
+        self.waiting_until: float = 0
         self.active_store = None
+        self.last_round_result: Done | None = None
         self.completed_runs = 0
 
     def run(self):
+        self.last_round_result = None
+        self.waiting_until = 0
         store, self.requested_store = self.requested_store, None
+        single_round, self.single_round_requested = self.single_round_requested, False
         if store is None:
             raise ValueError(self.tr("请从超级队列或家园终端启动。"))
         account = session_account(self)
         _check_owner(self, store, account)
         from src.tasks.onetime.super_queue_task import SuperQueueTask
 
-        member = Member("task", self.target, label=self.name, retries=0)
-        plan = Plan((member,), repeat=False, production=False)
         host = self.get_task_by_class(SuperQueueTask)
-        with _temporary(self, active_store=store):
-            return host.run_preset(plan, owner=self)
+        name = self.tr("单轮制作") if single_round else self.name
+        with _temporary(self, name=name, active_store=store, waiting_until=0):
+            return host.run_preset(_production_plan(None if single_round else name), owner=self)
 
-    def advance(self, ctx):
-        """Run at most one ordinary visit or one forge wave under the original stop/pause owner."""
-        if self.active_store is None or ctx.host.preset_owner is not self:
-            raise ValueError(self.tr("请从超级队列或家园终端启动。"))
-        environment = getattr(ctx.host, "environment", None)
-        account = environment.scope.account_id if environment else self.current_account_id
-        store = home_store_for(self, ctx)
-        if store is not self.active_store:
-            raise ValueError(self.tr("请核对账号与家园终端的归属。"))
-        _check_owner(self, store, account)
-        with _temporary(self, queue_context=ctx, _logged_in=False):
-            self.ensure_main()
-            runner = TerminalRunner(self, store)
-            checkpoint = ctx.checkpoint
-            visit = runner.manual_visit(
-                checkpoint,
-                should_yield=ctx.should_yield,
-                conflicts=pending_conflicts(account),
-            )
-            if visit.progressed:
-                ctx.progress()
-            if visit.check_at:
-                return Defer(max(time() + 0.1, visit.check_at), checkpoint)
+    def finish_round(self, result: Done | Defer) -> Done | Defer:
+        """Mirror the queue result on the terminal without scheduling a separate loop."""
+        if isinstance(result, Defer):
+            self.waiting_until = result.due
+        else:
+            self.last_round_result = result
             self.completed_runs += 1
-            if visit.conflict:
-                return Done("pending", self.tr("生产与家园待办冲突"))
-            return Done("materials" if visit.blocked else "done")
+        return result

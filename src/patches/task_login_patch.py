@@ -42,7 +42,6 @@ _PRESET_TASKS = frozenset(
     {
         "RunRouteTask",
         "RunPatrolTask",
-        "HomeProductionQueueTask",
         "DailyTask",
         "HomeDailyTask",
         "HomeInventoryTask",

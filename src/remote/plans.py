@@ -14,7 +14,7 @@ from src.home.hatch_config import MODE, REFILL, is_hatch
 from src.remote.events import account_tag, batch_identities, registry_names, safe_text
 from src.super_queue import store
 from src.super_queue.model import Member, Plan, Schedule, prepare_wakes, valid_id
-from src.super_queue.store import plan_revision, save_plan, saved_plans, snapshot_production
+from src.super_queue.store import plan_revision, save_plan, saved_plans
 from src.super_queue.wake import scheduled_slots
 from src.tasks.account_batch_store import load_batch, preview_batch, saved_batches
 from src.tasks.account_session import QueueEnvironment
@@ -31,18 +31,18 @@ _STEPS = {
     "activity": "日周活跃",
     "monthly": "大月卡",
     "seed": "自动买种子",
-    "replenish": "单轮补产",
+    "replenish": "单轮制作",
 }
 _RISKS = {
     "order": "追加终端订单",
-    "replenish": "生产",
+    "replenish": "单轮制作（含装备锻造）",
     "difficulty": "切换地图难度",
     "seed": "购买种子",
     "commission": "消耗体力",
     "mail": "可能删除已读邮件",
     "SeedShopTask": "购买种子",
     "HomeOrderTask": "提交订单",
-    "HomeInventoryTask": "检查补货规则",
+    "HomeInventoryTask": "核对背包库存",
     "ChiyoTask": "活动消费",
 }
 
@@ -118,6 +118,8 @@ def _names(tasks, private, package=None):
             return _STEPS.get(row.target, "日常步骤")
         if row.label:
             return safe_text(row.label, private=private)
+        if row.kind == "replenish":
+            return _STEPS["replenish"]
         if row.kind in ("route", "patrol"):
             return safe_text(package(row.kind, row.target).name, private=private)
         if row.kind == "task" or row.target in tasks:
@@ -145,7 +147,9 @@ def _preview(row, display, package, *, repeat=None):
     elif risk := _RISKS.get(key):
         risks.add(risk)
     if row.options.get("replenish"):
-        risks.add("补产")
+        risks.add(_RISKS["replenish"])
+    if row.is_production_cycle:
+        risks.add("循环制作（MAX 可能持续消耗原料）")
     return {
         "id": row.id,
         "name": display(row),
@@ -188,22 +192,17 @@ def _preset(task):
     """Only the desktop task instance may supply settings. Never store a whole task config."""
     from src.patrol.queue_adapter import patrol_plan
     from src.route.queue_adapter import route_plan
-    from src.tasks.home_production.queue_adapter import production_plan
 
     cls = type(task)
     kind = cls.__name__
+    if kind == "HomeReplenishTask":
+        return Member("replenish", "terminal", retries=0)
     # Shared rows must not persist the current session's overrides.
     config = AccountScope().config_for(task)
     if kind == "RunRouteTask":
         return route_plan(config).members[0]
     if kind == "RunPatrolTask":
         return patrol_plan(config).members[0]
-    if kind == "HomeProductionQueueTask":
-        # A scheduled visit only performs one pass.
-        action = production_plan(config).members[0]
-        fields = ("building", "product", "quantity", "quality")
-        rows = [{k: row[k] for k in fields if k in row} for row in action.options["queue"]]
-        return replace(action, options={"queue": rows})
     if kind == "HomeHatchTask":
         return Member("daily_step", "hatch", options={"settings": {}})
     if (
@@ -343,7 +342,7 @@ class PlanService:
         tasks = self._tasks()
         if self.executor is None and task is not None:
             tasks[f"{type(task).__module__}.{type(task).__name__}"] = task
-        member = snapshot_production(single).members[0]
+        member = single.members[0]
         package = cache(package_info)
         for step in member.children or (member,):
             if not step.enabled:
@@ -384,8 +383,10 @@ class PlanService:
             except ValueError as exc:
                 raise PlanInputError("请使用 24 小时制的 HH:MM 时刻。") from exc
             try:
-                label = safe_text(task.name, private=private)
-                row = replace(_preset(task), schedule=schedule, label=label)
+                preset = _preset(task)
+                # Leave the default round name localizable when the desktop reads this timer.
+                label = "" if preset.kind == "replenish" else safe_text(task.name, private=private)
+                row = replace(preset, schedule=schedule, label=label)
             except PlanInputError:
                 raise
             except (HomeReadError, KeyError, TypeError, ValueError, OSError) as exc:

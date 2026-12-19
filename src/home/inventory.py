@@ -1,7 +1,7 @@
 """Bulk backpack reads shared by home orders, terminal planning, and equipment counting."""
 
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 
 import cv2
 from cv2.typing import MatLike
@@ -17,7 +17,6 @@ from src.image.home_inventory import (
     active_equip_tab,
     active_tab,
     backpack_tab,
-    covered_last_row,
     detect_overlap_rows,
     equip_rows,
     equip_scroll_ticks,
@@ -184,21 +183,18 @@ class HomeInventory:
                 return key, int(text)
         raise HomeReadError(f"Unreadable item in backpack: {cell.items}")
 
-    def _read_tab(self, tab, image, wanted, stock, *, verify_absence=False):
+    def _read_tab(self, tab, image, unread, stock):
         previous = None
-        last_row = None
-        covered = True
         ticks = 0
         misses = 0
         for page, _ in enumerate(self.task.loop(45, yield_frame=False, raise_if_time_out=False)):
-            if verify_absence and active_tab(image) != tab:
-                raise HomeReadError(f"Backpack tab changed during read: {tab}")
             signature = cv2.resize(image[235:919, 260:1320], (144, 90), interpolation=cv2.INTER_AREA)
             if previous is not None and cv2.absdiff(previous, signature).mean() < 1.5:
                 misses += 1
                 if misses >= 3:
-                    if verify_absence:
-                        raise HomeReadError(f"Backpack scroll did not advance: {tab}")
+                    self.task.log_debug(
+                        f"Backpack tab {tab}: unchanged after {misses} scrolls of {ticks} ticks, ending tab"
+                    )
                     return
                 self._scroll_page(ticks, after_sleep=0.35)
                 image = self._tab_frame(tab)
@@ -206,7 +202,7 @@ class HomeInventory:
             misses = 0
             previous = signature
             cells, ticks = grid(image, tab)
-            pending = [c for c in cells if not wanted.isdisjoint(c.items)]
+            pending = [c for c in cells if not unread.isdisjoint(c.items)]
             counts = recognize(self.task, [cell.number(image) for cell in pending])
             if len(counts) != len(pending):
                 raise HomeReadError(f"Incomplete backpack OCR results: {tab}")
@@ -216,25 +212,13 @@ class HomeInventory:
                 else:
                     key, quantity = self._inspect(cell, tab)
                 # The bottom page can overlap a previous one. Each ID has one stack.
-                if key in wanted:
+                if key in unread:
                     stock[key] = quantity
-                    wanted.remove(key)
+                    unread.remove(key)
             self.task.log_debug(
-                f"Backpack tab {tab}, page {page + 1}: {len(cells)} home items, {len(pending)} relevant"
+                f"Backpack tab {tab}, page {page + 1}: {len(cells)} home items, {len(pending)} unread, {ticks} ticks"
             )
-            if not wanted:
-                return
-            if verify_absence and covered:
-                # Retain one row to detect skipped pages. A positive match stays usable after a gap.
-                last_row = covered_last_row(image, cells, last_row, at_end=not ticks)
-                covered = last_row is not None
-                if covered and ticks:
-                    ticks = max(1, ticks - SCROLL_CHUNK_TICKS)
-            if not ticks:
-                if verify_absence:
-                    if not covered:
-                        raise HomeReadError(f"Incomplete backpack coverage: {tab}, items {sorted(wanted)}")
-                    stock.update(dict.fromkeys(wanted, 0))
+            if not ticks or not unread:
                 return
             self._scroll_page(ticks, after_sleep=0.19)
             image = self._tab_frame(tab)
@@ -291,36 +275,15 @@ class HomeInventory:
                 self.task.send_key("esc", after_sleep=0.4)
         raise HomeReadError("Could not close backpack")
 
-    def scan(self, items=None) -> Counter[int]:
-        """Read all catalogued home items by default. Never visits equipment tabs."""
-        wanted = set(BACKPACK_ITEMS if items is None else items)
-        return self._scan(wanted, verify_absence=False)
-
-    def read_counts(self, items: Iterable[int]) -> Counter[int]:
-        """Read a specific set of ordinary stacks. Every requested ID has a confirmed value or the read fails."""
-        if not isinstance(items, Iterable):
-            raise HomeReadError("Missing list of backpack items")
-        wanted = set()
-        for item in items:
-            if type(item) is not int or item not in BACKPACK_ITEMS:
-                raise HomeReadError(f"Unknown backpack item: {item!r}")
-            wanted.add(item)
-        if not wanted or len(wanted) == len(BACKPACK_ITEMS):
-            raise HomeReadError("Targeted backpack reads require a nonempty subset of items")
-        return self._scan(wanted, verify_absence=True)
-
-    def _scan(self, wanted: set[int], *, verify_absence: bool) -> Counter[int]:
-        tabs = {backpack_tab(i) for i in wanted}
+    def scan(self) -> Counter[int]:
+        """Read every ordinary backpack tab in one visit. Missing stacks count as zero."""
         stock: Counter[int] = Counter()
-        if not tabs:
-            return stock
         self._open()
         try:
             for tab in TABS:
-                if tab in tabs:
-                    image = self._tab_frame(tab, select=True)
-                    group = {i for i in wanted if backpack_tab(i) == tab}
-                    self._read_tab(tab, image, group, stock, verify_absence=verify_absence)
+                image = self._tab_frame(tab, select=True)
+                unread = {item for item in BACKPACK_ITEMS if backpack_tab(item) == tab}
+                self._read_tab(tab, image, unread, stock)
         finally:
             self.task.executor.check_enabled()
             self._close_backpack()

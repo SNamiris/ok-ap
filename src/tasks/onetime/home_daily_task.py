@@ -7,13 +7,12 @@ from src.core.base_game_task import BaseGameTask
 from src.core.config_migration import migrate_hatch_config
 from src.data.feature_list import FeatureList
 from src.data.page import page_home
-from src.home.harvest import claim_home
+from src.home.collection import harvest_production
 from src.home.hatch_config import HOME_KEYS
 from src.icons import Icons
 from src.image.seed_shop import storage_state
 from src.super_queue.scheduler import Done
 from src.tasks.account_session import home_store_for
-from src.tasks.home_production.conflicts import pending_conflicts
 from src.tasks.queue_members import InvalidMember, run_as_preset
 
 
@@ -55,23 +54,11 @@ class HomeDailyTask(BaseGameTask):
         account = self.current_account_id if ctx else session_account(self)
         if state.account != account:
             raise RuntimeError(self.tr("请核对账号与家园终端的归属。"))
-        if (
-            state.running
-            or state.slots
-            or state.starting
-            or state.uncertain
-            or any(r.in_flight or r.needs_review or r.status == "制作中" for r in state.equip_requests)
-            or pending_conflicts(account)[0]
-        ):
+        if state.has_unverified_batches or state.interrupted_forge:
             reason = self.tr("生产与家园待办冲突")
             self.log_warning(reason)
             return Done("pending", reason) if ctx else False
-        if state.updated and not state.stale:
-            with store.edit(account=account) as current:
-                if current != state:
-                    raise RuntimeError(self.tr("运行记录已变化，请重新核对。"))
-                current.stale = True
-        return claim_home(self)
+        harvest_production(self, store, state)
 
     def add_seeds(self):
         self._add_seeds()

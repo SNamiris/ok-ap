@@ -1,7 +1,7 @@
 """Manual route settings. The shared queue host owns all execution."""
 
 from src.core.config_migration import single_route_to_queue
-from src.data.home_products import AUTO_KEY, INTERVAL_KEY, PLAN_KEY
+from src.data.home_replenishment import AUTO_KEY, INTERVAL_KEY
 from src.route.navigation import RouteNavigationError
 from src.route.queue_adapter import RouteQueueMixin, route_plan
 from src.route.recovery import RouteRecoveryMixin
@@ -9,7 +9,6 @@ from src.route.registry import route_labels
 from src.route.store import DIFFICULTIES, MAP_DIFFICULTY_KEYS, MAX_CYCLE_TIME_MS, difficulty_options, route_store
 from src.route.task import BaseRouteTask
 from src.super_queue.model import Member, Plan
-from src.tasks.onetime.home_production_queue_task import production_options
 
 
 class RunRouteTask(RouteRecoveryMixin, RouteQueueMixin, BaseRouteTask):
@@ -32,17 +31,17 @@ class RunRouteTask(RouteRecoveryMixin, RouteQueueMixin, BaseRouteTask):
             self.repeat_config_key: False,
             self.cycle_time_config_key: 0,
             AUTO_KEY: False,
-            PLAN_KEY: "",
             INTERVAL_KEY: 15,
         }
         self.config_description = {
-            AUTO_KEY: "每条路线结束后检查间隔，到时按所选方案补产一轮。单条调试不触发。",
+            AUTO_KEY: "每条路线结束后检查间隔，到时执行单轮制作，包括已登记的装备锻造。单条调试不触发。",
             **dict.fromkeys(MAP_DIFFICULTY_KEYS.values(), "每次任务首次到达时检查。保持当前则跳过检查。"),
             self.repeat_config_key: "全部路线完成后，从第一条重新开始。",
             self.cycle_time_config_key: "从本轮开始计时。跑完整个队列后，等满设定时间再开始下一轮。0 表示不等待。",
         }
         self.config_type = {
-            **production_options(route=True),
+            AUTO_KEY: {"sub_configs": {True: [INTERVAL_KEY]}},
+            INTERVAL_KEY: {"min": 1, "max": 1440, "step": 1},
             self.route_config_key: {
                 "type": "route_queue",
                 "options_provider": self.route_choices,

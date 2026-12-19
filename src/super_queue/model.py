@@ -23,6 +23,10 @@ def valid_id(value):
     return isinstance(value, str) and len(value) == 32 and all(ch in "0123456789abcdef" for ch in value)
 
 
+def _valid_replenishment_interval(seconds):
+    return type(seconds) is int and 60 <= seconds <= 86400
+
+
 def digest(data):
     return sha256(json.dumps(data, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()).hexdigest()
 
@@ -160,6 +164,29 @@ class Member:
             self._validate_group()
         elif self.children or self.min_cycle_ms:
             raise ValueError("Only a group can have children or a minimum cycle time")
+        if self.kind == "replenish":
+            if self.target != "terminal":
+                raise ValueError("Invalid replenishment target")
+            if self.options and (
+                self.options.keys() != {"route_group", "interval"}
+                or not valid_id(self.options["route_group"])
+                or not _valid_replenishment_interval(self.options["interval"])
+            ):
+                raise ValueError("Invalid terminal replenishment")
+        if (
+            self.kind == "daily_step"
+            and self.target == "replenish"
+            and (self.options.keys() - {"section"} or not isinstance(self.options.get("section", ""), str))
+        ):
+            raise ValueError("Invalid daily replenishment")
+        if self.kind in ("group", "route") and "replenish" in self.options:
+            rule = self.options["replenish"]
+            if (
+                not isinstance(rule, dict)
+                or rule.keys() != {"interval"}
+                or not _valid_replenishment_interval(rule["interval"])
+            ):
+                raise ValueError("Invalid route replenishment")
         if self.kind == "difficulty":
             level = self.options.get("level")
             minimum = {"100000": 1, "101000": 2}.get(self.target)
@@ -183,6 +210,10 @@ class Member:
             ):
                 raise ValueError("Invalid order")
 
+    @property
+    def is_production_cycle(self) -> bool:
+        return self.kind == "group" and self.options.get("production_cycle") is True
+
     def _validate_group(self):
         # A dependency can only refer to an earlier step. This also rules out cycles.
         seen = set()
@@ -203,6 +234,14 @@ class Member:
                 enabled.add(step.id)
         if not enabled:
             raise ValueError("A group needs at least one enabled step")
+        if "production_cycle" in self.options and (
+            not self.is_production_cycle
+            or len(self.options) != 1
+            or len(self.children) != 1
+            or self.children[0].kind != "replenish"
+            or self.children[0].options
+        ):
+            raise ValueError("A production cycle can only repeat a single terminal round")
 
     def copy_row(self):
         """Give a new preset reference its own timing, checkpoints and dependency IDs."""
@@ -245,6 +284,16 @@ class Member:
 PRODUCTION = Member("production", "production", id="production")
 
 
+def production_group(name: str) -> Member:
+    """Only repeat production. An order in this group would keep registering new demand."""
+    return Member(
+        "group",
+        name,
+        options={"production_cycle": True},
+        children=(Member("replenish", "terminal", retries=0),),
+    )
+
+
 @dataclass(frozen=True)
 class Plan:
     """A reusable queue definition. Each launch supplies its own settings and timing history."""
@@ -252,7 +301,6 @@ class Plan:
     members: tuple[Member, ...] = ()
     id: str = field(default_factory=new_id)
     production: bool = True
-    threshold: int = 120
     offset: int | None = None
     failure_limit: int = 3
     isolate_seconds: int = 1800
@@ -269,16 +317,17 @@ class Plan:
             or type(self.repeat) is not bool
             or self.shiny_policy not in ("stop", "risky", "map")
             or (self.offset is not None and (type(self.offset) is not int or not -720 <= self.offset <= 840))
-            or not all(
-                type(n) is int and 0 <= n <= 2147483647
-                for n in (self.threshold, self.failure_limit, self.isolate_seconds)
-            )
-            or self.failure_limit < 1
-            or self.isolate_seconds < 1
+            or not all(type(n) is int and 1 <= n <= 2147483647 for n in (self.failure_limit, self.isolate_seconds))
             or any(not isinstance(m, Member) or m.kind == "production" or m.depends_on for m in self.members)
         ):
             raise ValueError("Invalid queue plan")
-        ids = [item.id for row in self.members for item in (row, *row.children)]
+        ids = []
+        for row in self.members:
+            for item in (row, *row.children):
+                # Only the scheduler's ephemeral between-route visits carry group timing data.
+                if item.kind == "replenish" and item.options:
+                    raise ValueError("A plan cannot contain a runtime replenishment visit")
+                ids.append(item.id)
         if len(ids) != len(set(ids)):
             raise ValueError("Duplicate queue member ID")
 
@@ -287,6 +336,7 @@ class Plan:
         if not isinstance(raw, dict) or not {"id", "version", "members"} <= raw.keys():
             raise ValueError("Invalid plan header")
         data = raw.copy()
+        data.pop("threshold", None)  # Older v2 plans allowed production to wait inside the visit.
         rows = data.pop("members")
         if not isinstance(rows, (list, tuple)):
             raise ValueError("Invalid queue members")

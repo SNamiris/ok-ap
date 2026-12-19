@@ -5,20 +5,19 @@ from dataclasses import dataclass, replace
 
 from ok import FinishedException, TaskDisabledException
 
-from src.data.home_products import AUTO_KEY, PLAN_KEY
+from src.data.home_replenishment import AUTO_KEY
 from src.data.page import page_main
 from src.home.hatch import HatchClaimFailed
 from src.home.hatch_config import validate_settings
 from src.interaction.mouse import InputFocusError
 from src.super_queue.model import Member, digest
 from src.super_queue.scheduler import Done, Run, Yield
-from src.tasks.daily.daily_summary import summarize_group
+from src.tasks.daily.daily_summary import section_label, summarize_group
 from src.tasks.onetime.claim_daily_task import ClaimDailyTask
 from src.tasks.onetime.commission_daily_task import CommissionDailyTask, CommissionUnconfirmed
 from src.tasks.onetime.daily_task import DailyTask
 from src.tasks.onetime.home_daily_task import HomeDailyTask
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
-from src.tasks.onetime.home_production_queue_task import HomeProductionQueueTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
 from src.tasks.queue_members import InvalidMember, MemberSession, ReviewRequired
 
@@ -27,13 +26,12 @@ _PRESETS = {
 }
 _DAILY = f"{DailyTask.__module__}.{DailyTask.__name__}"
 _CLAIMS = {"mail": "claim_mail", "shop": "claim_shop", "activity": "claim_active", "monthly": "claim_big_month_card"}
-_HOME = frozenset(("harvest", "add_seeds", "hatch", "replenish"))
+_HOME = frozenset(("harvest", "add_seeds", "hatch"))
 _STEPS = {
     "harvest": HomeDailyTask,
     "add_seeds": HomeDailyTask,
     "hatch": HomeHatchTask,
     "seed": SeedShopTask,
-    "replenish": HomeProductionQueueTask,
     "commission": CommissionDailyTask,
     **dict.fromkeys(_CLAIMS, ClaimDailyTask),
 }
@@ -60,7 +58,6 @@ def _compile(row, settings, home, *, tr=str):
     kind = _PRESETS[row.target]
     daily = kind is DailyTask
     visit = kind is HomeDailyTask or (daily and settings.get("家园每日", True))
-    production = daily and settings.get(AUTO_KEY)
     purchase = daily and settings.get("自动买种子")
     buy_in_home = visit and home.get("自动买种子")
     if purchase and buy_in_home:
@@ -72,7 +69,7 @@ def _compile(row, settings, home, *, tr=str):
             "daily_step",
             target,
             id=digest([row.id, target])[:32],
-            label=tr(section),
+            label=section_label(section, tr),
             options={"section": section, **options},
             depends_on=(after.id,) if after else (),
             retries=row.retries,
@@ -84,20 +81,20 @@ def _compile(row, settings, home, *, tr=str):
         steps.append(step)
         return step
 
-    if visit or production:
-        harvest = add("harvest", "家园每日" if visit else AUTO_KEY)
-        if visit:
-            if home.get("自动添加种子") and not buy_in_home:
-                add("add_seeds", "家园每日", after=harvest)
-            if home.get("自动孵化", True):
-                add("hatch", "家园每日", after=harvest)
-            # The shop re-enters home from the main HUD and needs no harvest result.
-            if buy_in_home:
-                shop = add("seed", "家园每日")
-                if home.get("自动添加种子"):
-                    add("add_seeds", "家园每日", after=shop)
-        if production:
-            add("replenish", AUTO_KEY, after=harvest, name=settings.get(PLAN_KEY, ""))
+    if visit:
+        harvest = add("harvest", "家园每日")
+        if home.get("自动添加种子") and not buy_in_home:
+            add("add_seeds", "家园每日", after=harvest)
+        if home.get("自动孵化", True):
+            add("hatch", "家园每日", after=harvest)
+        # The shop re-enters home from the main HUD and needs no harvest result.
+        if buy_in_home:
+            shop = add("seed", "家园每日")
+            if home.get("自动添加种子"):
+                add("add_seeds", "家园每日", after=shop)
+    if daily and settings.get(AUTO_KEY) is True:
+        # The terminal checks its own slots even when ordinary harvest is pending.
+        add("replenish", AUTO_KEY)
     commission = None
     if kind is CommissionDailyTask or (daily and settings.get("委托每日")):
         commission = add("commission", "委托每日", until_empty=True)
@@ -135,6 +132,9 @@ def _expand(row, executor, environment):
     group = _compile(row, settings, home, tr=task.tr)
     children = []
     for step in group.children:
+        if step.target == "replenish":
+            children.append(step)
+            continue
         impl = daily_step_task(executor, step)
         if impl is task:
             config = settings
@@ -146,14 +146,12 @@ def _expand(row, executor, environment):
 
 def _manual_step(step, executor, environment):
     """Validate and snapshot a hand-inserted action just like a compiled preset action."""
-    if not step.enabled or step.kind != "daily_step":
+    if not step.enabled or step.kind != "daily_step" or step.target == "replenish":
         return step
     task = daily_step_task(executor, step)
     fields = {"section": str, "settings": dict}
     if step.target == "commission":
         fields["until_empty"] = bool
-    elif step.target == "replenish":
-        fields.update(name=str, queue=list)
     if any(k not in fields or type(value) is not fields[k] for k, value in step.options.items()):
         raise InvalidMember(task.tr("任务参数已变化，请重新配置。"))
     _, config = environment.settings(task, step.options.get("settings", {}))
@@ -264,14 +262,11 @@ def _commission(task, ctx):
 
 
 def _perform(task, ctx, shared):
-    step = ctx.member
-    key = step.target
+    key = ctx.member.target
     if key == "harvest":
         return task.claim()
     if key == "add_seeds":
         return task.add_seeds()
-    if key == "replenish":
-        return task.run_plan(step.options.get("name", ""), shared_visit=shared, rows=step.options.get("queue"))
     if key == "commission":
         return _commission(task, ctx)
     if key in _CLAIMS:
@@ -284,6 +279,8 @@ def _perform(task, ctx, shared):
 def execute_daily_step(host, ctx):
     """Use the same binding, pause budget and input owner as ordinary queue members."""
     step = ctx.member
+    if step.target == "replenish":
+        return host.replenish_once(ctx)
     task = daily_step_task(host.executor, step)
     options = step.options.get("settings", {})
     if not isinstance(options, dict):

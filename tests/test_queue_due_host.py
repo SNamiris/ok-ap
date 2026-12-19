@@ -11,7 +11,7 @@ from ok import TaskDisabledException
 from src.super_queue import wake
 from src.super_queue.control import prepare_start
 from src.super_queue.model import PRODUCTION, Member, Plan, Schedule, prepare_wakes
-from src.super_queue.scheduler import Defer, Done
+from src.super_queue.scheduler import Done
 from src.super_queue.store import TimingStore, load_plan, save_plan
 from src.tasks.queue_members import ReviewRequired
 from tests.test_super_queue_host import QueueFixture
@@ -115,14 +115,20 @@ class WakeHostTests(QueueFixture):
         self.assertIsNone(self.host.pending_wake_token)
         self.assertEqual(wake.next_wakes(self.now)[0]["due"], AT + 86400)
 
-    def test_retry_and_followup_keep_the_original_slot_when_another_interval_passes(self):
-        schedule = replace(DUE, mode="interval", day="2026-12-18", interval=5)
-        timed = replace(self.member, schedule=schedule, retry_interval=2, retries=1)
-        plan = self.save(timed)
+    def test_pending_order_consumes_the_new_slot_without_refreshing_cooldown(self):
+        schedule = replace(DUE, mode="interval", day="2026-12-18", interval=60)
+        order = Member("order", "350000", options={"quantity": 3})
+        group = Member("group", "orders", children=(order,), cooldown=600, schedule=schedule)
+        plan = self.save(group)
         self.arm(plan)
-        self.child.queue_replay_safe = True
-        self.child.run.side_effect = [False, Defer(AT + 7, {"step": 1}), Done()]
-        self.assertEqual(self.host.run().status, "completed")
-        self.assertEqual(self.child.run.call_count, 3)
-        self.assertEqual(TimingStore(plan).load()[timed.id].last_slot, AT)
-        self.assertEqual(wake.next_wakes(self.now)[0]["due"], AT + 5)
+        self.assertEqual(self.host.run().results, ((group.id, Done()),))
+        first = TimingStore(plan).load()[group.id]
+        self.assertEqual(wake.next_wakes(self.now)[0]["due"], AT + 600)
+        self.advance(600)
+        self.arm(plan)
+        self.assertEqual(self.host.run().results, ((group.id, Done("pending")),))
+        after = TimingStore(plan).load()[group.id]
+        self.assertEqual(after.last_slot, AT + 600)
+        self.assertEqual((after.start, after.end), (first.start, first.end))
+        self.assertEqual([(r.owner, r.remaining) for r in self.home.read().pending], [(order.id, 3)])
+        self.assertEqual(wake.next_wakes(self.now)[0]["due"], AT + 660)

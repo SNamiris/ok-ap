@@ -1,155 +1,142 @@
-"""Verify forging quantities and stop after the requested equipment is collected."""
+"""Check real forging and attempt accounting against a simulated four-slot forge."""
 
-import unittest
 from unittest.mock import Mock, patch
 
-from cv2.typing import MatLike
-from ok import TaskDisabledException
+from ok import WaitFailedException
 
-from src.config import config
-from src.core.base_game_task import BaseGameTask
-from src.data.home_forging import (
-    EQUIPMENT_TARGETS,
-    FORGING_RECIPES,
-)
-from src.data.lang import get_lang_accessor
-from src.home.buildings import BuildingNavigator
-from src.home.forge import (
-    FORGE_MAX_POS,
-    FORGE_PLUS_POS,
-    FORGE_START_POS,
-    ForgePanel,
-    ForgeRunner,
-    ForgeRunResult,
-    ForgeStatus,
-)
-from src.home.inventory import HomeInventory
-from src.home.production import (
-    BatchUnconfirmed,
-)
-from src.home.reading import HomeReadError
-from tests.test_home_fixtures import fixture_frame
+from src.home.forge import FORGE_START_POS, ForgePanel, ForgeRunner
+from src.home.orders.board import BoardScan
+from src.home.planner import Order
+from src.tasks.queue_members import ReviewRequired
+from tests.test_terminal_dispatch import SALT, STONE, TerminalQueueFixture, order
+
+EQUIPMENT = 50016
+COST = {353007: 3, 313001: 5, 353016: 10}
 
 
-class ForgeAutomationTests(unittest.TestCase):
-    def setUp(self) -> None:
-        executor = Mock(config=config, locale="zh_CN", pause_start=None, text_fix={}, ocr_po_translation=None)
-        executor.method.width, executor.method.height = 1920, 1080
-        executor.device_manager.supported_ratio = 16 / 9
-        self.task = BaseGameTask(executor, Mock(tr=str))
-        self.task.lang = get_lang_accessor("zh_CN")
-        self.task.tr = lambda message: message
-        self.tick = 0.0
-        self.task.active_time = lambda: self.tick
-        self.task.sleep = Mock(side_effect=self._advance)
-        self.clicks: list[tuple[float, float]] = []
-        self.task.click = Mock(side_effect=self._record_click)
-        self.nav = BuildingNavigator(self.task)
-        self.panel = ForgePanel(self.nav)
+class ForgeTests(TerminalQueueFixture):
+    def setUp(self):
+        super().setUp()
+        self.batches = []
+        self.due = 0
+        self.idle = 4
+        self.frame = object()
+        self.host.click = Mock(side_effect=self.submit)
+        self.host.next_frame = Mock(return_value=None)
+        self.enterContext(patch.object(ForgeRunner, "_open_queue", side_effect=self.open_forge))
+        self.enterContext(patch.object(ForgePanel, "open_recipe", return_value=self.frame))
+        self.enterContext(patch.object(ForgePanel, "on_building", side_effect=lambda frame: frame is not None))
+        self.enterContext(patch.object(ForgePanel, "count_idle_slots", side_effect=lambda _: self.idle))
+        self.enterContext(patch.object(ForgePanel, "count_claim_baskets", return_value=0))
+        self.enterContext(patch.object(ForgePanel, "_quantity_preview", side_effect=self.preview))
+        self.enterContext(patch("src.home.forge.selected_forge_option", return_value=0))
+        self.enterContext(patch("src.home.forge.forge_quantity_controls_visible", return_value=True))
+        self.enterContext(patch("src.home.forge.forge_targeting_unset", return_value=True))
+        self.enterContext(patch("src.home.forge.has_forge_red_ingredient_count", return_value=False))
+        self.enterContext(patch("src.home.forge.read_batch_duration", side_effect=lambda *a, **k: 60 * self.quantity))
 
-    def _advance(self, seconds: float) -> bool:
-        self.tick += max(seconds, 0.01)
-        return True
+    def open_forge(self, panel):
+        self.assertGreaterEqual(self.now, self.due)
+        self.idle = 4
+        return self.frame, self.idle, 0
 
-    def _record_click(self, x: float, y: float, **_kwargs: object) -> bool:
-        self.clicks.append((round(x, 4), round(y, 4)))
-        return True
+    def preview(self, recipe, *, limit, free_slots):
+        self.quantity = min(limit, free_slots)
+        return self.frame, self.quantity
 
-    def _replay_frames(self, frames: list[MatLike]) -> None:
-        iterator = iter(frames)
-        last = frames[-1]
+    def submit(self, x, y, **kwargs):
+        self.assertEqual((x, y), FORGE_START_POS)
+        (request,) = self.home.read().equip_requests
+        self.assertEqual(request.pending_count, self.quantity)
+        self.assertTrue(request.pending_id)
+        for item, cost in COST.items():
+            self.live[item] -= self.quantity * cost
+            self.assertGreaterEqual(self.live[item], 0)
+        self.idle -= self.quantity
+        self.due = self.now + 60 * self.quantity
+        self.batches.append(self.quantity)
 
-        def next_frame() -> MatLike:
-            self.tick += 0.05
-            try:
-                current = next(iterator)
-            except StopIteration:
-                current = last
-            self.task.executor.frame = current
-            return current
+    def register(self, attempts):
+        with self.home.edit() as state:
+            state.request_equipment(EQUIPMENT, attempts)
+        self.live.update({key: attempts * cost for key, cost in COST.items()})
 
-        self.task.next_frame = next_frame
+    def test_loop_stops_at_the_confirmed_attempt_limit_without_checking_drops(self):
+        def wait(seconds):
+            self.now = max(self.now + seconds, self.production.waiting_until)
 
-    def test_start_batch_corrects_quantity_and_retries_only_on_intact_preview(self) -> None:
-        recipe = FORGING_RECIPES["blazing_flame_guard_4"]
-        detail = fixture_frame("../home_forge/detail_lieyan_4_max4.webp", 965, 268)
-        self.panel.on_building = Mock(return_value=True)
+        self.host.sleep.side_effect = wait
+        self.production.active_time = self.host.active_time
+        for requested, batches in ((6, [4, 2]), (60, [4] * 15)):
+            with self.subTest(requested=requested):
+                self.batches.clear()
+                self.register(requested)
+                self.production.requested_store = self.home
+                with patch.object(self.executor, "current_task", self.production):
+                    self.assertEqual(self.production.run().status, "completed")
+                (entry,) = self.home.read().equip_requests
+                self.assertEqual((entry.started, entry.remaining, entry.in_flight), (requested, 0, batches[-1]))
+                self.assertEqual(self.batches, batches)
+                self.assertFalse(+self.live)
+                self.assertLess(self.now, entry.finish_at)
+                self.assertEqual(self.production.waiting_until, 0)
+                self.now = entry.finish_at
+                self.finish(self.round)
+                self.assertFalse(self.home.read().equip_requests)
+                self.assertEqual(self.batches, batches)
+                self.inventory.count_equipment.assert_not_called()
 
-        self.panel.read_quantity = Mock(side_effect=[1, 2, 2])
-        self.panel.count_idle_slots = Mock(side_effect=[4, 4, 2, 2, 2])
-        self.panel.count_claim_baskets = Mock(return_value=0)
-        self._replay_frames([detail] * 8)
+    def test_forge_uses_only_surplus_above_the_board_reservation_in_each_snapshot(self):
+        bronze = 353016
+        self.buildings("furnace")
+        self.live.update({bronze: 34, 303001: 2, 303000: 1, 350006: 1})
+        self.scan.return_value = BoardScan([Order(bronze, 35)], 0, {bronze: 34})
+        self.finish(self.orders, production=False)
+        self.assertEqual(self.home.read().delivery, {bronze: 35})
+        self.register(1)
+        for held, batches in ((44, []), (45, [1])):
+            with self.subTest(held=held):
+                self.live[bronze] = held
+                self.bag_scan.reset_mock()
+                with patch.object(ForgePanel, "can_prepare", return_value=False):
+                    self.finish(self.round, production=False)
+                self.bag_scan.assert_called_once_with()
+                self.assertEqual(self.batches, batches)
+                self.assertEqual(self.live[bronze], held - 10 * len(batches))
+                self.assertGreaterEqual(self.live[bronze], 35)
 
-        actual = self.panel.start_batch(detail, recipe, requested=2, free_slots=4)
-        self.assertEqual(actual, 2)
-        self.assertEqual(
-            self.clicks,
-            [
-                (round(FORGE_PLUS_POS[0], 4), round(FORGE_PLUS_POS[1], 4)),
-                (round(FORGE_START_POS[0], 4), round(FORGE_START_POS[1], 4)),
-            ],
-        )
+    def test_unconfirmed_forge_invalidates_its_materials_only_without_a_second_scan(self):
+        crown, bronze = 1200025, 353016
+        self.buildings("mill")
+        self.register(2)
+        self.live.update({bronze: 20, STONE: 3})
+        # The click spends the materials, but the subsequent slot count is unreadable.
+        with patch.object(ForgePanel, "count_idle_slots", side_effect=lambda _: None if self.batches else self.idle):
+            self.finish(order(SALT), order(crown), self.round, production=False)
+        self.bag_scan.assert_called_once_with()
+        self.panel_counts.assert_not_called()
+        self.assertEqual(self.batches, [2])
+        self.assertEqual(self.live[bronze], 20)
+        self.assertEqual(self.starts, [(SALT, 1)])
+        saved = self.home.read()
+        self.assertTrue(saved.equip_requests[0].needs_review)
+        request = next(req for req in saved.pending if req.item == crown)
+        self.assertEqual(saved.results[request.id].status, "unknown")
 
-        self.clicks.clear()
-        self.panel.read_quantity = Mock(side_effect=[1] + [4] * 100)
-        self.panel.count_idle_slots = Mock(return_value=4)
-        self._replay_frames([detail] * 80)
+    def test_confirmed_start_is_durable_even_when_returning_home_times_out(self):
+        self.register(2)
 
-        with self.assertRaises(BatchUnconfirmed):
-            self.panel.start_batch(detail, recipe, requested=4, free_slots=4)
+        def timeout(_page):
+            (entry,) = self.home.read().equip_requests
+            self.assertEqual((entry.started, entry.remaining, entry.pending_count), (2, 0, 0))
+            raise WaitFailedException("return to home timed out")
 
-        start_coord = (round(FORGE_START_POS[0], 4), round(FORGE_START_POS[1], 4))
-        max_coord = (round(FORGE_MAX_POS[0], 4), round(FORGE_MAX_POS[1], 4))
-        self.assertEqual(self.clicks[0], max_coord)
-        self.assertGreater(self.clicks.count(start_coord), 1)
-
-    def test_runner_initial_claim_home_and_count_completes_without_entering_forge(self) -> None:
-        target_equip = EQUIPMENT_TARGETS["equip_50144"]  # 无瑕重刃
-        runner = ForgeRunner(self.task)
-        runner._enter_forge = Mock()
-        events: list[str] = []
-
-        with (
-            patch("src.home.forge.claim_home", side_effect=lambda _t: events.append("claim_home")) as claim_mock,
-            patch.object(
-                HomeInventory,
-                "count_equipment",
-                side_effect=lambda _eq: (events.append("count_equipment"), 6)[1],
-            ) as count_mock,
-        ):
-            result = runner.run(target_equip, 6)
-
-        self.assertEqual(events, ["claim_home", "count_equipment"])
-        claim_mock.assert_called_once_with(self.task)
-        count_mock.assert_called_once_with(target_equip)
-        runner._enter_forge.assert_not_called()
-        self.assertIsInstance(result, ForgeRunResult)
-        self.assertEqual(result.status, ForgeStatus.COMPLETED)
-        self.assertEqual(result.current_count, 6)
-        self.assertTrue(result.checked)
-        self.assertEqual(result.started, 0)
-        self.assertEqual(result.claimed_batches, 0)
-
-        checked_states: list[tuple[int, bool, ForgeStatus]] = []
-        with (
-            patch("src.home.forge.claim_home", side_effect=HomeReadError("claim failed")),
-        ):
-            failed_before_count = runner.run(
-                target_equip,
-                2,
-                on_progress=lambda r: checked_states.append((r.current_count, r.checked, r.status)),
-            )
-        self.assertFalse(failed_before_count.checked)
-        self.assertEqual(
-            checked_states,
-            [
-                (0, False, ForgeStatus.IN_PROGRESS),
-                (0, False, ForgeStatus.READ_FAILED),
-            ],
-        )
-
-        with (
-            patch("src.home.forge.claim_home", side_effect=TaskDisabledException()),
-            self.assertRaises(TaskDisabledException),
-        ):
-            runner.run(target_equip, 6)
+        with patch.object(self.host, "ui_ensure", side_effect=timeout), self.assertRaises(ReviewRequired):
+            self.finish(self.round, self.member)
+        self.child.run.assert_not_called()
+        self.assertEqual(self.home.read().equip_requests[0].in_flight, 2)
+        self.finish(self.round)
+        self.now = self.home.read().equip_requests[0].finish_at
+        self.finish(self.round)
+        self.assertFalse(self.home.read().equip_requests)
+        self.assertEqual(self.batches, [2])

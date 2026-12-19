@@ -18,7 +18,7 @@ from src.image.home_order_board import board_row
 class BoardScan:
     orders: list[Order]
     submitted: int
-    # Backpack item IDs already distinguish grades. Missing keys require a targeted read.
+    # Exact card quantities can be reused alongside the full inventory for this visit.
     counts: dict[int, int] = field(default_factory=dict)
 
 

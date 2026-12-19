@@ -150,7 +150,7 @@ class _EquipDelegate(QStyledItemDelegate):
     def paint(self, painter, option, index):
         key = index.data(KEY)
         name = index.data()
-        _, _, top_left, top_role, bottom_text, bottom_role, bottom_size = index.data(KEY + 1)
+        top_left, top_role, bottom_text, bottom_role = index.data(KEY + 1)
         painter.save()
         box, y = _paint_card_frame(painter, option, key)
         _draw_card_label(painter, option.font, QRect(box.right() - 21, y + 3, 18, 18), "+", "accent", 16, True)
@@ -166,7 +166,7 @@ class _EquipDelegate(QStyledItemDelegate):
                 Qt.AlignmentFlag.AlignLeft,
             )
         _draw_card_label(painter, option.font, box.adjusted(5, 59, -5, -27), name, "text", 13)
-        _draw_card_label(painter, option.font, box.adjusted(3, 80, -3, -5), bottom_text, bottom_role, bottom_size, True)
+        _draw_card_label(painter, option.font, box.adjusted(3, 80, -3, -5), bottom_text, bottom_role, 12, True)
         painter.restore()
 
 
@@ -244,6 +244,16 @@ class ItemGrid(_CardGrid):
         return total
 
 
+def equipment_progress(req, tr):
+    if req.legacy:
+        return tr("请重新填写锻造次数")
+    if req.cancelled:
+        return f"{tr('已开工')} {req.started} / {req.quantity} · {tr('已取消。')}"
+    return tr("已开工 {started} / {quantity} 次，剩余 {remaining} 次").format(
+        started=req.started, quantity=req.quantity, remaining=req.remaining
+    )
+
+
 class EquipmentGrid(_CardGrid):
     def __init__(self):
         super().__init__()
@@ -252,69 +262,34 @@ class EquipmentGrid(_CardGrid):
     def populate(self, names, state, tr):
         self.clear()
         req_by_id = {req.item: req for req in state.equip_requests}
-        order_index = {key: idx for idx, key in enumerate(EQUIPMENT_TARGETS_BY_ID)}
-        craft = tr("可制作")
-        counted_label = tr("上次盘点")
+        craft = tr("登记锻造次数")
         primary_label = tr("首选配方")
-        qty_label = tr("制作数量")
-        ordered_keys = sorted(
-            EQUIPMENT_TARGETS_BY_ID,
-            key=lambda k: (k not in req_by_id, -state.equip_stock.get(k, 0), order_index[k]),
-        )
-        for key in ordered_keys:
+        for key in sorted(EQUIPMENT_TARGETS_BY_ID, key=lambda k: k not in req_by_id):
             target = EQUIPMENT_TARGETS_BY_ID[key]
             req = req_by_id.get(key)
-            known = req.current if (req is not None and req.checked) else state.equip_stock.get(key)
             slot_label = tr(target.slot_name)
             group_label = tr(target.group_name)
             recipe_label = tr(forging_recipe_label(target.candidates[0].recipe))
+            top_left, top_role = slot_label, "text_secondary"
+            bottom_text, bottom_role = craft, "accent"
+            tip = [names[key], slot_label, group_label, f"{primary_label}  {recipe_label}"]
             if req is not None:
-                if req.status in _DANGER_EQUIP_STATUSES:
-                    req_role = "danger"
-                elif req.status in _WARNING_EQUIP_STATUSES:
-                    req_role = "warning"
+                tip.append(equipment_progress(req, tr))
+                if req.needs_review or req.legacy or req.status in _WARNING_EQUIP_STATUSES:
+                    bottom_role = "warning"
+                elif req.status in _DANGER_EQUIP_STATUSES:
+                    bottom_role = "danger"
+                if req.needs_review:
+                    bottom_text = tr("批次待核对")
+                elif req.legacy:
+                    bottom_text = tr("请重新填写锻造次数")
                 else:
-                    req_role = "accent"
-                top_left = f"+{req.remaining}"
-                top_role = req_role
-                bottom_text = f"{req.done} / {req.quantity}"
-                bottom_role = req_role
-                bottom_size = 12
-            else:
-                top_left = slot_label
-                top_role = "text_secondary"
-                if known is not None:
-                    bottom_text = f"{known:,}"
-                    bottom_role = "text_secondary"
-                    bottom_size = 13
-                else:
-                    bottom_text = craft
-                    bottom_role = "accent"
-                    bottom_size = 12
+                    bottom_text = f"{req.started} / {req.quantity}"
+                    top_left, top_role = tr("已开工"), bottom_role
             item = QListWidgetItem(names[key])
             item.setData(KEY, key)
-            item.setData(
-                KEY + 1,
-                (
-                    known,
-                    req.quantity if req is not None else None,
-                    top_left,
-                    top_role,
-                    bottom_text,
-                    bottom_role,
-                    bottom_size,
-                ),
-            )
+            item.setData(KEY + 1, (top_left, top_role, bottom_text, bottom_role))
             item.setData(KEY + 2, (target.slot, target.group_name, group_label))
-            tip = [
-                names[key],
-                slot_label,
-                group_label,
-                f"{counted_label}  {known if known is not None else '—'}",
-                f"{primary_label}  {recipe_label}",
-            ]
-            if req is not None:
-                tip.append(f"{qty_label}  {req.done} / {req.quantity}")
             item.setToolTip("  ·  ".join(tip))
             self.addItem(item)
 

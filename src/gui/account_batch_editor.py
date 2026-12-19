@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from src.account.store import registered_accounts
 from src.core.user_data import ACCOUNT_BATCHES_FILE
+from src.data.home_replenishment import INTERVAL_KEY
 from src.super_queue.model import Plan, new_id
 from src.super_queue.store import plan_names, saved_plans
 from src.tasks import account_batch_store as store
@@ -557,6 +558,10 @@ class AccountBatchEditor(QWidget):
             if row.schedule:
                 label += f" · {self.page.modes[row.schedule.mode]} {row.schedule.clock}"
             yield "  • " + label
+            if row.is_production_cycle:
+                yield "        " + (self.tr("单轮制作") if trial else self.tr("循环制作"))
+            if not trial and row.kind in ("route", "group") and (rule := row.options.get("replenish")):
+                yield f"        {self.tr('单轮制作')} · {self.tr(INTERVAL_KEY)} = {rule['interval'] / 60:g}"
             raw_steps = {m.id: m for m in (source.children or (source,)) if m.enabled}
             if source.kind == "task" and row.kind == "group":
                 task = registered(self.page.executor)[source.target]
@@ -570,6 +575,8 @@ class AccountBatchEditor(QWidget):
                     task = registered(self.page.executor)[step.target]
                     yield from self._parameters(environment, task, step.options)
                 elif step.kind == "daily_step":
+                    if step.target == "replenish":
+                        continue  # Terminal operation, no separate task settings.
                     task = daily_step_task(self.page.executor, step)
                     raw = raw_steps.get(step.id)
                     options = raw.options.get("settings", {}) if raw else {}
@@ -582,9 +589,12 @@ class AccountBatchEditor(QWidget):
                     yield from self._parameters(environment, task, options, values=step.options["settings"])
                 else:
                     for key, value in step.options.items():
+                        if step.kind == "route" and key == "replenish":
+                            continue
                         yield f"        {self.tr(key)} = {value}  [{self.tr('成员参数')}]"
         if plan.production and not trial:
             yield "  • " + self.tr("随队制作")
+            yield "        " + self.page.production_hint
 
     def _lines(self, prepared_blocks, *, trial=False, strict=False):
         lines = []

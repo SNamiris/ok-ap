@@ -2,10 +2,9 @@
 
 from src.core.base_game_task import BaseGameTask
 from src.core.user_data import REPORTS_DIR
-from src.data.home_products import AUTO_KEY, PLAN_KEY
+from src.data.home_replenishment import AUTO_KEY
 from src.icons import Icons
 from src.tasks.daily.daily_summary import create_task_summary_report, open_local_path_with_default_app
-from src.tasks.onetime.home_production_queue_task import production_options
 from src.tasks.queue_members import InvalidMember, run_as_preset
 
 
@@ -32,12 +31,10 @@ class DailyTask(BaseGameTask):
 
     def _init_default_config(self):
         """注册日常任务的配置项。"""
-        self.config_type.update(production_options())
         self.default_config.update(
             {
                 "家园每日": True,
                 AUTO_KEY: False,
-                PLAN_KEY: "",
                 "委托每日": False,
                 "每日收菜": False,
                 "自动买种子": False,
@@ -48,7 +45,7 @@ class DailyTask(BaseGameTask):
         self.config_description.update(
             {
                 "家园每日": "收菜后按「家园每日」设置依次添加种子、处理孵化桩。",
-                AUTO_KEY: "收菜后按所选方案补产一轮，工位满时继续日常。",
+                AUTO_KEY: "按当前账号的补货规则和已登记请求执行单轮制作，包括装备锻造，不等待出炉。",
                 "委托每日": "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）",
                 "每日收菜": "执行每日收菜：邮件、惊喜盒子、日常/周常活跃、大月卡",
                 "自动买种子": "购买在「自动买种子」任务中勾选的种子。",

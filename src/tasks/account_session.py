@@ -12,8 +12,7 @@ from src.home.account_ledger import ledger_for
 from src.home.terminal import TerminalStore
 from src.super_queue.model import Plan
 from src.super_queue.scheduler import QueueOutcome
-from src.super_queue.store import TimingStore, snapshot_production
-from src.tasks.home_production.conflicts import pending_conflicts
+from src.super_queue.store import TimingStore
 from src.tasks.queue_members import ReviewRequired, validated_options
 
 
@@ -58,8 +57,6 @@ def prepare_account_switch(task, *, previous: str, target: str, departing=True):
         for owner, store in stores.items():
             if _read_home(store, owner, task.tr).handoff_blocked:
                 raise ReviewRequired(task.tr("请先核对家园待办，再切换账号。"))
-            if pending_conflicts(owner)[0]:
-                raise ReviewRequired(task.tr("生产与家园待办冲突"))
         if departing:
             store = stores[previous]
             state = store.read()
@@ -113,11 +110,17 @@ class QueueEnvironment:
         return sources
 
     def compile(self, plan, executor, *, trial, tr) -> Plan:
-        """Freeze task and production definitions without reading or claiming a time slot."""
+        """Freeze the steps. Replenishment reads the execution account's live terminal rules."""
         if trial:
             plan = replace(
                 plan, production=False, repeat=False, members=tuple(m for m in plan.members if not m.schedule)
             )
+        elif plan.repeat:
+            # The production preset supplies its own finite continuation. A
+            # cycle-only plan has no other work to trigger a new rotation.
+            enabled = [m for m in plan.members if m.enabled]
+            if enabled and all(m.is_production_cycle and not m.schedule for m in enabled):
+                plan = replace(plan, repeat=False)
         if any(
             action.kind == "daily_step" or (action.kind == "task" and action.target.endswith("DailyTask"))
             for member in plan.members
@@ -126,7 +129,7 @@ class QueueEnvironment:
             from src.tasks.daily.queue_adapter import expand_daily
 
             plan = expand_daily(plan, executor, environment=self)
-        self.runtime = snapshot_production(plan, trial=trial, tr=tr)
+        self.runtime = plan
         return self.runtime
 
     @cached_property

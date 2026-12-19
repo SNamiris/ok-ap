@@ -1,12 +1,11 @@
 """Queue plans and per-member scheduling times."""
 
 import json
-from copy import deepcopy
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from pathlib import Path
 
 from src.core import queue_plans
-from src.core.user_data import PRODUCTION_PLANS_FILE, QUEUE_PLANS_FILE, QUEUE_TIMING_FILE, queue_selection_file
+from src.core.user_data import QUEUE_PLANS_FILE, QUEUE_TIMING_FILE, queue_selection_file
 from src.super_queue.model import Member, Plan, digest, number
 from src.super_queue.scheduler import History
 
@@ -137,43 +136,3 @@ def selected_plan(path=QUEUE_PLANS_FILE) -> str:
     if not isinstance(data, dict) or not isinstance(data.get("plan"), str):
         raise ValueError("Invalid queue selection")
     return data["plan"]
-
-
-def snapshot_production(plan, *, trial=False, tr=str):
-    """Resolve named production rows once per launch, after expanding account-specific daily steps."""
-    saved = None
-
-    def resolve(options, name):
-        from src.tasks.home_production.models import production_entries
-
-        nonlocal saved
-        if "queue" in options:
-            rows = options["queue"]
-        else:
-            if saved is None:
-                saved = queue_plans.read_plans(PRODUCTION_PLANS_FILE)
-            source = saved.get(name) if isinstance(name, str) and name.strip() else None
-            if not isinstance(source, dict):
-                raise ValueError(tr("请选择有效的生产方案。"))
-            rows = source.get("queue")
-        production_entries(rows, tr)
-        return {**options, "queue": deepcopy(rows)}
-
-    def bind(member):
-        if not member.enabled:
-            return member
-        options = member.options
-        if member.kind == "group":
-            if not trial and "replenish" in options:
-                settings = options["replenish"]
-                if not isinstance(settings, dict):
-                    raise ValueError(tr("请选择有效的生产方案。"))
-                options = {**options, "replenish": resolve(settings, settings.get("plan"))}
-            return replace(member, options=options, children=tuple(bind(step) for step in member.children))
-        if member.kind == "replenish":
-            return replace(member, options=resolve(options, member.target))
-        if member.kind == "daily_step" and member.target == "replenish":
-            return replace(member, options=resolve(options, options.get("name")))
-        return member
-
-    return replace(plan, members=tuple(bind(row) for row in plan.members))

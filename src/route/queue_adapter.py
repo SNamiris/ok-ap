@@ -8,7 +8,7 @@ from ok import FinishedException, TaskDisabledException
 from src.combat import CombatTeamError
 from src.core.base_mixin.map_mixin import MapLocalizationError
 from src.data.game_map import map_catalog
-from src.data.home_products import AUTO_KEY, INTERVAL_KEY, PLAN_KEY
+from src.data.home_replenishment import AUTO_KEY, INTERVAL_KEY
 from src.image.challenge_failure import revive_button
 from src.image.combat_hud import party_member_downed
 from src.interaction.mouse import InputFocusError
@@ -38,13 +38,10 @@ def route_plan(config):
     validate_route_settings(settings)
     options = {}
     if config.get(AUTO_KEY) is True:
-        name = config.get(PLAN_KEY)
         interval = config.get(INTERVAL_KEY, 15)
-        if not isinstance(name, str) or not name.strip():
-            raise ValueError("请选择有效的生产方案。")
         if type(interval) is not int or not 1 <= interval <= 1440:
             raise ValueError("补产间隔应为 1 到 1440 分钟。")
-        options["replenish"] = {"plan": name, "interval": interval * 60}
+        options["replenish"] = {"interval": interval * 60}
     declarations = tuple(
         Member("difficulty", area, options={"level": level}, on_failure="end_group")
         for area, level in settings["map_difficulties"].items()
@@ -234,15 +231,8 @@ class RouteQueueMixin(RouteRecoverySupport):
             if rule is None:
                 return None
             if group.id not in self._route_production:
-                if not isinstance(rule, dict):
-                    raise InvalidMember(group.target)
-                interval = rule.get("interval")
-                if type(interval) is not int or not 60 <= interval <= 86400:
-                    raise InvalidMember(group.target)
-                options = {"route_group": group.id, "interval": interval}
-                if "queue" in rule:
-                    options["queue"] = rule["queue"]
-                member = Member("replenish", rule.get("plan", ""), options=options)
+                options = {"route_group": group.id, "interval": rule["interval"]}
+                member = Member("replenish", "terminal", options=options)
                 self._route_production[group.id] = member, 0.0
             visit, deadline = self._route_production[group.id]
             return visit if monotonic() >= deadline else None

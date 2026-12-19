@@ -14,8 +14,10 @@ from src.account.session import SessionLost, active_account
 from src.core.base_mixin.map_mixin import MapLockedError, MapUnavailableError, WaypointLockedError
 from src.core.game_window import capture_manual_frame
 from src.data.page import PageNotFoundError
+from src.home.forge import ForgeExitError
+from src.home.production import BatchUnconfirmed
 from src.home.reading import HomeReadError
-from src.home.scheduler import TerminalRunner
+from src.home.scheduler import TerminalRunner, Visit
 from src.home.terminal import LedgerConflictError
 from src.image.map_location import locate_player
 from src.interaction.mouse import InputFocusError
@@ -26,14 +28,12 @@ from src.route.queue_adapter import RouteQueueMixin, execute_difficulty, execute
 from src.route.store import route_store
 from src.route.task import BaseRouteTask
 from src.super_queue.model import PRODUCTION, Member, Plan, digest, new_id
-from src.super_queue.scheduler import Defer, Done, Entry, Scheduler, State, Yield
+from src.super_queue.scheduler import Defer, Done, Scheduler, State, Yield
 from src.super_queue.shiny import shiny_guard
 from src.super_queue.store import TimingStore, plan_revision
 from src.tasks.account_session import QueueEnvironment
-from src.tasks.home_production.conflicts import pending_conflicts
 from src.tasks.onetime.home_inventory_task import HomeProductionTask
 from src.tasks.onetime.home_order_task import deliver_reserved, recheck_reserved
-from src.tasks.onetime.seed_shop_task import SeedShopTask
 from src.tasks.queue_members import InvalidMember, MemberSession, ReviewRequired, _temporary, registered
 
 if TYPE_CHECKING:
@@ -60,13 +60,8 @@ def _home_step(member):
     }
 
 
-def _waits_for_production(step, plan):
-    # Shopping and moving seeds to storage never collect building output.
-    if not _home_step(step) or step.target in ("seed", "add_seeds"):
-        return False
-    # A finite preset without production has no wake to release the harvest.
-    # Its normal claim guard returns pending and skips only dependent steps.
-    return step.target != "harvest" or plan.production or plan.repeat
+def _is_production(member):
+    return member.kind in ("production", "replenish") or (member.kind == "daily_step" and member.target == "replenish")
 
 
 def _wake_plan(plan, slots):
@@ -128,6 +123,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         self._patrol_context = None
         self.preset_owner = None
         self.blocked = set()
+        self._pending_orders = set()
         self.wait_message = ""
         self.skip_id = ""
         self.trial = False
@@ -234,13 +230,14 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
     def home_store(self):
         return self.session.home_store
 
+    def verify_home_session(self) -> None:
+        """Revalidate the executor's live identity before a terminal operation."""
+        self.session.check_access(self, shiny_guard)
+
     def _member_tasks(self):
         if not any(m.kind == "task" for m in self._actions.values()):
             return {}
         registered_tasks = registered(self.executor)
-        # Hidden production is armed only by the terminal and is never a selectable task.
-        if isinstance(self.preset_owner, HomeProductionTask) and self.preset_owner.active_store is not None:
-            registered_tasks[HomeProductionTask.target] = self.preset_owner
         return {m.id: registered_tasks.get(m.target) for m in self._actions.values() if m.kind == "task"}
 
     def _uses_home(self):
@@ -253,47 +250,56 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
 
     def _check_home(self):
         state = self.queue.state
+        self._pending_orders.clear()
         if not self._uses_home():
             return False
         ledger = self.session.checked_home(self.tr)
         self.blocked.clear()
-        if isinstance(self.preset_owner, HomeProductionTask):
+        if ledger.starting and state.plan.production:
+            raise ReviewRequired(self.tr("请先核对开工结果，再更新库存。"))
+        if ledger.has_unverified_batches:
+            self.blocked.update(m.id for m in self._actions.values() if m.kind == "daily_step" and m.target == "hatch")
+        if state.plan.production and (
+            (ledger.uncertain and not ledger.starting) or (ledger.running and not ledger.slots)
+        ):
+            raise ReviewRequired(self.tr("有批次尚未核实入包，请检查游戏后更新库存。"))
+        owners = {
+            req.owner
+            for req in ledger.pending
+            if req.owner in self._actions and self._actions[req.owner].kind == "order"
+        }
+        if state.plan.production and state.plan.repeat and ledger.deliver_after:
+            # A repeating board-only row must not spin while the original cards are reserved.
+            owners.update(
+                key
+                for key, task in self._tasks.items()
+                if getattr(task, "submits_home_orders", False) and not self.queue.members[self._parents[key]].schedule
+            )
+        for key in {self._parents[uid] for uid in owners} - state.runs.keys():
+            member = self.queue.members[key]
+            # A mixed group can still have work. A group consisting entirely
+            # of already registered orders has no execution to time.
+            if all(s.id in owners for s in member.children or (member,) if s.enabled):
+                self._pending_orders.add(key)
+                if state.plan.repeat and not member.schedule:
+                    self.blocked.add(key)
+                    if state.history[key].result != "pending":
+                        self.queue.note(key, time.time(), "pending")
+        if not state.plan.production or not ledger.has_production_work:
             return False
-        if ledger.running or ledger.uncertain:
-            self.blocked.update(m.id for m in self._actions.values() if _waits_for_production(m, state.plan))
-        for key, task in self._tasks.items():
-            m = self._actions[key]
-            active = state.runs.get(self._parents[key])
-            if (active and active.checkpoint.get("board_followup") and self.queue.action(active).id == key) or (
-                task is self.preset_owner and ledger.deliver_after and getattr(task, "submits_home_orders", False)
-            ):
-                continue
-            if (
-                (ledger.running or ledger.uncertain)
-                and getattr(task, "uses_home", False)
-                and not getattr(task, "refreshes_inventory", False)
-                and not isinstance(task, SeedShopTask)
-            ) or (state.plan.production and ledger.deliver_after and getattr(task, "submits_home_orders", False)):
-                self.blocked.add(m.id)
-        if ledger.uncertain or (ledger.running and not ledger.slots) or any(s.review for s in ledger.slots):
-            self.blocked.add(PRODUCTION.id)
-            if state.plan.production:
-                if ledger.starting or any(s.review for s in ledger.slots):
-                    raise ReviewRequired(self.tr("请先核对在制工位，再更新库存。"))
-                raise ReviewRequired(self.tr("有批次尚未核实入包，请检查游戏后更新库存。"))
-        for req in ledger.pending:
-            # An existing request completes a finite order step as "pending".
-            # Only a recurring root row must wait for the prior request to settle.
-            if state.plan.repeat and req.owner in self.queue.members and req.owner not in state.runs:
-                m = self.queue.members[req.owner]
-                if m.kind == "order":
-                    self.blocked.add(req.owner)
-                    if req.owner in state.history and not m.schedule and state.history[req.owner].result != "pending":
-                        self.queue.note(req.owner, time.time(), "pending")
-        return bool(ledger.pending or ledger.slots or ledger.deliver_after)
+        key = self._work_key(ledger)
+        if (
+            self._last_round
+            and key[1:] == self._last_round[1:]
+            and any(self.queue.members[uid].is_production_cycle for uid in state.runs)
+        ):
+            # A peer starting a new rotation cannot pre-empt the group's timer.
+            return False
+        return key != self._last_round
 
     def _load(self, plan):
         self.last_completed_step = None
+        self._last_round = None
         self.commission_visit = None
         if self._launch_environment is None:
             self.execution_id = new_id()
@@ -478,6 +484,15 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         self.log_info(notice, notify=True, images=exc.notification_frame)
         return hold
 
+    def _offer_final_production(self):
+        queue = self.queue
+        if not queue.finished or queue.stopped or not queue.state.plan.production:
+            return False
+        ledger = self.session.checked_home(self.tr)
+        if not ledger.has_production_work or self._work_key(ledger) == self._last_round:
+            return False
+        return queue.offer_production(time.time())
+
     def _dispatch(self):
         queue = self.queue
         state = queue.state
@@ -496,13 +511,19 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             available = self._check_home()
             now = time.time()
             frozen = self.session.frozen(self, shiny_guard, queue.members.values())
-            key = queue.select(now, production=available, blocked=self.blocked, frozen=frozen)
+            key = queue.select(
+                now, production=available, blocked=self.blocked, frozen=frozen, pending_orders=self._pending_orders
+            )
             if queue.dirty:
                 self._publish()
             if not key:
                 if self.commission_visit:
                     self.commission_visit.reusable = False
                 if queue.finished:
+                    # Selection itself can consume the last held timer without a dispatch.
+                    if self._offer_final_production():
+                        self._publish()
+                        continue
                     return
                 if self.wake_active and queue.next_at is None:
                     queue.close_blocked_batch(now)
@@ -510,6 +531,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                 if (
                     not self.wake_active
                     and not self.trial
+                    and not queue.ordinary_done
                     and (visit := self.due_replenishment(pending=state.runs))
                     and queue.offer(visit, now)
                 ):
@@ -555,7 +577,10 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             self._publish()
             return
         self.info_set(self.tr("轮次"), queue.state.cycle)
-        self.info_set(self.tr("当前成员"), member.label or member.target)
+        name = member.label or member.target
+        if not member.label and _is_production(member):
+            name = self.tr("随队制作") if member == PRODUCTION else self.tr("单轮制作")
+        self.info_set(self.tr("当前成员"), name)
         ctx = MemberSession(self, queue, run)
         # Persist the claim before the first game input. A failed write must abort the
         # dispatch, not enter the ordinary task retry path.
@@ -586,6 +611,13 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             if isinstance(exc.__context__, RoutePause):
                 self.on_shiny_found(exc.__context__, released=False)
             raise
+        except ForgeExitError as exc:
+            message = self.tr("锻造后无法确认已返回家园，已停止本次调度。")
+            if self.session.checked_home(self.tr).interrupted_forge:
+                message += " " + self.tr("请在制作详情中手动核对锻造是否已开工。")
+            raise ReviewRequired(message) from exc
+        except BatchUnconfirmed as exc:
+            raise ReviewRequired(self.tr("请先核对开工结果，再更新库存。")) from exc
         except LedgerConflictError as exc:
             raise ReviewRequired(self.tr("运行记录已变化，请重新核对。")) from exc
         except SessionLost as exc:
@@ -593,6 +625,11 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         except (FinishedException, TaskDisabledException, InputFocusError, ReviewRequired):
             raise
         except Exception as exc:
+            if isinstance(exc, HomeReadError) and _is_production(member):
+                ledger = self.session.checked_home(self.tr)
+                if ledger.starting or ledger.uncertain or (ledger.running and not ledger.slots):
+                    raise ReviewRequired(str(exc)) from exc
+                self._last_round = self._work_key(ledger)
             if isinstance(exc, OSError) and (
                 member.kind in ("order", "production", "replenish")
                 or _home_step(member)
@@ -658,6 +695,8 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                 from src.tasks.daily.queue_adapter import finish_daily_group
 
                 finish_daily_group(self, ctx)
+        if member != PRODUCTION:
+            self._offer_final_production()
         self._publish()
         if queue.stopped:
             return
@@ -694,17 +733,20 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                 )
             return Done() if added else Done("pending")
         if m.kind == "task":
-            if m.target == HomeProductionTask.target and isinstance(self.preset_owner, HomeProductionTask):
-                return self.preset_owner.advance(ctx)
+            # With automatic production enabled, only its post-production check revisits old cards.
+            if (
+                ctx.queue.state.plan.production
+                and getattr(self._tasks.get(m.id), "submits_home_orders", False)
+                and self.session.checked_home(self.tr).deliver_after
+            ):
+                return Done("pending", self.tr("已下单，待制作后再次交付。"))
             return ctx.task()
         if m.kind == "daily_step":
             from src.tasks.daily.queue_adapter import execute_daily_step
 
             return execute_daily_step(self, ctx)
-        if m.kind == "replenish":
-            from src.tasks.home_production.queue_adapter import execute_replenish
-
-            return execute_replenish(self, ctx)
+        if m.kind == "replenish" or m == PRODUCTION:
+            return self.replenish_once(ctx)
         if m.kind == "route":
             return execute_route(self, ctx, store=route_store)
         if m.kind == "difficulty":
@@ -713,62 +755,107 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             from src.patrol.queue_adapter import execute_patrol
 
             return execute_patrol(self, ctx)
-        if m == PRODUCTION:
-            return self._produce(ctx)
         raise InvalidMember(m.kind)
 
-    def _produce(self, ctx):
-        store = self.home_store
+    def _work_key(self, ledger):
+        # Reading or collecting a slot is not a new order. Only new demand can
+        # earn another visit before the next ordinary rotation. A finite queue
+        # can wrap the cursor to pick up a cooling row without starting over.
+        state = self.queue.state
+        return (
+            state.cycle if state.plan.repeat else 0,
+            tuple((r.id, r.quantity) for r in ledger.pending if r.source != "rule"),
+            tuple(rule for rule in ledger.rules if rule.enabled),
+            tuple((r.id, r.quantity) for r in ledger.equip_requests if r.remaining),
+            tuple(ledger.delivery_orders),
+        )
+
+    def replenish_once(self, ctx):
+        """Run one pass. A cycle group may schedule a fresh pass after returning control."""
+        ctx.retry_allowed = False
+        owner = self.preset_owner if isinstance(self.preset_owner, HomeProductionTask) else None
+        if owner:
+            owner.waiting_until = 0
+            if self.home_store is not owner.active_store:
+                raise ReviewRequired(self.tr("请核对账号与家园终端的归属。"))
         state = self.session.checked_home(self.tr)
-        account = state.account
+        if not state.has_production_work:
+            result = self._frozen_result() if state.has_frozen else Done("skipped", self.tr("没有待办"))
+            return owner.finish_round(result) if owner else result
+        if state.starting:
+            raise ReviewRequired(self.tr("请先核对开工结果，再更新库存。"))
+        if state.uncertain or (state.running and not state.slots):
+            raise ReviewRequired(self.tr("有批次尚未核实入包，请检查游戏后更新库存。"))
+
+        # A failed explicit visit must not be replayed by the automatic row.
+        self._last_round = self._work_key(state)
         self._logged_in = False
         self.ensure_main(time_out=self.start_ensure_main_timeout)
-        counts = None
-        has_orders = bool(state.deliver_after and state.delivery_orders)
-
-        def board_visit(action):
-            ctx.retry_allowed = False
-            try:
-                return action(self, store, expected=state.delivery_orders, account=account)
-            except HomeReadError as exc:
-                raise ReviewRequired(str(exc)) from exc
-
-        if has_orders and not (state.slots or state.starting):
-            scan = board_visit(recheck_reserved)
-            if not scan.orders:
-                return Done()
-            state = store.read()
-            counts = scan.counts
-        visit = TerminalRunner(self, store).advance(
-            threshold=ctx.queue.state.plan.threshold,
-            should_yield=ctx.should_yield,
-            delivery_kiln=state.delivery_kiln if has_orders else None,
-            counts=counts,
-            conflicts=pending_conflicts(account),
-        )
-        if has_orders and visit.delivery_ready:
-            board_visit(deliver_reserved)
-            return Done()
-        if visit.blocked:
-            # Back off the member without invalidating the last explicit display snapshot.
-            ctx.queue.state.history[PRODUCTION.id].blocked_until = time.time() + 60
-            if visit.conflict:
-                return Done("pending", self.tr("生产与家园待办冲突"))
-            return Done("materials")
+        self.verify_home_session()
+        visit = TerminalRunner(self, self.home_store).replenish_once()
         if visit.progressed:
             ctx.progress()
-            if has_orders and not store.read().slots:
-                board_visit(recheck_reserved)
-        if visit.check_at:
-            pending = store.read().slots
-            slots = {"observed": [(r.id, r.observed) for r in pending]}
-            if ctx.entry == Entry.WAKE and slots["observed"] == ctx.checkpoint.get("observed"):
-                slots["stalls"] = ctx.checkpoint.get("stalls", 0) + 1
-                if slots["stalls"] >= 6:
-                    raise InvalidMember(self.tr("成员长时间没有进展。"))
-            if visit.yielded:
-                if self.skip_id == ctx.run.id:
-                    return Defer(max(time.time() + 5, visit.check_at), slots)
-                return Yield(slots)
-            return Defer(max(visit.check_at, time.time() + 1), slots)
+        current = self.session.checked_home(self.tr)
+        if current.starting:
+            raise ReviewRequired(self.tr("请先核对开工结果，再更新库存。"))
+        self._last_round = self._work_key(current)
+        if ctx.member == PRODUCTION:
+            return self._produce(state, current, visit)
+
+        cycle = not self.trial and ctx.queue.members[ctx.run.member_id].is_production_cycle
+        result = self._round_result(current, visit, report_materials=cycle)
+        if cycle and visit.check_at and current.prepare_inventory:
+            result = self._continue_production(current, ctx.checkpoint, visit.check_at, result)
+        return owner.finish_round(result) if owner else result
+
+    def _continue_production(self, state, checkpoint, check_at, result):
+        if not state.has_production_work:
+            return result
+        observed = (
+            tuple(slot.id for slot in state.slots),
+            tuple((r.id, r.started, r.in_flight) for r in state.equip_requests),
+        )
+        stalled = checkpoint.get("observed") == observed
+        stalls = checkpoint.get("stalls", 0) + 1 if stalled else 0
+        if stalls >= 6:
+            return Done("pending", self.tr("成员长时间没有进展。"))
+        return Defer(max(time.time() + 0.1, check_at), {"observed": observed, "stalls": stalls})
+
+    def _frozen_result(self):
+        return Done("pending", self.tr("部分物品已冻结，请手动核对开工结果。"))
+
+    def _round_result(self, current, visit: Visit, *, report_materials=False):
+        if visit.frozen or current.has_frozen:
+            return self._frozen_result()
+        if visit.conflict:
+            return Done("pending", self.tr("生产与家园待办冲突"))
+        if visit.manual_collection:
+            return Done("pending", self.tr("自动收取已关闭，请收取产物后再制作。"))
+        if report_materials and visit.blocked:
+            return Done("materials", self.tr("原料不足，已保留请求。"))
+        if not visit.progressed:
+            checked = [current.results.get(rule.rule_id) for rule in current.rules if rule.enabled]
+            if not visit.blocked and checked and all(r and r.status == "stock" for r in checked):
+                return Done(detail=self.tr("已备齐"))
+            if visit.blocked or any(r and r.status in ("minimum", "unknown") for r in checked):
+                return Done("pending", self.tr("本轮没有可排产的请求。"))
         return Done()
+
+    def _produce(self, before, current, visit: Visit):
+        """A supplemental pass may revisit its original cards once, without taking new ones."""
+        if before.deliver_after and before.delivery_orders and not current.has_unverified_batches:
+            self.verify_home_session()
+            action = deliver_reserved if visit.delivery_ready else recheck_reserved
+            try:
+                action(self, self.home_store, expected=before.delivery_orders, account=before.account)
+            except HomeReadError as exc:
+                self.verify_home_session()
+                # Some cards may already have been acknowledged. Removing them
+                # must not earn another visit as the finite queue drains.
+                self._last_round = self._work_key(self.session.checked_home(self.tr))
+                return Done("pending", str(exc))
+            current = self.session.checked_home(self.tr)
+            self._last_round = self._work_key(current)
+            if not current.has_production_work:
+                return self._frozen_result() if current.has_frozen else Done()
+        return self._round_result(current, visit, report_materials=True)

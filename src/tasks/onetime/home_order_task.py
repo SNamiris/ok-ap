@@ -3,14 +3,13 @@ from time import time
 
 from src.account.session import session_account
 from src.core.base_game_task import BaseGameTask
-from src.home.harvest import claim_home
+from src.home.collection import harvest_production, invalidate_home_counts
 from src.home.orders.board import BoardScan, OrderBoard
 from src.home.reading import HomeReadError
 from src.home.scheduler import TerminalRunner
 from src.icons import Icons
 from src.super_queue.scheduler import Defer, Done
 from src.tasks.account_session import home_store_for
-from src.tasks.home_production.conflicts import pending_conflicts
 from src.tasks.queue_members import run_as_preset
 
 
@@ -35,71 +34,93 @@ class HomeOrderTask(BaseGameTask):
         store = home_store_for(self, ctx)
         ledger = store.read()
         standalone = ctx is not None and getattr(ctx.host, "preset_owner", None) is self
-        if standalone:
-            if "board_followup" not in ctx.checkpoint and ledger.deliver_after and ledger.delivery_orders:
-                # A restart loses the scheduler checkpoint, never the original card list.
-                ctx.checkpoint.update(board_followup=ledger.delivery_orders, submitted=0, account=ledger.account)
-            if "board_followup" in ctx.checkpoint:
-                return _advance_delivery(self, ctx, store) if ctx.checkpoint["board_followup"] else Done()
-        if ledger.running or ledger.slots or ledger.uncertain:
-            raise RuntimeError(self.tr("有批次尚未核实入包，请检查游戏后更新库存。"))
-        scan, accepted = _process_orders(self, store, ledger, standalone=standalone)
-        unavailable = len(scan.orders) - accepted
-        self.info_set(self.tr("待补产订单"), accepted)
-        self.info_set(self.tr("缺料订单"), unavailable)
-        self.info_set(self.tr("待核对订单"), 0)
+        if standalone and "board_followup" in ctx.checkpoint:
+            if not ctx.checkpoint["board_followup"]:
+                return _result(self, ctx.checkpoint)
+            return _advance_delivery(self, ctx, store)
+        if ledger.delivery_orders:
+            # A restart loses the scheduler checkpoint, never the original card list.
+            checkpoint = {"board_followup": ledger.delivery_orders, "submitted": 0, "account": ledger.account}
+            if standalone:
+                ctx.checkpoint.update(checkpoint)
+                return _advance_delivery(self, ctx, store)
+            scan = recheck_reserved(
+                self, store, expected=ledger.delivery_orders, account=ledger.account, checkpoint=checkpoint
+            )
+            if not scan.orders:
+                return _result(self, checkpoint)
+            return Done("pending", self.tr("已下单，待制作后再次交付。"))
+        scan, accepted, review = _process_orders(self, store, ledger, standalone=standalone)
+        unavailable = len(scan.orders) - accepted - review
+        _show_counts(self, waiting=accepted, missing=unavailable, review=review)
         if unavailable:
             reason = self.tr("原料不足，无法开始生产。")
             self.log_warning(reason)
-            if not accepted:
+            if not accepted and not review:
                 return Done("materials", reason)
         if not accepted:
-            return Done()
+            return _review_result(self) if review else Done()
         if standalone:
             orders = store.read().delivery_orders
-            if len(orders) != accepted:
+            if len(orders) != accepted or not Counter(orders) <= Counter(scan.orders):
                 ctx.retry_allowed = False
                 raise HomeReadError(self.tr("运行记录已变化，请重新核对。"))
             ctx.checkpoint.update(
-                board_followup=orders, submitted=scan.submitted, account=ledger.account, unavailable=unavailable
+                board_followup=orders,
+                submitted=scan.submitted,
+                account=ledger.account,
+                unavailable=unavailable,
+                review_orders=review,
             )
             return _advance_delivery(self, ctx, store, counts=scan.counts)
         return Done("pending", self.tr("已下单，待制作后再次交付。"))
 
 
+def _show_counts(task, *, waiting, missing, review):
+    task.info_set(task.tr("待补产订单"), waiting)
+    task.info_set(task.tr("缺料订单"), missing)
+    task.info_set(task.tr("待核对订单"), review)
+
+
+def _checked_board(task, store, state):
+    invalidate_home_counts(task, store, state)
+    if ctx := vars(task).get("queue_context"):
+        # A failed scan may already have submitted an order.
+        ctx.retry_allowed = False
+    return OrderBoard(task)
+
+
 def _process_orders(task, store, ledger, *, standalone=False):
-    _check_reservation(task, ledger, ledger.delivery_orders, ledger.account)
+    _check_reservation(task, ledger, [], ledger.account)
     counter = task.tr("已提交订单")
     task.info_set(counter, 0)
-    # The harvest and initial submissions can change historical display counts.
-    if ledger.updated and not ledger.stale:
-        with store.edit(account=ledger.account) as current:
-            current.stale = True
-    buildings, _ = pending_conflicts(ledger.account)
-    if not buildings and not any(r.in_flight or r.needs_review for r in ledger.equip_requests):
-        claim_home(task)
-    board = OrderBoard(task)
-    scan = board.scan(
+    state = ledger
+    if not ledger.interrupted_forge:
+        harvest_production(task, store, ledger)
+        state = store.read()
+        _check_reservation(task, state, [], ledger.account)
+    scan = _checked_board(task, store, state).scan(
         ordinary=task.config.get("提交普通订单", False),
         on_submit=lambda n: task.info_set(counter, n),
     )
     state = store.read()
-    _check_reservation(task, state, ledger.delivery_orders, ledger.account)
+    _check_reservation(task, state, [], ledger.account)
     if not scan.orders:
         if state.delivery or state.delivered:
             with store.edit(account=state.account) as state:
-                _check_reservation(task, state, ledger.delivery_orders, ledger.account)
-                state.order({}, kiln=False)
-        return scan, 0
-    # The runner may add precise, targeted readings for the immediate first visit.
-    accepted = TerminalRunner(task, store).fulfil_orders(
+                _check_reservation(task, state, [], ledger.account)
+                state.order({}, kiln=False, counts={})
+        return scan, 0, 0
+    # Share the full inventory with the immediate delivery pass only.
+    runner = TerminalRunner(task, store)
+    accepted = runner.fulfil_orders(
         scan.orders,
         kiln=task.config.get("使用元素石炉转换", False),
         followup=standalone or vars(task).get("queue_production", False),
         counts=scan.counts,
     )
     task.log_info("Home order processing finished")
-    return scan, accepted
+    return scan, accepted, runner.review_orders
 
 
 def _check_reservation(task, state, expected, account):
@@ -115,16 +136,18 @@ def _check_reservation(task, state, expected, account):
         if ctx := vars(task).get("queue_context"):
             ctx.retry_allowed = False
         raise HomeReadError(task.tr("运行记录已变化，请重新核对。"))
+    if state.has_unverified_batches:
+        raise HomeReadError(task.tr("有批次尚未核实入包，请检查游戏后更新库存。"))
 
 
 def _visit_reserved(task, store, expected, account, checkpoint, *, recheck):
     pending = list(expected)
     state = store.read()
     _check_reservation(task, state, pending, account)
-    if state.running or state.slots or state.uncertain:
-        raise HomeReadError(task.tr("有批次尚未核实入包，请检查游戏后更新库存。"))
 
     def submitted(order):
+        if order not in pending:
+            raise HomeReadError(task.tr("订单未全部确认交付，请核对看板和终端预留。"))
         with store.edit(account=account) as current:
             _check_reservation(task, current, pending, account)
             current.confirm_delivery(order)
@@ -135,7 +158,7 @@ def _visit_reserved(task, store, expected, account, checkpoint, *, recheck):
             task.info_set(task.tr("待补产订单"), len(pending))
             task.info_set(task.tr("已提交订单"), checkpoint["submitted"])
 
-    board = OrderBoard(task)
+    board = _checked_board(task, store, state)
     try:
         if recheck:
             scan = board.scan(planned=list(pending), on_delivery=submitted, recheck=True)
@@ -144,7 +167,11 @@ def _visit_reserved(task, store, expected, account, checkpoint, *, recheck):
     except HomeReadError:
         task.info_set(task.tr("待核对订单"), len(pending))
         raise
-    if scan.submitted != len(expected) - len(pending) or (pending and not recheck):
+    if (
+        scan.submitted != len(expected) - len(pending)
+        or (pending and not recheck)
+        or not Counter(scan.orders) <= Counter(pending)
+    ):
         task.info_set(task.tr("待核对订单"), len(pending))
         raise HomeReadError(task.tr("订单未全部确认交付，请核对看板和终端预留。"))
     # Only a complete observation of the board may retire disappeared reservations.
@@ -180,35 +207,33 @@ def _advance_delivery(task, ctx, store, *, counts=None):
     account = checkpoint["account"]
     state = store.read()
     _check_reservation(task, state, checkpoint["board_followup"], account)
-    if counts is None and not (state.running or state.slots or state.uncertain):
+    if counts is None:
+        harvest_production(task, store, state)
+        state = store.read()
+        _check_reservation(task, state, checkpoint["board_followup"], account)
         scan = recheck_reserved(task, store, expected=state.delivery_orders, account=account, checkpoint=checkpoint)
         if not scan.orders:
             return _result(task, checkpoint)
         counts = scan.counts
-    visit = TerminalRunner(task, store).advance(
-        threshold=0,
-        should_yield=ctx.should_yield,
-        delivery_kiln=state.delivery_kiln,
-        counts=counts,
-        conflicts=pending_conflicts(account),
-    )
+    visit = TerminalRunner(task, store).advance(delivery_kiln=state.delivery_kiln, counts=counts, harvested=True)
     state = store.read()
     _check_reservation(task, state, checkpoint["board_followup"], account)
     if visit.delivery_ready:
         deliver_reserved(task, store, expected=state.delivery_orders, account=account, checkpoint=checkpoint)
         return _result(task, checkpoint)
-    if visit.blocked:
+    review = visit.review_orders + checkpoint.get("review_orders", 0)
+    missing = len(state.delivery_orders) - visit.review_orders - visit.waiting_orders
+    _show_counts(task, waiting=visit.waiting_orders, missing=missing + checkpoint.get("unavailable", 0), review=review)
+    if not visit.check_at:
+        if review:
+            return _review_result(task)
         if visit.conflict:
             return Done("pending", task.tr("生产与家园待办冲突"))
+        if not visit.blocked or not missing:
+            return Done("pending", task.tr("本轮没有可排产的请求。"))
         ctx.retry_allowed = False
-        task.info_set(task.tr("缺料订单"), len(state.delivery_orders) + checkpoint.get("unavailable", 0))
         return Done("failed", task.tr("原料不足，已保留请求。"))
-    if visit.progressed and not (state.running or state.slots or state.uncertain):
-        # A successful collection may only have produced an intermediate.
-        scan = recheck_reserved(task, store, expected=state.delivery_orders, account=account, checkpoint=checkpoint)
-        if not scan.orders:
-            return _result(task, checkpoint)
-    observed = [(slot.id, slot.observed) for slot in state.slots]
+    observed = [slot.id for slot in state.slots]
     stalled = not visit.progressed and observed == checkpoint.get("observed")
     checkpoint["stalls"] = checkpoint.get("stalls", 0) + 1 if stalled else 0
     checkpoint["observed"] = observed
@@ -220,7 +245,17 @@ def _advance_delivery(task, ctx, store, *, counts=None):
     return Defer(max(time() + 1, visit.check_at), checkpoint)
 
 
+def _review_result(task):
+    return Done("pending", task.tr("部分物品已冻结，请手动核对开工结果。"))
+
+
 def _result(task, checkpoint):
+    # All accepted cards are gone. A delivered card no longer needs review,
+    # even if its independent production receipt still does.
+    _show_counts(task, waiting=0, missing=checkpoint.get("unavailable", 0), review=checkpoint.get("review_orders", 0))
+    task.info_set(task.tr("已提交订单"), checkpoint["submitted"])
+    if checkpoint.get("review_orders"):
+        return _review_result(task)
     if checkpoint.get("unavailable"):
         return Done("materials", task.tr("原料不足，无法开始生产。"))
     if checkpoint.get("released"):

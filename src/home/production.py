@@ -6,16 +6,14 @@ from dataclasses import dataclass
 
 import cv2
 from cv2.typing import MatLike
-from ok import WaitFailedException
 
 from src.data.feature_list import FeatureList
 from src.data.home_buildings import HomeBuilding
 from src.data.home_orders import CRAFTS_BY_BUILDING
 from src.data.home_recipes import HomeRecipe
-from src.data.page import PageNotFoundError
 from src.home.buildings import BuildingNavigator
-from src.home.execution import BatchStart
-from src.home.reading import HomeReadError, clean, item_name, ratio
+from src.home.execution import POST_START_ERRORS, BatchStart
+from src.home.reading import HomeReadError, clean, item_name, ratio, read_batch_duration
 from src.image.home_items import crop, reference_frame
 from src.image.home_recipes import (
     RECIPE_GRID,
@@ -26,11 +24,12 @@ from src.image.home_recipes import (
     matches_recipe_detail,
     material_choice_info,
     material_slot_selected,
+    recipe_tab_active_at,
     recipe_tab_pos,
     visible_recipe_tabs,
 )
 from src.image.numeric_ocr import decode_digit_pair, recognize_crops
-from src.image.production_queue import split_queue_count
+from src.image.production_queue import has_queue_action, split_queue_count
 from src.image.stability import hamming_distance, perceptual_hash
 
 QUEUE_CAPACITY = 4
@@ -46,11 +45,15 @@ QUEUE_SLOT_CENTERS = tuple(0.540 + index * 0.092 for index in range(QUEUE_CAPACI
 QUEUE_SLOT_SHIFTS = tuple(index * 0.0017 for index in range(QUEUE_CAPACITY))
 MAX_RECIPE_SCROLLS = 18
 ALL_RECIPES_TAB = 201
+RESONANCE_ALL_TAB = 7001
+KILN_TAB_LABELS = (0.245, 0.185, 0.627, 0.224)
 RECIPE_TAB_LABELS = {
     301: "production",
     303: "decoration",
     1008: "merchandise",
     1009: "adventure",
+    7002: "starbond_cards",
+    7003: "memories",
     ALL_RECIPES_TAB: "all_recipes",
 }
 
@@ -188,10 +191,16 @@ class ProductionPanel:
         return self.nav.on_building(frame, self.building)
 
     def count_idle_slots(self, frame: MatLike | None) -> int | None:
-        """统计空位模板的命中数，缺少画面时返回 None。"""
+        """空位连续排在队尾。模板漏检或转场不能当作满位或开工证据。"""
         if frame is None:
             return None
-        return count_idle_slots(self.task, frame)
+        free = count_idle_slots(self.task, frame)
+        for index in range(QUEUE_CAPACITY - free):
+            y, shift = QUEUE_SLOT_CENTERS[index], QUEUE_SLOT_SHIFTS[index]
+            action = crop(frame, 0.2175 + shift, y - 0.032, 0.2375 + shift, y + 0.005)
+            if not has_queue_action(action) and not slot_digits(frame, index):
+                return None
+        return free
 
     def _require_building(self, frame):
         if not self.on_building(frame):
@@ -284,17 +293,55 @@ class ProductionPanel:
         return None
 
     def _required_recipe_tab(self, recipe: HomeRecipe) -> int | None:
-        if self.building in (HomeBuilding.WORKBENCH, HomeBuilding.WORKSHOP) and recipe.tab_id in self.building.tabs:
+        grouped = (HomeBuilding.WORKBENCH, HomeBuilding.WORKSHOP, HomeBuilding.RESONANCE)
+        if self.building in grouped and recipe.tab_id in self.building.tabs:
             return recipe.tab_id
         return None
+
+    def _kiln_tabs(self, frame):
+        # The compact kiln can also show a single, ungrouped grid. Its recipe
+        # tab_id (0 or 1008) does not describe the fusion / conversion header.
+        tabs = {}
+        for label, x, y in self._words(frame, KILN_TAB_LABELS):
+            for key in ("elemental_fusion", "elemental_conversion"):
+                if self._production_match(key, label):
+                    tabs[key] = (x, y - 0.033)
+                    break
+        return tabs
+
+    def _open_fusion(self, recipe):
+        for frame in self.task.loop(6, raise_if_time_out=False):
+            if frame is None or not self.on_building(frame):
+                continue
+            if self.on_recipe(frame, recipe):
+                return frame
+            target = self._kiln_tabs(frame).get("elemental_fusion")
+            if target is None:
+                continue
+            active = recipe_tab_active_at(frame, target[0])
+            if active:
+                return frame
+            if active is False:
+                self.task.click(*target, after_sleep=0.45)
+        raise RecipeNotFoundError("The required recipe tab could not be read: elemental_fusion")
 
     def open_recipe(self, frame, recipe: HomeRecipe):
         if self.on_recipe(frame, recipe):
             return frame
 
-        # Workbench/workshop recipes target their own tab. Cooking can reuse
-        # the current page before falling back to the all-recipes tab.
+        if self.building is HomeBuilding.ELEMENTAL_KILN and self._kiln_tabs(frame):
+            frame = self._open_fusion(recipe)
+            if self.on_recipe(frame, recipe):
+                return frame
+
         required_tab = self._required_recipe_tab(recipe)
+        if self.building is HomeBuilding.RESONANCE:
+            # Keep the already open all-recipes page when the card is visible.
+            active = active_recipe_tab(frame, self.building)
+            if active is None:
+                required_tab = None
+            elif active == RESONANCE_ALL_TAB and (selected := self._select_visible_recipe(frame, recipe)) is not None:
+                return selected
         if required_tab is None:
             selected = self._search_recipe_panel(frame, recipe, selection_checked=True)
             if selected is not None:
@@ -366,7 +413,7 @@ class ProductionPanel:
         retry_at = 0.0
         for frame in self.task.loop(8, raise_if_time_out=False):
             if frame is None or not verify(frame):
-                previous = None
+                previous = entered_from = None
                 continue
             number = 0 if self.has_red_ingredient_count(frame) else self._quantity(frame)
             if number is None:
@@ -402,36 +449,49 @@ class ProductionPanel:
         *,
         selection_ok: Callable[[MatLike], bool] | None = None,
         expected_free: int | None = None,
-        before_start: Callable[[int], None] | None = None,
+        before_start: Callable[[int, int], None] | None = None,
     ) -> StartedBatch:
         """先记一笔待核对，只有原预览和空位持续不变才允许重发。"""
-        if requested <= 0:
+        if type(requested) is not int or requested <= 0:
             raise ValueError("Batch size must be positive")
+        limit = min(requested, recipe.batch_limit) if recipe.batch_limit is not None else requested
 
         def verify(current):
             return self.on_recipe(current, recipe) and (selection_ok is None or selection_ok(current))
 
-        frame, actual = self._quantity_preview(verify, limit=requested)
+        frame, actual = self._quantity_preview(verify, limit=limit)
+        if type(actual) is not int or not 0 <= actual <= limit:
+            raise HomeReadError(f"Unsafe production quantity preview for {recipe.name}: {actual!r}")
         if actual == 0:
             raise InsufficientMaterials(f"Insufficient ingredients for {recipe.name}")
 
         def same_preview(current):
             return verify(current) and not self.has_red_ingredient_count(current) and self._quantity(current) == actual
 
+        duration = None
+
         def first_free(current):
+            nonlocal duration
             self._require_building(current)
             free = self.count_idle_slots(current)
             if free is None:
                 raise HomeReadError("Unknown production queue")
             if free <= 0 or (expected_free is not None and free != expected_free):
                 return None
+            duration = read_batch_duration(self.task, current)
+            if duration is None:
+                raise HomeReadError(f"Cannot read production duration for {recipe.name} × {actual}")
             return QUEUE_CAPACITY - free
+
+        def reserve(count):
+            if duration is None:
+                raise HomeReadError("Missing production duration")
+            if before_start is not None:
+                before_start(count, duration)
 
         attempt = BatchStart(self.task)
         try:
-            slot = attempt.submit(
-                frame, actual, first_free=first_free, same_preview=same_preview, before_start=before_start
-            )
+            slot = attempt.submit(frame, actual, first_free=first_free, same_preview=same_preview, before_start=reserve)
             if slot is None:
                 raise HomeReadError("Production queue changed before confirming the batch")
             previous = None
@@ -449,17 +509,19 @@ class ProductionPanel:
                     previous = None
                     continue
                 if free is None:
-                    attempt.reset_observation()
+                    # A missing count can mask an occupied slot or a changed
+                    # preview. Continue observing but never send another click.
+                    attempt.stop_retry()
                     previous = None
                     continue
                 occupied = free != free_before
                 total = self.slot_quantity(current, slot) if free == previous == free_before - 1 else None
                 previous = free
-                if attempt.confirm(current, actual, occupied=occupied, total=total, verified_idle=not occupied):
+                if attempt.confirm(current, actual, occupied=occupied, total=total):
                     return StartedBatch(slot, actual, self.task.active_time())
                 self.task.sleep(0.1)
             raise BatchUnconfirmed(f"Could not confirm {recipe.name} in slot {slot + 1}")
-        except (HomeReadError, PageNotFoundError, WaitFailedException, TimeoutError) as exc:
+        except POST_START_ERRORS as exc:
             if not attempt.sent or attempt.slot is None:
                 raise
             raise BatchUnconfirmed(f"Could not confirm {recipe.name} in slot {attempt.slot + 1}") from exc

@@ -103,7 +103,7 @@ def _inspect(panel: ProductionPanel, recipe: HomeRecipe, index: int, item: int) 
             if now >= retry:
                 if attempts >= 3:
                     # Still on the original recipe after the last retry settled.
-                    # Leave it to a targeted backpack read instead of clicking indefinitely.
+                    # An unreadable panel leaves this value unknown.
                     return None
                 x, y = MATERIAL_CENTERS[index]
                 task.click(x / 1920, y / 1080)
@@ -113,7 +113,7 @@ def _inspect(panel: ProductionPanel, recipe: HomeRecipe, index: int, item: int) 
 
 
 def read_recipe_counts(panel: ProductionPanel, recipe: HomeRecipe, wanted: set[int]) -> dict[int, int]:
-    """Return confirmed counts only. Missing keys need a separate targeted check."""
+    """Return only quantities confirmed on this production panel."""
     if panel.building not in recipe.buildings:
         return {}
     product = None

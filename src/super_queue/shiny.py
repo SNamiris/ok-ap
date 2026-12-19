@@ -30,7 +30,7 @@ _SAFE_TASKS = {
         "home_inventory_task.HomeInventoryTask",
         "home_inventory_task.HomeProductionTask",
         "home_order_task.HomeOrderTask",
-        "home_production_queue_task.HomeProductionQueueTask",
+        "home_inventory_task.HomeReplenishTask",
         "seed_shop_task.SeedShopTask",
         "chiyo_task.ChiyoTask",
     )
