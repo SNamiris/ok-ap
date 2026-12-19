@@ -81,7 +81,7 @@ is measured from the start of the first route. To transfer a route, copy its
 folder under `user_data/route/` to the same location in the other installation.
 
 **Super Queue** runs individual tasks and preset groups through the same scheduler
-as the route, patrol, production and daily shortcuts. A group runs once per turn.
+as the route, patrol and daily shortcuts. A group runs once per turn.
 Only an individual task can run between steps of a group. Other groups can run
 while the first group waits for its next cycle. **Test one loop** skips scheduled
 work and automatic crafting. Purchases and orders in the test still take effect.
@@ -90,6 +90,34 @@ A confirmed shiny stops automation by default. You can instead block tasks
 that could kill it across the current account or just on the affected map.
 Other tasks can then move your character. Clear the protection manually after
 handling the encounter. [Queue guide in Chinese](docs/index.md#超级队列)
+
+In **Home Terminal**, place a fixed order for extra items or set a stock
+target and minimum order size under **Requests**. Choose **MAX** to make
+as much as the available ingredients and free slots allow. Both types of
+stock rule use ingredients on hand. A fixed order can also schedule
+crafting for missing ingredients.
+
+Use **Equipment** to place an order for a number of **forging attempts**.
+Each confirmed start counts, regardless of the drop. For example, an order
+for six attempts can start four now and two after the first batch is collected.
+There is no equipment inventory scan. Older orders for a target number of
+drops stay on hold until you enter an attempt count.
+
+In **Crafting details**, run one round to check enabled rules and pending
+orders, start available batches and return without waiting for them to finish.
+By default each round collects crafted items and ranch products, then scans
+the regular backpack. Turn this off per account in **Crafting details** to
+use only on-site readings and skip repeat visits.
+When a start cannot be confirmed after repeated checks, that product is put on hold.
+Other products can proceed. Review each held batch manually in **Crafting details**.
+The **Repeat crafting** group schedules another round only when more work
+can be done. It is available in Super Queue under preset groups.
+Place fixed orders outside the loop.
+You can add a single round to Super Queue or enable **Automatic production**
+on routes and daily tasks. New queues enable **Craft with queue** by default.
+It runs one round at a time and never schedules a return visit.
+**All these options can start pending forging orders.**
+[Home Terminal guide in Chinese](docs/index.md#家园终端)
 
 Built-in routes and patrols need no Python files. Switch between shiny hunting
 and gathering in **Route manager** without changing the recording. Set flight
@@ -200,6 +228,7 @@ ok-ap.exe -t 1 -e
 | Argument | Description |
 | --- | --- |
 | `-t <task>` | Use a task name, a class name such as `RunRouteTask` or `RunPatrolTask`, or a 1-based index in `onetime_tasks` in `src/config.py`. |
+| `-t 7` | Run one crafting round for the current account, including pending forging orders, with no repeat or automatic follow-up. |
 | `-e` | Exit automatically after the task finishes. |
 | `-h` | Headless mode, no UI is started. **Note: this is not `--help`.** |
 | `--help` | Show help. |

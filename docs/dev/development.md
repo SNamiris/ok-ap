@@ -41,13 +41,13 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/image/` | 图像算法：`rotated_template`（旋转模板匹配）、`stability`（图像指纹）、`frame_processes`、`hsv_config`、`button_detector`（固定 Box 按钮检测，无 OCR）、`glow_target_detector`（可射击光圈，HSV+圆弧拟合）、`treasure_band_detector`（开锁颜色带，HSV+连通域）、`rhythm_detector`（音游音符及长条头尾）、`jenga_detector`（祖赞卡之梯的悬挂图腾与塔顶） |
 | `src/yolo/` | YOLO 模型注册（`models.py`）与 OpenVINO 推理 |
 | `src/tasks/onetime/` | 一次性任务 |
-| `src/tasks/home_production/` | 手动生产方案的建筑导航、配方选择、原料品质、工位确认和定量进度。产品目录在 `src/data/home_products.py`，日常与路线复用单轮补产 |
-| `src/tasks/home_production/reading.py` | 旧生产入口的工位、数量与材料识别，看板交付走 `src/home/orders/` |
-| `src/home/` | [家园操作与调度](home_refactor.md)。收菜、孵化、按需查料、建筑导航、工位核对、批次调度、装备锻造和共用 OCR。每次运行由宿主任务提供取帧、输入和活跃时间 |
-| `src/home/materials.py`、`src/home/demand.py` | 现场数量读取、按需查询和预留分配，复用 `planner.py` 的配方算法 |
-| `src/home/execution.py` | 普通生产与终端共用的开工点击和原空槽核验 |
+| `src/home/` | [家园操作与调度](home_refactor.md)。收菜、孵化、库存盘点、建筑导航、耗时识别、批次调度、装备锻造和共用 OCR。每次运行由宿主任务提供取帧、输入和活跃时间 |
+| `src/home/terminal.py`、`src/gui/home_rule_table.py` | 终端账本保存有序规则及结果、请求、锻造进度和工位。规则表按行 ID 编辑和调序 |
+| `src/home/materials.py`、`src/home/demand.py` | 读取面板数量、计算材料缺口和分配预留，复用 `planner.py` 的配方算法 |
+| `src/home/replenishment.py`、`src/home/grouping.py` | 依据终端配方和直接原料拆批，按可用建筑分组。纯规划不读取游戏画面 |
+| `src/home/scheduler.py`、`src/home/dispatch.py`、`src/home/stations.py` | 单轮制作、按建筑实例分配工位、跨轮核对和估时 |
+| `src/home/execution.py` | 开工前记录、点击重试和原空槽核验 |
 | `src/home/orders/` | 订单看板识别、持有量与卡片需求读取、原卡复核和交单确认 |
-| `src/tasks/home_production/conflicts.py` | 逐行核对生产队列与终端工位、材料预留和未确认开工的冲突 |
 | `src/super_queue/` | [超级队列](super_queue.md)的方案、日历、定时与冷却记录和本次运行的调度状态。游戏调用与任务配置隔离放在 `src/tasks/` |
 | `src/super_queue/wake.py`、`control.py` | [离线时间查询与到期校验](super_queue.md#定时拉起与远控)，以及桌面和远控共用的启动、取消和暂停操作 |
 | `src/remote/` | 可选的本机桥 v2。提供任务目录、方案预览、定时编辑、运行控制和闪光事件，由现有执行器操作游戏 |
@@ -66,13 +66,14 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/data/home_recipe_ids.py` | 提取工具和配方索引共用的配置键与游戏 ID |
 | `src/data/home_recipes.py` | 家园配方、原料、产物与基础生产时间的模型，完整配方表和按建筑索引的已适配配方 |
 | `src/data/home_orders.py` | 背包物品、订单需求、按产物和建筑查找的配方索引 |
+| `src/data/home_replenishment.py` | 路线和日常共用的「自动生产」开关键，以及路线的补产间隔键 |
 | `src/data/home_forging.py` | 锻造铺 132 件目标装备与候选配方优先级模型、部位/套装/品质三级级联选项、左对齐难度槽位和原料槽重排 |
 | `src/image/home_buildings.py` | 建筑模板编解码、管理列表和详情页的单帧识别、翻页遮挡检查 |
 | `src/image/home_items.py` | 家园物品纹理缓存、图标匹配、矿场预览图和画面缩放 |
 | `src/image/home_recipes.py` | 生产卡片、已选产物、同图配方的原料、选料弹窗和缺料红字的单帧识别 |
 | `src/image/home_materials.py` | 材料详情弹窗和物品图标核验 |
 | `src/image/home_forge.py` | 锻造铺套装竖卡、左对齐难度胶囊、4 格原料与红字及数量控件防呆的单帧识别 |
-| `src/image/home_inventory.py`、`src/image/home_order_board.py` | 背包常规分类与装备 5 部位子页签、单目标装备双掩码匹配与重叠行去重、订单行与卡片的单帧识别 |
+| `src/image/home_inventory.py`、`src/image/home_order_board.py` | 常规背包分类、物品格、订单行与卡片的单帧识别 |
 | `src/image/home_hatch.py` | 孵化桩的蛋格位置、特殊标志、占用与选中状态、滚动条和星结卡用量区域 |
 | `src/data/lang/` | `assets/lang/*.json` 的读取器 |
 | `ok_templates/` | 内置模板页截取的完整游戏画面和源标注 `coco_annotations.json` |
@@ -153,49 +154,9 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 一键日常和超级队列由各步骤确认起始页面，启动时跳过自动归位。仅调试当前画面的任务也可以关闭该前置步骤。
 日常组内的步骤共用同一个执行器，由日常适配器决定是否需要返回主界面。
 
-生产队列的目录、编辑器、建筑编号识别和批次核验改编自
-[Pelom777 的 PR #253](https://github.com/longer-sausage/ok-ap/pull/253)，
-基于 [18a3c5e](https://github.com/Pelom777/ok-ap/tree/18a3c5e1ca981601826516a93ac8953d633973a8)。
-家园任务可复用同一次访问，路线仅在交接时补产。
-新增产品优先绑定图标并保留详情标题复核，建筑差异集中在生产操作类。
-
-调度时按建筑首次出现的顺序分组，保留原始行序用于界面和定量进度。磨坊 MAX 轮询在组内完成。第四个工位确认入队即标记本轮满员，下一轮重新检查。
-
-首次查找建筑时扫描完整列表，保留同类建筑的不同编号，并记录各屏的编号位置和局部图像。切换建筑先查当前屏，编号图像一致时直接按网格定位，否则先读取首列编号，再按需读取整屏。每次滚动后检查目标，编号缺失时也会在回顶途中查找，进入详情后复核建筑。
-
-料理先找当前可见的配方，再尝试「全部」分类。品质已符合偏好时，只有材料标红才切换品质刷新。磨坊优先选库存足够的原料，同等条件按品质偏好排序。
-
-生产队列在建筑列表、建筑详情图标和配方卡片匹配时使用 ok-script 的 `target_height=1080`。框架先检查原始搜索框能否容纳模板，再按需缩小匹配区域与模板，返回原图坐标。
-
-生产队列用 [reading.py](../../src/tasks/home_production/reading.py)
-中的 `_quantity` 和 `_queue_rows` 读取数量及工位。数量框保留数字顶部，
-低分辨率下读空时只放大该框。工位进度从原帧按金色笔画的高度差和倾斜方向定位斜杠，
-再把两侧数字和候选空位文字合为一批 OCR。数字位数须与图像一致，完成数不能超过总数。
-
-四行都保留原索引。区分已读到进度、空闲、占用但缺数和状态未知。
-生产队列只使用确认过的空位，不能把遮挡误记为成品已领取。
-
-磨坊通过 `parse_stock` 解析库存与用量，保留 `K`、`M`、`万`、`萬` 等缩写。
-只有候选排序会换算估值。读不清单耗时仍参考品质顺序和材料红字。
-
-生产前先用 [conflicts.py](../../src/tasks/home_production/conflicts.py) 逐行检查当前账号的工位和预留。
-已占用的同类建筑、同种在制品或可能耗用订单预留材料的配方暂缓，其他行可以继续。
-未确认开工或收取可能影响其他请求时跳过一键收取。
-进入建筑和领取后共用 `_observed_queue`。收取安全且工位有成品时先收取。
-每次点击后换帧复查，有空位就补产，无空位且仍有成品才补点。含首次在内最多点击 5 次。
-最后仍无空位且有成品时，记录「成品领取未确认」并保存截图，本轮跳过这座建筑。
-
-开工前确认配方、原料品质和余量，记录第一个明确空闲的工位行号。未找到空位且无法确认四格均占用时，换帧重读一次。开工后只核对同一建筑的原空闲行。无法确认入队时立即停止排产，避免重复开工。
-
-- MAX 行跳过制作数量预览。原空闲行出现产品图标和取消或领取按钮，即确认入队。只在确认帧读取一次工位总数用于统计。读数缺失时发出警告并标记统计不完整，不影响磨坊轮换、满工位判断和后续排产。循环补产每轮重新统计。
-- 填写件数的行仍核对开工前的数量预览和开工后的工位总数，两者相符才累计进度。定量模式下开工结果不明时保留待核对记录。
-- 非定量模式通过 `StartGuard` 在 `user_data/configs/production_progress/pending/`
-  记录本次点击，以账号、建筑、编号、原工位和配方区分。确认开工后移除记录。
-  未确认时在「生产队列」核对上次开工，定量进度按执行账号和队列内容分别保存。
-
-调度器每轮清空建筑和配方的识别失败记录。品质或数量预览失败只跳过当前建筑的该配方。
-日常和路线按方案补产一轮，不改变独立定量任务的进度。
-编辑器只在显示时监听任务信号，调度器按原始行号更新变化的进度。
+终端「单轮制作」、超级队列同名成员与随队制作、路线和日常的「自动生产」共用
+[同一个单轮操作](super_queue.md#6-家园终端)。命令行 `-t 7` 只启动一轮。
+「循环制作」使用只含一个单轮步骤的内置任务组，按需调度下一轮。随队制作不等待出炉或预约生产回访。
 
 仅启动游戏或仅运行触发任务时，执行器会在首次调度前检查是否刚拉起游戏或处于登录、加载、小月卡阶段，
 仅在这些状态下完成登录并返回主界面，避免在游戏内误触返回。
@@ -388,27 +349,26 @@ uv run --locked python -m unittest discover -s tests -p "test_home*.py"
   （如织造图谱），保留订单等级与需求、背包物品 ID、分类、星级、品质和图标。
   背包物品复用同版本配方、锻造和矿场预览图标，其余物品图标补充到 `items/`。
   更新数据时运行家园订单回归，检查所有中高级需求的产物和图标。
-- 一次性任务和家园终端共用 `HomeInventoryTask`。显式「更新背包库存」先收取并扫描常规分类，
-  检查已启用的补货规则。终端「检查补货规则」或任务「仅检查补货规则」只查相关物品。
-  这两个操作都只登记请求，不启动制作。
-- `HomeInventory(task).scan()` 以常规物品 ID 为键返回完整盘点结果，不访问装备页。
-  `read_counts(items)` 只访问指定物品所在的分类。
-  定向查询要求有效、非空且小于完整目录的 ID 集合。
-  只有核实页面连续覆盖后才可为缺失物品返回零，读数不确定时抛出 `HomeReadError`。
+- 一次性任务和家园终端共用 `HomeInventoryTask`。「更新背包库存」默认先收取并完整扫描常规分类，再更新规则结果。
+  任务配置「仅检查补货规则」跳过收取。
+  有数字目标需要核实时完整扫描一次，只有 MAX 时无需扫描。
+  两种操作都不创建制作候选。单轮制作按本轮读数重新评估规则。
+- `HomeInventory(task).scan()` 不接收物品列表。每次遍历所有常规分类，以物品 ID 为键返回数量，不访问装备页。
+  完整扫描成功后，未出现的物品按零库存处理。扫描失败时不将库存清零，也不按配方拆分重试。
   滚动重叠按 ID 去重，同图的作物和食材按星级或品质条区分，两个相同图标的罗盘通过详情标题区分。
-- `HomeInventory(task).count_equipment(target)` 独立进入背包「装备」分类，
-  仅打开目标装备所属的单个部位子页签（武器、上装、下装、头饰、手饰，无「全部」子页签），
-  用 `94×94` 双掩码匹配目标图标，低置信度命中还要与同部位其他图标比对，并按相邻页网格局部块最大差跳过滚动重叠行，
-  统计不可堆叠的同名装备总件数。
 - 看板每行最多四张。首次查看缺料的中高级订单时，按等级、数量和图标确定所需物品。普通订单只交现货。
   `BoardScan.counts` 保留本次可靠的持有量。相同物品只抵一次现货，实际交付用看板剩余订单数减少确认。
-- `HomeOrderTask` 先交现货，按整单预留与共用产出登记净缺口。独立预设跟进原卡到交付或明确受阻。
-  作为队列成员时，开启随队制作才会自动跟进。详见[家园终端](super_queue.md#6-家园终端)。
+- `HomeOrderTask` 先交现货，按整单预留与共用产出登记净缺口。独立预设只跟进原卡，不顺带执行无关规则或锻造。
+  队列中的随队机会可由订单模块复核和交付原卡，不为等待交付延长队列。详见[家园终端](super_queue.md#6-家园终端)。
 - `TerminalState.snapshot` 只接收完整扫描结果，按相邻快照计算库存变化。
-  新批次按工位 ID、请求分配和收取结果核销。局部查询不覆盖完整库存，元素微粒只在元素石炉选料页核对。
+  常规制作与锻造共用本轮库存，按已确认的消耗扣减可用量。元素微粒在选料页核对。
   账本归属和交接条件见[账号账本与交接](home_refactor.md#账号账本与交接)。
 
 ##### 家园建筑识别与生产
+
+家园建筑编号识别与批次核验参考了
+[Pelom777 的 PR #253](https://github.com/longer-sausage/ok-ap/pull/253)，
+基于 [18a3c5e](https://github.com/Pelom777/ok-ap/tree/18a3c5e1ca981601826516a93ac8953d633973a8)。
 
 游戏新增建筑时，在 `src/data/home_buildings.py` 补充对应游戏 ID 并重新提取资源。
 提取工具把静态图和每个有效动画帧缩放到 62×56，逐像素保存三个 BGR 通道的总和（uint16）
@@ -429,11 +389,24 @@ uv run --locked python -m unittest discover -s tests -p "test_home*.py"
 详情面板尚未完全消失时，列表页签可能已经出现。等卡片间的纸面露出后再识别和点击。
 列表按列定位，根据可见区域核对局部明暗和颜色，避免奇波和收获图标主导结果。
 普通生产、装备制作和采集的详情页分别有自己的建筑位置。
-终端请求、自动补货和订单通过 `plan_demand` 按需查料，优先读当前配方和材料详情，
-未核实的物品再用 `read_counts` 定向获取。`ProductionPanel.start_batch` 与普通生产队列的
-`_enqueue_batch` 共用 `BatchStart` 校验原空槽。点击前保存待核对记录，核实后转为在制。
-终端按建筑核对原工位及收取结果，常规制作不触发整包扫描。
-详见[家园操作与调度](home_refactor.md)。
+
+手动单、队列单、锻造单和已接受的看板缺口可以逐级规划可制作的前置。单轮默认先收取再完整盘点一次常规背包，
+同轮换建筑、拆批或重算缺口时复用这份快照。关闭轮前开关后不自动收取或访问背包，只用面板可核实的数量。
+[补货规则](home_refactor.md#主动盘点与补货)使用 `TERMINAL_RECIPES`。
+数字目标按本轮背包实数加兼容在制、扣除交付预留后计算缺口。
+尚未开工的请求不计入库存。MAX 忽略成品数量。
+两者只用现有直接原料，通过 [plan_batches](../../src/home/replenishment.py) 拆批，最小下单数量按同一规则本轮合计判断。
+
+详情预览与排产共用 [group_by_building](../../src/home/grouping.py)。
+[Dispatch](../../src/home/dispatch.py) 按组遍历，同类建筑逐座核实空位，组内多条 MAX 轮转。
+某个配方缺料或未解锁时继续检查其他配方。已满的实例在本轮内复用满位结果。
+同轮同款可以跨槽、跨建筑拆批。上一轮同款仍在制时跳过该物品，其他配方继续。
+[建筑实例](../../src/home/stations.py)用于本轮定位和分配，后续不按旧工位图标和数量重新匹配。
+
+[ProductionPanel](../../src/home/production.py) 和锻造面板在选定数量后[识别本批总耗时](../../src/home/reading.py)。
+点击前保存数量、耗时和请求分配。普通道具用 [BatchStart](../../src/home/execution.py) 校验原空槽的即时变化，
+锻造按空槽减少量确认。确认后累计建筑队列时间，定量请求按开工量扣减一次。
+开工核对超时会冻结对应物品，页面恢复后其他物品继续。[全局收取](../../src/home/collection.py)只结束已确认且到期的在制记录。见[开工和领取](home_refactor.md#开工和领取)。
 
 生产任务在同一帧核对建筑和队列。工作台与防具台共用贴图，详情页按生产类型区分布局。
 风铜、闪锡、镜铁、空铁矿场也共用贴图，列表只能定位候选格，详情页还要核对采集清单的首项。
@@ -447,32 +420,14 @@ uv run --locked python -m unittest discover -s tests -p "test_home*.py"
 从 `RECIPES_BY_ID` 提取配方时请检查建筑映射、页签、品质控件、每次产量和物品译名。
 同图物品需要额外核对星级或原料。锻造掉落和建筑等其他类型不进入 `ITEM_RECIPES`。
 
-终端「装备」页使用 `src/data/home_forging.py` 的
-`EQUIPMENT_TARGETS_BY_ID`、`EQUIPMENT_OPTION_GROUPS` 与 `FORGING_RECIPES`
-（不并入 `RECIPES_BY_BUILDING`，常规 `HomeInventory.scan()` 也不扫描装备页；
-递归级联下拉编辑器 `GroupedDropDownEditor` 仍保留在
-`src/patches/cascade_dropdown_patch.py` 供通用多级分组配置使用），
-提供全部 132 件可锻造装备的部位与套装/品质联动筛选、拼音搜索和
-新增制作数量 `+N` 下单。
-点击终端「制作」时，`HomeProductionTask` 调用 `SuperQueueTask.run_preset`。
-每次 `TerminalRunner.manual_visit` 推进一次普通生产访问或一次锻造，只有装备请求时直接进入装备处理。
-普通「随队制作」调用 `TerminalRunner.advance`，不触发锻造。
-`ForgeRunner`（`src/home/forge.py`）先调用 `claim_home` 在家园主界面一键收取已完成建筑产物，
-再调用 `HomeInventory.count_equipment` 盘点背包对应部位子页签中的件数，
-锁定起始基准 `baseline`。之后按相邻两次盘点的正增量累计 `done`，
-持久化最近一次盘点数 `current`。
-新增入包量 `done` 已满请求数量 `quantity` 时直接完成并从 `equip_requests`
-移除（全程不进入建筑管理或锻造铺）。
-未满时进入锻造铺核验空闲槽位稳定，按候选配方优先级
-（掉率降序、元素微粒消耗升序、难度升序）选择配方。
-`ForgePanel` 针对锻造铺 206 像素竖卡网格、左对齐难度胶囊、左多选一右固定的 4 格原料槽及数量控件防呆
-（拦截未解锁时的「前往委托」且不消耗定向织造图谱；配方未解锁或缺料时自动回退下一候选配方），
-每波按空闲槽位排产后先按半程预计耗时休眠，再在面板只读观察槽位完成态
-（适配奇波工作加速，绝不在锻造铺内点篮子领奖），
-本波全部就绪后立即退回 `page_home` 经 `claim_home` 一键收取并回背包对应部位重数，
-通过 `on_progress` 实时写回 `TerminalStore` 的 `equip_stock` 与 `equip_requests`，不做获得弹窗图标识别。
-第一次收取前将常规库存标为过期。每批单独扫描与订单预留重叠的原料，按当前选料的可支配量限制开工数量。
-点击前先持久化「批次待核对」，确认空槽减少后才改为「制作中」。未确认的批次需在终端人工核对后续跑。
+终端「装备」页使用 [home_forging.py](../../src/data/home_forging.py) 的
+`EQUIPMENT_TARGETS_BY_ID`、`EQUIPMENT_OPTION_GROUPS` 与 `FORGING_RECIPES`，
+提供部位、套装和品质筛选、拼音搜索、候选配方说明和锻造次数下单。该页不启动制作。
+锻造配方单独索引，不并入 `RECIPES_BY_BUILDING`。
+
+[锻造面板](../../src/home/forge.py)核对套装竖卡、难度、原料、数量预览与空槽变化，禁止消耗织造图谱。
+[锻造请求](home_refactor.md#装备按锻造次数结单)只按实际确认开工的次数计入进度，不盘点装备或统计掉落。
+旧版按目标件数登记的请求必须重新填写次数，不能自动投料。
 
 配方和矿场预览图统一为 252×252 RGBA 无损 WebP。提取时启用 `exact=True`，
 并用 OpenCV 与源图逐像素比对，确保全透明像素的 RGB 也不会改变。
@@ -969,7 +924,8 @@ OpenCV 定位单个清晰图标，在同一位置核对蓝紫主体、粉耳和�
 
 只有本项目功能自行读写的持久化用户数据放入 `./user_data/`。
 角色头像和绑定在 `char/`。超级队列方案存放在 `configs/super_queue_plans.v2.json`。
-路线、巡游和生产方案由各自的手动入口维护。正式运行在 `super_queue/timing.json` 保存定时和冷却记录，
+路线和巡游由各自的手动入口维护，补货规则随执行账号的终端账本保存。
+正式运行在 `super_queue/timing.json` 保存定时和冷却记录，
 试跑不读写计时。按账号保存的闪光保护在 `super_queue/shiny_holds.json`，由玩家手动解除。
 
 账号登记和覆盖存放在 `configs/account_scoped_overrides.json`。
@@ -1749,7 +1705,7 @@ uv run --locked python -m unittest discover -s tests -p test_game_text.py
 - `tests/fixtures/{cn,jp,tw}_ocr.json` 记录版本及各服可见文本。动态提示填入示例数量和道具名，
   按键提示去除按键标签。更换星结卡和资源完整性检查是不能自动确认的反例。
   测试无需联网，本地有对应缓存时还会从原表重新核对名称和样本。
-- 手动生产方案的建筑和产品 OCR 按同一份译名映射校验。中份、大份波波饼只出现在
+- 终端使用有完整配方数据的产物。中份、大份波波饼只出现在
   `food_group` 名称表，不能根据名称推定有可下单的终端配方。
   孵蛋名称和词条按 `pet_egg`、`egg_affix` 提取，选蛋时排除带特殊标志的反例。
   登录重启提示取客户端词条和错误码 1909。下载量窗口在游戏外生成，

@@ -81,8 +81,11 @@ nav:
     - 快速上手: dev/quickstart.md
     - 开发指南: dev/development.md
     - 超级队列: dev/super_queue.md
+    - 家园操作与调度: dev/home_refactor.md
     - 多账号分块设计与验收: dev/account_batch_refactor.md
     - 委托每日重构计划: dev/commission_daily_refactor.md
+    - 家园终端与生产队列合并: dev/home_terminal_production_refactor.md
+    - 统一库存校验与在制管理: dev/home_inventory_refactor.md
     - 路线与巡游的内置策略: dev/route_strategy_refactor.md
     - 截图状态循环: dev/screen_loops.md
     - 祖赞卡之梯判定分析: dev/jenga_judgment.md

@@ -53,7 +53,6 @@ B 在「账号配置」里关闭了自动孵化。两个块引用同一个方案
 | [账号编排](../../src/tasks/account_batch_store.py) | `configs/account_batches.v1.json` 按顺序保存块。块只有 `id`、`account_id`、`plan_id`、`enabled` 和 `use_overrides` |
 | [定时与冷却](../../src/super_queue/store.py) | `super_queue/timing.json` 按执行账号、方案 ID、成员 ID、类型、目标和生效规则区分 |
 | [家园账本](../../src/home/account_ledger.py) | 已核验账号使用 `home/accounts/<稳定ID>/terminal.json`，本机会话使用 `home/local/terminal.json` |
-| [定量进度](../../src/tasks/home_production/progress.py) | `configs/production_progress/` 按执行账号和队列内容分别记录，重置只影响该组合 |
 | [闪光保护](../../src/super_queue/shiny.py) | `super_queue/shiny_holds.json` 保存保护范围。切号不会解除保护 |
 | [日常报告](../../src/tasks/daily/daily_summary.py) | `reports/` 按每次执行的日常组写入，分别统计完成、失败、中断、跳过和未处理项 |
 
@@ -67,7 +66,7 @@ B 在「账号配置」里关闭了自动孵化。两个块引用同一个方案
 1. [桌面](../../src/gui/account_batch_editor.py)或[本机桥](../../src/remote/control.py)提交一次启动。
    普通入口直接使用当前会话。只有显式启动编排时，才会解析指定的账号块。
 2. [编排控制器](../../src/tasks/account_batch.py)预检全部待执行块。
-   `prepare_batch` 核对登记和方案引用，`compile_batch` 冻结配置，展开日常与生产步骤，检查目标。
+   `prepare_batch` 核对登记和方案引用，`compile_batch` 冻结配置，展开日常步骤，检查成员目标。
    如果第二块的引用已失效，第一块也不会开始登录。
 3. 在块边界核对暂停、停止、保护和[家园待办](home_refactor.md#账号账本与交接)。
    [登录流程](../../src/account/login.py)检查游戏登录记录、选中栏和稳定主界面。
@@ -75,6 +74,8 @@ B 在「账号配置」里关闭了自动孵化。两个块引用同一个方案
 4. [会话适配层](../../src/tasks/account_session.py)提供当前块的参数、计时和账本。
    参数按成员显式指定、账号覆盖、任务设置、默认值的顺序取值。
    取消「应用账号配置」只跳过账号覆盖，账号、账本和计时归属保持不变。
+   [单轮制作](super_queue.md#6-家园终端)从执行账号的账本读取收取和盘点开关、启用规则、道具请求、锻造次数、看板预留、冻结批次和在制工位。
+   方案中不保存这些数据的副本。随队制作使用同一本账，排完一轮即交还队列，不为等待出炉延长当前块。
 5. [宿主](../../src/tasks/onetime/super_queue_task.py)调用同一个 `_run_plan`。
    [调度器](../../src/super_queue/scheduler.py)只看到方案、成员、时间和可调度状态。
    它不读取登记名单，不选择账号，也不知道下一块。等待、回访、重试和插队都留在当前会话。
@@ -104,7 +105,7 @@ B 在「账号配置」里关闭了自动孵化。两个块引用同一个方案
 | A → B → A | 各账号独立计时。第三块读取 A 的历史，不继承首次 A 或 B 的临时状态 | [远控编排与计时](../../tests/test_remote_bridge.py) |
 | 同一组连续委托 | 每场结算后调度，允许原步骤留页。切块后重新识别 | [委托交接](commission_daily_refactor.md) |
 | 账号覆盖关闭或更新 | 成员参数优先，独立账号设置互不覆盖，执行结束还原原始配置 | [配置优先级](../../tests/test_account_batch_integration.py) |
-| 两份库存、补货规则和定量队列 | 查看、写入、重置各有归属，待核对记录阻止交接 | [分账](../../tests/test_account_batch_integration.py)，跨账号交接另行核验 |
+| 两个账号共用含单轮制作的方案 | 库存、规则顺序、请求、锻造进度和工位按账号保存。待核对批次或未解除的交付预留阻止交接 | [分账](../../tests/test_account_batch_integration.py)，跨账号交接另行核验 |
 | 登录记录不唯一、输入被吞、窗口更换 | 重新识别当前画面，核验失败不执行目标成员 | [登录](../../tests/test_account_login.py) |
 | 暂停、停止、局部保护或末项失败 | 未满足交接条件前不登录下一块，不提前占用它的定时记录 | [编排集成](../../tests/test_account_batch_integration.py)、[保护](../../tests/test_shiny_guard.py) |
 | 定时拉起与远控重复请求 | 不重复派发，不登录其他账号，已过期的操作不能影响下一块 | [拉起](../../tests/test_queue_due_host.py)、[远控](../../tests/test_remote_bridge.py) |
