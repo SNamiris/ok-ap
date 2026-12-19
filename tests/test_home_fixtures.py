@@ -13,6 +13,7 @@ from src.config import config
 from src.home.inventory import HomeInventory
 from src.home.reading import HomeReadError
 
+TEMPLATES = Path(__file__).resolve().parents[1] / "ok_templates"
 FIXTURES = Path(__file__).parent / "fixtures" / "home_orders"
 
 

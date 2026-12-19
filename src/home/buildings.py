@@ -1,6 +1,8 @@
 """Building management controls. Callers own traversal order and the exit page."""
 
-from typing import Final
+import re
+from typing import Final, NamedTuple
+from weakref import ref
 
 from ok import WaitFailedException
 from ok.feature.Box import Box
@@ -10,8 +12,31 @@ from src.data.feature_list import FeatureList
 from src.data.home_buildings import HomeBuilding
 from src.data.home_orders import CRAFTS_BY_BUILDING
 from src.data.page import page_home
-from src.image.home_buildings import BUILDING_GRID, building_grid_clear, find_building_cards, matches_building_detail
+from src.home.reading import clean
+from src.image.home_buildings import (
+    BUILDING_GRID,
+    FIRST_ROW_CENTER,
+    building_card_number,
+    building_grid_clear,
+    building_grid_origin,
+    building_scroll_direction,
+    find_building_cards,
+    matches_building_detail,
+)
 from src.image.stability import hamming_distance, perceptual_hash
+
+_TILE_NUMBER = re.compile(r"no\.?([1-9][0-9]?)", re.IGNORECASE)
+
+
+class _GridPosition(NamedTuple):
+    origin: float | None
+    fingerprint: int
+
+    def moved_from(self, previous: "_GridPosition") -> bool:
+        # Workers and product bubbles animate even when the grid is stationary.
+        if self.origin is not None and previous.origin is not None:
+            return abs(self.origin - previous.origin) > 30
+        return hamming_distance(self.fingerprint, previous.fingerprint) > 3
 
 
 class BuildingNavigator:
@@ -19,6 +44,8 @@ class BuildingNavigator:
 
     def __init__(self, task: BaseGameTask):
         self.task = task
+        self._number_frame = None
+        self._number_labels: list[tuple[int, Box]] = []
 
     def queue_visible(self, frame) -> bool:
         """用队列折角确认当前帧仍是建筑详情页。"""
@@ -37,19 +64,75 @@ class BuildingNavigator:
         # 列表滚动时也会经过同一坐标，队列和建筑必须在同一帧内出现。
         return self.queue_visible(frame) and matches_building_detail(frame, building)
 
-    def open(self, building: HomeBuilding, target: Box) -> None:
-        """目录位置可能来自之前的遍历。每次都在同一格重新找建筑。"""
+    def _locate_card(self, building: HomeBuilding, frame, target: Box, number: int | None) -> Box | None:
+        if number is not None:
+            matches = [card for n, card in self.numbered_cards(building, frame) if n == number]
+            return matches[0] if len(matches) == 1 else None
         x, y = target.center()
+        for card in self.cards(building, frame).values():
+            cx, cy = card.center()
+            if abs(cx - x) < target.width / 2 and abs(cy - y) < target.height / 2:
+                return card
+        return None
+
+    def open(self, building: HomeBuilding, target: Box, *, number: int | None = None) -> None:
+        """有格号时从当前屏定向查找。无格号时只接受调用方已定位的原格。"""
+        last_click = None
+        before = None
+        down = False
+        reversed_once = False
+        missing_labels = 0
+        attempts = 0
+        steps = 0
         for frame in self.task.loop(10, raise_if_time_out=False):
+            if frame is None:
+                continue
             if self.on_building(frame, building):
+                # 详情页只能核实类型，进入循环前打开的可能是另一座同类建筑。
+                if number is not None and last_click is None:
+                    continue
                 return
-            if self.list_ready(frame):
-                for card in self.cards(building, frame).values():
-                    cx, cy = card.center()
-                    if abs(cx - x) < target.width / 2 and abs(cy - y) < target.height / 2:
-                        self.task.click_box(card, after_sleep=0.6)
-                        break
-        raise WaitFailedException(f"Could not enter building {building}")
+            if last_click is not None and self.task.active_time() - last_click < 0.6:
+                continue
+            if not self.list_ready(frame):
+                continue
+            # 截图后端可能复用缓冲区，识别结果只在本次迭代中共享。
+            self._number_frame = None
+            if card := self._locate_card(building, frame, target, number):
+                self.task.click_box(card, after_sleep=0)
+                last_click = self.task.active_time()
+                continue
+            if number is None or last_click is not None:
+                continue
+
+            current = self._position(frame, numbered=True)
+            missing_labels = 0 if self._number_labels else missing_labels + 1
+            if current.origin is not None:
+                direction = building_scroll_direction(current.origin, number)
+                if direction is None:
+                    # 目标行在屏内，等图标可辨认，不能按推算坐标点击。
+                    continue
+                down = direction
+            elif self._number_labels:
+                # Conflicting grid numbers do not establish a safe direction.
+                continue
+            elif missing_labels == 1:
+                # Also allow the first frame after a scroll to settle.
+                continue
+            if before is not None and current.moved_from(before):
+                attempts = 0
+                steps += 1
+            if attempts >= 3 or steps >= 2 * self.MAX_SCROLLS:
+                # 没有格号时先向上试探，到顶后只反向一次。
+                if reversed_once or current.origin is not None:
+                    break
+                down = not down
+                reversed_once = True
+                attempts = steps = 0
+            before = current
+            self.task.scroll_relative(0.5, 0.5, -9 if down else 9, after_sleep=0.35)
+            attempts += 1
+        raise WaitFailedException(f"Could not enter building {building} (number={number})")
 
     def list_visible(self, frame) -> bool:
         return frame is not None and self.task.find_one(FeatureList.home_building_check, frame=frame) is not None
@@ -61,12 +144,37 @@ class BuildingNavigator:
         """返回时右侧页签先于详情面板淡出，等到卡片之间露出纸面再读列表。"""
         for frame in self.task.loop(5, raise_if_time_out=False):
             if self.list_ready(frame):
+                self._number_frame = None
                 return frame
         raise WaitFailedException("Building Management did not appear")
 
     def cards(self, building: HomeBuilding, frame=None) -> dict[tuple[int, int], Box]:
         """Read one ready list frame, even when the target is absent."""
         return find_building_cards(self.list_frame() if frame is None else frame, building)
+
+    def _labels(self, frame) -> list[tuple[int, Box]]:
+        if self._number_frame is None or self._number_frame() is not frame:
+            self._number_labels = [
+                (int(match[1]), word)
+                for word in self.task.ocr(*BUILDING_GRID, frame=frame, threshold=0.8)
+                if word.name and (match := _TILE_NUMBER.fullmatch(clean(word.name)))
+            ]
+            self._number_frame = ref(frame)
+        return self._number_labels
+
+    def _position(self, frame, *, numbered: bool) -> _GridPosition:
+        origin = building_grid_origin(frame, self._labels(frame)) if numbered else None
+        grid = self.task.box_of_screen(*BUILDING_GRID).crop_frame(frame)
+        return _GridPosition(origin, perceptual_hash(grid))
+
+    def numbered_cards(self, building: HomeBuilding, frame) -> list[tuple[int | None, Box]]:
+        """给当前列表帧的卡片附上格号，供本次遍历去重。空读数也只在同一帧复用。"""
+        if frame is None or not (cards := self.cards(building, frame)):
+            return []
+        labels = self._labels(frame)
+        return [
+            (building_card_number(frame, column, card, labels), card) for (_, column), card in sorted(cards.items())
+        ]
 
     def _detail_visible(self, frame):
         return frame is not None and (
@@ -119,34 +227,42 @@ class BuildingNavigator:
                 retry_at = now + 1
         raise WaitFailedException("Building Management did not appear")
 
-    def scroll(self, *, down: bool) -> bool:
+    def scroll(self, *, down: bool, numbered: bool = False) -> bool:
         """滚动两行。持续多次看到原页才判断到达边界。"""
         before = None
         attempts = 0
-        box = self.task.box_of_screen(*BUILDING_GRID)
         for frame in self.task.loop(6, raise_if_time_out=False):
             if not self.list_ready(frame):
                 continue
-            current = perceptual_hash(box.crop_frame(frame))
+            self._number_frame = None
+            current = self._position(frame, numbered=numbered)
+            if numbered and current.origin is None:
+                # Indexed jumps need a reliable start and end. With either
+                # reading missing, an animation could count as an entire page.
+                continue
+            if not down and current.origin is not None and abs(current.origin - FIRST_ROW_CENTER) <= 12:
+                return True
             if before is not None:
-                if hamming_distance(before, current) > 3:
+                if current.moved_from(before):
                     return False
                 if attempts >= 3:
+                    if not down and numbered:
+                        raise WaitFailedException("Could not verify first building page")
                     return True
             before = current
             self.task.scroll_relative(0.5, 0.5, -18 if down else 18, after_sleep=0.35)
             attempts += 1
-        raise WaitFailedException("Missing building grid after scrolling")
+        raise WaitFailedException("Could not verify building grid position")
 
-    def seek(self, current: int, target: int) -> None:
-        """逐页确认位移。末页滚动距离可能被截断，回退时先找页首。"""
-        if target < current:
+    def seek(self, current: int | None, target: int) -> None:
+        """只用于建立索引和无编号格。未知位置或回退时先找页首。"""
+        if current is None or target < current:
             for _ in range(self.MAX_SCROLLS):
-                if self.scroll(down=False):
+                if self.scroll(down=False, numbered=True):
                     break
             else:
                 raise WaitFailedException("Could not verify first building page")
             current = 0
         for _ in range(current, target):
-            if self.scroll(down=True):
+            if self.scroll(down=True, numbered=True):
                 raise WaitFailedException("Could not reach indexed building page")

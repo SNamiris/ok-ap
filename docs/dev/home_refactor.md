@@ -133,7 +133,15 @@ flowchart TD
 
 ## 建筑与批次
 
-`BuildingNavigator` 进入列表并定位候选格。打开详情后在同一帧核对建筑与槽位。位置只在本轮访问中有效。满槽时优先换同类空闲建筑，已开工批次留在原建筑观察。
+`BuildingNavigator` 在本轮访问中按格号去重。切换建筑时先检查当前屏，
+用可见的 `NO.` 编号判断目标行的位置，每次向目标方向滚一行。目标编号被产物遮住时，
+可用同屏其他格号推算行列，仍须在同一帧认出对应建筑图标才点击。暂时读不到格号时先复读，
+持续空读才有限地向上搜索，再反向一次。格号互相矛盾时不点击。
+
+定向查找可能停在两页之间。定向查找和异常恢复都会使当前页码失效，下一座有编号的建筑直接从新画面定位。
+无编号的实例仍按索引页和原格复核，页码未知时先确认页首。整页定位需要在滚动前后读到可信的行位置，
+持续读不到时停止本次定位，避免把建筑动画当成翻页。打开详情后在同一帧核对建筑与槽位。
+满槽或开工前定位失败时优先换同类空闲建筑，已开工批次留在原建筑观察。
 
 ### 开工和领取
 
@@ -274,9 +282,13 @@ MAX 交给游戏选量，不能沿用定量的重发条件。工位已占用但�
 单帧识别放在 `src/image/`，跨帧操作放在 `src/home/`。
 新增资源遵守[目录职责](development.md#目录职责)和[配方提取约定](development.md#家园配方和家园终端)。
 
+[建筑导航](../../tests/test_home_building_navigation.py)检查当前屏命中、编号遮挡、定向翻页和丢失输入。
+[排产与收取](../../tests/test_terminal_dispatch.py)检查翻页失败后的跨建筑排产。
+
 ```powershell
 $env:QT_QPA_PLATFORM = "offscreen"
 uv run --locked python -m unittest discover -s tests -p "test_home*.py"
+uv run --locked python -m unittest discover -s tests -p "test_terminal*.py"
 uv run --locked python -m unittest tests.test_super_queue_host `
     tests.test_account_batch_integration tests.test_daily_queue_adapter `
     tests.test_seed_shop_task tests.test_extract_recipes

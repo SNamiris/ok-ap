@@ -22,6 +22,8 @@ _VERSION = b"HBT1"
 _HEADER = struct.Struct("<4sHHH16s")  # version, width, height, sample count, source digest
 _COLUMNS = (241, 588, 935, 1282)
 _ROW_PITCH = 307
+_GRID_TOP, _GRID_BOTTOM = 136, 924
+FIRST_ROW_CENTER = 312  # NO.1 label at y=202, sprite 110 px below it.
 BUILDING_GRID = (0.0880, 0.1213, 0.7995, 0.8694)
 
 
@@ -195,10 +197,49 @@ def find_building_cards(frame, building: HomeBuilding) -> dict[tuple[int, int], 
     if frame is None or not building.template:
         return cells
     for column, x in enumerate(_COLUMNS):
-        for box in _matches(frame, building, x - 8, 136, x + _WIDTH + 16, 924):
+        for box in _matches(frame, building, x - 8, _GRID_TOP, x + _WIDTH + 16, _GRID_BOTTOM):
             row = int((box.center()[1] * 1080 / frame.shape[0] - 145) // _ROW_PITCH)
             cells.setdefault((row, column), box)
     return cells
+
+
+def building_grid_origin(frame, labels: Sequence[tuple[int, Box]]) -> float | None:
+    """First row's sprite centre at 1080p, possibly above the viewport."""
+    height, width = frame.shape[:2]
+    origins = []
+    for number, label in labels:
+        row, col = divmod(number - 1, len(_COLUMNS))
+        x, y = label.center()
+        if abs(x * 1920 / width - (_COLUMNS[col] + 16)) > 48:
+            return None
+        # A product can cover the target label. Any other row locates the same grid.
+        origins.append(y * 1080 / height + 110 - row * _ROW_PITCH)
+    if not origins or max(origins) - min(origins) > 30:
+        return None
+    return sum(origins) / len(origins)
+
+
+def building_scroll_direction(origin: float, number: int) -> bool | None:
+    """True for down, False for up. A label may be visible before its whole sprite."""
+    y = origin + (number - 1) // len(_COLUMNS) * _ROW_PITCH
+    if y < _GRID_TOP + _HEIGHT / 2:
+        return False
+    if y > _GRID_BOTTOM - _HEIGHT / 2:
+        return True
+    return None
+
+
+def building_card_number(frame, column: int, card: Box, labels: Sequence[tuple[int, Box]]) -> int | None:
+    """Bind only a sprite aligned with the numbered rows of this frame."""
+    origin = building_grid_origin(frame, labels)
+    if origin is None:
+        return None
+    distance = card.center()[1] * 1080 / frame.shape[0] - origin
+    row = round(distance / _ROW_PITCH)
+    if abs(distance - row * _ROW_PITCH) > 30:
+        return None
+    result = row * len(_COLUMNS) + column + 1
+    return result if 1 <= result <= 99 else None
 
 
 def matches_building_detail(frame, building: HomeBuilding) -> bool:

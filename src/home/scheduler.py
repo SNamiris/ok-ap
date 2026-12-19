@@ -4,6 +4,9 @@ import math
 import time
 from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
+from typing import NamedTuple
+
+from ok import WaitFailedException
 
 from src.data.home_buildings import HomeBuilding
 from src.data.home_forging import EQUIPMENT_TARGETS_BY_ID
@@ -30,6 +33,12 @@ class Visit:
     blocked: bool = False
     delivery_ready: bool = False
     conflict: bool = False
+
+
+class Location(NamedTuple):
+    page: int
+    target: object
+    number: int | None
 
 
 def estimated_check(slots, unlocks=()):
@@ -66,8 +75,13 @@ class TerminalRunner:
         self.task = task
         self.nav = BuildingNavigator(task)
         self.locations = defaultdict(list)
-        self.page = 0
+        self._forget_positions()
+
+    def _forget_positions(self):
+        self.locations.clear()
+        self.page: int | None = None
         self.current = None
+        self._current_location = None
         self._in_list = False
         self._all_indexed = False
 
@@ -77,51 +91,80 @@ class TerminalRunner:
             if not exhaustive and all(any(b in self.locations for b in j.recipe.buildings) for j in jobs):
                 return
             self._close()
-            self.nav.seek(self.page, 0)
             self.locations.clear()
+            self._all_indexed = False
+        previous, self.page = self.page, None
         self.nav.ensure_list()
         self._in_list = True
-        self._all_indexed = True
+        self.nav.seek(previous, 0)
+        complete = True
+        last_page = 0
+        locations = defaultdict(list)
+        numbers = defaultdict(set)
         for page in range(self.nav.MAX_SCROLLS):
-            if page and self.nav.scroll(down=True):
+            if page and self.nav.scroll(down=True, numbered=True):
                 break
-            self.page = page
+            last_page = page
             frame = self.nav.list_frame()
             for building in needed:
-                for target in self.nav.cards(building, frame).values():
-                    self.locations[building].append((page, target))
-            if not exhaustive and all(any(b in self.locations for b in j.recipe.buildings) for j in jobs):
-                self._all_indexed = page + 1 == self.nav.MAX_SCROLLS
+                for number, target in self.nav.numbered_cards(building, frame):
+                    if number is not None:
+                        if number in numbers[building]:
+                            continue
+                        numbers[building].add(number)
+                    locations[building].append(Location(page, target, number))
+            if not exhaustive and all(any(b in locations for b in j.recipe.buildings) for j in jobs):
+                complete = page + 1 == self.nav.MAX_SCROLLS
                 break
+        self.page = last_page
+        self.locations = locations
+        self._all_indexed = complete
         self.task.log_info(f"Terminal building positions: { {b.value: len(v) for b, v in self.locations.items()} }")
 
     def _close(self):
         if self.current:
             self.nav.close()
             self.current = None
+            self._current_location = None
+
+    def _recover_list(self):
+        """Recover the list, never the scroll offset from before a failed input."""
+        self.current = None
+        self._current_location = None
+        self.page = None
+        self.nav.ensure_list()
+        self.nav.list_frame()
+        self._in_list = True
 
     def _open(self, building, *, location=None):
-        if location is None and self.current and self.current.building == building:
+        location = location if location is not None else self.locations[building][0]
+        if self.current and self.current.building == building and self._current_location is location:
             return self.current
         self._close()
-        page, target = location if location is not None else self.locations[building][0]
-        self.nav.seek(self.page, page)
-        self.page = page
-        self.nav.open(building, target)
+        page, target, number = location
+        # A numbered search can stop between indexed pages, including on
+        # overlapping rows at the bottom. Never infer the viewport from a hit.
+        previous, self.page = self.page, None
+        if number is None:
+            self.nav.seek(previous, page)
+            self.nav.open(building, target)
+            self.page = page
+        else:
+            self.nav.open(building, target, number=number)
         self.current = Workshop(ProductionPanel(self.nav, building))
+        self._current_location = location
         return self.current
 
     def _finish_visit(self):
         if not self._in_list:
             return
-        self._close()
-        self.nav.leave_list()
-        if self.task.ui_ensure(page_home) is False:
-            raise HomeReadError("Could not leave production")
-        self.locations.clear()
-        self.page = 0
-        self._in_list = False
-        self._all_indexed = False
+        try:
+            self._close()
+            self.nav.leave_list()
+            if self.task.ui_ensure(page_home) is False:
+                raise HomeReadError("Could not leave production")
+        finally:
+            self._forget_positions()
 
     def refresh(self, *, collected=False, replenish=True, verified_only=False):
         """Only an explicit inventory operation is allowed to replace the complete snapshot."""
@@ -295,6 +338,15 @@ class TerminalRunner:
         ]
         unlocks = set()
         materials = {item for job in jobs for item, _ in job.inputs}
+
+        def skip_location(building):
+            # Never change the indexed building for a batch we must still observe.
+            if building not in active and len(self.locations[building]) > 1:
+                self._close()
+                self.locations[building].pop(0)
+            else:
+                full.add(building)
+
         for _ in self.task.loop(3600, yield_frame=False):
             choices = [
                 (
@@ -322,7 +374,14 @@ class TerminalRunner:
                 return active
             job, buildings = min(choices, key=lambda pair: (len(pair[1]), -pair[0].seconds))
             building = min(buildings, key=lambda b: (len(active.get(b, ())), sum(b in bs for _, bs in choices), b))
-            worker = self._open(building)
+            try:
+                worker = self._open(building)
+            except (WaitFailedException, TimeoutError) as exc:
+                # No start has been attempted. Recover before trying another instance.
+                self.task.log_warning(str(exc))
+                self._recover_list()
+                skip_location(building)
+                continue
 
             def reserve(n, worker=worker, building=building, item=job.item):
                 if worker.idle_slot is None:
@@ -347,12 +406,7 @@ class TerminalRunner:
                     unavailable.add((job.item, building))
                 continue
             if running is None:
-                # Never change the indexed building for a batch we must still observe.
-                if building not in active and len(self.locations[building]) > 1:
-                    self._close()
-                    self.locations[building].pop(0)
-                else:
-                    full.add(building)
+                skip_location(building)
                 continue
             count = running.batch.quantity
             if job.item in materials:

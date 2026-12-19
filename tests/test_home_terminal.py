@@ -138,7 +138,7 @@ class RunnerTests(unittest.TestCase):
         self.worker.collect_ready.side_effect = self._collect
         self.runner._open = Mock(side_effect=self._open)
         self.nav = Mock(MAX_SCROLLS=1)
-        self.nav.cards.return_value = {(1, 0): Mock()}
+        self.nav.numbered_cards.return_value = [(1, Mock())]
         self.runner.nav = self.nav
         self.started = []
 
