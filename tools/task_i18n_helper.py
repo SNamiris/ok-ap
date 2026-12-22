@@ -9,7 +9,7 @@
     # 1. 扫描一个任务文件，列出所有应进 ok.po 的字符串（msgid 候选）
     python tools/task_i18n_helper.py scan --task src/tasks/onetime/daily_task.py
 
-    # 2. 把 i18n/ 下全部 ok.po 编译成 ok.mo
+    # 2. 把 i18n/ 下支持语言的 ok.po 编译成 ok.mo
     python tools/task_i18n_helper.py compile --i18n i18n
 
     # 3. 检查各 ok.po 里有没有重复 msgid（有则退出码 1）
@@ -19,13 +19,8 @@
 `self.config_description` / `self.config_type`，把其中的中文字符串抽出来 —— 这些就是该写进
 `ok.po` 的 msgid（msgid 必须与代码里的字符串逐字一致）。
 
-来源说明：本文件来自 **ok-script-app 模板**自带的 `.agents/skills/ok-script-i18n/scripts/task_i18n_helper.py`
-（与本机 `test/ok-script-app/` 下的副本逐字节相同）。它随整个 `.agents/skills/` 目录在提交 `dbb0da6`
-（"移除skill"）被删除，但 `AGENTS.md` 里对它的引用没有同步清理，导致文档指向一个不存在的文件。
-现从 Git 历史 `b49de59` 原样恢复，仅新增本 docstring，放到与其它 i18n 工具
-（`gen_lang_stubs.py` / `repair_po_locales.py`）同级的 `tools/` 下。
-
-与模板副本的差异：**逻辑代码逐行一致**，只多了本 docstring 和 `--help` 文本。
+本工具源自 ok-script-app 模板（Git 历史 `b49de59`）。
+编译和查重只读取项目支持的语言目录，跳过旧版本残留的其他语言。
 """
 
 import argparse
@@ -35,6 +30,7 @@ from collections import Counter
 
 import polib
 
+SUPPORTED_LOCALES = ("zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR")
 TASK_DICT_ATTRS = {"default_config", "config_description", "config_type"}
 TASK_STRING_ATTRS = {"name", "description"}
 CONFIG_TYPE_META = {
@@ -139,9 +135,10 @@ def scan_task(path):
 
 
 def iter_po_paths(i18n_dir):
-    for root, _, files in os.walk(i18n_dir):
-        if "ok.po" in files:
-            yield os.path.join(root, "ok.po")
+    for locale in SUPPORTED_LOCALES:
+        path = os.path.join(i18n_dir, locale, "LC_MESSAGES", "ok.po")
+        if os.path.isfile(path):
+            yield path
 
 
 def compile_i18n(i18n_dir):

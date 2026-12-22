@@ -973,7 +973,7 @@ ok-script 维护安装根目录的 `configs/`（本地任务参数和界面设�
 例如 `starborn.py` 中的 `Starborn`。
 `CharFactory` 启动时发现这些类。角色管理的下拉框、
 新绑定和战斗实例化共用这份名单，类名作为跨语言的稳定标识写入 JSON。
-在角色类上声明中文 `display_name` 属性并补齐六种语言的 gettext 翻译。
+在角色类上声明中文 `display_name` 属性并补齐五种界面语言的 gettext 翻译。
 如果旧模板绑定的角色缺少内置专属类，「全部模板」仍显示原绑定，
 默认战斗使用 `BaseChar`。用户可以直接在模板所在行编辑并保存新的绑定，
 当前队伍中使用同一 UUID 的槽位会同步更新。
@@ -1635,8 +1635,9 @@ class MyTask(BaseGameTask):
 
 本项目有**两条互不混用**的翻译链路：
 
-**UI 文案**：代码用 `self.tr("中文")`，msgid 写入 `i18n/*/LC_MESSAGES/ok.po`，
-再编译 `.mo`：
+**UI 文案**使用 gettext，支持简体中文（`zh_CN`）、繁体中文（`zh_TW`）、英语（`en_US`）、
+日语（`ja_JP`）和韩语（`ko_KR`）。代码用 `self.tr("中文")`，将 msgid 写入各语言的
+`i18n/<语言>/LC_MESSAGES/ok.po`，再编译为同目录的 `ok.mo`。
 
 ```bash
 python tools/task_i18n_helper.py compile --i18n i18n  # 编译全部 .mo
@@ -1650,8 +1651,9 @@ python scripts/validate_all.py                      # 编译并检查空 msgstr
 python tools/task_i18n_helper.py scan --task src/tasks/onetime/daily_task.py
 ```
 
-**OCR 匹配文本**：放进 `assets/lang/<模块>.json`，每 key 下 6 种语言节点，
-代码用 `self.lang.<模块>.<key>` 读取。
+**OCR 匹配文本**放在 `assets/lang/<模块>.json`，通过 `self.lang.<模块>.<key>` 读取。
+常规键使用上述五种语言节点。`home.json` 的 13 个键只收录国服、台服和日服已核实的简中、繁中和日语规则。
+缺少游戏原文时，不用界面译文补齐 OCR 规则。
 
 其它相关工具：
 
@@ -1659,8 +1661,8 @@ python tools/task_i18n_helper.py scan --task src/tasks/onetime/daily_task.py
 # 重新生成 src/data/lang/_lang_typed.py 类型桩
 uv run --locked python tools/gen_lang_stubs.py
 
-# 补全 assets/lang/*.json 缺失语言（--dry-run 可预览）
-python scripts/lang_fill_missing.py
+# 预览 assets/lang/*.json 缺失语言的补全结果，核对后去掉 --dry-run 写入
+uv run --locked python scripts/lang_fill_missing.py --dry-run
 
 # 修复 .po 中语言写错的条目
 python tools/repair_po_locales.py --apply

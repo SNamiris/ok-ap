@@ -34,18 +34,31 @@ class TestReleaseAssets(unittest.TestCase):
         self.dist = self.directory / "pyappify_dist"
         self.dist.mkdir()
 
-    def build(self):
-        manifest = {"update": {"sources": [{"type": "github", "repo": "SNamiris/ok-ap"}]}}
+    def build(self, *, global_catalog_overrides=None, repo="SNamiris/ok-ap"):
+        manifest = {"update": {"sources": [{"type": "github", "repo": repo}]}}
+        app = "ok-ap/data/apps/ok-ap"
         for region in ("China", "Global"):
             base = f"ok-ap-win32-{region}"
             (self.dist / f"{base}-setup.exe").write_bytes(b"git installer")
             (self.dist / f"{base}-setup-http-update.exe").write_bytes(b"http installer")
             full = self.dist / f"{base}-full-v1.2.3.zip"
             with ZipFile(full, "w") as archive:
-                archive.writestr("ok-ap/data/apps/ok-ap/pyappify-package.json", json.dumps(manifest))
+                archive.writestr(f"{app}/pyappify-package.json", json.dumps(manifest))
                 archive.writestr("ok-ap/ok-ap.cmd", "@echo off\n")
                 archive.writestr("ok-ap/ok-ap-updater.cmd", "@echo off\n")
                 archive.writestr("ok-ap/ok-ap.exe", b"launcher")
+                # Exercise both app layouts and a dependency with its own translations.
+                root = f"{app}/working" if region == "China" else app
+                archive.writestr(f"{app}/python/Lib/site-packages/lib/i18n/es_ES/LC_MESSAGES/ok.mo", b"third-party")
+                catalogs = {
+                    f"{locale}/LC_MESSAGES/ok.mo": b"catalog"
+                    for locale in ("zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR")
+                }
+                if region == "Global" and global_catalog_overrides:
+                    catalogs.update(global_catalog_overrides)
+                for path, contents in catalogs.items():
+                    if contents is not None:
+                        archive.writestr(f"{root}/i18n/{path}", contents)
             index = {
                 "app": "ok-ap",
                 "platform": "win32",
@@ -105,3 +118,27 @@ class TestReleaseAssets(unittest.TestCase):
         result = self.run_step("verify_assets")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Unexpected or corrupt release asset", result.stderr)
+
+    def test_rejects_missing_catalog(self):
+        self.build(global_catalog_overrides={"zh_TW/LC_MESSAGES/ok.mo": None})
+        result = self.run_step()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("zh_TW/LC_MESSAGES/ok.mo", result.stderr)
+
+    def test_rejects_empty_catalog(self):
+        self.build(global_catalog_overrides={"ko_KR/LC_MESSAGES/ok.mo": b""})
+        result = self.run_step()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ko_KR/LC_MESSAGES/ok.mo", result.stderr)
+
+    def test_rejects_leftover_spanish_catalog(self):
+        self.build(global_catalog_overrides={"es_ES/LC_MESSAGES/ok.po": b"obsolete"})
+        result = self.run_step()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unexpected locale es_ES", result.stderr)
+
+    def test_rejects_wrong_update_source(self):
+        self.build(repo="other/ok-ap")
+        result = self.run_step()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unexpected update source", result.stderr)

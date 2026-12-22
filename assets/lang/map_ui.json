@@ -4,135 +4,118 @@
         "zh_TW": {"pattern": "難度|地圖等級|地圖等階"},
         "en_US": {"pattern": "(?i)difficulty|map level"},
         "ja_JP": {"pattern": "難易度|マップレベル"},
-        "ko_KR": {"pattern": "난이도|지도 레벨"},
-        "es_ES": {"pattern": "(?i)dificultad|nivel del mapa"}
+        "ko_KR": {"pattern": "난이도|지도 레벨"}
     },
     "mount": {
         "zh_CN": {"pattern": "^骑乘$"},
         "zh_TW": {"pattern": "^騎乘$"},
         "en_US": {"pattern": "(?i)^(?:mount|ride)$"},
         "ja_JP": {"pattern": "(?:キボに乗る|^騎乗$)"},
-        "ko_KR": {"pattern": "^탑승$"},
-        "es_ES": {"pattern": "(?i)^montar$"}
+        "ko_KR": {"pattern": "^탑승$"}
     },
     "flying": {
         "zh_CN": {"pattern": "退出骑乘|提升高度|降低高度"},
         "zh_TW": {"pattern": "退出騎乘|提升高度|降低高度"},
         "en_US": {"pattern": "(?i)dismount|ascend|descend|increase altitude"},
         "ja_JP": {"pattern": "キボから降りる|高度アップ|高度ダウン"},
-        "ko_KR": {"pattern": "탑승 해제|고도 상승|고도 하강"},
-        "es_ES": {"pattern": "(?i)desmontar|ascender|descender"}
+        "ko_KR": {"pattern": "탑승 해제|고도 상승|고도 하강"}
     },
     "kibo_recall": {
         "zh_CN": {"pattern": "唤回奇波"},
         "zh_TW": {"pattern": "喚回奇波"},
         "en_US": {"pattern": "(?!)"},
         "ja_JP": {"pattern": "キボを呼び戻す"},
-        "ko_KR": {"pattern": "(?!)"},
-        "es_ES": {"pattern": "(?!)"}
+        "ko_KR": {"pattern": "(?!)"}
     },
     "kibo_summon": {
         "zh_CN": {"pattern": "召出奇波"},
         "zh_TW": {"pattern": "召[喚唤]?出奇波"},
         "en_US": {"pattern": "(?!)"},
         "ja_JP": {"pattern": "キボを召喚"},
-        "ko_KR": {"pattern": "(?!)"},
-        "es_ES": {"pattern": "(?!)"}
+        "ko_KR": {"pattern": "(?!)"}
     },
     "marker_distance": {
         "zh_CN": {"pattern": "(?i)^\\s*[0-9]{1,4}\\s*[m米]\\s*$"},
         "zh_TW": {"pattern": "(?i)^\\s*[0-9]{1,4}\\s*[m米]\\s*$"},
         "en_US": {"pattern": "(?i)^\\s*[0-9]{1,4}\\s*m\\s*$"},
         "ja_JP": {"pattern": "(?i)^\\s*[0-9]{1,4}\\s*m\\s*$"},
-        "ko_KR": {"pattern": "(?i)^\\s*[0-9]{1,4}\\s*m\\s*$"},
-        "es_ES": {"pattern": "(?i)^\\s*[0-9]{1,4}\\s*m\\s*$"}
+        "ko_KR": {"pattern": "(?i)^\\s*[0-9]{1,4}\\s*m\\s*$"}
     },
     "region_title": {
         "zh_CN": {"pattern": "冒险地图"},
         "zh_TW": {"pattern": "冒險地圖"},
         "en_US": {"pattern": "Adventure Map"},
         "ja_JP": {"pattern": "冒険マップ|冒険地図"},
-        "ko_KR": {"pattern": "모험 지도"},
-        "es_ES": {"pattern": "Mapa de aventuras"}
+        "ko_KR": {"pattern": "모험 지도"}
     },
     "world_title": {
         "zh_CN": {"pattern": "世界地图"},
         "zh_TW": {"pattern": "世界地圖"},
         "en_US": {"pattern": "World Map"},
         "ja_JP": {"pattern": "世界地図|ワールドマップ|世界マップ"},
-        "ko_KR": {"pattern": "세계 지도|월드맵"},
-        "es_ES": {"pattern": "Mapa del mundo"}
+        "ko_KR": {"pattern": "세계 지도|월드맵"}
     },
     "travel": {
         "zh_CN": {"pattern": "^(?:传送|前往传送)$"},
         "zh_TW": {"pattern": "^(?:傳送|前往傳送)$"},
         "en_US": {"pattern": "^(?:Teleport|Fast Travel)$"},
         "ja_JP": {"pattern": "^(?:転移|ワープ|ファストトラベル|転送)$"},
-        "ko_KR": {"pattern": "^(?:워프|이동|순간이동)$"},
-        "es_ES": {"pattern": "^(?:Teletransporte|Teletransportarse|Viaje rápido)$"}
+        "ko_KR": {"pattern": "^(?:워프|이동|순간이동)$"}
     },
     "track": {
         "zh_CN": {"pattern": "^(?:追踪|取消追踪)$"},
         "zh_TW": {"pattern": "^(?:追蹤|取消追蹤)$"},
         "en_US": {"pattern": "^(?:Track|Untrack|Stop Tracking)$"},
         "ja_JP": {"pattern": "^(?:追跡|追跡解除|追跡する)$"},
-        "ko_KR": {"pattern": "^(?:추적|추적 해제)$"},
-        "es_ES": {"pattern": "^(?:Seguir|Dejar de seguir)$"}
+        "ko_KR": {"pattern": "^(?:추적|추적 해제)$"}
     },
     "locked": {
         "zh_CN": {"pattern": "未解锁|尚未开启|尚未开放|暂未开放|未激活|未开启|未开放"},
         "zh_TW": {"pattern": "未解鎖|未開啟|未開放|未啟動|未啟用"},
         "en_US": {"pattern": "(?i)\\blocked\\b|\\bnot (?:yet )?unlocked\\b"},
         "ja_JP": {"pattern": "未解放|未開放|[解開]放されてい(?:ません|ない)"},
-        "ko_KR": {"pattern": "미개방|잠겨|미해금"},
-        "es_ES": {"pattern": "(?i)\\bbloquead[oa]\\b|\\bsin desbloquear\\b"}
+        "ko_KR": {"pattern": "미개방|잠겨|미해금"}
     },
     "enter_home": {
         "zh_CN": {"pattern": "(?:进入|前往)家园"},
         "zh_TW": {"pattern": "(?:進入|前往)家園"},
         "en_US": {"pattern": "[Ee]nter (?:your |the )?(?:[Hh]ome|[Hh]omestead)"},
         "ja_JP": {"pattern": "(?:農園|ホーム)(?:に(?:入|移動)|へ移動)"},
-        "ko_KR": {"pattern": "홈에 입장|홈으로 이동"},
-        "es_ES": {"pattern": "[Ee]ntrar (?:en |a )(?:tu |el )?hogar"}
+        "ko_KR": {"pattern": "홈에 입장|홈으로 이동"}
     },
     "leave_home": {
         "zh_CN": {"pattern": "离开家园"},
         "zh_TW": {"pattern": "離開家園"},
         "en_US": {"pattern": "[Ll]eave (?:your |the )?(?:[Hh]ome|[Hh]omestead)"},
         "ja_JP": {"pattern": "(?:農園|ホーム)(?:から出|を出|を離れ)"},
-        "ko_KR": {"pattern": "홈에서 나가"},
-        "es_ES": {"pattern": "[Ss]alir (?:de tu |del )?hogar"}
+        "ko_KR": {"pattern": "홈에서 나가"}
     },
     "ranch": {
         "zh_CN": {"pattern": "前往牧场"},
         "zh_TW": {"pattern": "前往牧場"},
         "en_US": {"pattern": "(?:Go to|Visit) (?:the )?Ranch"},
         "ja_JP": {"pattern": "牧場へ|牧場に"},
-        "ko_KR": {"pattern": "목장으로"},
-        "es_ES": {"pattern": "Ir al rancho"}
+        "ko_KR": {"pattern": "목장으로"}
     },
     "house": {
         "zh_CN": {"pattern": "前往主宅"},
         "zh_TW": {"pattern": "前往主宅"},
         "en_US": {"pattern": "(?:Go to|Visit) (?:the )?Main House"},
         "ja_JP": {"pattern": "母屋へ|本宅へ|メインハウスへ"},
-        "ko_KR": {"pattern": "본채로"},
-        "es_ES": {"pattern": "Ir a la casa principal"}
+        "ko_KR": {"pattern": "본채로"}
     },
     "garden": {
         "zh_CN": {"pattern": "前往景观区"},
         "zh_TW": {"pattern": "前往景觀區"},
         "en_US": {"pattern": "(?:Go to|Visit) (?:the )?(?:Garden|Landscape Area)"},
         "ja_JP": {"pattern": "景観エリアへ|庭園へ"},
-        "ko_KR": {"pattern": "정원으로|경관 구역으로"},
-        "es_ES": {"pattern": "Ir al jardín"}
+        "ko_KR": {"pattern": "정원으로|경관 구역으로"}
     },
     "square": {
         "zh_CN": {"pattern": "前往中央广场"},
         "zh_TW": {"pattern": "前往中央廣場"},
         "en_US": {"pattern": "(?:Go to|Visit) (?:the )?Central (?:Square|Plaza)"},
         "ja_JP": {"pattern": "中央広場へ|中央広場に"},
-        "ko_KR": {"pattern": "중앙 광장으로"},
-        "es_ES": {"pattern": "Ir a la plaza central"}
+        "ko_KR": {"pattern": "중앙 광장으로"}
     }
 }

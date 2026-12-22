@@ -14,9 +14,6 @@
     },
     "ko_KR": {
       "pattern": "(?i)^(?:작업중|순서대기)$"
-    },
-    "es_ES": {
-      "pattern": "(?i)^(?:Trabajando|Enespera|Encola)$"
     }
   },
   "ready": {
@@ -34,9 +31,6 @@
     },
     "ko_KR": {
       "pattern": "(?i)^(?:수령대기)$"
-    },
-    "es_ES": {
-      "pattern": "(?i)^(?:Listo)$"
     }
   },
   "crafted": {
@@ -54,9 +48,6 @@
     },
     "ko_KR": {
       "pattern": "(?i)^(?:제작완료|완료)[!！]?$"
-    },
-    "es_ES": {
-      "pattern": "(?i)^(?:Completado|Listo)[!！]?$"
     }
   },
   "product_salt": {
@@ -74,9 +65,6 @@
     },
     "ko_KR": {
       "pattern": "(?i)(?:소금)"
-    },
-    "es_ES": {
-      "pattern": "(?i)(?:sal)"
     }
   },
   "product_wheat_flour": {
@@ -94,9 +82,6 @@
     },
     "ko_KR": {
       "pattern": "(?i)(?:금밀가루)"
-    },
-    "es_ES": {
-      "pattern": "(?i)(?:harinadetrigo)"
     }
   },
   "product_moon_potato": {
@@ -114,9 +99,6 @@
     },
     "ko_KR": {
       "pattern": "(?i)(?:초승달감자)"
-    },
-    "es_ES": {
-      "pattern": "(?i)(?:purédepatatamedialuna)"
     }
   },
   "product_wolf_pepper": {
@@ -134,9 +116,6 @@
     },
     "ko_KR": {
       "pattern": "(?i)(?:늑대후추)"
-    },
-    "es_ES": {
-      "pattern": "(?i)(?:pimientadelobo)"
     }
   },
   "product_tomato_sauce": {
@@ -154,9 +133,6 @@
     },
     "ko_KR": {
       "pattern": "(?i)(?:토마토소스)"
-    },
-    "es_ES": {
-      "pattern": "(?i)(?:salsadetomate)"
     }
   },
   "product_corn_flour": {
@@ -174,9 +150,6 @@
     },
     "ko_KR": {
       "pattern": "(?i)(?:옥수수가루)"
-    },
-    "es_ES": {
-      "pattern": "(?i)(?:harinademaíz)"
     }
   },
   "product_pie_flour": {
@@ -194,9 +167,6 @@
     },
     "ko_KR": {
       "pattern": "파이가루"
-    },
-    "es_ES": {
-      "pattern": "(?i)(?:harinadetarta)"
     }
   }
 }

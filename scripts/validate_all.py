@@ -12,7 +12,7 @@ except ImportError:
     print("polib not installed; run `uv sync --group dev` first")
     sys.exit(1)
 
-LOCALES = ["zh_CN", "zh_TW", "en_US", "es_ES", "ja_JP", "ko_KR"]
+LOCALES = ("zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR")
 
 failed = False
 for lang in LOCALES:

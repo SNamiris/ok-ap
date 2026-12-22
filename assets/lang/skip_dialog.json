@@ -4,7 +4,6 @@
         "zh_TW": {"pattern": "跳過.{0,6}劇情"},
         "en_US": {"pattern": "(?i)skip\\b.{0,24}\\b(?:story|scene|cutscene)\\b"},
         "ja_JP": {"pattern": "(?:ストーリー|シナリオ|ムービー).{0,12}スキップ"},
-        "ko_KR": {"pattern": "(?:스토리|장면).{0,12}(?:건너뛰|스킵)"},
-        "es_ES": {"pattern": "(?i)(?:omitir|saltar).{0,24}(?:historia|escena)"}
+        "ko_KR": {"pattern": "(?:스토리|장면).{0,12}(?:건너뛰|스킵)"}
     }
 }

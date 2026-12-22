@@ -4,31 +4,27 @@
         "zh_TW": {"pattern": "需要更新.*遊戲資源|遊戲資源.*需要更新"},
         "en_US": {"pattern": "(?i)^(?=.*[0-9][kmgt])(?=.*(?:update|download)).*game(?:resources|data|assets)"},
         "ja_JP": {"pattern": "(?i)^(?=.*[0-9][kmgt])(?=.*(?:更新|アップデート|ダウンロード)).*ゲーム(?:リソース|データ)"},
-        "ko_KR": {"pattern": "(?i)^(?=.*[0-9][kmgt])(?=.*(?:업데이트|다운로드)).*게임(?:리소스|데이터)"},
-        "es_ES": {"pattern": "(?i)^(?=.*[0-9][kmgt])(?=.*(?:actualiz|descarg)).*(?:recursos|datos)deljuego"}
+        "ko_KR": {"pattern": "(?i)^(?=.*[0-9][kmgt])(?=.*(?:업데이트|다운로드)).*게임(?:리소스|데이터)"}
     },
     "return_to_login_prompt": {
         "zh_CN": {"pattern": "^(?:是否确认返回登录界面|即将返回登录界面[，,]?是否确认)[？?]?$"},
         "zh_TW": {"pattern": "^(?:是否確認返回登入介面|即將返回登入介面[，,]?是否確認)[？?]?$"},
         "en_US": {"pattern": "(?i)^(?:\\[AI\\])?youareabouttoreturntotheloginscreen[.]?confirm[?]?$"},
         "ja_JP": {"pattern": "^ログイン画面に戻ります(?:か|[。.]?よろしいですか)[？?]?$"},
-        "ko_KR": {"pattern": "^로그인화면으로돌아가시겠습니까[?]?$"},
-        "es_ES": {"pattern": "(?i)^¿?quieresvolveralapantalladeiniciodesesión[?]?$"}
+        "ko_KR": {"pattern": "^로그인화면으로돌아가시겠습니까[?]?$"}
     },
     "sign_out_prompt": {
         "zh_CN": {"pattern": "^是否确认要登出账号[？?]?$"},
         "zh_TW": {"pattern": "^是否確認要登出帳號[？?]?$"},
         "en_US": {"pattern": "(?i)^(?:\\[AI\\])?areyousureyouwanttologout[?]?$"},
         "ja_JP": {"pattern": "^本当にログアウトしますか[？?]?$"},
-        "ko_KR": {"pattern": "^계정에서로그아웃하시겠습니까[?]?$"},
-        "es_ES": {"pattern": "(?i)^¿?quierescerrarsesiónen(?:tu|esta)cuenta[?]?$"}
+        "ko_KR": {"pattern": "^계정에서로그아웃하시겠습니까[?]?$"}
     },
     "update_restart": {
         "zh_CN": {"pattern": "^(?:(?:检测到更新内容|当前存在未下载的更新内容)[，,。.]?游戏即将重启|检测到游戏更新[，,]?(?:需要|请)重启游戏完成更新)[。.!！]?$"},
         "zh_TW": {"pattern": "^(?:(?:偵測到更新內容|檢測到更新內容|當前存在未下載的更新內容)[，,。.]?遊戲即將重[啟啓]|偵測到遊戲更新[，,]?(?:需要重新啟動遊戲完成更新|請重新啟動遊戲以完成更新))[。.!！]?$"},
         "en_US": {"pattern": "(?i)^(?:an?)?update(?:dcontent|s)?(?:hasbeen|havebeen)?detected[.,!]?(?:the)?gamewill(?:now)?restart(?:shortly)?[.!]?$"},
         "ja_JP": {"pattern": "^(?:更新(?:内容|データ)が検出されました[。、]?ゲームを再起動します|アップデートが見つかりました。?アップデートを完了するにはゲームを再起動する必要があります|ゲームの更新が検出されました。?ゲームを再起動し更新を完了してください)[。！!]?$"},
-        "ko_KR": {"pattern": "^업데이트(?:내용|데이터)?[이가]감지되었습니다[.,]?게임을재시작합니다[.!]?$"},
-        "es_ES": {"pattern": "(?i)^se(?:hadetectado|detectó)unaactualización[.,!]?eljuegosereiniciará(?:ahora)?[.!]?$"}
+        "ko_KR": {"pattern": "^업데이트(?:내용|데이터)?[이가]감지되었습니다[.,]?게임을재시작합니다[.!]?$"}
     }
 }

@@ -2,6 +2,9 @@
 
 import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import polib
 
@@ -22,6 +25,70 @@ class GameLanguageTests(unittest.TestCase):
             locale: json.loads(sync.fixture_path(server).read_text(encoding="utf-8"))
             for server, locale in sync.LOCALES.items()
         }
+
+    def test_ocr_only_matches_supported_locales_and_preserves_three_server_hatch_rules(self):
+        for path in sync.LANG.glob("*.json"):
+            for key, row in json.loads(path.read_bytes()).items():
+                with self.subTest(module=path.stem, key=key):
+                    self.assertLessEqual(set(row), set(SUPPORTED_LOCALES))
+                    if path.stem == "home":
+                        self.assertLessEqual(set(sync.LOCALES.values()), set(row))
+                    else:
+                        self.assertCountEqual(row, SUPPORTED_LOCALES)
+
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "assets/lang"
+            folder.mkdir(parents=True)
+            data = {"confirm_button": {"es_ES": {"string": "Confirmar"}, "en_US": {"string": "Confirm"}}}
+            (folder / "example.json").write_text(json.dumps(data), encoding="utf-8")
+            lang = get_lang_accessor("es_ES")
+            lang._repo_root = Path(tmp)
+            self.assertEqual(lang.locale, "zh_CN")
+            self.assertEqual(lang.example.confirm_button, "Confirm")
+            self.assertEqual(lang.example.matchers_for_all_locales("confirm_button"), ["Confirm"])
+
+    def test_language_menu_saves_supported_locales_and_falls_back_for_retired_preferences(self):
+        from ok import og
+        from ok.ui.qt.common import config
+        from ok.ui.qt.settings import settings_page
+        from PySide6.QtCore import QLocale
+        from PySide6.QtWidgets import QApplication
+
+        from src.patches.language_patch import _system_locale, install_language_patch
+
+        for system, expected in (("es_ES", "zh_CN"), ("es_MX", "zh_CN"), ("zh_HK", "zh_TW"), ("en_GB", "en_US")):
+            self.assertEqual(_system_locale(QLocale(system)).name(), expected)
+        install_language_patch()
+        app = QApplication.instance() or QApplication(["language-menu", "-platform", "offscreen"])
+        self.assertIs(settings_page.Language, config.Language)
+        self.assertEqual(
+            [lang.value.name() for lang in config.Language if lang.name != "AUTO"], list(SUPPORTED_LOCALES)
+        )
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ui_config.json"
+            original = '{"MainWindow":{"Language":"es_ES"},"theme":"dark","backdrop":"none"}'
+            path.write_text(original, encoding="utf-8")
+            cfg = config.UiConfig(str(path))
+            self.assertEqual(cfg.language, config.Language.AUTO)
+            self.assertEqual(path.read_text("utf-8"), original)
+            with patch.object(settings_page, "cfg", cfg), patch.object(og, "executor", None):
+                page = settings_page.SettingsPage()
+                self.addCleanup(page.close)
+                combo = page.language_combo
+                self.assertEqual(combo.count(), len(SUPPORTED_LOCALES) + 1)
+                self.assertEqual(combo.currentIndex(), len(SUPPORTED_LOCALES))
+                labels = ["简体中文", "繁體中文", "English", "日本語", "한국어"]
+                for index, (locale, label) in enumerate(zip(SUPPORTED_LOCALES, labels, strict=True)):
+                    self.assertEqual(combo.itemText(index), label)
+                    combo.activated.emit(index)
+                    app.processEvents()
+                    self.assertEqual(json.loads(path.read_bytes())["language"], locale)
+                    saved = config.UiConfig(str(path))
+                    self.assertEqual(saved.language.value.name(), locale)
+                    self.assertEqual((saved.theme_mode, saved.backdrop), ("dark", "none"))
+                combo.activated.emit(len(SUPPORTED_LOCALES))
+                self.assertEqual(json.loads(path.read_bytes())["language"], "Auto")
+                self.assertIs(config.UiConfig(str(path)).language, config.Language.AUTO)
 
     def test_client_samples_cover_text_rules_without_locale_fallback(self):
         expected = {path.stem: set(json.loads(path.read_text(encoding="utf-8"))) for path in sync.LANG.glob("*.json")}
@@ -66,7 +133,10 @@ class GameLanguageTests(unittest.TestCase):
             for key, (source,) in source_labels[module].items()
             if not key.endswith("_objective") and key != "event_view"
         }
-        self.assertCountEqual(SUPPORTED_LOCALES, ("zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR", "es_ES"))
+        self.assertEqual(SUPPORTED_LOCALES, ("zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR"))
+        for ext in ("po", "mo"):
+            paths = (sync.ROOT / "i18n").glob(f"*/LC_MESSAGES/ok.{ext}")
+            self.assertCountEqual([p.parent.parent.name for p in paths], SUPPORTED_LOCALES)
         for locale in SUPPORTED_LOCALES:
             with self.subTest(locale=locale):
                 path = sync.po_path(locale)

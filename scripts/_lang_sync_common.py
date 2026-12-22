@@ -25,8 +25,9 @@ def write_json(path: Path, data) -> None:
     )
 
 
-# 仓库数据支持的 6 种语言（wiki 官方表另有 ru_RU/th_TH/id_ID，不写入仓库 lang JSON）
-REPO_LANGS = ("zh_TW", "en_US", "ja_JP", "ko_KR", "es_ES")
+# 简中作为匹配基准，自动补全只写入其余支持的语言。
+SUPPORTED_LOCALES = ("zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR")
+REPO_LANGS = SUPPORTED_LOCALES[1:]
 
 # 名称规范化映射：键名差异（全角罗马数字/括号/空格）归一到官方简中名，
 # 如 储藏箱Ⅳ -> 储藏箱IV，避免因写法差异匹配不上官方译名
@@ -62,7 +63,7 @@ def build_official(merged: dict, zh_of) -> dict:
         zh = (zh_of(key, langs) or "").strip()
         if not zh or zh in official:
             continue
-        official[zh] = {lang: (v or "").strip() for lang, v in langs.items() if lang != "zh_CN" and (v or "").strip()}
+        official[zh] = {lang: value for lang in REPO_LANGS if (value := (langs.get(lang) or "").strip())}
     return official
 
 
@@ -84,6 +85,8 @@ def sync_po_entries(
     all_stats = {}
     all_touched = []
     for loc in locales:
+        if loc not in SUPPORTED_LOCALES:
+            continue
         po_path = i18n_dir / loc / "LC_MESSAGES" / "ok.po"
         if not po_path.exists():
             if not quiet:
@@ -172,8 +175,7 @@ def sync_lang_jsons(official: dict, lang_dir: Path, skip_files: tuple = ()) -> t
       （经 norm_zh_name 归一，全角罗马数字/括号等写法差异也能命中）；
     - string/pattern 类型不限，目标语言节点含哪个键就替换哪个值；
     - 语言节点缺失时新建（按 zh_CN 节点的 string/pattern 风格）；
-    - 只补仓库支持的 6 种语言（REPO_LANGS），wiki 官方表的 ru_RU/th_TH/id_ID
-      不写入仓库 lang JSON，已有这类节点也不动；
+    - 只补 REPO_LANGS 中的目标语言，其他语言节点不参与同步；
     - zh_CN 不覆盖；仅官方有值且与现有不同时写入。
     返回 (每文件统计, 变更列表)。
     """

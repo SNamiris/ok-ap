@@ -28,7 +28,7 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 I18N_DIR = ROOT / "i18n"
-LOCALES = ("zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR", "es_ES")
+LOCALES = ("zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR")
 
 
 def load_history(loc: str, ref: str) -> POFile | None:

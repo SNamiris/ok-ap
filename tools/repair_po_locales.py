@@ -13,7 +13,7 @@ from opencc import OpenCC
 
 ROOT = Path(__file__).resolve().parents[1]
 I18N_ROOT = ROOT / "i18n"
-TARGETS = {"es_ES": "es", "ja_JP": "ja", "ko_KR": "ko"}
+TARGETS = {"ja_JP": "ja", "ko_KR": "ko"}
 HAN_RE = re.compile(r"[\u3400-\u9fff]")
 PLACEHOLDER_RE = re.compile(r"\{[^{}]+\}")
 POLLUTED_MSGIDS = {
@@ -34,10 +34,6 @@ BOTTLE_PARTS = {
     "en_US": (
         ["Amethyst Bottle", "Cryston Bottle", "Ferrium Bottle", "Steel Bottle"],
         ["Jincao", "Yazhen", "Clean Water", "Liquid Xiranite"],
-    ),
-    "es_ES": (
-        ["Frasco de Amatista", "Frasco de Cryston", "Frasco de Ferrium", "Frasco de Acero"],
-        ["Jincao", "Yazhen", "Agua Limpia", "Xiranita Líquida"],
     ),
     "ja_JP": (
         ["紫晶瓶", "高晶瓶", "藍鉄瓶", "鋼製瓶"],
@@ -80,7 +76,7 @@ BOTTLE_MSGIDS = [
 
 
 def load_catalogs() -> dict[str, polib.POFile]:
-    return {path.parents[1].name: polib.pofile(str(path)) for path in I18N_ROOT.glob("*/LC_MESSAGES/ok.po")}
+    return {locale: polib.pofile(str(I18N_ROOT / locale / "LC_MESSAGES" / "ok.po")) for locale in BOTTLE_PARTS}
 
 
 def placeholders(text: str) -> set[str]:
@@ -164,7 +160,7 @@ def save_catalogs(catalogs: dict[str, polib.POFile]) -> None:
         for bottle_index, msgids in enumerate(BOTTLE_MSGIDS):
             for content_index, msgid in enumerate(msgids):
                 catalog.find(msgid).msgstr = f"{bottle_names[bottle_index]} ({contents[content_index]})"
-        test_translations = {"es_ES": "Prueba", "ja_JP": "テスト", "ko_KR": "테스트"}
+        test_translations = {"ja_JP": "テスト", "ko_KR": "테스트"}
         if locale in test_translations:
             catalog.find("Test").msgstr = test_translations[locale]
         if locale == "ja_JP":

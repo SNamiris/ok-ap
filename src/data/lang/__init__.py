@@ -7,18 +7,13 @@ import json5
 
 from ._lang_typed import _LangAccessorTyped
 
-# ============================================================
-# Locale activation config
-# 将 locale 键值设为 True 即可启用该语言，
-# 后续激活只需将对应语言改为 True。
-# ============================================================
+# 设置页和 OCR 共用语言范围，界面译文仍由 gettext 提供。
 ACTIVE_LOCALES_CONFIG: dict[str, bool] = {
     "zh_CN": True,
     "zh_TW": True,
     "en_US": True,
     "ja_JP": True,
     "ko_KR": True,
-    "es_ES": True,
 }
 
 
@@ -193,14 +188,12 @@ class LangAccessor(_LangAccessorTyped):
         for key, locale_dict in raw_data.items():
             if not isinstance(locale_dict, dict):
                 continue
-            # 优先使用当前 locale，其次 fallback locale，最后第一个可用 locale
+            # 旧资源里可能还有已下线的语言，只在当前支持的语言中回退。
             value = locale_dict.get(primary_locale)
             if value is None:
                 value = locale_dict.get(fallback_locale)
             if value is None:
-                for _loc, v in locale_dict.items():
-                    value = v
-                    break
+                value = next((locale_dict[loc] for loc in SUPPORTED_LOCALES if loc in locale_dict), None)
             if value is not None:
                 result[key] = value
 

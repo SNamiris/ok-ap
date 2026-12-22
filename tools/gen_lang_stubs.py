@@ -30,8 +30,8 @@ LANG_ROOT = REPO_ROOT / "assets" / "lang"
 TYPED_OUT = REPO_ROOT / "src" / "data" / "lang" / "_lang_typed.py"
 INIT_FILE = REPO_ROOT / "src" / "data" / "lang" / "__init__.py"
 
-BASE_LOCALE = "zh_CN"
-LOCALE_ORDER = ["zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR", "es_ES"]
+LOCALE_ORDER = ("zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR")
+BASE_LOCALE = LOCALE_ORDER[0]
 
 
 def pascal_case(name: str) -> str:
@@ -40,7 +40,7 @@ def pascal_case(name: str) -> str:
 
 
 def _pick_value(locale_dict: dict) -> tuple[str, str] | None:
-    """返回 (节点类型, 值)。优先 BASE_LOCALE，缺失时取第一个可用节点。"""
+    """返回 (节点类型, 值)。优先 BASE_LOCALE，缺失时按支持语言顺序回退。"""
 
     def _from_node(node) -> tuple[str, str] | None:
         if not isinstance(node, dict):
@@ -51,12 +51,8 @@ def _pick_value(locale_dict: dict) -> tuple[str, str] | None:
                 return node_type, value
         return None
 
-    ordered = dict.fromkeys([BASE_LOCALE, *LOCALE_ORDER])
-    for loc in ordered:
+    for loc in LOCALE_ORDER:
         if picked := _from_node(locale_dict.get(loc)):
-            return picked
-    for node in locale_dict.values():
-        if picked := _from_node(node):
             return picked
     return None
 

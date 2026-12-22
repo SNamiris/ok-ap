@@ -183,9 +183,9 @@
 `assets/lang/` 下的语言 JSON 中：
 
 - **新增 key 用语义化命名**，不要沿用旧的 `k_<md5前8位>` hash 风格。
-- 每个 key 下为 6 种语言节点
-  （`zh_CN`/`zh_TW`/`en_US`/`ja_JP`/`ko_KR`/`es_ES`），
+- 常规 key 下有 5 种语言节点（`zh_CN`/`zh_TW`/`en_US`/`ja_JP`/`ko_KR`），
   格式 `{"string": "..."}` 或 `{"pattern": "..."}`。
+  `home.json` 的 13 个键只保留国服、台服、日服已核实的简中、繁中和日语规则，不补写未经核实的译文。
 - 代码通过 `self.lang.<模块名>.<语义化key>` 读取，自动按当前 UI 语言选择（见 `src/data/lang/`）。
 - **lang JSON 只放 OCR 匹配文本**。UI 说明（如 `instructions` 富文本）
   **不用 lang JSON**，改用 `self.tr("中文msgid")` 走 ok 的 gettext i18n：

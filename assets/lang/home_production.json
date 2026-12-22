@@ -14,9 +14,6 @@
     },
     "ko_KR": {
       "string": "전체"
-    },
-    "es_ES": {
-      "pattern": "(?i)^(?:todo|todas|todos|todaslasrecetas)$"
     }
   },
   "merchandise": {
@@ -34,9 +31,6 @@
     },
     "ko_KR": {
       "string": "상품"
-    },
-    "es_ES": {
-      "pattern": "(?:productos|mercancías)"
     }
   },
   "workshop": {
@@ -54,9 +48,6 @@
     },
     "ko_KR": {
       "pattern": "(?:작업실|공방)"
-    },
-    "es_ES": {
-      "string": "taller"
     }
   },
   "workbench": {
@@ -74,9 +65,6 @@
     },
     "ko_KR": {
       "pattern": "(?:작업대|제작대)"
-    },
-    "es_ES": {
-      "pattern": "(?:bancodetrabajo|mesadetrabajo)"
     }
   },
   "softwood_board": {
@@ -94,9 +82,6 @@
     },
     "ko_KR": {
       "string": "연목 판자"
-    },
-    "es_ES": {
-      "string": "Tabla de madera blanda"
     }
   },
   "chick_woodcarving": {
@@ -114,9 +99,6 @@
     },
     "ko_KR": {
       "string": "묘닭 목조각"
-    },
-    "es_ES": {
-      "string": "Talla de polluelo"
     }
   },
   "mini_wolf_god_figurine": {
@@ -134,9 +116,6 @@
     },
     "ko_KR": {
       "string": "작은 늑대신 석상"
-    },
-    "es_ES": {
-      "string": "Estatuilla del dios lobo"
     }
   },
   "leather_kadori_ornament": {
@@ -154,9 +133,6 @@
     },
     "ko_KR": {
       "string": "가죽 카도리 장식"
-    },
-    "es_ES": {
-      "string": "Adorno de cuero de Kadori"
     }
   },
   "forest_mirror_wooden_drum": {
@@ -174,9 +150,6 @@
     },
     "ko_KR": {
       "string": "숲거울 나무 북"
-    },
-    "es_ES": {
-      "string": "Tambor de madera del bosque espejo"
     }
   },
   "floating_tone_wind_chime": {
@@ -194,9 +167,6 @@
     },
     "ko_KR": {
       "string": "떠도는 소리 풍경"
-    },
-    "es_ES": {
-      "string": "Campanilla de sonido flotante"
     }
   },
   "carved_jewelry_box": {
@@ -214,9 +184,6 @@
     },
     "ko_KR": {
       "string": "꽃무늬 보석함"
-    },
-    "es_ES": {
-      "string": "Joyero tallado"
     }
   },
   "light_feather_tin_crown": {
@@ -234,9 +201,6 @@
     },
     "ko_KR": {
       "string": "가벼운 깃털 주석관"
-    },
-    "es_ES": {
-      "string": "Corona de estaño con plumas ligeras"
     }
   },
   "cipher_ring_ornament": {
@@ -254,9 +218,6 @@
     },
     "ko_KR": {
       "string": "암호 고리 장식"
-    },
-    "es_ES": {
-      "string": "Adorno de anillo cifrado"
     }
   },
   "condensed_crystal_orb": {
@@ -274,9 +235,6 @@
     },
     "ko_KR": {
       "string": "응축 수정구"
-    },
-    "es_ES": {
-      "string": "Orbe de cristal condensado"
     }
   },
   "soft_fleece_scarf": {
@@ -294,9 +252,6 @@
     },
     "ko_KR": {
       "string": "부드러운 양털 목도리"
-    },
-    "es_ES": {
-      "string": "Bufanda suave de lana"
     }
   },
   "colorful_feather_crown": {
@@ -314,9 +269,6 @@
     },
     "ko_KR": {
       "string": "화려한 깃털 왕관"
-    },
-    "es_ES": {
-      "string": "Corona de plumas de colores"
     }
   },
   "hardwood_board": {
@@ -334,9 +286,6 @@
     },
     "ko_KR": {
       "string": "경목 판자"
-    },
-    "es_ES": {
-      "string": "Tabla de madera dura"
     }
   },
   "carousel_music_box": {
@@ -354,9 +303,6 @@
     },
     "ko_KR": {
       "string": "회전목마 오르골"
-    },
-    "es_ES": {
-      "string": "Caja musical de carrusel"
     }
   },
   "patchwork_leather_landscape": {
@@ -374,9 +320,6 @@
     },
     "ko_KR": {
       "string": "조각 가죽 풍경화"
-    },
-    "es_ES": {
-      "string": "Paisaje de retales de cuero"
     }
   },
   "silver_garden_sculpture": {
@@ -394,9 +337,6 @@
     },
     "ko_KR": {
       "string": "은제 정원 조각상"
-    },
-    "es_ES": {
-      "string": "Escultura de jardín de plata"
     }
   },
   "guli_stove": {
@@ -414,9 +354,6 @@
     },
     "ko_KR": {
       "string": "굴리 화로"
-    },
-    "es_ES": {
-      "string": "Estufa de Guli"
     }
   },
   "rite_of_justice_ornament": {
@@ -434,9 +371,6 @@
     },
     "ko_KR": {
       "string": "정의의 의식 장식"
-    },
-    "es_ES": {
-      "string": "Adorno del Rito de Justicia"
     }
   },
   "jointed_rockhoof_toy": {
@@ -454,9 +388,6 @@
     },
     "ko_KR": {
       "string": "관절 달린 나무 바위발굽 장난감"
-    },
-    "es_ES": {
-      "string": "Juguete articulado de Pezuña Pétrea"
     }
   },
   "stained_glass_ornament": {
@@ -474,9 +405,6 @@
     },
     "ko_KR": {
       "string": "색유리 창 장식"
-    },
-    "es_ES": {
-      "string": "Adorno de vidriera"
     }
   },
   "condensed_glow_pendant": {
@@ -494,9 +422,6 @@
     },
     "ko_KR": {
       "string": "응축된 빛 펜던트"
-    },
-    "es_ES": {
-      "string": "Colgante de luz condensada"
     }
   },
   "new_sprout_incense": {
@@ -514,9 +439,6 @@
     },
     "ko_KR": {
       "string": "새싹 원뿔 향"
-    },
-    "es_ES": {
-      "string": "Incienso de brote nuevo"
     }
   },
   "spirit_horn_ornament": {
@@ -534,9 +456,6 @@
     },
     "ko_KR": {
       "string": "영혼뿔 장식"
-    },
-    "es_ES": {
-      "string": "Adorno de cuerno espiritual"
     }
   },
   "sharp_beak_seal": {
@@ -554,9 +473,6 @@
     },
     "ko_KR": {
       "string": "날카로운 부리 인장"
-    },
-    "es_ES": {
-      "string": "Sello de pico afilado"
     }
   },
   "furnace": {
@@ -574,9 +490,6 @@
     },
     "ko_KR": {
       "string": "용광로"
-    },
-    "es_ES": {
-      "string": "Horno de fundición"
     }
   },
   "smeltery": {
@@ -594,9 +507,6 @@
     },
     "ko_KR": {
       "string": "제련소"
-    },
-    "es_ES": {
-      "string": "Fundición"
     }
   },
   "tanning_table": {
@@ -614,9 +524,6 @@
     },
     "ko_KR": {
       "string": "무두질 작업대"
-    },
-    "es_ES": {
-      "string": "Mesa de curtido"
     }
   },
   "tannery": {
@@ -634,9 +541,6 @@
     },
     "ko_KR": {
       "string": "가죽 공방"
-    },
-    "es_ES": {
-      "string": "Curtiduría"
     }
   },
   "spinning_wheel": {
@@ -654,9 +558,6 @@
     },
     "ko_KR": {
       "string": "물레"
-    },
-    "es_ES": {
-      "string": "Rueca"
     }
   },
   "weavery": {
@@ -674,9 +575,6 @@
     },
     "ko_KR": {
       "string": "방직 공방"
-    },
-    "es_ES": {
-      "string": "Taller textil"
     }
   },
   "elemental_kiln": {
@@ -694,9 +592,6 @@
     },
     "ko_KR": {
       "string": "원소 가마"
-    },
-    "es_ES": {
-      "string": "Horno elemental"
     }
   },
   "alchemy": {
@@ -714,9 +609,6 @@
     },
     "ko_KR": {
       "string": "연금술 작업대"
-    },
-    "es_ES": {
-      "string": "Mesa de alquimia"
     }
   },
   "resonance": {
@@ -734,9 +626,6 @@
     },
     "ko_KR": {
       "string": "공명의 석대"
-    },
-    "es_ES": {
-      "string": "Altar de resonancia"
     }
   },
   "large_seeking_totem": {
@@ -754,9 +643,6 @@
     },
     "ko_KR": {
       "string": "탐지 토템(대)"
-    },
-    "es_ES": {
-      "string": "Tótem de búsqueda grande"
     }
   },
   "small_seeking_totem": {
@@ -774,9 +660,6 @@
     },
     "ko_KR": {
       "string": "탐지 토템(소)"
-    },
-    "es_ES": {
-      "string": "Tótem de búsqueda pequeño"
     }
   },
   "large_sensing_lantern": {
@@ -794,9 +677,6 @@
     },
     "ko_KR": {
       "string": "감응 등불(대)"
-    },
-    "es_ES": {
-      "string": "Farol de detección grande"
     }
   },
   "small_sensing_lantern": {
@@ -814,9 +694,6 @@
     },
     "ko_KR": {
       "string": "감응 등불(소)"
-    },
-    "es_ES": {
-      "string": "Farol de detección pequeño"
     }
   },
   "enzan_compass": {
@@ -834,9 +711,6 @@
     },
     "ko_KR": {
       "string": "은찬 별율 나침반"
-    },
-    "es_ES": {
-      "string": "Brújula estelar de Enzan"
     }
   },
   "fengrang_compass": {
@@ -854,9 +728,6 @@
     },
     "ko_KR": {
       "string": "풍양 별율 나침반"
-    },
-    "es_ES": {
-      "string": "Brújula estelar de Fengrang"
     }
   },
   "charcoal": {
@@ -874,9 +745,6 @@
     },
     "ko_KR": {
       "string": "숯"
-    },
-    "es_ES": {
-      "string": "Carbón vegetal"
     }
   },
   "wind_copper_ingot": {
@@ -894,9 +762,6 @@
     },
     "ko_KR": {
       "string": "풍동 주괴"
-    },
-    "es_ES": {
-      "string": "Lingote de cobre del viento"
     }
   },
   "bronze_ingot": {
@@ -914,9 +779,6 @@
     },
     "ko_KR": {
       "string": "청동 주괴"
-    },
-    "es_ES": {
-      "string": "Lingote de bronce"
     }
   },
   "dust_stone_brick": {
@@ -934,9 +796,6 @@
     },
     "ko_KR": {
       "string": "먼지돌 벽돌"
-    },
-    "es_ES": {
-      "string": "Ladrillo de piedra de polvo"
     }
   },
   "mirror_iron_ingot": {
@@ -954,9 +813,6 @@
     },
     "ko_KR": {
       "string": "경철 주괴"
-    },
-    "es_ES": {
-      "string": "Lingote de hierro espejo"
     }
   },
   "void_iron_ingot": {
@@ -974,9 +830,6 @@
     },
     "ko_KR": {
       "string": "공철 주괴"
-    },
-    "es_ES": {
-      "string": "Lingote de hierro del vacío"
     }
   },
   "hard_stone_brick": {
@@ -994,9 +847,6 @@
     },
     "ko_KR": {
       "string": "단단한 바위 벽돌"
-    },
-    "es_ES": {
-      "string": "Ladrillo de roca dura"
     }
   },
   "rough_leather": {
@@ -1014,9 +864,6 @@
     },
     "ko_KR": {
       "string": "거친 가죽"
-    },
-    "es_ES": {
-      "string": "Cuero tosco"
     }
   },
   "fine_leather": {
@@ -1034,9 +881,6 @@
     },
     "ko_KR": {
       "string": "정제 가죽"
-    },
-    "es_ES": {
-      "string": "Cuero curtido fino"
     }
   },
   "moon_hemp_cloth": {
@@ -1054,9 +898,6 @@
     },
     "ko_KR": {
       "string": "달삼 베"
-    },
-    "es_ES": {
-      "string": "Tela de cáñamo lunar"
     }
   },
   "cloud_cotton_cloth": {
@@ -1074,9 +915,6 @@
     },
     "ko_KR": {
       "string": "구름솜 천"
-    },
-    "es_ES": {
-      "string": "Tela de algodón de nube"
     }
   },
   "hardwood": {
@@ -1094,9 +932,6 @@
     },
     "ko_KR": {
       "string": "단단한 목재"
-    },
-    "es_ES": {
-      "string": "Madera dura"
     }
   },
   "bright_tin_ore": {
@@ -1114,9 +949,6 @@
     },
     "ko_KR": {
       "string": "섬석 광석"
-    },
-    "es_ES": {
-      "string": "Mineral de estaño brillante"
     }
   },
   "mirror_iron_ore": {
@@ -1134,9 +966,6 @@
     },
     "ko_KR": {
       "string": "경철 광석"
-    },
-    "es_ES": {
-      "string": "Mineral de hierro espejo"
     }
   },
   "void_iron_ore": {
@@ -1154,9 +983,6 @@
     },
     "ko_KR": {
       "string": "공철 광석"
-    },
-    "es_ES": {
-      "string": "Mineral de hierro del vacío"
     }
   },
   "starbond_shard": {
@@ -1174,9 +1000,6 @@
     },
     "ko_KR": {
       "string": "잘게 부서진 별인연의 빛"
-    },
-    "es_ES": {
-      "string": "Fragmento de brillo estelar"
     }
   },
   "hard_stone": {
@@ -1194,9 +1017,6 @@
     },
     "ko_KR": {
       "string": "단단한 바위"
-    },
-    "es_ES": {
-      "string": "Roca dura"
     }
   },
   "intact_hide": {
@@ -1214,9 +1034,6 @@
     },
     "ko_KR": {
       "string": "온전한 짐승 가죽"
-    },
-    "es_ES": {
-      "string": "Piel de bestia intacta"
     }
   },
   "ancestral_spirit_droplet": {
@@ -1234,9 +1051,6 @@
     },
     "ko_KR": {
       "string": "선조령 물방울"
-    },
-    "es_ES": {
-      "string": "Gota del espíritu ancestral"
     }
   },
   "ancestral_spirit_rain": {
@@ -1254,9 +1068,6 @@
     },
     "ko_KR": {
       "string": "선조령의 비"
-    },
-    "es_ES": {
-      "string": "Lluvia del espíritu ancestral"
     }
   },
   "precious_starbond_card": {
@@ -1274,9 +1085,6 @@
     },
     "ko_KR": {
       "string": "귀중한 별인연 카드"
-    },
-    "es_ES": {
-      "string": "Carta preciosa de vínculo estelar"
     }
   },
   "distinguished_starbond_card": {
@@ -1294,9 +1102,6 @@
     },
     "ko_KR": {
       "string": "뛰어난 별인연 카드"
-    },
-    "es_ES": {
-      "string": "Carta distinguida de vínculo estelar"
     }
   },
   "radiant_starbond_card": {
@@ -1314,9 +1119,6 @@
     },
     "ko_KR": {
       "string": "빛나는 별인연 카드"
-    },
-    "es_ES": {
-      "string": "Carta radiante de vínculo estelar"
     }
   },
   "exceptional_starbond_card": {
@@ -1334,9 +1136,6 @@
     },
     "ko_KR": {
       "string": "탁월한 별인연 카드"
-    },
-    "es_ES": {
-      "string": "Carta excepcional de vínculo estelar"
     }
   },
   "gilded_starbond_card": {
@@ -1354,9 +1153,6 @@
     },
     "ko_KR": {
       "string": "금빛 별인연 카드"
-    },
-    "es_ES": {
-      "string": "Carta dorada de vínculo estelar"
     }
   },
   "flawless_starbond_card": {
@@ -1374,9 +1170,6 @@
     },
     "ko_KR": {
       "string": "흠 없는 별인연 카드"
-    },
-    "es_ES": {
-      "string": "Carta impecable de vínculo estelar"
     }
   },
   "unopened_ordinary_memory": {
@@ -1394,9 +1187,6 @@
     },
     "ko_KR": {
       "string": "미개봉 평범한 기억"
-    },
-    "es_ES": {
-      "string": "Recuerdo común sin abrir"
     }
   },
   "unopened_special_memory": {
@@ -1414,9 +1204,6 @@
     },
     "ko_KR": {
       "string": "미개봉 특별한 기억"
-    },
-    "es_ES": {
-      "string": "Recuerdo especial sin abrir"
     }
   },
   "unopened_precious_memory": {
@@ -1434,9 +1221,6 @@
     },
     "ko_KR": {
       "string": "미개봉 귀중한 기억"
-    },
-    "es_ES": {
-      "string": "Recuerdo precioso sin abrir"
     }
   },
   "exploration_tools": {
@@ -1454,9 +1238,6 @@
     },
     "ko_KR": {
       "pattern": "(?:탐험도구|탐험아이템)"
-    },
-    "es_ES": {
-      "pattern": "(?:herramientasdeexploración|objetosdeexploración)"
     }
   },
   "other_recipes": {
@@ -1474,9 +1255,6 @@
     },
     "ko_KR": {
       "pattern": "(?:도구|아이템|기타|재료)"
-    },
-    "es_ES": {
-      "pattern": "(?:objetos|otros|materiales)"
     }
   },
   "elemental_fusion": {
@@ -1494,9 +1272,6 @@
     },
     "ko_KR": {
       "pattern": "(?:융합|합성|원소융합)"
-    },
-    "es_ES": {
-      "pattern": "(?:fusión|fusiónelemental|síntesis)"
     }
   },
   "elemental_conversion": {
@@ -1514,9 +1289,6 @@
     },
     "ko_KR": {
       "pattern": "(?:변환|원소변환|원소)"
-    },
-    "es_ES": {
-      "pattern": "(?:conversión|conversiónelemental|elementos)"
     }
   },
   "starbond_cards": {
@@ -1534,9 +1306,6 @@
     },
     "ko_KR": {
       "pattern": "(?:별인연카드)"
-    },
-    "es_ES": {
-      "pattern": "(?:cartasdevínculoestelar)"
     }
   },
   "memories": {
@@ -1554,9 +1323,6 @@
     },
     "ko_KR": {
       "pattern": "(?:기억|영자)"
-    },
-    "es_ES": {
-      "pattern": "(?:recuerdos|ánima)"
     }
   },
   "mill": {
@@ -1574,9 +1340,6 @@
     },
     "ko_KR": {
       "string": "제분소"
-    },
-    "es_ES": {
-      "string": "Molino"
     }
   },
   "cooking_pot": {
@@ -1594,9 +1357,6 @@
     },
     "ko_KR": {
       "string": "요리 냄비"
-    },
-    "es_ES": {
-      "string": "Olla de cocina"
     }
   },
   "cooking_shop": {
@@ -1614,9 +1374,6 @@
     },
     "ko_KR": {
       "string": "요리 공방"
-    },
-    "es_ES": {
-      "string": "Taller de cocina"
     }
   },
   "salt": {
@@ -1634,9 +1391,6 @@
     },
     "ko_KR": {
       "string": "소금"
-    },
-    "es_ES": {
-      "string": "Sal"
     }
   },
   "wheat_flour": {
@@ -1654,9 +1408,6 @@
     },
     "ko_KR": {
       "string": "금밀가루"
-    },
-    "es_ES": {
-      "string": "Harina de trigo"
     }
   },
   "moon_potato_mash": {
@@ -1674,9 +1425,6 @@
     },
     "ko_KR": {
       "string": "초승달감자 퓌레"
-    },
-    "es_ES": {
-      "string": "Puré de patata lunar"
     }
   },
   "wolf_pepper_powder": {
@@ -1694,9 +1442,6 @@
     },
     "ko_KR": {
       "string": "늑대고추 가루"
-    },
-    "es_ES": {
-      "string": "Pimienta de lobo en polvo"
     }
   },
   "tomato_sauce": {
@@ -1714,9 +1459,6 @@
     },
     "ko_KR": {
       "string": "토마토 소스"
-    },
-    "es_ES": {
-      "string": "Salsa de tomate"
     }
   },
   "corn_flour": {
@@ -1734,9 +1476,6 @@
     },
     "ko_KR": {
       "string": "옥수수 가루"
-    },
-    "es_ES": {
-      "string": "Harina de maíz"
     }
   },
   "pie_flour": {
@@ -1754,9 +1493,6 @@
     },
     "ko_KR": {
       "string": "파이 가루"
-    },
-    "es_ES": {
-      "string": "Harina de Pai Pai"
     }
   },
   "golden_wheat_bread": {
@@ -1774,9 +1510,6 @@
     },
     "ko_KR": {
       "string": "황금밀 빵"
-    },
-    "es_ES": {
-      "string": "Pan de trigo dorado"
     }
   },
   "corn_pancake": {
@@ -1794,9 +1527,6 @@
     },
     "ko_KR": {
       "string": "옥수수 팬케이크"
-    },
-    "es_ES": {
-      "string": "Tortita de maíz"
     }
   },
   "surprise_popcorn": {
@@ -1814,9 +1544,6 @@
     },
     "ko_KR": {
       "string": "깜짝 팝콘"
-    },
-    "es_ES": {
-      "string": "Palomitas sorpresa"
     }
   },
   "poultry_wrap": {
@@ -1834,9 +1561,6 @@
     },
     "ko_KR": {
       "string": "가금류 고기 랩"
-    },
-    "es_ES": {
-      "string": "Wrap de ave"
     }
   },
   "charcoal_grilled_meat": {
@@ -1854,9 +1578,6 @@
     },
     "ko_KR": {
       "string": "커다란 숯불구이"
-    },
-    "es_ES": {
-      "string": "Carne grande a la brasa"
     }
   },
   "rolled_omelette": {
@@ -1874,9 +1595,6 @@
     },
     "ko_KR": {
       "string": "돌돌 달걀말이"
-    },
-    "es_ES": {
-      "string": "Tortilla enrollada"
     }
   },
   "creamy_mashed_potatoes": {
@@ -1894,9 +1612,6 @@
     },
     "ko_KR": {
       "string": "우유향 감자 퓌레"
-    },
-    "es_ES": {
-      "string": "Puré cremoso de patatas"
     }
   },
   "tomato_juice": {
@@ -1914,9 +1629,6 @@
     },
     "ko_KR": {
       "string": "토마토 주스"
-    },
-    "es_ES": {
-      "string": "Zumo de tomate"
     }
   },
   "tomato_meatballs": {
@@ -1934,9 +1646,6 @@
     },
     "ko_KR": {
       "string": "토마토 미트볼"
-    },
-    "es_ES": {
-      "string": "Albóndigas con tomate"
     }
   },
   "warming_stew": {
@@ -1954,9 +1663,6 @@
     },
     "ko_KR": {
       "string": "따끈한 스튜"
-    },
-    "es_ES": {
-      "string": "Estofado reconfortante"
     }
   },
   "tomato_braised_steak": {
@@ -1974,9 +1680,6 @@
     },
     "ko_KR": {
       "string": "토마토 소스 고기 스테이크"
-    },
-    "es_ES": {
-      "string": "Filete guisado con tomate"
     }
   },
   "moon_potato_stew": {
@@ -1994,9 +1697,6 @@
     },
     "ko_KR": {
       "string": "초승달감자 고기 스튜"
-    },
-    "es_ES": {
-      "string": "Estofado con patatas lunares"
     }
   },
   "wolffang_moon_potato": {
@@ -2014,9 +1714,6 @@
     },
     "ko_KR": {
       "string": "늑대 이빨 달감자"
-    },
-    "es_ES": {
-      "string": "Patata lunar colmillo de lobo"
     }
   },
   "shalulu_skewers": {
@@ -2034,9 +1731,6 @@
     },
     "ko_KR": {
       "string": "샤루루풍 꼬치구이"
-    },
-    "es_ES": {
-      "string": "Brochetas al estilo Shalulu"
     }
   },
   "sweet_pickles": {
@@ -2054,9 +1748,6 @@
     },
     "ko_KR": {
       "string": "달콤한 절임"
-    },
-    "es_ES": {
-      "string": "Encurtidos dulces"
     }
   },
   "rich_tomato_noodles": {
@@ -2074,9 +1765,6 @@
     },
     "ko_KR": {
       "string": "진한 토마토 소스 면"
-    },
-    "es_ES": {
-      "string": "Fideos en salsa espesa de tomate"
     }
   },
   "carrot_rib_soup": {
@@ -2094,9 +1782,6 @@
     },
     "ko_KR": {
       "string": "당근 갈비탕"
-    },
-    "es_ES": {
-      "string": "Sopa de zanahoria y costillas"
     }
   },
   "wheat_and_thigh_layers": {
@@ -2114,9 +1799,6 @@
     },
     "ko_KR": {
       "string": "황금밀과 닭다리 겹구이"
-    },
-    "es_ES": {
-      "string": "Pastel de capas de trigo y muslo"
     }
   },
   "savory_omelette": {
@@ -2134,9 +1816,6 @@
     },
     "ko_KR": {
       "string": "감칠맛 달걀구이"
-    },
-    "es_ES": {
-      "string": "Tortilla sabrosa"
     }
   },
   "small_popo_cake": {
@@ -2154,9 +1833,6 @@
     },
     "ko_KR": {
       "string": "작은 포포구이"
-    },
-    "es_ES": {
-      "string": "Torta Popo pequeña"
     }
   },
   "luluca_remedy": {
@@ -2174,9 +1850,6 @@
     },
     "ko_KR": {
       "string": "루루카의 사랑의 약선 (개량)"
-    },
-    "es_ES": {
-      "string": "Remedio de Luluka (mejorado)"
     }
   },
   "luluca_nutritious_meal": {
@@ -2194,9 +1867,6 @@
     },
     "ko_KR": {
       "string": "루루카의 영양 식사"
-    },
-    "es_ES": {
-      "string": "Comida nutritiva de Luluka"
     }
   },
   "starborn_vegetable_meatballs": {
@@ -2214,9 +1884,6 @@
     },
     "ko_KR": {
       "string": "별의 여행자의 채식 미트볼"
-    },
-    "es_ES": {
-      "string": "Albóndigas vegetales del Caminante Estelar"
     }
   },
   "refreshing_salad": {
@@ -2234,9 +1901,6 @@
     },
     "ko_KR": {
       "string": "상큼한 샐러드"
-    },
-    "es_ES": {
-      "string": "Ensalada refrescante"
     }
   },
   "wheatfield_breeze": {
@@ -2254,9 +1918,6 @@
     },
     "ko_KR": {
       "string": "밀밭을 스치는 바람"
-    },
-    "es_ES": {
-      "string": "Brisa del trigal"
     }
   },
   "harvest_blessing": {
@@ -2274,9 +1935,6 @@
     },
     "ko_KR": {
       "string": "풍작의 축복"
-    },
-    "es_ES": {
-      "string": "Bendición de la cosecha"
     }
   },
   "jack_pumpkin_cake": {
@@ -2294,9 +1952,6 @@
     },
     "ko_KR": {
       "string": "잭의 호박 케이크"
-    },
-    "es_ES": {
-      "string": "Pastel de calabaza de Jack"
     }
   },
   "fluffy_cloud_candy": {
@@ -2314,9 +1969,6 @@
     },
     "ko_KR": {
       "string": "폭신한 구름 사탕"
-    },
-    "es_ES": {
-      "string": "Dulce de nube esponjosa"
     }
   },
   "autumn_country_pie": {
@@ -2334,9 +1986,6 @@
     },
     "ko_KR": {
       "string": "가을 전원 파이"
-    },
-    "es_ES": {
-      "string": "Tarta campestre de otoño"
     }
   },
   "round_pumpkin_bun": {
@@ -2354,9 +2003,6 @@
     },
     "ko_KR": {
       "string": "동글동글 호박빵"
-    },
-    "es_ES": {
-      "string": "Bollo redondo de calabaza"
     }
   },
   "two_tone_pie_candy": {
@@ -2374,9 +2020,6 @@
     },
     "ko_KR": {
       "string": "두 가지 색 파이파이 사탕"
-    },
-    "es_ES": {
-      "string": "Dulce bicolor de Pai Pai"
     }
   },
   "friendship_dumplings": {
@@ -2394,9 +2037,6 @@
     },
     "ko_KR": {
       "string": "우정 경단"
-    },
-    "es_ES": {
-      "string": "Bollitos de la amistad"
     }
   },
   "lucky_sweet_cake": {
@@ -2414,9 +2054,6 @@
     },
     "ko_KR": {
       "string": "행운의 달콤한 떡"
-    },
-    "es_ES": {
-      "string": "Pastel dulce de la suerte"
     }
   },
   "tomato_honey": {
@@ -2434,9 +2071,6 @@
     },
     "ko_KR": {
       "string": "토마토 꿀"
-    },
-    "es_ES": {
-      "string": "Miel de tomate"
     }
   },
   "golden_red_honey": {
@@ -2454,9 +2088,6 @@
     },
     "ko_KR": {
       "string": "금빛과 붉은빛 꿀"
-    },
-    "es_ES": {
-      "string": "Miel dorada y roja"
     }
   },
   "juicy_meat_stew": {
@@ -2474,9 +2105,6 @@
     },
     "ko_KR": {
       "string": "육즙 가득 고기 스튜"
-    },
-    "es_ES": {
-      "string": "Estofado jugoso de carne"
     }
   },
   "flying_swallow_souffle": {
@@ -2494,9 +2122,6 @@
     },
     "ko_KR": {
       "string": "날제비 수플레"
-    },
-    "es_ES": {
-      "string": "Suflé de la golondrina"
     }
   },
   "crispy_pie_pastry": {
@@ -2514,9 +2139,6 @@
     },
     "ko_KR": {
       "string": "바삭한 파이파이 과자"
-    },
-    "es_ES": {
-      "string": "Pastelillo crujiente de Pai Pai"
     }
   },
   "pearl_mashed_potato": {
@@ -2534,9 +2156,6 @@
     },
     "ko_KR": {
       "string": "진주 감자 퓌레"
-    },
-    "es_ES": {
-      "string": "Puré de patatas perlado"
     }
   },
   "swift_runner": {
@@ -2554,9 +2173,6 @@
     },
     "ko_KR": {
       "string": "달리기 일등"
-    },
-    "es_ES": {
-      "string": "Corredor veloz"
     }
   },
   "honey_moon_potato": {
@@ -2574,9 +2190,6 @@
     },
     "ko_KR": {
       "string": "꿀을 입힌 초승달감자"
-    },
-    "es_ES": {
-      "string": "Patata lunar glaseada con miel"
     }
   },
   "three_flower_dew": {
@@ -2594,9 +2207,6 @@
     },
     "ko_KR": {
       "string": "세 꽃의 이슬"
-    },
-    "es_ES": {
-      "string": "Rocío de tres flores"
     }
   },
   "fiery_red_fruit": {
@@ -2614,9 +2224,6 @@
     },
     "ko_KR": {
       "string": "아주 매운 붉은 열매"
-    },
-    "es_ES": {
-      "string": "Fruto rojo muy picante"
     }
   },
   "overflowing_granary": {
@@ -2634,9 +2241,6 @@
     },
     "ko_KR": {
       "string": "가득 찬 곡물 창고"
-    },
-    "es_ES": {
-      "string": "Granero rebosante"
     }
   },
   "sizzling_salt_baked_meat": {
@@ -2654,9 +2258,6 @@
     },
     "ko_KR": {
       "string": "지글지글 소금구이"
-    },
-    "es_ES": {
-      "string": "Carne chisporroteante a la sal"
     }
   },
   "overnight_wheat": {
@@ -2674,9 +2275,6 @@
     },
     "ko_KR": {
       "string": "하룻밤 숙성한 황금밀"
-    },
-    "es_ES": {
-      "string": "Trigo dorado reposado"
     }
   },
   "medium_popo_cake": {
@@ -2694,9 +2292,6 @@
     },
     "ko_KR": {
       "string": "중간 포포구이"
-    },
-    "es_ES": {
-      "string": "Torta Popo mediana"
     }
   },
   "large_popo_cake": {
@@ -2714,9 +2309,6 @@
     },
     "ko_KR": {
       "string": "큰 포포구이"
-    },
-    "es_ES": {
-      "string": "Torta Popo grande"
     }
   },
   "tomato_baked_eggs": {
@@ -2734,9 +2326,6 @@
     },
     "ko_KR": {
       "string": "토마토 달걀구이"
-    },
-    "es_ES": {
-      "string": "Huevos al horno con tomate"
     }
   },
   "honey_pancakes": {
@@ -2754,9 +2343,6 @@
     },
     "ko_KR": {
       "string": "꿀 팬케이크"
-    },
-    "es_ES": {
-      "string": "Tortitas de miel"
     }
   },
   "wheat_milk_breakfast": {
@@ -2774,9 +2360,6 @@
     },
     "ko_KR": {
       "string": "황금밀 우유 아침 식사"
-    },
-    "es_ES": {
-      "string": "Desayuno de trigo dorado y leche"
     }
   },
   "prefer_low_quality": {
@@ -2794,9 +2377,6 @@
     },
     "ko_KR": {
       "pattern": "(?:낮은품질식재료우선|저품질식재료우선)"
-    },
-    "es_ES": {
-      "pattern": "(?:priorizaringredientesdebajacalidad|preferiringredientesdebajacalidad)"
     }
   },
   "prefer_high_quality": {
@@ -2814,9 +2394,6 @@
     },
     "ko_KR": {
       "pattern": "(?:높은품질식재료우선|고품질식재료우선)"
-    },
-    "es_ES": {
-      "pattern": "(?:priorizaringredientesdealtacalidad|preferiringredientesdealtacalidad)"
     }
   },
   "start_hatching": {
@@ -2834,9 +2411,6 @@
     },
     "ko_KR": {
       "pattern": "^부화(?:시작|하기)?$"
-    },
-    "es_ES": {
-      "pattern": "(?i)^(?:iniciar)?(?:incubar|incubaci[oó]n|eclosionar)$"
     }
   },
   "hatch_card_prompt": {
@@ -2854,9 +2428,6 @@
     },
     "ko_KR": {
       "pattern": "(?=.*(?:별인연|성결)카드)(?=.*부화)(?=.*(?:소모|사용))"
-    },
-    "es_ES": {
-      "pattern": "(?i)(?=.*v[ií]nculoestelar)(?=.*(?:incub|eclosion))(?=.*(?:usar|gast|consum|utiliz))"
     }
   },
   "no_upgrade_chance": {
@@ -2874,9 +2445,6 @@
     },
     "ko_KR": {
       "pattern": "(?:승급|별등급상승)확률[:：]?없음"
-    },
-    "es_ES": {
-      "pattern": "probabilidadde(?:mejora|subirderango)[:：]?ninguna"
     }
   }
 }

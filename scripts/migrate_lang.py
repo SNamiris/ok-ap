@@ -16,7 +16,7 @@ import shutil
 from pathlib import Path
 
 LANG_ROOT = Path(__file__).resolve().parent.parent / "assets" / "lang"
-SUPPORTED_LOCALES = ["zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR", "es_ES"]
+SUPPORTED_LOCALES = ("zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR")
 
 
 def merge_module(module_name: str) -> dict:

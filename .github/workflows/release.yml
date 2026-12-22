@@ -231,6 +231,7 @@ jobs:
           # PyAppify keeps the tag in the index and substitutes underscores in the full ZIP name.
           $zipVersion = $env:RELEASE_TAG -replace '[\\/:*?"<>|\s]', '_'
           $hashes = @{}
+          $locales = 'zh_CN', 'zh_TW', 'en_US', 'ja_JP', 'ko_KR'
           foreach ($region in 'China', 'Global') {
             $baseName = "ok-ap-win32-$region"
             $indexFile = Get-Item -LiteralPath "pyappify_dist/$baseName-update.json" -ErrorAction Stop
@@ -248,6 +249,19 @@ jobs:
             try {
               foreach ($entry in 'ok-ap.exe', 'ok-ap.cmd', 'ok-ap-updater.cmd', 'data/apps/ok-ap/pyappify-package.json') {
                 if (!$archive.GetEntry("ok-ap/$entry").Length) { throw "Missing ok-ap/$entry in $($zip.Name)" }
+              }
+              # Check only the project's catalogs, leaving embedded Python packages alone.
+              $appRoot = 'ok-ap/data/apps/ok-ap'
+              $i18n = "$appRoot/i18n"
+              foreach ($entry in $archive.Entries) {
+                if ($entry.FullName -match "^$appRoot/(?<working>working/)?i18n/(?<locale>[^/]+)/") {
+                  if ($Matches.locale -cnotin $locales) { throw "Unexpected locale $($Matches.locale) in $($zip.Name)" }
+                  if ($Matches.working) { $i18n = "$appRoot/working/i18n" }
+                }
+              }
+              foreach ($locale in $locales) {
+                $catalog = "$i18n/$locale/LC_MESSAGES/ok.mo"
+                if (!$archive.GetEntry($catalog).Length) { throw "Missing or empty $catalog in $($zip.Name)" }
               }
               $reader = [System.IO.StreamReader]::new($archive.GetEntry('ok-ap/data/apps/ok-ap/pyappify-package.json').Open())
               try {

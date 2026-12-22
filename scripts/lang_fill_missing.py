@@ -3,10 +3,10 @@
 阶段 A（数据源 → lang）：把仓库内官方译名数据源收集为词条，按
 「任意语言值」（不只 zh_CN）匹配 lang 节点，命中且唯一时补全缺失语言。
 数据源：
-  - assets/data/wiki_items.json   （wiki 官方物品，8 语）
-  - assets/data/map_marks.json    （地图标记，6 语）
+  - assets/data/wiki_items.json   （wiki 官方物品）
+  - assets/data/map_marks.json    （地图标记）
   - tools/official_five_lang.json （地图 API 五语快照）
-  - assets/lang/characters.json   （角色 lang，6 语完整，作准官方数据源）
+  - assets/lang/characters.json   （角色 lang，作准官方数据源）
 
 阶段 B（lang 内部互相补全）：以同样匹配规则，在 assets/lang/*.json
 之间交叉补齐缺失语言。
@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 
 from _lang_sync_common import (
+    SUPPORTED_LOCALES,
     build_lang_value_index,
     fill_missing_cross_files,
     fill_missing_from_index,
@@ -44,7 +45,6 @@ _FIVE_MAP = {
     "en": "en_US",
     "ja": "ja_JP",
     "ko": "ko_KR",
-    "es": "es_ES",
 }
 
 
@@ -57,7 +57,7 @@ def _flat_langs(path: Path) -> list[dict]:
         if not isinstance(langs, dict):
             continue
         for lang, node in langs.items():
-            if not isinstance(node, dict):
+            if lang not in SUPPORTED_LOCALES or not isinstance(node, dict):
                 continue
             for sub in ("string", "pattern"):
                 v = node.get(sub)
@@ -102,7 +102,7 @@ def collect_source_entries() -> list[dict]:
             entries.extend(_flat_langs(p))
     if SNAPSHOT_JSON.exists():
         entries.extend(_collect_five_lang(SNAPSHOT_JSON))
-    # 角色 lang（6 语完整）作为准官方数据源
+    # 角色 lang 作为准官方数据源
     chars = LANG_DIR / "characters.json"
     if chars.exists():
         entries.extend(_flat_langs(chars))

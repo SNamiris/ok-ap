@@ -189,6 +189,8 @@ into a new folder.
   (required for simulated keyboard and mouse input).
 - Running from source: **Python 3.12** (this version only).
   Dependencies are managed with [uv](https://docs.astral.sh/uv/).
+- In Settings, you can switch the ok-ap interface to Simplified Chinese,
+  Traditional Chinese, English, Japanese or Korean.
 - Game resolution, in-game filters and game language — **[unverified]**, not yet
   confirmed on a real client; this section will be filled in once confirmed.
 
