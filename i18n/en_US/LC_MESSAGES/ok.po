@@ -4241,6 +4241,14 @@ msgstr "Could not verify the mill recipe or ingredient quality ({product})."
 msgid "购买「自动买种子」中勾选的种子，每种买到当日上限。"
 msgstr "Buy each seed type selected in “Buy seeds” up to its daily limit."
 
+#: src/tasks/onetime/home_daily_task.py
+msgid "已尝试一键添加 3 次，种子仓库仍有空位且背包还有种子。请检查后继续。"
+msgstr "After 3 attempts to use “Add All”, seed storage still has room and there are still seeds in your backpack. Check both before continuing."
+
+#: src/tasks/onetime/home_daily_task.py
+msgid "无法确认种子仓库的 12 格数量。"
+msgstr "Could not verify the seed counts in all 12 storage slots."
+
 msgid "料理生产"
 msgstr "Cook dishes"
 

@@ -6018,6 +6018,14 @@ msgstr "無法確認磨坊配方或原料品質（{product}）。"
 msgid "购买「自动买种子」中勾选的种子，每种买到当日上限。"
 msgstr "購買「自動買種子」中勾選的種子，每種買到當日上限。"
 
+#: src/tasks/onetime/home_daily_task.py
+msgid "已尝试一键添加 3 次，种子仓库仍有空位且背包还有种子。请检查后继续。"
+msgstr "已嘗試「一鍵新增」3 次，種子倉庫仍有空位，背包裡也還有種子。請檢查後再繼續。"
+
+#: src/tasks/onetime/home_daily_task.py
+msgid "无法确认种子仓库的 12 格数量。"
+msgstr "無法確認種子倉庫中 12 格的種子數量。"
+
 msgid "料理生产"
 msgstr "料理生產"
 

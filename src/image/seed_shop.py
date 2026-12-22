@@ -5,6 +5,7 @@ import numpy as np
 from ok import Box
 
 from src.image.button_detector import ButtonThresholds
+from src.image.numeric_ocr import recognize_crops
 
 # 每格以图标下方的限购条中心为原点。售罄后其余卡片会向前补位。
 SLOTS = tuple((x, y) for y in (409, 643, 878) for x in (179, 358, 537, 716))
@@ -83,16 +84,45 @@ def at_maximum(frame) -> bool:
     return bool(130 < np.percentile(plus, 95) < 215)
 
 
-def storage_state(frame) -> tuple[bool, bool, bool]:
-    """一键添加是否可点、上方十二格是否已满、下方是否仍有背包种子。"""
-    button = cv2.cvtColor(_crop(frame, 1671, 943, 1722, 991), cv2.COLOR_BGR2HSV)
-    enabled = np.mean(cv2.inRange(button, np.array([15, 80, 180]), np.array([35, 255, 255])) > 0) > 0.55
-    # 每个已占用格的下缘都有棕底白字数量牌，空槽保留浅色纸面。
-    full = all(
-        np.mean(_crop(frame, x - 24, y - 7, x + 24, y + 7).max(axis=2) < 205) > 0.6
-        for y in (513, 674)
-        for x in (567, 723, 879, 1036, 1192, 1348)
-    )
-    # 背包卡片从左向右补位，第一张底部是深灰数量栏。
-    reserve = np.mean(_crop(frame, 310, 1009, 400, 1025).max(axis=2) < 125) > 0.65
-    return bool(enabled), full, bool(reserve)
+STORAGE_SLOTS = tuple((x, y) for y in (513, 674) for x in (568, 724, 880, 1036, 1192, 1348))
+
+
+def storage_counts(frame, reader) -> tuple[int, ...] | None:
+    """按行读两排种子。只有空槽记 0，任意一格存疑就丢弃整帧。"""
+    counts = [0] * len(STORAGE_SLOTS)
+    labels = {}
+    for index, (x, y) in enumerate(STORAGE_SLOTS):
+        field = _crop(frame, x - 25, y - 8, x + 25, y + 9)
+        # 「待添加」的笔画会伸入数量框上沿。下半框必须仍是浅色纸面，
+        # 同时限制全框的暗色面积，不能把遮挡或漏读的棕色数量牌当成空格。
+        dark = field.max(axis=2) < 205
+        coverage = dark.mean()
+        if coverage < 0.20 and dark[len(dark) // 2 :].mean() < 0.10 and field.min(axis=2).mean() > 185:
+            continue
+        if coverage < 0.55:
+            return None
+        labels[index] = field
+    if not labels:
+        return tuple(counts)
+
+    readings = recognize_crops(reader, list(labels.values()))
+    if readings is None:
+        return None
+    scale = frame.shape[1] / 1920
+    margin = max(1, round(2 * frame.shape[0] / 1080))
+    for (index, field), (text, confidence) in zip(labels.items(), readings, strict=True):
+        if not (confidence >= 0.8 and text.isascii() and text.isdecimal() and not text.startswith("0")):
+            return None
+        # 过滤把多位数截成一位的高置信度误读。上下边缘可能混入数量牌的浅色描边。
+        columns = np.flatnonzero((field[margin:-margin].min(axis=2) > 178).any(axis=0))
+        if not columns.size or not 8 * (len(text) - 1) < (np.ptp(columns) + 1) / scale <= 11 * len(text) + 1:
+            return None
+        counts[index] = int(text)
+    return tuple(counts)
+
+
+def has_bag_seeds(frame) -> bool:
+    """背包卡片从左向右补位，首张左侧为浅色卡面，下方为深灰数量栏。"""
+    edge = _crop(frame, 309, 911, 318, 992)
+    bar = _crop(frame, 310, 1009, 400, 1025)
+    return bool(edge.mean() > 180 and np.mean(bar.max(axis=2) < 125) > 0.65)

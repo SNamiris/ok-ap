@@ -16,7 +16,7 @@ from src.tasks.daily.daily_summary import section_label, summarize_group
 from src.tasks.onetime.claim_daily_task import ClaimDailyTask
 from src.tasks.onetime.commission_daily_task import CommissionDailyTask, CommissionUnconfirmed
 from src.tasks.onetime.daily_task import DailyTask
-from src.tasks.onetime.home_daily_task import HomeDailyTask
+from src.tasks.onetime.home_daily_task import HomeDailyTask, SeedStorageBlocked
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
 from src.tasks.onetime.home_order_task import HomeOrderTask
 from src.tasks.onetime.seed_shop_task import SeedShopTask
@@ -322,6 +322,12 @@ def execute_daily_step(host, ctx):
             return_home = step.target in ("harvest", "add_seeds") and not shared
             if (return_home or step.target in _CLAIMS) and not task.ui_ensure(page_main):
                 raise TaskDisabledException()
+        except SeedStorageBlocked as exc:
+            # Keep the storage view for inspection. The step already exhausted its two retries.
+            ctx.retry_allowed = False
+            ctx.pause_reason = str(exc)
+            capture_failure()
+            return Done("failed", str(exc))
         except CommissionUnconfirmed as exc:
             # A safe exit can allow independent actions here, never a new login.
             ctx.retry_allowed = False

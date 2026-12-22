@@ -86,6 +86,7 @@ class MemberSession:
         self.checkpoint = run.checkpoint
         self.result = None
         self.retry_allowed = self.member.kind != "task"
+        self.pause_reason = ""
         self.last = host.active_time()
 
     def elapsed(self):

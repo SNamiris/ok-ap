@@ -713,6 +713,12 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         if member != PRODUCTION:
             self._offer_final_production()
         self._publish()
+        # A member requesting inspection must pause even when it ends the entire plan.
+        if ctx.pause_reason:
+            owner = self.preset_owner or self
+            owner.log_error(ctx.pause_reason, notify=True)
+            owner.pause()
+            return
         if queue.stopped:
             return
         # A step can pause immediately. A group-level setting applies once to its

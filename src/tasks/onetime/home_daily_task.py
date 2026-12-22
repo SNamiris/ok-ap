@@ -9,10 +9,14 @@ from src.data.feature_list import FeatureList
 from src.data.page import page_home
 from src.home.collection import harvest_production
 from src.icons import Icons
-from src.image.seed_shop import storage_state
+from src.image.seed_shop import has_bag_seeds, storage_counts
 from src.super_queue.scheduler import Done
 from src.tasks.account_session import home_store_for
 from src.tasks.queue_members import InvalidMember, run_as_preset
+
+
+class SeedStorageBlocked(RuntimeError):
+    """Repeated additions left both an empty slot and seeds available in the bag."""
 
 
 class HomeDailyTask(BaseGameTask):
@@ -58,33 +62,67 @@ class HomeDailyTask(BaseGameTask):
         if not self.ui_ensure(page_home):
             raise TaskDisabledException()
 
-        stable_since = None
-        for frame in self.loop(25, raise_if_time_out=WaitFailedException("Could not verify seed storage")):
+        before = previous = None
+        attempts = 0
+        retry_at = 0.0
+        for frame in self.loop(25, raise_if_time_out=False):
             if frame is None or self.is_loading_screen(frame):
-                stable_since = None
+                previous = None
                 continue
-            if self.find_one(FeatureList.home_seed_storage, frame=frame, vertical_variance=0.012):
-                enabled, full, reserve = storage_state(frame)
-                # 满仓仍可合并同种堆叠。只有确实占满十二格或没有背包种子，
-                # 才允许在稳定后结束，绝不以连续丢失输入作为成功证据。
-                if full or not reserve:
-                    now = self.active_time()
-                    if stable_since is None:
-                        stable_since = now
-                    elif now - stable_since >= (3 if enabled else 1):
-                        return
-                else:
-                    stable_since = None
-                if enabled:
-                    self.click(0.884, 0.896, after_sleep=0.6)
-                else:
+            if not self.find_one(FeatureList.home_seed_storage, frame=frame, vertical_variance=0.012):
+                previous = None
+                if before is None and (
+                    button := self.find_one(FeatureList.home_seed_manage, frame=frame)
+                    or self.find_one(FeatureList.home_farm_hut, frame=frame)
+                ):
+                    self.click_box(button, after_sleep=0.6)
+                continue
+
+            counts = storage_counts(frame, self.executor.ocr_lib())
+            if counts is None:
+                previous = None
+                continue
+            # 逐格比较，首格正在播种时的消耗不能抵消其他格的增加。
+            increased = before is not None and any(new > old for old, new in zip(before, counts, strict=True))
+            full = all(counts)
+            reserve = has_bag_seeds(frame) if before is not None and not full and not increased else None
+            observation = (counts, reserve)
+            if observation != previous:
+                previous = observation
+                self.sleep(0.1)
+                continue
+            if before is not None:
+                # 给延迟生效的点击留出时间，重试时仍以当前帧的数量为新基线。
+                if not increased and self.active_time() < retry_at:
                     self.sleep(0.1)
-                continue
-            stable_since = None
-            if button := self.find_one(FeatureList.home_seed_manage, frame=frame) or self.find_one(
-                FeatureList.home_farm_hut, frame=frame
-            ):
-                self.click_box(button, after_sleep=0.6)
+                    continue
+                self.logger.info(f"种子仓库第 {attempts} 次添加后 {counts}")
+                if increased:
+                    self.logger.info("种子仓库数量增加，添加完成")
+                    return
+                if reserve is False:
+                    self.logger.info("种子仓库未满，背包无余种")
+                    return
+                if attempts == 3:
+                    if not full:
+                        raise SeedStorageBlocked(
+                            self.tr("已尝试一键添加 3 次，种子仓库仍有空位且背包还有种子。请检查后继续。")
+                        )
+                    self.logger.info("种子仓库 12 格已满，重试两次后数量无增加，结束加种")
+                    return
+                reason = "12 格已满且数量未增加" if full else "未满且背包还有种子"
+                self.logger.info(f"种子仓库 {reason}，准备第 {attempts} 次重试")
+
+            before = counts
+            previous = None
+            attempts += 1
+            # 第一次点击后由这里独占重试次数。识别或返回页面超时不能让队列从头再加。
+            if ctx := vars(self).get("queue_context"):
+                ctx.retry_allowed = False
+            self.logger.info(f"种子仓库第 {attempts} 次添加前 {before}")
+            self.click(0.884, 0.896, name="home_seed_add_all")
+            retry_at = self.active_time() + 1.2
+        raise WaitFailedException(self.tr("无法确认种子仓库的 12 格数量。"))
 
     def run(self):
         if not run_as_preset(self, allow_idle=True):
