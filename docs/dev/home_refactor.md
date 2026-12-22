@@ -40,11 +40,11 @@ flowchart TD
     Forge --> Nav
     Workshop -->|确认开工| Store
     Forge -->|确认开工| Store
+    Queue -->|自动孵化| Hatch[HomeHatchTask]
+    Queue -->|自动买种子| Shop[SeedShopTask]
     Queue -->|家园每日| Daily[HomeDailyTask]
     Daily --> Claim[收取建筑和牧场产物]
     Claim -.->|启用加种| AddSeeds[一键添加背包种子]
-    Queue -->|自动孵化| Hatch[HomeHatchTask]
-    Queue -->|自动买种子| Shop[SeedShopTask]
     Hatch --> Collector[孵化领取]
     Hatch --> Refill[逐桩补蛋]
     Refill --> Collector
@@ -239,9 +239,9 @@ flowchart TD
 ## 家园每日和装备制作
 
 [家园每日](../../src/tasks/onetime/home_daily_task.py)只执行收取（`harvest`）和可选的自动添加种子（`add_seeds`）。
-加种依赖收取完成，使用背包里已有的种子。正常在制时也能收取，只处理已到预计时间的批次。
-[一键日常](../../src/tasks/daily/queue_adapter.py)分别调度孵化、自动生产、看板订单和购种。
-关闭家园每日不影响其他步骤。购种最后执行，本轮新买的种子留到下次加种。
+加种依赖收取完成。正常在制时也能收取，只处理已到预计时间的批次。
+[一键日常](../../src/tasks/daily/queue_adapter.py)将这两步放在整轮最后，开启购种时可用本轮新买的种子补仓。
+关闭家园每日不影响其他步骤。单独运行家园每日时不购种。
 
 ### 自动孵化
 

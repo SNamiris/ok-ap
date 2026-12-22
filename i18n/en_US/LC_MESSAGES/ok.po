@@ -4238,8 +4238,8 @@ msgid "无法确认磨坊配方或原料品质（{product}）。"
 msgstr "Could not verify the mill recipe or ingredient quality ({product})."
 
 #: src/tasks/onetime/daily_task.py
-msgid "在日常最后购买「自动买种子」中勾选的种子，每种买到当日上限。"
-msgstr "At the end of the routine, buy each seed selected in “Buy seeds” up to its daily limit."
+msgid "购买「自动买种子」中勾选的种子，每种买到当日上限。"
+msgstr "Buy each seed type selected in “Buy seeds” up to its daily limit."
 
 msgid "料理生产"
 msgstr "Cook dishes"

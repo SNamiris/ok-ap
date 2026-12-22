@@ -4,10 +4,11 @@ from datetime import datetime
 from itertools import count
 from unittest.mock import Mock, call, patch
 
-from ok import CannotFindException, TaskDisabledException
+from ok import CannotFindException, TaskDisabledException, WaitFailedException
 
 from src.data.feature_list import FeatureList as F
 from src.data.home_replenishment import AUTO_KEY
+from src.data.page import page_main
 from src.home.hatch_config import MODE, ORDERED, REFILL, SPECIAL, STRATEGY
 from src.home.orders.board import BoardScan
 from src.home.planner import Order
@@ -74,8 +75,6 @@ class DailyQueueTests(DailyQueueFixture):
         self.assertEqual(
             self.actions.mock_calls,
             [
-                call.harvest(),
-                call.add(),
                 call.hatch(),
                 call.produce(),
                 call.orders(),
@@ -86,15 +85,83 @@ class DailyQueueTests(DailyQueueFixture):
                 call.activity(),
                 call.monthly(),
                 call.buy(),
+                call.harvest(),
+                call.add(),
             ],
         )
+        garden.ensure_main.assert_called_once_with(time_out=90)
+        garden.ui_ensure.assert_called_once_with(page_main)
         self.report.assert_called_once()
         summary = self.report.call_args.args[2]
         self.assertEqual(
-            summary["success"], ["家园每日", "自动孵化", AUTO_KEY, "一键家园订单", "委托每日", "每日收菜", "自动买种子"]
+            summary["success"], ["自动孵化", AUTO_KEY, "一键家园订单", "委托每日", "每日收菜", "自动买种子", "家园每日"]
         )
         self.assertEqual(summary["status"], "完成")
         self.assertIsNone(self.host.preset_owner)
+
+    def test_default_daily_shares_home_from_hatching_through_harvest(self):
+        hatch = self.make(HomeHatchTask)
+        garden = self.make(HomeDailyTask)
+        garden.claim = self.actions.harvest
+        with patch("src.home.hatch.HatchCollector._scan", self.actions.hatch):
+            self.daily.run()
+
+        self.assertEqual(self.actions.mock_calls, [call.hatch(), call.harvest()])
+        hatch.ensure_main.assert_called_once_with(time_out=90)
+        hatch.ui_ensure.assert_not_called()
+        garden.ensure_main.assert_not_called()
+        garden.ui_ensure.assert_called_once_with(page_main)
+        self.assertEqual(self.report.call_args.args[2]["success"], ["自动孵化", "家园每日"])
+
+    def test_home_follows_rewards_when_shopping_is_disabled(self):
+        self.daily.config.update({"自动孵化": False, "每日收菜": True})
+        garden = self.make(HomeDailyTask)
+        garden.config["自动添加种子"] = True
+        garden.claim = self.actions.harvest
+        garden.add_seeds = self.actions.add
+        self.daily.run()
+
+        self.assertEqual(
+            self.actions.mock_calls,
+            [call.mail(), call.shop(), call.activity(), call.monthly(), call.harvest(), call.add()],
+        )
+        self.assertEqual(self.report.call_args.args[2]["success"], ["每日收菜", "家园每日"])
+
+    def test_tail_retry_of_seed_purchase_stays_before_home(self):
+        self.daily.config.update({"自动孵化": False, "自动买种子": True})
+        seed = self.make(SeedShopTask)
+        seed.config["红茄种子"] = True
+        seed.run = self.actions.buy
+        seed.run.side_effect = [WaitFailedException("shop unavailable"), None]
+        self.host._recover_bond_level_up = Mock()
+        garden = self.make(HomeDailyTask)
+        garden.config["自动添加种子"] = True
+        garden.claim = self.actions.harvest
+        garden.add_seeds = self.actions.add
+        row = Member("task", f"{DailyTask.__module__}.DailyTask", retries=1, retry_interval=0, on_failure="tail")
+        self.host.pending_plan = Plan((row,), production=False, repeat=False)
+        self.host.run()
+        self.assertEqual(self.actions.mock_calls, [call.buy(), call.buy(), call.harvest(), call.add()])
+
+    def test_failed_shopping_does_not_skip_home_or_existing_seeds(self):
+        self.daily.config.update({"自动孵化": False, "自动买种子": True})
+        seed = self.make(SeedShopTask)
+        seed.config["红茄种子"] = True
+        seed.run = self.actions.buy
+        seed.run.side_effect = WaitFailedException("shop unavailable")
+        self.host._recover_bond_level_up = Mock()
+        garden = self.make(HomeDailyTask)
+        garden.config["自动添加种子"] = True
+        garden.claim = self.actions.harvest
+        garden.add_seeds = self.actions.add
+        row = Member("task", f"{DailyTask.__module__}.DailyTask", retries=0)
+        self.host.pending_plan = Plan((row,), production=False, repeat=False)
+        self.host.run()
+
+        self.assertEqual(self.actions.mock_calls, [call.buy(), call.harvest(), call.add()])
+        summary = self.report.call_args.args[2]
+        self.assertEqual(summary["failed"], ["自动买种子"])
+        self.assertEqual(summary["success"], ["家园每日"])
 
     def test_manual_home_and_daily_hatching_are_independent(self):
         garden = self.make(HomeDailyTask)
@@ -145,7 +212,7 @@ class DailyQueueTests(DailyQueueFixture):
         row = Member("task", f"{DailyTask.__module__}.DailyTask", retries=0)
         self.host.pending_plan = Plan((row,), repeat=False, production=False)
         self.host.run()
-        self.assertEqual(self.actions.mock_calls, [call.harvest(), call.hatch()])
+        self.assertEqual(self.actions.mock_calls, [call.hatch(shared_visit=True), call.harvest()])
         summary = self.report.call_args.args[2]
         self.assertEqual(summary["failed"], ["家园每日"])
         self.assertEqual(summary["success"], ["自动孵化"])

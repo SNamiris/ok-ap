@@ -86,10 +86,11 @@ Only an individual task can run between steps of a group. Other groups can run
 while the first group waits for its next cycle. **Test one loop** skips scheduled
 work and automatic crafting. Purchases and orders in the test still take effect.
 
-**Home Daily** collects building and ranch products and can add seeds from
-your backpack to seed storage. In **Daily Routine**, you can enable **Auto hatch**,
-**Automatic production** and **Homestead orders** separately. **Buy seeds** runs
-last, so newly purchased seeds stay in your backpack until the next refill.
+In **Daily Routine**, you can enable **Auto hatch**, **Automatic production** and
+**Homestead orders** separately. When enabled, **Home Daily** runs last. It collects
+products from buildings and the ranch, then optionally refills seed storage from
+your backpack. Enable **Buy seeds** and turn on **Automatically add seeds** in
+**Home Daily** to use newly purchased seeds in the same run.
 
 **On first launch after this update, the app backs up the old account file and
 resets the seven tasks in [account settings](docs/dev/account_batch_refactor.md#账号任务设置)

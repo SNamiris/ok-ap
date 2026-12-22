@@ -4290,8 +4290,8 @@ msgstr ""
 "({product})."
 
 #: src/tasks/onetime/daily_task.py
-msgid "在日常最后购买「自动买种子」中勾选的种子，每种买到当日上限。"
-msgstr "Al final de la rutina, compra cada tipo de semilla seleccionado en «Comprar semillas» hasta alcanzar su límite diario."
+msgid "购买「自动买种子」中勾选的种子，每种买到当日上限。"
+msgstr "Compra cada tipo de semilla seleccionado en «Comprar semillas» hasta alcanzar su límite diario."
 
 msgid "料理生产"
 msgstr "Preparar platos"

@@ -73,20 +73,16 @@ def _compile(row, settings, home, *, tr=str):
             retries=row.retries,
             pause_on_failure=row.pause_on_failure,
             retry_interval=row.retry_interval,
-            on_failure=row.on_failure,
+            # Finish purchase retries before refilling. A failed purchase must still allow stored seeds.
+            on_failure="skip" if target == "seed" and visit and row.on_failure == "tail" else row.on_failure,
             stall_timeout=row.stall_timeout,
         )
         steps.append(step)
         return step
 
-    if visit:
-        harvest = add("harvest", "家园每日")
-        if home.get("自动添加种子"):
-            add("add_seeds", "家园每日", after=harvest)
     if daily and settings.get("自动孵化", True):
         add("hatch", "自动孵化")
     if daily and settings.get(AUTO_KEY) is True:
-        # The terminal checks its own slots even when ordinary harvest is pending.
         add("replenish", AUTO_KEY)
     if daily and settings.get("一键家园订单"):
         add("home_order", "一键家园订单")
@@ -98,6 +94,11 @@ def _compile(row, settings, home, *, tr=str):
             add(name, "每日收菜", after=commission if name in ("activity", "monthly") else None)
     if daily and settings.get("自动买种子"):
         add("seed", "自动买种子")
+    if visit:
+        # Include this round's purchases, but allow existing seeds when shopping is skipped.
+        harvest = add("harvest", "家园每日")
+        if home.get("自动添加种子"):
+            add("add_seeds", "家园每日", after=harvest)
     if not steps:
         raise InvalidMember(tr("请至少启用一项日常任务。"))
     options = {}

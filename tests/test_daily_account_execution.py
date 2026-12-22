@@ -84,7 +84,9 @@ class DailyAccountTests(DailyQueueFixture):
 
         garden.claim = harvest
         garden.add_seeds = actions.add
-        hatch.run = lambda: actions.hatch(hatch.config[MODE], hatch.config[STRATEGY], hatch.config[SPECIAL])
+        hatch.run = lambda **options: actions.hatch(
+            hatch.config[MODE], hatch.config[STRATEGY], hatch.config[SPECIAL], **options
+        )
         orders.run = lambda: actions.order(orders.config["提交普通订单"])
         commission._get_power = Mock(side_effect=[30, 0])
         commission.run_once = lambda: actions.battle(commission.commission_name)
@@ -103,10 +105,8 @@ class DailyAccountTests(DailyQueueFixture):
             prepare_batch_start(self.host, batch, plans_path=plans)
             self.assertEqual(self.host.run().status, "completed")
 
-        alpha = [call.harvest(a, {"account"}), call.hatch(COLLECT, FILTERED, False)]
+        alpha = [call.hatch(COLLECT, FILTERED, False, shared_visit=True), call.harvest(a, {"account"})]
         bravo = [
-            call.harvest(b, {"account"}),
-            call.add(),
             call.hatch(REFILL, ORDERED, False),
             call.order(False),
             call.battle("银光闪闪"),
@@ -115,6 +115,8 @@ class DailyAccountTests(DailyQueueFixture):
             call.activity(),
             call.monthly(),
             call.buy(["金麦种子"]),
+            call.harvest(b, {"account"}),
+            call.add(),
         ]
         self.assertEqual(actions.mock_calls, alpha + bravo + alpha)
         self.assertEqual([c.args[2]["account_id"] for c in report.call_args_list], [a, a])
@@ -126,7 +128,7 @@ class DailyAccountTests(DailyQueueFixture):
         self.assertEqual(self.host.run().status, "completed")
         self.assertEqual(
             actions.mock_calls,
-            [call.harvest("", {"task"}), call.add(), call.hatch(REFILL, ORDERED, True), call.buy(["红茄种子"])],
+            [call.hatch(REFILL, ORDERED, True), call.buy(["红茄种子"]), call.harvest("", {"task"}), call.add()],
         )
         self.assertEqual(report.call_args.args[2]["account_id"], "")
         self.assertEqual(opened.call_count, 2)

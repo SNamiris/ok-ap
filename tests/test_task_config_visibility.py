@@ -12,13 +12,13 @@ HIDDEN = {"SuperQueueTask", "HomeInventoryTask", "HomeProductionTask", "HomeRepl
 
 EXPECTED_VISIBLE_KEYS = {
     "DailyTask": [
-        "家园每日",
         "自动孵化",
         "自动生产",
         "一键家园订单",
         "委托每日",
         "每日收菜",
         "自动买种子",
+        "家园每日",
         "生成汇总文件",
         "自动打开汇总文件",
     ],

@@ -12,7 +12,7 @@ class DailyTask(BaseGameTask):
     """为当前会话提交一次日常预设。"""
 
     account_settings = True
-    summary_sections = ("家园每日", "自动孵化", AUTO_KEY, "一键家园订单", "委托每日", "每日收菜", "自动买种子")
+    summary_sections = ("自动孵化", AUTO_KEY, "一键家园订单", "委托每日", "每日收菜", "自动买种子", "家园每日")
     uses_home = True
 
     def __init__(self, *args, **kwargs):
@@ -27,26 +27,26 @@ class DailyTask(BaseGameTask):
         """注册日常任务的配置项。"""
         self.default_config.update(
             {
-                "家园每日": True,
                 "自动孵化": True,
                 AUTO_KEY: False,
                 "一键家园订单": False,
                 "委托每日": False,
                 "每日收菜": False,
                 "自动买种子": False,
+                "家园每日": True,
                 "生成汇总文件": True,
                 "自动打开汇总文件": False,
             }
         )
         self.config_description.update(
             {
-                "家园每日": self.tr("收取建筑和牧场产物，按「家园每日」设置补充种子。"),
                 "自动孵化": self.tr("按「自动孵化」任务的设置领取奇波或补蛋。"),
                 AUTO_KEY: "按当前账号的补货规则和已登记请求执行单轮制作，包括装备锻造，不等待出炉。",
                 "一键家园订单": self.tr("先交付已备齐的订单，再补产并回访交付。开启随队制作时由队列跟进。"),
                 "委托每日": "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）",
                 "每日收菜": "执行每日收菜：邮件、惊喜盒子、日常/周常活跃、大月卡",
-                "自动买种子": self.tr("在日常最后购买「自动买种子」中勾选的种子，每种买到当日上限。"),
+                "自动买种子": self.tr("购买「自动买种子」中勾选的种子，每种买到当日上限。"),
+                "家园每日": self.tr("收取建筑和牧场产物，按「家园每日」设置补充种子。"),
                 "生成汇总文件": self.tr("任务结束后将执行情况写入 {folder}").format(
                     folder=REPORTS_DIR.as_posix() + "/"
                 ),
