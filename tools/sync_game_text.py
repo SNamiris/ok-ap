@@ -6,14 +6,22 @@ import argparse
 import json
 import re
 import sys
+from contextlib import suppress
 from pathlib import Path
-
-import polib
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts._lang_sync_common import sync_po_entries
+from src.core.i18n import (
+    I18N_OUT_DIR,
+    I18N_SRC_DIR,
+    compile_all,
+    ensure_mo_compiled,
+    load_catalogs,
+    mo_path_for,
+    read_mo,
+    update_source_entries,
+)
 from src.data.game_map import map_catalog
 from src.data.home_buildings import HomeBuilding
 from src.data.home_forging import EQUIPMENT_TARGETS, FORGING_RECIPES, ROMAN_DIFFICULTY
@@ -27,12 +35,16 @@ LANG = ROOT / "assets/lang"
 LOCALES = {"cn": "zh_CN", "jp": "ja_JP", "tw": "zh_TW"}
 
 
-def po_path(locale: str) -> Path:
-    return ROOT / "i18n" / locale / "LC_MESSAGES/ok.po"
-
-
 def fixture_path(server: str) -> Path:
     return ROOT / f"tests/fixtures/{server}_ocr.json"
+
+
+def _write_fixture(path: Path, snapshot: dict) -> None:
+    # 家园配方的迭代顺序可能改变，内容相同时保留已审核样本的键顺序。
+    with suppress(FileNotFoundError, UnicodeDecodeError, json.JSONDecodeError):
+        if json.loads(path.read_text(encoding="utf-8")) == snapshot:
+            return
+    path.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 
 class GameText:
@@ -415,8 +427,8 @@ def _matches(matcher, sample, module, key):
     return matcher.search(sample) is not None
 
 
-def check_ocr(examples, locale, *, exclusions=None, write_maps=False):
-    """逐项读取指定语言，避免语言回退或跨服匹配掩盖漏译。所有规则通过后才写地图名称。"""
+def check_ocr(examples, locale, *, exclusions=None, prepare_maps=False):
+    """逐项读取指定语言并核对规则，地图更新在 UI 翻译通过校验后才落盘。"""
     maps = None
     for module, entries in examples.items():
         labels = json.loads((LANG / f"{module}.json").read_text(encoding="utf-8"))
@@ -428,7 +440,7 @@ def check_ocr(examples, locale, *, exclusions=None, write_maps=False):
             node = labels[key][locale]
             if not samples:
                 raise ValueError(f"{locale} OCR {module}.{key} 缺少样本")
-            if module == "map_names" and write_maps:
+            if module == "map_names" and prepare_maps:
                 if set(node) != {"string"}:
                     raise ValueError(f"地图名称 {key} 不是纯文本")
                 (node["string"],) = samples
@@ -439,14 +451,11 @@ def check_ocr(examples, locale, *, exclusions=None, write_maps=False):
             for sample in (exclusions or {}).get(module, {}).get(key, []):
                 if _matches(matcher, sample, module, key):
                     raise ValueError(f"OCR {module}.{key} 误匹配 {locale} 原文 {sample!r}")
-    if write_maps and maps:
-        lines = [f'    "{key}": {json.dumps(node, ensure_ascii=False)}' for key, node in maps.items()]
-        (LANG / "map_names.json").write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8", newline="\n")
+    return maps if prepare_maps else None
 
 
 def sync_text(cn: GameText, game: GameText, *, write: bool):
     locale = LOCALES[game.server]
-    path = po_path(locale)
     fixture = fixture_path(game.server)
     names, stages, maps = game_names(cn, game)
     examples = ocr_examples(game, stages, maps, names)
@@ -472,21 +481,30 @@ def sync_text(cn: GameText, game: GameText, *, write: bool):
         },
     }
     snapshot = {"cn": cn.version, game.server: game.version, "examples": examples, "exclusions": exclusions}
-    check_ocr(examples, locale, exclusions=exclusions, write_maps=write)
+    map_labels = check_ocr(examples, locale, exclusions=exclusions, prepare_maps=write)
     if write:
-        sync_po_entries({k: {locale: v} for k, v in names.items()}, (locale,), ROOT / "i18n")
-        fixture.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        counts, _ = update_source_entries(
+            {source: {locale: target} for source, target in names.items()},
+            src_dir=I18N_SRC_DIR,
+            locales=(locale,),
+        )
+        print(f"  [i18n] {locale} 更新 {counts[locale]} 条译文")
+        if map_labels:
+            path = LANG / "map_names.json"
+            if json.loads(path.read_bytes()) != map_labels:
+                lines = [f'    "{key}": {json.dumps(node, ensure_ascii=False)}' for key, node in map_labels.items()]
+                path.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8", newline="\n")
+        _write_fixture(fixture, snapshot)
+        compile_all(I18N_SRC_DIR, I18N_OUT_DIR)
+    else:
+        ensure_mo_compiled(I18N_SRC_DIR, I18N_OUT_DIR)
     if json.loads(fixture.read_text(encoding="utf-8")) != snapshot:
         raise ValueError(f"{locale} OCR 样本或资源版本已变化，请检查差异并用 --write 更新")
-    catalog = polib.pofile(str(path))
-    if write:
-        # PO 已经同步但 MO 缺失或过期时也重新编译。
-        catalog.save_as_mofile(str(path.with_suffix(".mo")))
-    po = {entry.msgid: entry.msgstr for entry in catalog}
-    mo = {entry.msgid: entry.msgstr for entry in polib.mofile(str(path.with_suffix(".mo")))}
+    catalog = load_catalogs(I18N_SRC_DIR)[locale]
+    mo = read_mo(mo_path_for(locale, I18N_OUT_DIR))
     for source, target in names.items():
-        if po.get(source) != target or mo.get(source) != target:
-            raise ValueError(f"{locale} PO/MO 与解包数据不符：{source} → {target}")
+        if catalog.get(source) != target or mo.get(source) != target:
+            raise ValueError(f"{locale} i18n_src/MO 与解包数据不符：{source} → {target}")
     samples = sum(len(samples) for module in examples.values() for samples in module.values())
     print(
         f"{locale} {game.version}：{len(names)} 条 UI 名称，{sum(map(len, examples.values()))} 个 OCR 键、{samples} 条样本校验通过。"
@@ -498,7 +516,9 @@ def main(argv=None):
     parser.add_argument("--cache", type=Path, default=CACHE)
     parser.add_argument("--server", choices=LOCALES, help="只检查指定区服，默认检查所有区服")
     parser.add_argument("--version", help="试用指定区服的配置表版本")
-    parser.add_argument("--write", action="store_true", help="写入 PO、MO、地图名称和 OCR 样本，保留手写匹配规则")
+    parser.add_argument(
+        "--write", action="store_true", help="更新 UI 翻译、地图名称和 OCR 样本并编译 ok.mo，保留手写匹配规则"
+    )
     args = parser.parse_args(argv)
     if args.version and not args.server:
         parser.error("--version 需要同时指定 --server")

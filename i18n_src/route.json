@@ -1,0 +1,734 @@
+{
+  "I · 初之星溯": {
+    "zh_TW": "I · 初之星溯",
+    "en_US": "Level I",
+    "ja_JP": "難易度 I",
+    "ko_KR": "난이도 I"
+  },
+  "II · 启之星泉": {
+    "zh_TW": "II · 啟之星泉",
+    "en_US": "Level II",
+    "ja_JP": "難易度 II",
+    "ko_KR": "난이도 II"
+  },
+  "III · 跃之星涌": {
+    "zh_TW": "III · 躍之星湧",
+    "en_US": "Level III",
+    "ja_JP": "難易度 III",
+    "ko_KR": "난이도 III"
+  },
+  "IV · 莹之星洄": {
+    "zh_TW": "IV · 瑩之星洄",
+    "en_US": "Level IV",
+    "ja_JP": "難易度 IV",
+    "ko_KR": "난이도 IV"
+  },
+  "V · 灵之星流": {
+    "zh_TW": "V · 靈之星流",
+    "en_US": "Level V",
+    "ja_JP": "難易度 V",
+    "ko_KR": "난이도 V"
+  },
+  "VI · 幽之星洋": {
+    "zh_TW": "VI · 幽之星洋",
+    "en_US": "Level VI",
+    "ja_JP": "難易度 VI",
+    "ko_KR": "난이도 VI"
+  },
+  "VII · 恒之星渊": {
+    "zh_TW": "VII · 恆之星淵",
+    "en_US": "Level VII",
+    "ja_JP": "難易度 VII",
+    "ko_KR": "난이도 VII"
+  },
+  "{count} 条子路线 · {points} 段": {
+    "zh_TW": "{count} 條子路線 · {points} 段",
+    "en_US": "{count} sub-routes · {points} segments",
+    "ja_JP": "{count} サブルート・{points} 区間",
+    "ko_KR": "하위 경로 {count}개 · {points}구간"
+  },
+  "{count} 条子路线 · 共 {points} 段": {
+    "zh_TW": "{count} 條子路線 · 共 {points} 段",
+    "en_US": "{count} sub-routes · {points} segments total",
+    "ja_JP": "{count} サブルート・計 {points} 区間",
+    "ko_KR": "하위 경로 {count}개 · 총 {points}구간"
+  },
+  "{map}「{level}」尚未解锁，已停止路线。": {
+    "zh_TW": "{map}「{level}」尚未解鎖，已停止路線。",
+    "en_US": "{map} ({level}) is locked. Route stopped.",
+    "ja_JP": "{map}「{level}」が未解放のため、ルートを停止しました。",
+    "ko_KR": "{map} 「{level}」이 잠겨 있어 경로를 중지했습니다."
+  },
+  "{points} 段": {
+    "zh_TW": "{points} 段",
+    "en_US": "{points} segments",
+    "ja_JP": "{points} 区間",
+    "ko_KR": "{points}구간"
+  },
+  "上移子路线": {
+    "zh_TW": "上移子路線",
+    "en_US": "Move sub-route up",
+    "ja_JP": "サブルートを上に移動",
+    "ko_KR": "하위 경로 위로 이동"
+  },
+  "下移子路线": {
+    "zh_TW": "下移子路線",
+    "en_US": "Move sub-route down",
+    "ja_JP": "サブルートを下に移動",
+    "ko_KR": "하위 경로 아래로 이동"
+  },
+  "不可用 · {route}": {
+    "zh_TW": "無法使用 · {route}",
+    "en_US": "Unavailable · {route}",
+    "ja_JP": "利用不可 · {route}",
+    "ko_KR": "사용할 수 없음 · {route}"
+  },
+  "仅运行所选路线一次。多路线和循环请在「超级队列」中设置。": {
+    "zh_TW": "僅運行所選路線一次。多路線和循環請在「超級隊列」中設置。",
+    "en_US": "Run the selected route once. Use Super Queue for multiple routes and loops.",
+    "ja_JP": "選択したルートを1回だけ実行します。複数ルートや繰り返しは「スーパーキュー」で設定します。",
+    "ko_KR": "선택한 경로를 한 번 실행합니다. 여러 경로나 반복 실행은 슈퍼 대기열에서 설정하세요."
+  },
+  "仅运行所选路线一次。多路线和循环请在「运行路线」任务中设置。": {
+    "zh_TW": "僅執行所選路線一次。多條路線和循環請在「執行路線」任務中設定。",
+    "en_US": "Run the selected route once. Set up multiple routes or repeats in the Run route task.",
+    "ja_JP": "選択したルートを1回実行します。複数のルートや繰り返しは「ルートを実行」タスクで設定してください。",
+    "ko_KR": "선택한 경로를 한 번 실행합니다. 여러 경로나 반복 실행은 ‘경로 실행’ 작업에서 설정하세요."
+  },
+  "从已有路线导入子路线到当前路线": {
+    "zh_TW": "從已有路線匯入子路線到目前路線",
+    "en_US": "Import sub-routes from existing routes into the current route",
+    "ja_JP": "既存のルートから現在のルートへサブルートを取り込みます",
+    "ko_KR": "기존 경로에서 현재 경로로 하위 경로를 가져옵니다"
+  },
+  "从本轮开始计时。跑完整个队列后，等满设定时间再开始下一轮。0 表示不等待。": {
+    "zh_TW": "從本輪開始計時。跑完整個佇列後，等滿設定時間再開始下一輪。0 表示不等待。",
+    "en_US": "Timing starts at the beginning of each cycle. After the queue finishes, wait until the minimum time has passed before starting the next cycle. Enter 0 to skip the wait.",
+    "ja_JP": "各サイクルの開始時点から計測します。キュー内のすべてのルートが完了した後、設定した時間に達してから次のサイクルを開始します。0 の場合は待機しません。",
+    "ko_KR": "각 반복이 시작된 시점부터 시간을 잽니다. 대기열의 모든 경로를 완료하면 설정한 시간에서 이미 지난 시간을 뺀 만큼만 기다린 후 다음 반복을 시작합니다. 0이면 기다리지 않습니다."
+  },
+  "从路线中移除子路线「{name}」及其 {count} 个路段？": {
+    "zh_TW": "從路線中移除子路線「{name}」及其 {count} 個路段？",
+    "en_US": "Remove sub-route “{name}” and its {count} segment(s) from this route?",
+    "ja_JP": "このルートからサブルート「{name}」とその {count} 区間を削除しますか？",
+    "ko_KR": "이 경로에서 하위 경로 ‘{name}’ 및 {count}개 구간을 제거할까요?"
+  },
+  "保持当前": {
+    "zh_TW": "保持目前難度",
+    "en_US": "Keep current",
+    "ja_JP": "現在のまま",
+    "ko_KR": "현재 난이도 유지"
+  },
+  "停止路线": {
+    "zh_TW": "停止路線",
+    "en_US": "Stop route",
+    "ja_JP": "ルートを停止",
+    "ko_KR": "경로 중지"
+  },
+  "停稳后的坐标（{x:.1f}, {z:.1f}）超出目标（{tx:.1f}, {tz:.1f}）的到达范围。": {
+    "zh_TW": "停穩後的座標（{x:.1f}, {z:.1f}）超出目標（{tx:.1f}, {tz:.1f}）的抵達範圍。",
+    "en_US": "The character stopped at ({x:.1f}, {z:.1f}), outside the arrival radius of ({tx:.1f}, {tz:.1f}).",
+    "ja_JP": "停止位置（{x:.1f}, {z:.1f}）が目標（{tx:.1f}, {tz:.1f}）の到達範囲外です。",
+    "ko_KR": "정지 위치 ({x:.1f}, {z:.1f})가 목표 ({tx:.1f}, {tz:.1f})의 도착 범위를 벗어났습니다."
+  },
+  "全部路线完成后，从第一条重新开始。": {
+    "zh_TW": "所有路線完成後，從第一條重新開始。",
+    "en_US": "After the last route finishes, start again from the first.",
+    "ja_JP": "すべてのルートが完了したら、最初のルートから再開します。",
+    "ko_KR": "모든 경로를 완료하면 첫 번째 경로부터 다시 시작합니다."
+  },
+  "创建路线": {
+    "zh_TW": "建立路線",
+    "en_US": "Create route",
+    "ja_JP": "ルートを作成",
+    "ko_KR": "경로 만들기"
+  },
+  "初始传送点 · {name}": {
+    "zh_TW": "初始傳送點 · {name}",
+    "en_US": "Starting teleport · {name}",
+    "ja_JP": "開始転送地点 · {name}",
+    "ko_KR": "시작 워프 지점 · {name}"
+  },
+  "删除子路线": {
+    "zh_TW": "刪除子路線",
+    "en_US": "Delete sub-route",
+    "ja_JP": "サブルートを削除",
+    "ko_KR": "하위 경로 삭제"
+  },
+  "删除路线": {
+    "zh_TW": "刪除路線",
+    "en_US": "Delete route",
+    "ja_JP": "ルートを削除",
+    "ko_KR": "경로 삭제"
+  },
+  "删除路线失败。{error}": {
+    "zh_TW": "刪除路線失敗。{error}",
+    "en_US": "Could not delete the route. {error}",
+    "ja_JP": "ルートを削除できませんでした。{error}",
+    "ko_KR": "경로를 삭제하지 못했습니다. {error}"
+  },
+  "刷闪": {
+    "zh_TW": "刷閃",
+    "en_US": "Shiny hunt",
+    "ja_JP": "輝くキボ周回",
+    "ko_KR": "이색 사냥"
+  },
+  "发现闪光奇波！已停止操作，请前往捕捉。": {
+    "zh_TW": "發現閃光奇波！已停止操作，請前往捕捉。",
+    "en_US": "Shiny Kibo spotted! The task has stopped so you can catch it.",
+    "ja_JP": "輝くキボを発見！操作を停止しました。捕獲してください。",
+    "ko_KR": "이색 키보를 발견했습니다! 조작을 중지했으니 포획하세요."
+  },
+  "可选，留空使用传送点名称": {
+    "zh_TW": "可選，留空使用傳送點名稱",
+    "en_US": "Optional; leave blank to use waypoint name",
+    "ja_JP": "任意。空欄でテレポート地点名を使用",
+    "ko_KR": "선택 사항, 비워 두면 텔레포트 지점 이름 사용"
+  },
+  "合并路线": {
+    "zh_TW": "合併路線",
+    "en_US": "Merge routes",
+    "ja_JP": "ルート統合",
+    "ko_KR": "경로 병합"
+  },
+  "回放所选段": {
+    "zh_TW": "回放所選段",
+    "en_US": "Replay segment",
+    "ja_JP": "選択区間を再生",
+    "ko_KR": "선택 구간 재생"
+  },
+  "回放超时，未能到达路点（{x:.1f}, {z:.1f}）。": {
+    "zh_TW": "回放逾時，未能抵達路點（{x:.1f}, {z:.1f}）。",
+    "en_US": "Replay timed out before reaching waypoint ({x:.1f}, {z:.1f}).",
+    "ja_JP": "再生がタイムアウトし、通過点（{x:.1f}, {z:.1f}）に到達できませんでした。",
+    "ko_KR": "재생 시간이 초과되어 경유지 ({x:.1f}, {z:.1f})에 도착하지 못했습니다."
+  },
+  "复苏重跑后再次挑战失败，已停止路线。": {
+    "zh_TW": "復甦後重新執行路線時再次挑戰失敗，已停止路線。",
+    "en_US": "The challenge failed again on the route retry after revival. The route has stopped.",
+    "ja_JP": "復活後にルートをやり直しましたが、再び挑戦に失敗したため、ルートの実行を停止しました。",
+    "ko_KR": "부활 후 경로를 다시 실행했으나 도전에 또 실패하여 경로 실행을 중지했습니다."
+  },
+  "子路线": {
+    "zh_TW": "子路線",
+    "en_US": "Sub-route",
+    "ja_JP": "サブルート",
+    "ko_KR": "하위 경로"
+  },
+  "子路线名称": {
+    "zh_TW": "子路線名稱",
+    "en_US": "Sub-route name",
+    "ja_JP": "サブルート名",
+    "ko_KR": "하위 경로 이름"
+  },
+  "子路线已添加，可点击「录制下一段」。": {
+    "zh_TW": "子路線已新增，可點擊「錄製下一段」。",
+    "en_US": "Sub-route added. Click 'Record next segment' to begin.",
+    "ja_JP": "サブルートを追加しました。「次の区間を録画」をクリックしてください。",
+    "ko_KR": "하위 경로가 추가되었습니다. ‘다음 구간 녹화’를 클릭하세요."
+  },
+  "定位中断期间发生了位移，请重新录制这一段。": {
+    "zh_TW": "定位中斷期間發生了位移，請重新錄製這一段。",
+    "en_US": "The player moved while positioning was unavailable. Record the segment again.",
+    "ja_JP": "測位が途切れた間に移動しています。区間を再記録してください。",
+    "ko_KR": "위치를 확인할 수 없는 동안 이동했습니다. 구간을 다시 기록하세요."
+  },
+  "导入子路线": {
+    "zh_TW": "匯入子路線",
+    "en_US": "Import sub-routes",
+    "ja_JP": "サブルートを取り込む",
+    "ko_KR": "하위 경로 가져오기"
+  },
+  "将「{name}」和已录制的全部路段移到回收站？": {
+    "zh_TW": "將「{name}」和所有已錄製的路段移到資源回收筒？",
+    "en_US": "Move “{name}” and all its recorded segments to the Recycle Bin?",
+    "ja_JP": "「{name}」と記録済みのすべての区間をごみ箱に移動しますか？",
+    "ko_KR": "‘{name}’ 경로와 기록된 모든 구간을 휴지통으로 이동할까요?"
+  },
+  "小地图定位中断超过 3 秒，已停止移动。": {
+    "zh_TW": "小地圖定位中斷超過 3 秒，已停止移動。",
+    "en_US": "Movement stopped after the minimap position was unavailable for over 3 seconds.",
+    "ja_JP": "ミニマップで3秒以上位置を確認できなかったため、移動を停止しました。",
+    "ko_KR": "3초 넘게 미니맵에서 위치를 확인할 수 없어 이동을 멈췄습니다."
+  },
+  "尚未保存路线方案。": {
+    "zh_TW": "尚未儲存路線方案。",
+    "en_US": "No route plans saved yet.",
+    "ja_JP": "保存済みのルートプランはありません。",
+    "ko_KR": "저장된 경로 계획이 없습니다."
+  },
+  "尚未离开起点，请移动到下一点后再保存。": {
+    "zh_TW": "尚未離開起點，請移動到下一點後再儲存。",
+    "en_US": "You are still at the start. Move to the next point before saving.",
+    "ja_JP": "まだ開始地点にいます。次の地点まで移動してから保存してください。",
+    "ko_KR": "아직 시작 지점에 있습니다. 다음 지점으로 이동한 후 저장하세요."
+  },
+  "已保存路线。": {
+    "zh_TW": "已儲存路線。",
+    "en_US": "Route saved.",
+    "ja_JP": "ルートを保存しました。",
+    "ko_KR": "경로를 저장했습니다."
+  },
+  "已删除子路线「{name}」。": {
+    "zh_TW": "已刪除子路線「{name}」。",
+    "en_US": "Deleted sub-route “{name}”.",
+    "ja_JP": "サブルート「{name}」を削除しました。",
+    "ko_KR": "하위 경로 ‘{name}’을(를) 삭제했습니다."
+  },
+  "已到达本段终点。": {
+    "zh_TW": "已抵達本段終點。",
+    "en_US": "Reached the end of the segment.",
+    "ja_JP": "区間の終点に到着しました。",
+    "ko_KR": "구간 종점에 도착했습니다."
+  },
+  "已取消。": {
+    "zh_TW": "已取消。",
+    "en_US": "Cancelled.",
+    "ja_JP": "キャンセルしました。",
+    "ko_KR": "취소했습니다."
+  },
+  "已合并为路线「{name}」。": {
+    "zh_TW": "已合併為路線「{name}」。",
+    "en_US": "Merged into route “{name}”.",
+    "ja_JP": "ルート「{name}」に統合しました。",
+    "ko_KR": "경로 ‘{name}’(으)로 병합했습니다."
+  },
+  "已导入 {count} 条子路线。": {
+    "zh_TW": "已匯入 {count} 條子路線。",
+    "en_US": "Imported {count} sub-route(s).",
+    "ja_JP": "{count} 件のサブルートを取り込みました。",
+    "ko_KR": "하위 경로 {count}개를 가져왔습니다."
+  },
+  "已将「{name}」移到回收站。": {
+    "zh_TW": "已將「{name}」移到資源回收筒。",
+    "en_US": "Moved “{name}” to the Recycle Bin.",
+    "ja_JP": "「{name}」をごみ箱に移動しました。",
+    "ko_KR": "‘{name}’ 경로를 휴지통으로 이동했습니다."
+  },
+  "弗利斯城邦难度": {
+    "zh_TW": "弗利斯城邦難度",
+    "en_US": "Fris City-State difficulty",
+    "ja_JP": "都市国家フリスの難易度",
+    "ko_KR": "도시 국가 프리스 난이도"
+  },
+  "当前路线脚本未允许重试，已停止自动复苏。": {
+    "zh_TW": "目前的路線腳本未允許重試，已停止自動復甦。",
+    "en_US": "Automatic revival stopped because this route script does not allow retries.",
+    "ja_JP": "現在のルートのスクリプトで再試行が許可されていないため、自動復活を停止しました。",
+    "ko_KR": "현재 경로 스크립트에서 재시도를 허용하지 않아 자동 부활을 중지했습니다."
+  },
+  "录制下一段": {
+    "zh_TW": "錄製下一段",
+    "en_US": "Record next segment",
+    "ja_JP": "次の区間を記録",
+    "ko_KR": "다음 구간 기록"
+  },
+  "录制中，到达下一点后停稳，点击「结束并保存」。": {
+    "zh_TW": "錄製中，到達下一點後停穩，點擊「結束並儲存」。",
+    "en_US": "Recording. Stop at the next point, then select “Finish and save”.",
+    "ja_JP": "記録中です。次の地点で立ち止まり、「終了して保存」を押してください。",
+    "ko_KR": "기록 중입니다. 다음 지점에 도착해 멈춘 후 ‘종료 및 저장’을 누르세요."
+  },
+  "打开路线目录": {
+    "zh_TW": "開啟路線資料夾",
+    "en_US": "Open route folder",
+    "ja_JP": "ルートのフォルダーを開く",
+    "ko_KR": "경로 폴더 열기"
+  },
+  "执行策略已变化，请重新核对后启动。": {
+    "zh_TW": "執行策略已變更，請重新核對後再啟動。",
+    "en_US": "The execution strategy has changed. Review it again before starting.",
+    "ja_JP": "実行方法が変更されました。もう一度確認してから開始してください。",
+    "ko_KR": "실행 전략이 변경되었습니다. 다시 확인한 후 시작하세요."
+  },
+  "按队列顺序运行已录制的路线，同一条路线可以多次添加。": {
+    "zh_TW": "依佇列順序執行已錄製的路線，同一條路線可以重複加入。",
+    "en_US": "Run recorded routes in order. You can add the same route more than once.",
+    "ja_JP": "記録したルートを上から順に実行します。同じルートを複数回追加できます。",
+    "ko_KR": "기록한 경로를 대기열 순서대로 실행합니다. 같은 경로를 여러 번 추가할 수 있습니다."
+  },
+  "按顺序添加两条以上路线，复制其路段合并为一条新路线。原路线保持不变。": {
+    "zh_TW": "依序新增兩條以上路線，複製其路段合併為一條新路線。原路線保持不變。",
+    "en_US": "Add two or more routes in order to copy and merge their segments into a new route. Original routes remain unchanged.",
+    "ja_JP": "2つ以上のルートを順に追加し、区間をコピーして新しいルートに統合します。元のルートは変更されません。",
+    "ko_KR": "두 개 이상의 경로를 순서대로 추가하여 구간을 복사해 새 경로로 병합합니다. 기존 경로는 유지됩니다."
+  },
+  "按顺序选择要复制到当前路线的已有路线。原路线保持不变。": {
+    "zh_TW": "依序選擇要複製到目前路線的已有路線。原路線保持不變。",
+    "en_US": "Select existing routes in order to copy into the current route. Original routes remain unchanged.",
+    "ja_JP": "現在のルートへコピーする既存ルートを順に選択してください。元のルートは変更されません。",
+    "ko_KR": "현재 경로에 복사할 기존 경로를 순서대로 선택하세요. 기존 경로는 유지됩니다."
+  },
+  "收集": {
+    "zh_TW": "收集",
+    "en_US": "Gathering",
+    "ja_JP": "採集",
+    "ko_KR": "채집"
+  },
+  "收集超时。请检查当前途径点的 F 提示和游戏画面。": {
+    "zh_TW": "收集逾時。請檢查目前途經點的 F 提示和遊戲畫面。",
+    "en_US": "Gathering timed out. Check the F prompt and game screen at the current waypoint.",
+    "ja_JP": "採集がタイムアウトしました。現在の経由地点で F キーの表示とゲーム画面を確認してください。",
+    "ko_KR": "채집 시간이 초과되었습니다. 현재 경유지의 F 키 안내와 게임 화면을 확인하세요."
+  },
+  "新增子路线": {
+    "zh_TW": "新增子路線",
+    "en_US": "Add sub-route",
+    "ja_JP": "サブルート追加",
+    "ko_KR": "하위 경로 추가"
+  },
+  "新建路线": {
+    "zh_TW": "新增路線",
+    "en_US": "New route",
+    "ja_JP": "新規ルート",
+    "ko_KR": "새 경로"
+  },
+  "新终点离下一段起点太远，已保留原路段。请在下一段起点附近结束录制。": {
+    "zh_TW": "新終點離下一段起點太遠，已保留原路段。請在下一段起點附近結束錄製。",
+    "en_US": "The new endpoint is too far from the next segment. The original segment was kept. Finish recording near the start of the next segment.",
+    "ja_JP": "新しい終点が次の区間の始点から離れすぎているため、元の区間を残しました。次の区間の始点付近で記録を終了してください。",
+    "ko_KR": "새 도착 지점이 다음 구간의 시작 지점과 너무 멀어 기존 구간을 유지했습니다. 다음 구간의 시작 지점 근처에서 기록을 종료하세요."
+  },
+  "新芽山谷难度": {
+    "zh_TW": "新芽山谷難度",
+    "en_US": "Sprout Valley difficulty",
+    "ja_JP": "芽吹の谷の難易度",
+    "ko_KR": "새싹 계곡 난이도"
+  },
+  "无法加载 {path}。请检查路线配置。{error}": {
+    "zh_TW": "無法載入 {path}。請檢查路線設定。{error}",
+    "en_US": "Could not load {path}. Check the route configuration. {error}",
+    "ja_JP": "{path} を読み込めませんでした。ルート設定を確認してください。{error}",
+    "ko_KR": "{path} 파일을 불러올 수 없습니다. 경로 설정을 확인하세요. {error}"
+  },
+  "无法加载队列第 {number} 项「{route}」。{error}": {
+    "zh_TW": "無法載入佇列第 {number} 項「{route}」。{error}",
+    "en_US": "Could not load queue entry {number} ({route}). {error}",
+    "ja_JP": "リストの {number} 番目のルート「{route}」を読み込めません。{error}",
+    "ko_KR": "대기열의 {number}번째 경로({route})를 불러올 수 없습니다. {error}"
+  },
+  "无法确认{map}「{level}」，已停止路线。": {
+    "zh_TW": "無法確認{map}「{level}」，已停止路線。",
+    "en_US": "Could not verify {map} ({level}). Route stopped.",
+    "ja_JP": "{map}「{level}」を確認できなかったため、ルートを停止しました。",
+    "ko_KR": "{map} 「{level}」을 확인할 수 없어 경로를 중지했습니다."
+  },
+  "无法确认位置或骑乘状态，请重新录制这一段。": {
+    "zh_TW": "無法確認位置或騎乘狀態，請重新錄製這一段。",
+    "en_US": "Position or mount state could not be confirmed. Record this segment again.",
+    "ja_JP": "位置または騎乗状態を確認できません。この区間を再記録してください。",
+    "ko_KR": "위치 또는 탑승 상태를 확인할 수 없습니다. 이 구간을 다시 기록하세요."
+  },
+  "无法确认本途径点已清空。": {
+    "zh_TW": "無法確認本途徑點已清空。",
+    "en_US": "Could not confirm that this waypoint was clear.",
+    "ja_JP": "この経由地の敵をすべて倒したか確認できませんでした。",
+    "ko_KR": "이 경유지의 적을 모두 처치했는지 확인할 수 없습니다."
+  },
+  "无法访问路线方案。{error}": {
+    "zh_TW": "無法存取路線方案。{error}",
+    "en_US": "Could not access route plans. {error}",
+    "ja_JP": "ルートプランにアクセスできません。{error}",
+    "ko_KR": "경로 계획에 접근할 수 없습니다. {error}"
+  },
+  "无法读取当前位置。请返回游戏主界面，站到起始传送点旁后重试。": {
+    "zh_TW": "無法讀取目前位置。請返回遊戲主畫面，站到起始傳送點旁後重試。",
+    "en_US": "Could not read your position. Return to the game HUD, stand beside the starting teleport point and try again.",
+    "ja_JP": "現在地を取得できませんでした。ゲームの操作画面に戻り、出発地点のワープポイントのそばで再度お試しください。",
+    "ko_KR": "현재 위치를 읽지 못했습니다. 게임 조작 화면으로 돌아가 시작 순간이동 포인트 옆에서 다시 시도하세요."
+  },
+  "普通路线使用内置策略。录制、回放和运行自定义路线时会执行 meta.py，请确认脚本可信。": {
+    "zh_TW": "一般路線使用內建策略。錄製、回放或執行自訂路線時會執行 meta.py，請確認腳本可信。",
+    "en_US": "Standard routes use built-in strategies. Recording, replaying or running a custom route executes meta.py. Only use scripts you trust.",
+    "ja_JP": "通常のルートは内蔵の動作を使います。カスタムルートの記録・再生・実行時には meta.py が実行されます。信頼できるスクリプトのみ使用してください。",
+    "ko_KR": "일반 경로는 내장 전략을 사용합니다. 사용자 지정 경로를 녹화하거나 재생 또는 실행하면 meta.py가 실행됩니다. 신뢰할 수 있는 스크립트만 사용하세요."
+  },
+  "暂不支持此路线类型（{type}）": {
+    "zh_TW": "暫不支援此路線類型（{type}）",
+    "en_US": "Unsupported route type ({type})",
+    "ja_JP": "未対応のルートの種類（{type}）",
+    "ko_KR": "지원하지 않는 경로 유형({type})"
+  },
+  "最短循环时间 (ms)": {
+    "zh_TW": "最短循環時間 (ms)",
+    "en_US": "Minimum cycle time (ms)",
+    "ja_JP": "最短サイクル時間 (ms)",
+    "ko_KR": "최소 반복 주기 (ms)"
+  },
+  "未能从小地图确认角色已停稳，已停止回放。": {
+    "zh_TW": "未能從小地圖確認角色已停穩，已停止回放。",
+    "en_US": "Replay stopped because the minimap could not confirm that the character had come to rest.",
+    "ja_JP": "ミニマップでキャラクターの停止を確認できなかったため、再生を停止しました。",
+    "ko_KR": "미니맵에서 캐릭터가 멈췄는지 확인할 수 없어 재생을 중단했습니다."
+  },
+  "未能完成复苏，请检查游戏画面。": {
+    "zh_TW": "未能完成復甦，請檢查遊戲畫面。",
+    "en_US": "Could not complete revival. Check the game screen.",
+    "ja_JP": "復活できませんでした。ゲーム画面を確認してください。",
+    "ko_KR": "부활을 완료하지 못했습니다. 게임 화면을 확인해 주세요."
+  },
+  "未能确认骑乘状态。": {
+    "zh_TW": "未能確認騎乘狀態。",
+    "en_US": "Could not confirm the mount state.",
+    "ja_JP": "騎乗状態を確認できませんでした。",
+    "ko_KR": "탑승 상태를 확인할 수 없습니다."
+  },
+  "本次路线已暂停自动生产。{error}": {
+    "zh_TW": "本次路線已暫停自動生產。{error}",
+    "en_US": "Automatic production paused for this route run. {error}",
+    "ja_JP": "今回のルート実行中は自動生産を停止します。{error}",
+    "ko_KR": "이번 경로 실행에서 자동 생산을 중단합니다. {error}"
+  },
+  "本轮自动生产已跳过，下个补产间隔重试。{error}": {
+    "zh_TW": "本輪自動生產已跳過，下個補產間隔重試。{error}",
+    "en_US": "Automatic production was skipped this round. It will retry at the next scheduled interval. {error}",
+    "ja_JP": "今回の自動生産をスキップしました。次の補充間隔で再試行します。{error}",
+    "ko_KR": "이번 자동 생산을 건너뛰었습니다. 다음 보충 주기에 다시 시도합니다. {error}"
+  },
+  "正在确认录制起点…": {
+    "zh_TW": "正在確認錄製起點…",
+    "en_US": "Checking the recording start…",
+    "ja_JP": "記録の開始地点を確認中…",
+    "ko_KR": "기록 시작 지점을 확인하는 중…"
+  },
+  "正在确认起点并回放…": {
+    "zh_TW": "正在確認起點並回放…",
+    "en_US": "Checking the start and replaying…",
+    "ja_JP": "始点を確認して再生中…",
+    "ko_KR": "시작 지점 확인 및 재생 중…"
+  },
+  "正在读取初始传送点…": {
+    "zh_TW": "正在讀取初始傳送點…",
+    "en_US": "Reading the starting teleport point…",
+    "ja_JP": "開始転送地点を確認中…",
+    "ko_KR": "시작 워프 지점 확인 중…"
+  },
+  "每条路线结束后检查间隔，到时执行单轮制作，包括已登记的装备锻造。单条调试不触发。": {
+    "zh_TW": "每條路線結束後檢查間隔，到時執行單輪製作，包含已登記的裝備鍛造。單條路線測試時不觸發。",
+    "en_US": "Check the interval after each route. When due, craft once, including any requested forging attempts. Skipped when testing a single route.",
+    "ja_JP": "各ルート終了時に間隔を確認し、設定時間が経過していれば登録済みの装備鍛造を含めて1回製作します。個別ルートのテスト時は実行しません。",
+    "ko_KR": "각 경로가 끝날 때마다 설정한 간격이 지났으면 등록된 장비 단조를 포함해 한 번 제작합니다. 단일 경로 테스트는 제외됩니다."
+  },
+  "每条路线结束后检查间隔，到时按所选方案补产一轮。单条调试不触发。": {
+    "zh_TW": "每條路線結束後檢查間隔，到時按所選方案補產一輪。單條測試不觸發。",
+    "en_US": "Check after each route and refill once when due. Editor test runs are excluded.",
+    "ja_JP": "各ルート終了時に間隔を確認し、時間になれば一度補充します。単体テスト時は実行しません。",
+    "ko_KR": "각 경로가 끝날 때 간격을 확인하고 시간이 되면 한 번 보충합니다. 단일 경로 테스트는 제외됩니다."
+  },
+  "每次任务首次到达时检查。保持当前则跳过检查。": {
+    "zh_TW": "每次任務首次抵達時檢查。選擇「保持目前難度」可略過檢查。",
+    "en_US": "Checked on the first visit of each run. Select Keep current to skip the check.",
+    "ja_JP": "タスクごとに初回到着時のみ確認します。「現在のまま」を選ぶと確認を省略します。",
+    "ko_KR": "작업마다 처음 도착할 때 확인합니다. 현재 난이도 유지를 선택하면 확인을 건너뜁니다."
+  },
+  "没有可导入的路线。": {
+    "zh_TW": "沒有可匯入的路線。",
+    "en_US": "No routes available to import.",
+    "ja_JP": "取り込み可能なルートがありません。",
+    "ko_KR": "가져올 수 있는 경로가 없습니다."
+  },
+  "添加子路线": {
+    "zh_TW": "新增子路線",
+    "en_US": "Add sub-route",
+    "ja_JP": "サブルートを追加",
+    "ko_KR": "하위 경로 추가"
+  },
+  "游戏窗口已失去焦点。": {
+    "zh_TW": "遊戲視窗已失去焦點。",
+    "en_US": "The game window lost focus.",
+    "ja_JP": "ゲームウィンドウのフォーカスが外れました。",
+    "ko_KR": "게임 창이 포커스를 잃었습니다."
+  },
+  "留空使用传送点名称。": {
+    "zh_TW": "留空使用傳送點名稱。",
+    "en_US": "Leave blank to use the waypoint name.",
+    "ja_JP": "空欄の場合はテレポート地点名を使用します。",
+    "ko_KR": "비워 두면 텔레포트 지점 이름을 사용합니다."
+  },
+  "站在当前子路线的起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。": {
+    "zh_TW": "站在目前子路線的起始傳送點或上一點，點擊「錄製下一段」。儲存時的角色座標就是新終點。",
+    "en_US": "Stand at the current sub-route's starting waypoint or previous point and click 'Record next segment'. Your position on save becomes the new destination.",
+    "ja_JP": "現在のサブルートの開始テレポート地点または前の地点に立ち、「次の区間を録画」をクリックしてください。保存時の座標が新しい終点になります。",
+    "ko_KR": "현재 하위 경로의 시작 텔레포트 지점 또는 이전 지점에 서서 ‘다음 구간 녹화’를 클릭하세요. 저장 시 캐릭터 좌표가 새 종점이 됩니다."
+  },
+  "站在起始传送点或上一点，点击「录制下一段」。保存时的角色坐标就是新终点。": {
+    "zh_TW": "站在起始傳送點或上一點，點擊「錄製下一段」。儲存時的角色座標就是新終點。",
+    "en_US": "Stand at the starting teleport or the previous point and select “Record next segment”. Your position when you save becomes the new endpoint.",
+    "ja_JP": "最初のワープ地点か直前の地点に立ち、「次の区間を記録」を押します。保存時のキャラクターの座標が新しい終点になります。",
+    "ko_KR": "첫 순간이동 지점이나 이전 지점에 서서 ‘다음 구간 기록’을 누르세요. 저장할 때의 캐릭터 좌표가 새 도착 지점이 됩니다."
+  },
+  "等待下一轮": {
+    "zh_TW": "等待下一輪",
+    "en_US": "Waiting for the next cycle",
+    "ja_JP": "次のサイクルまで待機中",
+    "ko_KR": "다음 반복 대기 중"
+  },
+  "结束并保存": {
+    "zh_TW": "結束並儲存",
+    "en_US": "Finish and save",
+    "ja_JP": "終了して保存",
+    "ko_KR": "종료 및 저장"
+  },
+  "缺少收集所需的 F 键提示模板。": {
+    "zh_TW": "缺少收集所需的 F 鍵提示範本。",
+    "en_US": "The F prompt template required for gathering is missing.",
+    "ja_JP": "採集に必要な F キー表示のテンプレートがありません。",
+    "ko_KR": "채집에 필요한 F 키 안내 템플릿이 없습니다."
+  },
+  "补产间隔应为 1 到 1440 分钟。": {
+    "zh_TW": "補產間隔應為 1 到 1440 分鐘。",
+    "en_US": "The interval must be 1–1440 minutes.",
+    "ja_JP": "補充間隔は1～1440分で設定してください。",
+    "ko_KR": "보충 간격은 1~1440분이어야 합니다."
+  },
+  "请为队列第 {number} 项选择路线。": {
+    "zh_TW": "請為佇列第 {number} 項選擇路線。",
+    "en_US": "Select a route for queue entry {number}.",
+    "ja_JP": "リストの {number} 番目のルートを選択してください。",
+    "ko_KR": "대기열의 {number}번째 경로를 선택하세요."
+  },
+  "请先为每条子路线录制至少一个途径点。": {
+    "zh_TW": "請先為每條子路線錄製至少一個途徑點。",
+    "en_US": "Record at least one waypoint for every sub-route first.",
+    "ja_JP": "各サブルートに少なくとも1つの経由地を録画してください。",
+    "ko_KR": "먼저 모든 하위 경로에 최소 1개의 경유지를 녹화해 주세요."
+  },
+  "请先准备至少两条可运行的路线。": {
+    "zh_TW": "請先準備至少兩條可運行的路線。",
+    "en_US": "Prepare at least two runnable routes first.",
+    "ja_JP": "実行可能なルートを少なくとも2つ用意してください。",
+    "ko_KR": "실행 가능한 경로를 최소 2개 이상 먼저 준비하세요."
+  },
+  "请先在游戏中站到新子路线的起始传送点旁。": {
+    "zh_TW": "請先在遊戲中站到新子路線的起始傳送點旁。",
+    "en_US": "Stand beside the new sub-route's starting waypoint in game first.",
+    "ja_JP": "先にゲーム内で新しいサブルートの開始テレポート地点の横に立ってください。",
+    "ko_KR": "먼저 게임 내에서 새 하위 경로의 시작 텔레포트 지점 옆에 서 주세요."
+  },
+  "请先在游戏中站到起始传送点旁。": {
+    "zh_TW": "請先在遊戲中站到起始傳送點旁。",
+    "en_US": "Stand beside the starting teleport point in the game.",
+    "ja_JP": "ゲーム内で出発地点のワープポイントのそばに立ってください。",
+    "ko_KR": "게임에서 출발 지점의 순간이동 포인트 옆에 서세요."
+  },
+  "请先在路线管理中录制路线，再选择路线。": {
+    "zh_TW": "請先在路線管理中錄製路線，再選擇路線。",
+    "en_US": "Record a route in Route manager, then select it.",
+    "ja_JP": "ルート管理でルートを記録してから選択してください。",
+    "ko_KR": "경로 관리에서 경로를 기록한 후 선택하세요."
+  },
+  "请先录制至少一个途径点。": {
+    "zh_TW": "請先錄製至少一個途徑點。",
+    "en_US": "Record at least one waypoint first.",
+    "ja_JP": "先に経由地を1つ以上記録してください。",
+    "ko_KR": "먼저 경유지를 하나 이상 기록하세요."
+  },
+  "请前往所选路段的起点，并确认小地图地形可见。": {
+    "zh_TW": "請前往所選路段的起點，並確認小地圖地形可見。",
+    "en_US": "Go to the segment start and make sure the minimap terrain is visible.",
+    "ja_JP": "選択区間の始点に移動し、ミニマップの地形を表示してください。",
+    "ko_KR": "선택한 구간의 시작점으로 이동하고 미니맵의 지형이 보이는지 확인하세요."
+  },
+  "请站到一个已解锁的传送点旁，再新建路线。": {
+    "zh_TW": "請站到一個已解鎖的傳送點旁，再新增路線。",
+    "en_US": "Stand beside an unlocked teleport point before creating the route.",
+    "ja_JP": "解放済みの転送地点のそばでルートを作成してください。",
+    "ko_KR": "해금된 워프 지점 옆에서 경로를 만드세요."
+  },
+  "读取后将替换当前路线队列、地图难度和循环设置。": {
+    "zh_TW": "讀取後將取代目前的路線佇列、地圖難度與循環設定。",
+    "en_US": "Loading a plan replaces the current route queue, map difficulties and repeat settings.",
+    "ja_JP": "読み込むと、現在のルートの実行順、マップ難易度、繰り返し設定が置き換わります。",
+    "ko_KR": "계획을 불러오면 현재 경로 대기열, 지도 난이도 및 반복 설정이 바뀝니다."
+  },
+  "读取后将替换当前路线队列和循环设置。": {
+    "zh_TW": "讀取後將取代目前的路線佇列和循環設定。",
+    "en_US": "Loading a plan replaces the current route queue and repeat setting.",
+    "ja_JP": "読み込むと、現在のルートの実行順と繰り返し設定が置き換わります。",
+    "ko_KR": "계획을 불러오면 현재 경로 대기열과 반복 설정이 바뀝니다."
+  },
+  "路线": {
+    "zh_TW": "路線",
+    "en_US": "Route",
+    "ja_JP": "ルート",
+    "ko_KR": "경로"
+  },
+  "路线名称": {
+    "zh_TW": "路線名稱",
+    "en_US": "Route name",
+    "ja_JP": "ルート名",
+    "ko_KR": "경로 이름"
+  },
+  "路线已创建，可点击「录制下一段」。": {
+    "zh_TW": "路線已建立，可點選「錄製下一段」。",
+    "en_US": "Route created. Select “Record next segment” to start recording.",
+    "ja_JP": "ルートを作成しました。「次の区間を記録」から記録を開始できます。",
+    "ko_KR": "경로를 만들었습니다. ‘다음 구간 기록’을 눌러 시작하세요."
+  },
+  "路线方案格式有误，请检查 {path}。": {
+    "zh_TW": "路線方案格式有誤，請檢查 {path}。",
+    "en_US": "Invalid route plan format. Check {path}.",
+    "ja_JP": "ルートプランの形式が正しくありません。{path} を確認してください。",
+    "ko_KR": "경로 계획 형식이 잘못되었습니다. {path} 파일을 확인하세요."
+  },
+  "路线管理": {
+    "zh_TW": "路線管理",
+    "en_US": "Route manager",
+    "ja_JP": "ルート管理",
+    "ko_KR": "경로 관리"
+  },
+  "路线类型": {
+    "zh_TW": "路線類型",
+    "en_US": "Route type",
+    "ja_JP": "ルートの種類",
+    "ko_KR": "경로 유형"
+  },
+  "运行路线": {
+    "zh_TW": "執行路線",
+    "en_US": "Run route",
+    "ja_JP": "ルートを実行",
+    "ko_KR": "경로 실행"
+  },
+  "连续 6 秒未能沿路线前进。当前位置（{x:.1f}, {z:.1f}），下一路点（{tx:.1f}, {tz:.1f}）。": {
+    "zh_TW": "連續 6 秒未能沿路線前進。目前座標（{x:.1f}, {z:.1f}），下一個路點（{tx:.1f}, {tz:.1f}）。",
+    "en_US": "No progress along the route for 6 seconds. Current position ({x:.1f}, {z:.1f}), next waypoint ({tx:.1f}, {tz:.1f}).",
+    "ja_JP": "6秒間ルートに沿って進めませんでした。現在地は（{x:.1f}, {z:.1f}）、次の通過点は（{tx:.1f}, {tz:.1f}）です。",
+    "ko_KR": "6초 동안 경로를 따라 전진하지 못했습니다. 현재 위치는 ({x:.1f}, {z:.1f}), 다음 경유지는 ({tx:.1f}, {tz:.1f})입니다."
+  },
+  "选择路线": {
+    "zh_TW": "選擇路線",
+    "en_US": "Select a route",
+    "ja_JP": "ルートを選択",
+    "ko_KR": "경로 선택"
+  },
+  "途径点": {
+    "zh_TW": "途徑點",
+    "en_US": "Waypoint",
+    "ja_JP": "経由地",
+    "ko_KR": "경유지"
+  },
+  "途径点 {number}（{x:.1f}, {z:.1f}）": {
+    "zh_TW": "途徑點 {number}（{x:.1f}, {z:.1f}）",
+    "en_US": "Waypoint {number} ({x:.1f}, {z:.1f})",
+    "ja_JP": "経由地 {number}（{x:.1f}, {z:.1f}）",
+    "ko_KR": "경유지 {number} ({x:.1f}, {z:.1f})"
+  },
+  "重命名子路线": {
+    "zh_TW": "重新命名子路線",
+    "en_US": "Rename sub-route",
+    "ja_JP": "サブルート名を変更",
+    "ko_KR": "하위 경로 이름 변경"
+  },
+  "重录所选段": {
+    "zh_TW": "重錄所選段",
+    "en_US": "Re-record segment",
+    "ja_JP": "選択区間を再記録",
+    "ko_KR": "선택 구간 다시 기록"
+  },
+  "飞行高度或视角无法复核，已停止回放。": {
+    "zh_TW": "飛行高度或視角無法複核，已停止回放。",
+    "en_US": "Could not verify flight height or camera angle. Replay stopped.",
+    "ja_JP": "飛行高度または視点を確認できないため再生を停止しました。",
+    "ko_KR": "비행 고도 또는 시점을 확인할 수 없어 재생을 중지했습니다."
+  }
+}

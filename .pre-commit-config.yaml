@@ -51,3 +51,11 @@ repos:
         language: system
         types: [markdown]
         pass_filenames: true
+
+      # 改动任一模块时检查完整译表，避免漏报跨模块重复的 msgid。
+      - id: i18n-check
+        name: i18n_src check
+        entry: uv run --locked --no-sync python tools/i18n.py check --strict-format
+        language: system
+        files: ^i18n_src/.*\.json$
+        pass_filenames: false

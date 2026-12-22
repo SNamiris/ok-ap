@@ -1,0 +1,326 @@
+{
+  "{count} 个途径点 · {distance:.0f} 米": {
+    "zh_TW": "{count} 個途徑點 · {distance:.0f} 公尺",
+    "en_US": "{count} waypoints · {distance:.0f} m",
+    "ja_JP": "経由地 {count} 件 · {distance:.0f} m",
+    "ko_KR": "경유지 {count}개 · {distance:.0f} m"
+  },
+  "{count} 条子路线 · {points} 点": {
+    "zh_TW": "{count} 條子路線 · {points} 點",
+    "en_US": "{count} sub-routes · {points} points",
+    "ja_JP": "{count} サブルート・{points} 地点",
+    "ko_KR": "하위 경로 {count}개 · {points}개 지점"
+  },
+  "{points} 点": {
+    "zh_TW": "{points} 點",
+    "en_US": "{points} points",
+    "ja_JP": "{points} 地点",
+    "ko_KR": "{points}개 지점"
+  },
+  "从巡游中移除子路线「{name}」及其 {count} 个途径点？": {
+    "zh_TW": "從巡遊中移除子路線「{name}」及其 {count} 個途徑點？",
+    "en_US": "Remove sub-route “{name}” and its {count} waypoint(s) from this patrol?",
+    "ja_JP": "この巡回からサブルート「{name}」とその {count} 経由地を削除しますか？",
+    "ko_KR": "이 순찰에서 하위 경로 ‘{name}’ 및 {count}개 경유지를 제거할까요?"
+  },
+  "从已有巡游导入子路线到当前巡游": {
+    "zh_TW": "從已有巡遊匯入子路線到目前巡遊",
+    "en_US": "Import sub-routes from existing patrols into the current patrol",
+    "ja_JP": "既存の巡回から現在の巡回へサブルートを取り込みます",
+    "ko_KR": "기존 순찰에서 현재 순찰로 하위 경로를 가져옵니다"
+  },
+  "从游戏添加途径点": {
+    "zh_TW": "從遊戲新增途徑點",
+    "en_US": "Add player position",
+    "ja_JP": "現在地を追加",
+    "ko_KR": "게임 내 위치 추가"
+  },
+  "停止巡游": {
+    "zh_TW": "停止巡遊",
+    "en_US": "Stop patrol",
+    "ja_JP": "巡回を停止",
+    "ko_KR": "순찰 중지"
+  },
+  "停稳后偏离巡游途径点。": {
+    "zh_TW": "停穩後偏離巡遊途徑點。",
+    "en_US": "The mount stopped outside the waypoint radius.",
+    "ja_JP": "停止位置が経由地の範囲外です。",
+    "ko_KR": "정지 위치가 경유지 범위를 벗어났습니다."
+  },
+  "停稳后转动视角测距，同一队列共享特殊奇波坐标。长航段中目标即将消失时会短暂停留。": {
+    "zh_TW": "停穩後轉動視角測距，同一佇列共用特殊奇波座標。長航段中目標即將消失時會短暫停留。",
+    "en_US": "Turn the camera while hovering to locate special Kibo. Patrols in the queue share coordinates. On long legs, pause briefly before a marker disappears.",
+    "ja_JP": "停止時にカメラを回して距離を測り、同じキュー内で特殊キボの座標を共有します。長い区間ではマーカーが消える前に一時停止します。",
+    "ko_KR": "정지 후 시점을 돌려 거리를 측정하고 같은 대기열에서 특수 키보의 좌표를 공유합니다. 긴 구간에서는 표식이 사라지기 전에 잠시 멈춥니다."
+  },
+  "全图": {
+    "zh_TW": "全圖",
+    "en_US": "Full map",
+    "ja_JP": "全体地図",
+    "ko_KR": "전체 지도"
+  },
+  "删除巡游": {
+    "zh_TW": "刪除巡遊",
+    "en_US": "Delete patrol",
+    "ja_JP": "巡回を削除",
+    "ko_KR": "순찰 삭제"
+  },
+  "到点升降（米）": {
+    "zh_TW": "到點升降（公尺）",
+    "en_US": "Height change (m)",
+    "ja_JP": "到着時の昇降（m）",
+    "ko_KR": "도착 시 높이 조절(m)"
+  },
+  "升降时无法确认原地位置。": {
+    "zh_TW": "升降時無法確認原地位置。",
+    "en_US": "Could not confirm the horizontal position during the height change.",
+    "ja_JP": "昇降中の水平位置を確認できません。",
+    "ko_KR": "높이 조절 중 수평 위치를 확인할 수 없습니다."
+  },
+  "合并巡游": {
+    "zh_TW": "合併巡遊",
+    "en_US": "Merge patrols",
+    "ja_JP": "巡回を統合",
+    "ko_KR": "순찰 병합"
+  },
+  "地图": {
+    "zh_TW": "地圖",
+    "en_US": "Map",
+    "ja_JP": "地図",
+    "ko_KR": "지도"
+  },
+  "地图与巡游路线不符。": {
+    "zh_TW": "地圖與巡遊路線不符。",
+    "en_US": "The current map does not match the patrol route.",
+    "ja_JP": "現在の地図が巡回ルートと異なります。",
+    "ko_KR": "현재 지도가 순찰 경로와 다릅니다."
+  },
+  "子路线 {current}/{total}": {
+    "zh_TW": "子路線 {current}/{total}",
+    "en_US": "Sub-route {current}/{total}",
+    "ja_JP": "サブルート {current}/{total}",
+    "ko_KR": "하위 경로 {current}/{total}"
+  },
+  "子路线名称（可选，留空使用传送点名称）": {
+    "zh_TW": "子路線名稱（可選，留空使用傳送點名稱）",
+    "en_US": "Sub-route name (optional; leave blank to use waypoint name)",
+    "ja_JP": "サブルート名（任意・空欄でテレポート地点名を使用）",
+    "ko_KR": "하위 경로 이름(선택 사항, 비워 두면 텔레포트 지점 이름 사용)"
+  },
+  "将巡游「{name}」及其配置移到回收站？": {
+    "zh_TW": "將巡遊「{name}」及其設定移到資源回收筒？",
+    "en_US": "Move the patrol “{name}” and its settings to the Recycle Bin?",
+    "ja_JP": "巡回「{name}」とその設定をごみ箱に移動しますか？",
+    "ko_KR": "순찰 ‘{name}’ 및 설정을 휴지통으로 이동할까요?"
+  },
+  "尚未保存巡游方案。": {
+    "zh_TW": "尚未儲存巡遊方案。",
+    "en_US": "No patrol presets saved yet.",
+    "ja_JP": "保存済みの巡回プランがありません。",
+    "ko_KR": "저장된 순찰 계획이 없습니다."
+  },
+  "巡游": {
+    "zh_TW": "巡遊",
+    "en_US": "Patrol",
+    "ja_JP": "巡回",
+    "ko_KR": "순찰"
+  },
+  "巡游中": {
+    "zh_TW": "巡遊中",
+    "en_US": "Patrolling",
+    "ja_JP": "巡回中",
+    "ko_KR": "순찰 중"
+  },
+  "巡游报告": {
+    "zh_TW": "巡遊報告",
+    "en_US": "Patrol reports",
+    "ja_JP": "巡回レポート",
+    "ko_KR": "순찰 보고서"
+  },
+  "巡游管理": {
+    "zh_TW": "巡遊管理",
+    "en_US": "Patrol manager",
+    "ja_JP": "巡回管理",
+    "ko_KR": "순찰 관리"
+  },
+  "巡游路线": {
+    "zh_TW": "巡遊路線",
+    "en_US": "Patrol route",
+    "ja_JP": "巡回ルート",
+    "ko_KR": "순찰 경로"
+  },
+  "打开巡游目录": {
+    "zh_TW": "開啟巡遊目錄",
+    "en_US": "Open patrol folder",
+    "ja_JP": "巡回フォルダーを開く",
+    "ko_KR": "순찰 폴더 열기"
+  },
+  "按队列顺序巡游一遍，同一条巡游可以多次添加。可在巡游管理中编辑路线和查看进度。": {
+    "zh_TW": "依佇列順序巡遊一遍，同一條巡遊可重複加入。可在巡遊管理中編輯路線和查看進度。",
+    "en_US": "Run the patrol queue once in order. You can add the same patrol more than once. Edit routes and track progress in the patrol manager.",
+    "ja_JP": "キューの順に一度ずつ巡回します。同じ巡回を複数回追加できます。巡回管理でルートを編集し、進捗を確認できます。",
+    "ko_KR": "대기열 순서대로 한 번씩 순찰합니다. 같은 순찰을 여러 번 추가할 수 있습니다. 순찰 관리에서 경로를 편집하고 진행 상황을 확인하세요."
+  },
+  "按顺序添加两条以上巡游，复制其途径点合并为一条新巡游。原巡游保持不变。": {
+    "zh_TW": "依序新增兩條以上巡遊，複製其途徑點合併為一條新巡遊。原巡遊保持不變。",
+    "en_US": "Add two or more patrols in order to copy and merge their waypoints into a new patrol. Original patrols remain unchanged.",
+    "ja_JP": "2つ以上の巡回を順に追加し、経由地をコピーして新しい巡回に統合します。元の巡回は変更されません。",
+    "ko_KR": "두 개 이상의 순찰을 순서대로 추가하여 경유지를 복사해 새 순찰로 병합합니다. 기존 순찰은 유지됩니다."
+  },
+  "按顺序选择要复制到当前巡游的已有巡游。原巡游保持不变。": {
+    "zh_TW": "依序選擇要複製到目前巡遊的已有巡遊。原巡遊保持不變。",
+    "en_US": "Select existing patrols in order to copy into the current patrol. Original patrols remain unchanged.",
+    "ja_JP": "現在の巡回へコピーする既存の巡回を順に選択してください。元の巡回は変更されません。",
+    "ko_KR": "현재 순찰에 복사할 기존 순찰을 순서대로 선택하세요. 기존 순찰은 유지됩니다."
+  },
+  "新建巡游": {
+    "zh_TW": "新增巡遊",
+    "en_US": "New patrol",
+    "ja_JP": "巡回を作成",
+    "ko_KR": "순찰 만들기"
+  },
+  "本子路线 {sub_count} 点 · 共 {count} 点 · {distance:.0f} 米": {
+    "zh_TW": "本子路線 {sub_count} 點 · 共 {count} 點 · {distance:.0f} 公尺",
+    "en_US": "{sub_count} pts here · {count} total · {distance:.0f} m",
+    "ja_JP": "このサブルート {sub_count} 地点・計 {count} 地点・{distance:.0f} m",
+    "ko_KR": "현재 하위 경로 {sub_count}개 · 총 {count}개 · {distance:.0f}m"
+  },
+  "查看路线": {
+    "zh_TW": "檢視路線",
+    "en_US": "Fit route",
+    "ja_JP": "ルート全体",
+    "ko_KR": "경로 전체 보기"
+  },
+  "正在传送": {
+    "zh_TW": "正在傳送",
+    "en_US": "Teleporting",
+    "ja_JP": "ワープ中",
+    "ko_KR": "순간이동 중"
+  },
+  "正在读取游戏位置…": {
+    "zh_TW": "正在讀取遊戲位置…",
+    "en_US": "Reading player position…",
+    "ja_JP": "現在地を取得中…",
+    "ko_KR": "게임 내 위치 확인 중…"
+  },
+  "正数上升，负数下降。普通巡游可在 patrol.json 中校准坐骑速度。": {
+    "zh_TW": "正數上升，負數下降。一般巡遊可在 patrol.json 中校準坐騎速度。",
+    "en_US": "Positive values climb and negative values descend. For standard patrols, adjust mount speeds in patrol.json.",
+    "ja_JP": "正の値で上昇、負の値で下降します。通常の巡回では patrol.json で騎乗速度を調整できます。",
+    "ko_KR": "양수는 상승, 음수는 하강입니다. 일반 순찰의 탈것 속도는 patrol.json에서 조정할 수 있습니다."
+  },
+  "没有可导入的巡游路线。": {
+    "zh_TW": "沒有可匯入的巡遊路線。",
+    "en_US": "No patrols available to import.",
+    "ja_JP": "取り込み可能な巡回ルートがありません。",
+    "ko_KR": "가져올 수 있는 순찰 경로가 없습니다."
+  },
+  "点击地图追加途径点，拖动平移，滚轮缩放。修改自动保存。": {
+    "zh_TW": "點擊地圖新增途徑點，拖曳平移，滾輪縮放。修改自動儲存。",
+    "en_US": "Click to append a waypoint, drag to pan and scroll to zoom. Edits save automatically.",
+    "ja_JP": "クリックで経由地を追加、ドラッグで移動、ホイールで拡大縮小します。変更は自動保存されます。",
+    "ko_KR": "클릭하면 경유지가 추가됩니다. 드래그로 이동하고 휠로 확대하거나 축소하세요. 변경 사항은 자동 저장됩니다."
+  },
+  "留空沿用巡游设置，默认上升 12 米。": {
+    "zh_TW": "留空沿用巡遊設定，預設上升 12 公尺。",
+    "en_US": "Leave blank to use the patrol settings. The default is a 12 m climb.",
+    "ja_JP": "空欄の場合は巡回の設定を使います。初期設定では 12 m 上昇します。",
+    "ko_KR": "비워 두면 순찰 설정을 따릅니다. 기본값은 12m 상승입니다."
+  },
+  "第 {number} 段": {
+    "zh_TW": "第 {number} 段",
+    "en_US": "Segment {number}",
+    "ja_JP": "区間 {number}",
+    "ko_KR": "{number}번째 구간"
+  },
+  "绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处": {
+    "zh_TW": "綠色已完成 · 橘色目前路段 · 虛線待巡遊 · 藍點為玩家 · 黃星為小地圖定位 · 粉星為視野發現處",
+    "en_US": "Green completed · Orange current · Dashed pending · Blue player · Yellow star minimap estimate · Pink star sighting",
+    "ja_JP": "緑は完了 · 橙は現在区間 · 破線は未通過 · 青点は現在地 · 黄星はミニマップ推定位置 · 桃星は発見地点",
+    "ko_KR": "녹색 완료 · 주황색 현재 구간 · 점선 남은 구간 · 파란 점 플레이어 · 노란 별 미니맵 추정 위치 · 분홍 별 발견 지점"
+  },
+  "请为队列第 {number} 项选择巡游。": {
+    "zh_TW": "請為佇列第 {number} 項選擇巡遊。",
+    "en_US": "Select a patrol for queue item {number}.",
+    "ja_JP": "キューの {number} 番目の巡回を選択してください。",
+    "ko_KR": "대기열의 {number}번째 순찰을 선택하세요."
+  },
+  "请先准备至少两条可运行的巡游路线。": {
+    "zh_TW": "請先準備至少兩條可運行的巡遊路線。",
+    "en_US": "Prepare at least two runnable patrols first.",
+    "ja_JP": "実行可能な巡回ルートを少なくとも2つ用意してください。",
+    "ko_KR": "실행 가능한 순찰 경로를 최소 2개 이상 먼저 준비하세요."
+  },
+  "请先在巡游管理中添加途径点。": {
+    "zh_TW": "請先在巡遊管理中新增途徑點。",
+    "en_US": "Add waypoints in the patrol manager first.",
+    "ja_JP": "巡回管理で経由地を追加してください。",
+    "ko_KR": "먼저 순찰 관리에서 경유지를 추가하세요."
+  },
+  "请先选择巡游路线。": {
+    "zh_TW": "請先選擇巡遊路線。",
+    "en_US": "Select a patrol route first.",
+    "ja_JP": "巡回ルートを選択してください。",
+    "ko_KR": "먼저 순찰 경로를 선택하세요."
+  },
+  "请选择巡游路线": {
+    "zh_TW": "請選擇巡遊路線",
+    "en_US": "Select a patrol route",
+    "ja_JP": "巡回ルートを選択",
+    "ko_KR": "순찰 경로 선택"
+  },
+  "读取后将替换当前巡游队列。": {
+    "zh_TW": "讀取後將取代目前的巡遊佇列。",
+    "en_US": "Loading a preset replaces the current patrol queue.",
+    "ja_JP": "読み込むと現在の巡回キューが置き換わります。",
+    "ko_KR": "불러오면 현재 순찰 대기열이 교체됩니다."
+  },
+  "起始传送点": {
+    "zh_TW": "起始傳送點",
+    "en_US": "Starting teleport",
+    "ja_JP": "出発ワープ地点",
+    "ko_KR": "출발 순간이동 지점"
+  },
+  "起点升降请输入 −1000 到 1000 之间的米数，或留空。": {
+    "zh_TW": "起點升降請輸入 −1000 到 1000 之間的公尺數，或留空。",
+    "en_US": "Enter a starting height change between −1000 and 1000 m, or leave it blank.",
+    "ja_JP": "出発時の昇降は −1000～1000 m の範囲で入力するか、空欄にしてください。",
+    "ko_KR": "시작 고도 조정값을 −1000~1000m 사이로 입력하거나 비워 두세요."
+  },
+  "起点升降（米）": {
+    "zh_TW": "起點升降（公尺）",
+    "en_US": "Start height change (m)",
+    "ja_JP": "出発時の昇降（m）",
+    "ko_KR": "시작 고도 조정(m)"
+  },
+  "超视距定位": {
+    "zh_TW": "超視距定位",
+    "en_US": "Long-range tracking",
+    "ja_JP": "遠距離の位置推定",
+    "ko_KR": "원거리 위치 추정"
+  },
+  "运行巡游": {
+    "zh_TW": "執行巡遊",
+    "en_US": "Run patrol",
+    "ja_JP": "巡回を開始",
+    "ko_KR": "순찰 시작"
+  },
+  "选择地图和传送点，再新建巡游。绿色圆点是可选起点。": {
+    "zh_TW": "選擇地圖和傳送點，再新增巡遊。綠色圓點是可選起點。",
+    "en_US": "Choose a map and teleport, then create a patrol. Green dots mark available starts.",
+    "ja_JP": "地図とワープ地点を選んで巡回を作成します。緑の点は出発地点の候補です。",
+    "ko_KR": "지도와 순간이동 지점을 선택한 뒤 순찰을 만드세요. 녹색 점은 선택 가능한 출발지입니다."
+  },
+  "青星为画面测距定位": {
+    "zh_TW": "青星為畫面測距定位",
+    "en_US": "Teal star for a position estimated from the on-screen distance",
+    "ja_JP": "青緑の星は画面の距離表示から推定した位置",
+    "ko_KR": "청록색 별은 화면 거리로 추정한 위치"
+  },
+  "预计完成 {time}": {
+    "zh_TW": "預計完成 {time}",
+    "en_US": "Estimated finish {time}",
+    "ja_JP": "完了予定 {time}",
+    "ko_KR": "완료 예정 {time}"
+  }
+}

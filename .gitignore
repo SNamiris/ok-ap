@@ -130,9 +130,10 @@ coverage.xml
 .hypothesis/
 .pytest_cache/
 
-# Translations
+# Runtime catalogs compiled from i18n_src/*.json
 *.mo
 *.pot
+/i18n/
 
 # Django stuff:
 *.log

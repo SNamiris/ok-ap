@@ -1,0 +1,92 @@
+{
+  "全部模板": {
+    "zh_TW": "全部範本",
+    "en_US": "All templates",
+    "ja_JP": "すべてのテンプレート",
+    "ko_KR": "전체 템플릿"
+  },
+  "头像": {
+    "zh_TW": "頭像",
+    "en_US": "Portrait",
+    "ja_JP": "アイコン",
+    "ko_KR": "초상화"
+  },
+  "当前队伍": {
+    "zh_TW": "目前隊伍",
+    "en_US": "Current party",
+    "ja_JP": "現在の編成",
+    "ko_KR": "현재 파티"
+  },
+  "截图": {
+    "zh_TW": "截圖",
+    "en_US": "Capture",
+    "ja_JP": "撮影",
+    "ko_KR": "캡처"
+  },
+  "截图失败。{error}": {
+    "zh_TW": "截圖失敗。{error}",
+    "en_US": "Capture failed. {error}",
+    "ja_JP": "撮影に失敗しました。{error}",
+    "ko_KR": "캡처하지 못했습니다. {error}"
+  },
+  "槽位 {number}": {
+    "zh_TW": "欄位 {number}",
+    "en_US": "Slot {number}",
+    "ja_JP": "編成枠 {number}",
+    "ko_KR": "슬롯 {number}"
+  },
+  "模板名": {
+    "zh_TW": "範本名稱",
+    "en_US": "Template name",
+    "ja_JP": "テンプレート名",
+    "ko_KR": "템플릿 이름"
+  },
+  "正在截取队伍头像…": {
+    "zh_TW": "正在擷取隊伍頭像…",
+    "en_US": "Capturing party portraits…",
+    "ja_JP": "編成アイコンを撮影中…",
+    "ko_KR": "파티 초상화 캡처 중…"
+  },
+  "置信度 {score}": {
+    "zh_TW": "信心分數 {score}",
+    "en_US": "Confidence {score}",
+    "ja_JP": "一致度 {score}",
+    "ko_KR": "일치도 {score}"
+  },
+  "角色": {
+    "zh_TW": "角色",
+    "en_US": "Character",
+    "ja_JP": "キャラクター",
+    "ko_KR": "캐릭터"
+  },
+  "角色名": {
+    "zh_TW": "角色名稱",
+    "en_US": "Character name",
+    "ja_JP": "キャラクター名",
+    "ko_KR": "캐릭터 이름"
+  },
+  "角色管理": {
+    "zh_TW": "角色管理",
+    "en_US": "Character Management",
+    "ja_JP": "キャラクター管理",
+    "ko_KR": "캐릭터 관리"
+  },
+  "请在游戏中显示队伍头像后再截图。": {
+    "zh_TW": "請在遊戲中顯示隊伍頭像後再截圖。",
+    "en_US": "Capture while the party portraits are visible in the game.",
+    "ja_JP": "ゲーム内に編成アイコンを表示してから撮影してください。",
+    "ko_KR": "게임에 파티 초상화가 보일 때 캡처하세요."
+  },
+  "读写角色模板失败。{error}": {
+    "zh_TW": "無法讀寫角色範本。{error}",
+    "en_US": "Could not read or write character templates. {error}",
+    "ja_JP": "キャラクターテンプレートを読み書きできませんでした。{error}",
+    "ko_KR": "캐릭터 템플릿을 읽거나 쓸 수 없습니다. {error}"
+  },
+  "默认": {
+    "zh_TW": "預設",
+    "en_US": "Default",
+    "ja_JP": "デフォルト",
+    "ko_KR": "기본"
+  }
+}

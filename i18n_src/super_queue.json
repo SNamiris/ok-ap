@@ -1,0 +1,752 @@
+{
+  "UTC 偏移（分钟）": {
+    "zh_TW": "UTC 偏移（分鐘）",
+    "en_US": "UTC offset (min)",
+    "ja_JP": "UTC オフセット（分）",
+    "ko_KR": "UTC 오프셋(분)"
+  },
+  "一次": {
+    "zh_TW": "一次",
+    "en_US": "Once",
+    "ja_JP": "1 回",
+    "ko_KR": "한 번"
+  },
+  "一次性任务": {
+    "zh_TW": "一次性任務",
+    "en_US": "One-time task",
+    "ja_JP": "単発タスク",
+    "ko_KR": "일회성 작업"
+  },
+  "上次开始 {time}": {
+    "zh_TW": "上次開始 {time}",
+    "en_US": "Last started {time}",
+    "ja_JP": "前回の開始 {time}",
+    "ko_KR": "마지막 시작 {time}"
+  },
+  "下次运行": {
+    "zh_TW": "下次運行",
+    "en_US": "Next run",
+    "ja_JP": "次回実行",
+    "ko_KR": "다음 실행"
+  },
+  "仅检查当前地图。要绑定后续路线，请将它们放在同一任务组。": {
+    "zh_TW": "僅檢查目前的地圖。若要套用到後續路線，請將設定和路線放在同一任務組。",
+    "en_US": "Checks the current map only. To apply this setting to later routes, put them in the same group.",
+    "ja_JP": "現在のマップのみ確認します。以降のルートにも適用するには、設定とルートを同じグループに入れてください。",
+    "ko_KR": "현재 지도만 확인합니다. 이후 경로에도 적용하려면 설정과 경로를 같은 작업 그룹에 넣으세요."
+  },
+  "从开始起算": {
+    "zh_TW": "從開始起算",
+    "en_US": "From start",
+    "ja_JP": "開始時から",
+    "ko_KR": "시작 시점부터"
+  },
+  "从结束起算": {
+    "zh_TW": "從結束起算",
+    "en_US": "From finish",
+    "ja_JP": "終了時から",
+    "ko_KR": "종료 시점부터"
+  },
+  "任务参数已变化，请重新配置。": {
+    "zh_TW": "任務參數已變化，請重新配置。",
+    "en_US": "Task parameters changed. Configure them again.",
+    "ja_JP": "タスクの設定項目が変わりました。再設定してください。",
+    "ko_KR": "작업 매개변수가 변경되었습니다. 다시 설정하세요."
+  },
+  "任务执行失败": {
+    "zh_TW": "任務執行失敗",
+    "en_US": "Task failed",
+    "ja_JP": "タスク失敗",
+    "ko_KR": "작업 실패"
+  },
+  "任务组名称": {
+    "zh_TW": "任務組名稱",
+    "en_US": "Group name",
+    "ja_JP": "グループ名",
+    "ko_KR": "작업 그룹 이름"
+  },
+  "保存为预设": {
+    "zh_TW": "儲存為預設",
+    "en_US": "Save as preset",
+    "ja_JP": "プリセットとして保存",
+    "ko_KR": "프리셋으로 저장"
+  },
+  "保存后从下次触发开始生效。需运行 Telegram 守护程序，空闲时只执行到期成员。副本默认关闭。": {
+    "zh_TW": "儲存後從下次觸發開始生效。需執行 Telegram 常駐程式，閒置時只執行到期項目。副本預設關閉。",
+    "en_US": "Applies from the next scheduled time after saving. The Telegram daemon must be running. When idle, ok-ap runs only due items. Copies default to off.",
+    "ja_JP": "保存後、次の予定時刻から有効になります。Telegram の常駐プログラムが必要です。待機中の ok-ap は実行時刻を迎えた項目だけを処理します。コピー時はオフになります。",
+    "ko_KR": "저장 후 다음 예약부터 적용됩니다. Telegram 데몬이 실행 중이어야 합니다. 대기 중인 ok-ap는 예약 시간이 된 항목만 처리합니다. 복사본에서는 기본적으로 꺼집니다."
+  },
+  "保存方案": {
+    "zh_TW": "儲存方案",
+    "en_US": "Save plan",
+    "ja_JP": "プランを保存",
+    "ko_KR": "계획 저장"
+  },
+  "保护状态已变化，请重新确认。": {
+    "zh_TW": "保護狀態已變更，請重新確認。",
+    "en_US": "Protection has changed. Please confirm again.",
+    "ja_JP": "保護状態が変わりました。もう一度確認してください。",
+    "ko_KR": "보호 상태가 변경되었습니다. 다시 확인하세요."
+  },
+  "停止全部": {
+    "zh_TW": "全部停止",
+    "en_US": "Stop all",
+    "ja_JP": "すべて停止",
+    "ko_KR": "모두 중지"
+  },
+  "允许定时拉起 ok-ap": {
+    "zh_TW": "允許定時啟動 ok-ap",
+    "en_US": "Allow scheduled launch of ok-ap",
+    "ja_JP": "スケジュールに合わせて ok-ap を起動",
+    "ko_KR": "예약 시간에 ok-ap 실행 허용"
+  },
+  "允许迟到（秒）": {
+    "zh_TW": "允許遲到（秒）",
+    "en_US": "Grace period (s)",
+    "ja_JP": "遅延許容時間（秒）",
+    "ko_KR": "허용 지연(초)"
+  },
+  "全局停机": {
+    "zh_TW": "全部停機",
+    "en_US": "Stop all automation",
+    "ja_JP": "すべての自動操作を停止",
+    "ko_KR": "모든 자동 조작 중지"
+  },
+  "冷却中": {
+    "zh_TW": "冷卻中",
+    "en_US": "Cooling down",
+    "ja_JP": "クールダウン中",
+    "ko_KR": "재사용 대기 중"
+  },
+  "冷却起点": {
+    "zh_TW": "冷卻起點",
+    "en_US": "Cooldown starts",
+    "ja_JP": "起算点",
+    "ko_KR": "대기 시작 기준"
+  },
+  "冷却（秒）": {
+    "zh_TW": "冷卻（秒）",
+    "en_US": "Cooldown (s)",
+    "ja_JP": "クールダウン（秒）",
+    "ko_KR": "재사용 대기(초)"
+  },
+  "冻结刷闪任务": {
+    "zh_TW": "凍結刷閃任務",
+    "en_US": "Hold shiny hunts",
+    "ja_JP": "輝くキボ周回を保留",
+    "ko_KR": "이색 사냥 작업 보류"
+  },
+  "冻结对应地图": {
+    "zh_TW": "凍結對應地圖",
+    "en_US": "Hold hunts on this map",
+    "ja_JP": "該当マップの周回を保留",
+    "ko_KR": "해당 지도 사냥 보류"
+  },
+  "到达该地图时检查，作用到组内下一条同图设置或组尾。": {
+    "zh_TW": "抵達這張地圖時檢查。有效範圍到組內下一筆同地圖設定或該組結束。",
+    "en_US": "Checked on arrival. Applies until the next setting for this map in the group or the end of the group.",
+    "ja_JP": "対象マップへの到着時に確認します。グループ内で同じマップを再設定するか、グループが終了するまで有効です。",
+    "ko_KR": "해당 지도에 도착하면 확인합니다. 그룹에서 같은 지도를 다시 설정하거나 그룹이 끝날 때까지 적용됩니다."
+  },
+  "单账号": {
+    "zh_TW": "單一帳號",
+    "en_US": "Single account",
+    "ja_JP": "単一アカウント",
+    "ko_KR": "단일 계정"
+  },
+  "参数覆盖（JSON）": {
+    "zh_TW": "參數覆蓋（JSON）",
+    "en_US": "Overrides (JSON)",
+    "ja_JP": "個別設定（JSON）",
+    "ko_KR": "설정 재정의(JSON)"
+  },
+  "发现闪光，已冻结相关任务。": {
+    "zh_TW": "發現閃光奇波，已凍結相關任務。",
+    "en_US": "Shiny Kibo spotted. Affected tasks are on hold.",
+    "ja_JP": "輝くキボを発見したため、関連タスクを保留しました。",
+    "ko_KR": "이색 키보를 발견하여 관련 작업을 보류했습니다."
+  },
+  "只写需要覆盖的参数。": {
+    "zh_TW": "只填寫需要覆蓋的參數。",
+    "en_US": "Enter only the settings to override.",
+    "ja_JP": "変更する項目だけを入力してください。",
+    "ko_KR": "변경할 설정만 입력하세요."
+  },
+  "启动": {
+    "zh_TW": "啓動",
+    "en_US": "Start",
+    "ja_JP": "開始",
+    "ko_KR": "시작"
+  },
+  "固定间隔": {
+    "zh_TW": "固定間隔",
+    "en_US": "Fixed interval",
+    "ja_JP": "一定間隔",
+    "ko_KR": "고정 간격"
+  },
+  "地图难度": {
+    "zh_TW": "地圖難度",
+    "en_US": "Map difficulty",
+    "ja_JP": "マップ難易度",
+    "ko_KR": "지도 난이도"
+  },
+  "备注": {
+    "zh_TW": "備註",
+    "en_US": "Note",
+    "ja_JP": "メモ",
+    "ko_KR": "메모"
+  },
+  "复制": {
+    "zh_TW": "複製",
+    "en_US": "Duplicate",
+    "ja_JP": "複製",
+    "ko_KR": "복제"
+  },
+  "失败处理": {
+    "zh_TW": "失敗時的處理方式",
+    "en_US": "On failure",
+    "ja_JP": "失敗時の処理",
+    "ko_KR": "실패 시 동작"
+  },
+  "定时拉起": {
+    "zh_TW": "定時啟動",
+    "en_US": "Auto-launch",
+    "ja_JP": "自動起動",
+    "ko_KR": "예약 실행"
+  },
+  "定时拉起只在当前会话执行，不会启动账号编排。": {
+    "zh_TW": "定時啟動只會在目前的工作階段執行，不會啟動帳號編排。",
+    "en_US": "Scheduled launches run only in the current session and won’t start an account batch.",
+    "ja_JP": "自動起動時は現在のセッションでのみ実行し、アカウント一括実行は開始しません。",
+    "ko_KR": "예약 실행은 현재 세션에서만 진행되며 계정 일괄 실행을 시작하지 않습니다."
+  },
+  "定时队列": {
+    "zh_TW": "定時隊列",
+    "en_US": "Scheduled queue",
+    "ja_JP": "定時キュー",
+    "ko_KR": "예약 대기열"
+  },
+  "巡游队列": {
+    "zh_TW": "巡遊佇列",
+    "en_US": "Patrol queue",
+    "ja_JP": "巡回キュー",
+    "ko_KR": "순찰 대기열"
+  },
+  "已保存方案「{name}」。": {
+    "zh_TW": "已儲存方案「{name}」。",
+    "en_US": "Saved plan “{name}”.",
+    "ja_JP": "プラン「{name}」を保存しました。",
+    "ko_KR": "‘{name}’ 계획을 저장했습니다."
+  },
+  "已到期，等待安全位置。": {
+    "zh_TW": "已到期，等待安全位置。",
+    "en_US": "Due. Waiting for a safe point.",
+    "ja_JP": "再開時刻です。安全に中断できるまで待ちます。",
+    "ko_KR": "재개 시각입니다. 안전한 지점까지 기다립니다."
+  },
+  "已合并": {
+    "zh_TW": "已合併",
+    "en_US": "Merged",
+    "ja_JP": "統合済み",
+    "ko_KR": "병합됨"
+  },
+  "已暂停": {
+    "zh_TW": "已暫停",
+    "en_US": "Paused",
+    "ja_JP": "一時停止中",
+    "ko_KR": "일시 정지됨"
+  },
+  "已有待办": {
+    "zh_TW": "已有待辦",
+    "en_US": "Already pending",
+    "ja_JP": "依頼済み",
+    "ko_KR": "기존 요청 대기 중"
+  },
+  "已禁用": {
+    "zh_TW": "已禁用",
+    "en_US": "Disabled",
+    "ja_JP": "無効",
+    "ko_KR": "사용 안 함"
+  },
+  "已解除闪光保护。": {
+    "zh_TW": "已解除閃光保護。",
+    "en_US": "Shiny protection cleared.",
+    "ja_JP": "輝くキボの保護を解除しました。",
+    "ko_KR": "이색 키보 보호를 해제했습니다."
+  },
+  "已请求跳过，等待安全位置。": {
+    "zh_TW": "已請求跳過，等待安全位置。",
+    "en_US": "Skip requested. Waiting for a safe point.",
+    "ja_JP": "スキップを要求しました。安全に中断できるまで待ちます。",
+    "ko_KR": "건너뛰기를 요청했습니다. 안전한 지점까지 기다립니다."
+  },
+  "已读取方案「{name}」。": {
+    "zh_TW": "已讀取方案「{name}」。",
+    "en_US": "Loaded plan “{name}”.",
+    "ja_JP": "プラン「{name}」を読み込みました。",
+    "ko_KR": "‘{name}’ 계획을 불러왔습니다."
+  },
+  "已跳过": {
+    "zh_TW": "已跳過",
+    "en_US": "Skipped",
+    "ja_JP": "スキップ済み",
+    "ko_KR": "건너뜀"
+  },
+  "已过期": {
+    "zh_TW": "已過期",
+    "en_US": "Expired",
+    "ja_JP": "期限切れ",
+    "ko_KR": "만료됨"
+  },
+  "开始日期": {
+    "zh_TW": "開始日期",
+    "en_US": "Start date",
+    "ja_JP": "開始日",
+    "ko_KR": "시작일"
+  },
+  "当前任务组": {
+    "zh_TW": "目前的任務組",
+    "en_US": "Current group",
+    "ja_JP": "現在のグループ",
+    "ko_KR": "현재 작업 그룹"
+  },
+  "当前成员": {
+    "zh_TW": "當前成員",
+    "en_US": "Current member",
+    "ja_JP": "実行中の項目",
+    "ko_KR": "현재 항목"
+  },
+  "当前方案已修改，下次启动时生效。": {
+    "zh_TW": "目前方案已修改，下次啟動時生效。",
+    "en_US": "Plan changes apply to the next run.",
+    "ja_JP": "プランの変更は次回の開始時に反映されます。",
+    "ko_KR": "변경한 계획은 다음 실행부터 적용됩니다."
+  },
+  "当前步骤已变化或无法跳过。": {
+    "zh_TW": "目前步驟已變更或無法跳過。",
+    "en_US": "The current step has changed or cannot be skipped.",
+    "ja_JP": "現在の手順が変更されたか、スキップできません。",
+    "ko_KR": "현재 단계가 변경되었거나 건너뛸 수 없습니다."
+  },
+  "待核对": {
+    "zh_TW": "待覈對",
+    "en_US": "Needs review",
+    "ja_JP": "要確認",
+    "ko_KR": "확인 필요"
+  },
+  "循环": {
+    "zh_TW": "循環",
+    "en_US": "Loop",
+    "ja_JP": "ループ",
+    "ko_KR": "반복"
+  },
+  "循环运行": {
+    "zh_TW": "循環執行",
+    "en_US": "Repeat queue",
+    "ja_JP": "繰り返し実行",
+    "ko_KR": "반복 실행"
+  },
+  "循环队列": {
+    "zh_TW": "循環隊列",
+    "en_US": "Loop queue",
+    "ja_JP": "ループキュー",
+    "ko_KR": "반복 대기열"
+  },
+  "成员": {
+    "zh_TW": "成員",
+    "en_US": "Member",
+    "ja_JP": "項目",
+    "ko_KR": "항목"
+  },
+  "成员长时间没有进展。": {
+    "zh_TW": "成員長時間沒有進展。",
+    "en_US": "This member has stopped making progress.",
+    "ja_JP": "この項目は長時間進んでいません。",
+    "ko_KR": "이 항목이 오랫동안 진행되지 않았습니다."
+  },
+  "执行策略": {
+    "zh_TW": "執行策略",
+    "en_US": "Execution rules",
+    "ja_JP": "実行条件",
+    "ko_KR": "실행 규칙"
+  },
+  "按需重复单轮制作，等待时可运行其他成员。请在组外下单，MAX 可能持续消耗原料。": {
+    "zh_TW": "視需求重複單輪製作，等待時可執行其他成員。請在群組外下單，MAX 可能持續消耗原料。",
+    "en_US": "Repeat one crafting round as needed. Other members can run while waiting. Place orders outside this group. MAX may keep using materials.",
+    "ja_JP": "必要に応じて1回製作を繰り返します。待機中は他のメンバーを実行できます。注文はグループ外で行ってください。MAX は素材を消費し続ける場合があります。",
+    "ko_KR": "필요에 따라 한 회차씩 제작합니다. 대기 중에는 다른 작업을 실행할 수 있습니다. 주문은 그룹 밖에서 등록하세요. MAX는 재료를 계속 소모할 수 있습니다."
+  },
+  "新建": {
+    "zh_TW": "新建",
+    "en_US": "New",
+    "ja_JP": "新規",
+    "ko_KR": "새로 만들기"
+  },
+  "新建任务组": {
+    "zh_TW": "新增任務組",
+    "en_US": "New task group",
+    "ja_JP": "グループを作成",
+    "ko_KR": "작업 그룹 만들기"
+  },
+  "新方案": {
+    "zh_TW": "新方案",
+    "en_US": "New plan",
+    "ja_JP": "新規プラン",
+    "ko_KR": "새 계획"
+  },
+  "方案名称": {
+    "zh_TW": "方案名稱",
+    "en_US": "Plan name",
+    "ja_JP": "プラン名",
+    "ko_KR": "계획 이름"
+  },
+  "无进展超时（秒，0 关闭）": {
+    "zh_TW": "無進展超時（秒，0 關閉）",
+    "en_US": "No progress timeout (s, 0 disables)",
+    "ja_JP": "進行停止の制限（秒、0 で無効）",
+    "ko_KR": "진행 정지 제한 시간(초, 0은 끄기)"
+  },
+  "时刻": {
+    "zh_TW": "時刻",
+    "en_US": "Time of day",
+    "ja_JP": "時刻",
+    "ko_KR": "시각"
+  },
+  "时间": {
+    "zh_TW": "時間",
+    "en_US": "Time",
+    "ja_JP": "日時",
+    "ko_KR": "시간"
+  },
+  "星期（周一为 1）": {
+    "zh_TW": "星期（週一爲 1）",
+    "en_US": "Weekday (Mon = 1)",
+    "ja_JP": "曜日（月曜が 1）",
+    "ko_KR": "요일(월요일 1)"
+  },
+  "暂停": {
+    "zh_TW": "暫停",
+    "en_US": "Pause",
+    "ja_JP": "一時停止",
+    "ko_KR": "일시 정지"
+  },
+  "暂无方案。": {
+    "zh_TW": "暫無方案。",
+    "en_US": "No saved plans.",
+    "ja_JP": "保存されたプランはありません。",
+    "ko_KR": "저장된 계획이 없습니다."
+  },
+  "最近记录": {
+    "zh_TW": "最近記錄",
+    "en_US": "Recent events",
+    "ja_JP": "最近の履歴",
+    "ko_KR": "최근 기록"
+  },
+  "正在复核": {
+    "zh_TW": "正在複覈",
+    "en_US": "Verifying",
+    "ja_JP": "再確認中",
+    "ko_KR": "재확인 중"
+  },
+  "步骤完成": {
+    "zh_TW": "步驟完成",
+    "en_US": "Step complete",
+    "ja_JP": "ステップ完了",
+    "ko_KR": "단계 완료"
+  },
+  "每周": {
+    "zh_TW": "每週",
+    "en_US": "Weekly",
+    "ja_JP": "毎週",
+    "ko_KR": "매주"
+  },
+  "每日": {
+    "zh_TW": "每日",
+    "en_US": "Daily",
+    "ja_JP": "毎日",
+    "ko_KR": "매일"
+  },
+  "没有可用目标，请检查配置。": {
+    "zh_TW": "沒有可用目標，請檢查配置。",
+    "en_US": "No targets available. Check the settings.",
+    "ja_JP": "利用可能な対象がありません。設定を確認してください。",
+    "ko_KR": "사용 가능한 대상이 없습니다. 설정을 확인하세요."
+  },
+  "没有待办": {
+    "zh_TW": "沒有待辦事項",
+    "en_US": "Nothing pending",
+    "ja_JP": "未完了の依頼なし",
+    "ko_KR": "대기 중인 요청 없음"
+  },
+  "没有生效中的闪光保护。": {
+    "zh_TW": "目前沒有生效的閃光保護。",
+    "en_US": "No shiny protection is active.",
+    "ja_JP": "現在、輝くキボの保護は有効になっていません。",
+    "ko_KR": "현재 적용 중인 이색 키보 보호가 없습니다."
+  },
+  "添加成员": {
+    "zh_TW": "添加成員",
+    "en_US": "Add member",
+    "ja_JP": "項目を追加",
+    "ko_KR": "항목 추가"
+  },
+  "目标": {
+    "zh_TW": "目標",
+    "en_US": "Target",
+    "ja_JP": "対象",
+    "ko_KR": "대상"
+  },
+  "移到队尾": {
+    "zh_TW": "移至隊尾",
+    "en_US": "Move to end",
+    "ja_JP": "末尾に移動",
+    "ko_KR": "맨 뒤로 이동"
+  },
+  "等待唤醒": {
+    "zh_TW": "等待喚醒",
+    "en_US": "Waiting to wake",
+    "ja_JP": "再開時刻待ち",
+    "ko_KR": "재개 대기 중"
+  },
+  "等待重试": {
+    "zh_TW": "等待重試",
+    "en_US": "Retry pending",
+    "ja_JP": "再試行待ち",
+    "ko_KR": "재시도 대기 중"
+  },
+  "类型": {
+    "zh_TW": "類型",
+    "en_US": "Type",
+    "ja_JP": "種類",
+    "ko_KR": "유형"
+  },
+  "终端下单": {
+    "zh_TW": "終端下單",
+    "en_US": "Terminal order",
+    "ja_JP": "端末発注",
+    "ko_KR": "단말기 주문"
+  },
+  "结束任务组": {
+    "zh_TW": "結束任務組",
+    "en_US": "End group",
+    "ja_JP": "グループを終了",
+    "ko_KR": "작업 그룹 종료"
+  },
+  "继续": {
+    "zh_TW": "繼續",
+    "en_US": "Resume",
+    "ja_JP": "再開",
+    "ko_KR": "계속"
+  },
+  "编辑成员": {
+    "zh_TW": "編輯成員",
+    "en_US": "Edit member",
+    "ja_JP": "項目を編集",
+    "ko_KR": "항목 편집"
+  },
+  "自动退避": {
+    "zh_TW": "自動延長重試間隔",
+    "en_US": "Increase retry delay automatically",
+    "ja_JP": "再試行間隔を自動延長",
+    "ko_KR": "재시도 간격 자동 연장"
+  },
+  "覆盖": {
+    "zh_TW": "覆寫",
+    "en_US": "Overwrite",
+    "ja_JP": "上書き",
+    "ko_KR": "덮어쓰기"
+  },
+  "覆盖已有方案「{name}」？": {
+    "zh_TW": "要覆寫已有的方案「{name}」嗎？",
+    "en_US": "Overwrite the saved plan “{name}”?",
+    "ja_JP": "保存済みのプラン「{name}」を上書きしますか？",
+    "ko_KR": "저장된 계획 ‘{name}’을 덮어쓸까요?"
+  },
+  "解除闪光保护": {
+    "zh_TW": "解除閃光保護",
+    "en_US": "Clear shiny protection",
+    "ja_JP": "輝くキボの保護を解除",
+    "ko_KR": "이색 키보 보호 해제"
+  },
+  "触发方式": {
+    "zh_TW": "觸發方式",
+    "en_US": "Trigger",
+    "ja_JP": "実行条件",
+    "ko_KR": "실행 방식"
+  },
+  "设置地图难度": {
+    "zh_TW": "設定地圖難度",
+    "en_US": "Set map difficulty",
+    "ja_JP": "マップ難易度を設定",
+    "ko_KR": "지도 난이도 설정"
+  },
+  "试跑一轮": {
+    "zh_TW": "試跑一輪",
+    "en_US": "Test one loop",
+    "ja_JP": "1周試運転",
+    "ko_KR": "한 회 시험 실행"
+  },
+  "详情": {
+    "zh_TW": "詳情",
+    "en_US": "Details",
+    "ja_JP": "詳細",
+    "ko_KR": "세부 정보"
+  },
+  "请从超级队列或家园终端启动。": {
+    "zh_TW": "請從超級隊列或家園終端啓動。",
+    "en_US": "Start from Super Queue or the home terminal.",
+    "ja_JP": "スーパーキューまたは農園端末から開始してください。",
+    "ko_KR": "슈퍼 대기열 또는 홈 단말기에서 시작하세요."
+  },
+  "请先添加并启用成员。": {
+    "zh_TW": "請先添加並啓用成員。",
+    "en_US": "Add and enable a member first.",
+    "ja_JP": "項目を追加して有効にしてください。",
+    "ko_KR": "먼저 항목을 추가하고 활성화하세요."
+  },
+  "请先解除闪光保护。": {
+    "zh_TW": "請先解除閃光保護。",
+    "en_US": "Clear shiny protection first.",
+    "ja_JP": "先に輝くキボの保護を解除してください。",
+    "ko_KR": "먼저 이색 키보 보호를 해제하세요."
+  },
+  "请填写任务组名称并启用至少一个步骤。": {
+    "zh_TW": "請填寫任務組名稱，並啟用至少一個步驟。",
+    "en_US": "Enter a group name and enable at least one step.",
+    "ja_JP": "グループ名を入力し、ステップを1つ以上有効にしてください。",
+    "ko_KR": "작업 그룹 이름을 입력하고 단계를 하나 이상 활성화하세요."
+  },
+  "请核对账号与家园终端的归属。": {
+    "zh_TW": "請覈對賬號與家園終端的歸屬。",
+    "en_US": "Check which account owns the home terminal.",
+    "ja_JP": "アカウントと農園端末の所有者を確認してください。",
+    "ko_KR": "계정과 홈 단말기의 소유자를 확인하세요."
+  },
+  "请确认已处理该账号的闪光奇波。解除后，等待中的任务可以继续执行。": {
+    "zh_TW": "請確認已處理此帳號的閃光奇波。解除後，等待中的任務可繼續執行。",
+    "en_US": "Confirm that you’ve handled the shiny Kibo on this account. Waiting tasks can resume once protection is cleared.",
+    "ja_JP": "このアカウントの輝くキボへの対応が済んだことを確認してください。保護を解除すると、待機中のタスクを再開できます。",
+    "ko_KR": "이 계정의 이색 키보 처리를 마쳤는지 확인하세요. 보호를 해제하면 대기 중인 작업이 재개될 수 있습니다."
+  },
+  "读取方案": {
+    "zh_TW": "讀取方案",
+    "en_US": "Load plan",
+    "ja_JP": "プランを読み込む",
+    "ko_KR": "계획 불러오기"
+  },
+  "超级队列": {
+    "zh_TW": "超級隊列",
+    "en_US": "Super Queue",
+    "ja_JP": "スーパーキュー",
+    "ko_KR": "슈퍼 대기열"
+  },
+  "跟随任务设置": {
+    "zh_TW": "沿用任務設定",
+    "en_US": "Use task settings",
+    "ja_JP": "タスクの設定に従う",
+    "ko_KR": "작업 설정 따르기"
+  },
+  "跟随系统时区": {
+    "zh_TW": "跟隨系統時區",
+    "en_US": "Use system time zone",
+    "ja_JP": "システムの時間帯を使う",
+    "ko_KR": "시스템 시간대 사용"
+  },
+  "路线队列": {
+    "zh_TW": "路線佇列",
+    "en_US": "Route queue",
+    "ja_JP": "ルートの実行順",
+    "ko_KR": "경로 대기열"
+  },
+  "跳过当前": {
+    "zh_TW": "跳過當前",
+    "en_US": "Skip current",
+    "ja_JP": "現在の項目をスキップ",
+    "ko_KR": "현재 항목 건너뛰기"
+  },
+  "轮次": {
+    "zh_TW": "輪次",
+    "en_US": "Pass",
+    "ja_JP": "周回",
+    "ko_KR": "회차"
+  },
+  "输入新方案名称，或选择要覆盖的方案。": {
+    "zh_TW": "輸入新方案名稱，或選擇要覆寫的方案。",
+    "en_US": "Enter a new plan name or select a plan to overwrite.",
+    "ja_JP": "新しいプラン名を入力するか、上書きするプランを選択してください。",
+    "ko_KR": "새 계획 이름을 입력하거나 덮어쓸 계획을 선택하세요."
+  },
+  "运行状态": {
+    "zh_TW": "運行狀態",
+    "en_US": "Run status",
+    "ja_JP": "実行状況",
+    "ko_KR": "실행 상태"
+  },
+  "连续失败次数": {
+    "zh_TW": "連續失敗次數",
+    "en_US": "Consecutive failures",
+    "ja_JP": "連続失敗回数",
+    "ko_KR": "연속 실패 횟수"
+  },
+  "重新启动会保留定时记录和冷却时间。运行中编辑的方案下次启动时生效。": {
+    "zh_TW": "重新啟動會保留排程紀錄和冷卻時間。執行中編輯的方案會在下次啟動時生效。",
+    "en_US": "Scheduled runs and cooldowns are remembered across restarts. Plan changes take effect on the next start.",
+    "ja_JP": "再起動してもスケジュールの実行記録とクールダウンは保持されます。実行中に変更したプランは次回の開始時に反映されます。",
+    "ko_KR": "다시 시작해도 예약 실행 기록과 대기 시간이 유지됩니다. 실행 중에 수정한 계획은 다음 시작 시 적용됩니다."
+  },
+  "重试次数": {
+    "zh_TW": "重試次數",
+    "en_US": "Retry limit",
+    "ja_JP": "再試行回数",
+    "ko_KR": "재시도 횟수"
+  },
+  "重试耗尽后暂停队列": {
+    "zh_TW": "重試耗盡後暫停隊列",
+    "en_US": "Pause the queue when retries run out",
+    "ja_JP": "再試行の上限に達したらキューを一時停止",
+    "ko_KR": "재시도 횟수 소진 시 대기열 일시 정지"
+  },
+  "重试间隔（秒）": {
+    "zh_TW": "重試間隔（秒）",
+    "en_US": "Retry delay (s)",
+    "ja_JP": "再試行間隔（秒）",
+    "ko_KR": "재시도 간격(초)"
+  },
+  "闪光保护": {
+    "zh_TW": "閃光保護",
+    "en_US": "Shiny protection",
+    "ja_JP": "輝くキボの保護",
+    "ko_KR": "이색 키보 보호"
+  },
+  "间隔（秒）": {
+    "zh_TW": "間隔（秒）",
+    "en_US": "Interval (s)",
+    "ja_JP": "間隔（秒）",
+    "ko_KR": "간격(초)"
+  },
+  "队列设置": {
+    "zh_TW": "隊列設置",
+    "en_US": "Queue settings",
+    "ja_JP": "キュー設定",
+    "ko_KR": "대기열 설정"
+  },
+  "随队制作": {
+    "zh_TW": "隨隊製作",
+    "en_US": "Craft with queue",
+    "ja_JP": "キューと一緒に製作",
+    "ko_KR": "대기열과 함께 제작"
+  },
+  "隔离时长（秒）": {
+    "zh_TW": "隔離時長（秒）",
+    "en_US": "Isolation period (s)",
+    "ja_JP": "隔離期間（秒）",
+    "ko_KR": "격리 시간(초)"
+  },
+  "预设任务组": {
+    "zh_TW": "預設任務組",
+    "en_US": "Preset group",
+    "ja_JP": "プリセットグループ",
+    "ko_KR": "작업 그룹 프리셋"
+  }
+}

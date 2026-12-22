@@ -1,0 +1,794 @@
+{
+  "{count} 条子路线": {
+    "zh_TW": "{count} 條子路線",
+    "en_US": "{count} sub-routes",
+    "ja_JP": "{count} サブルート",
+    "ko_KR": "하위 경로 {count}개"
+  },
+  "{count} 项可更新": {
+    "zh_TW": "{count} 項可更新",
+    "en_US": "Updates available ({count})",
+    "ja_JP": "{count} 件の更新あり",
+    "ko_KR": "업데이트 {count}개 가능"
+  },
+  "{segments} 段，约 {distance} 米": {
+    "zh_TW": "{segments} 段，約 {distance} 公尺",
+    "en_US": "{segments} segments, about {distance} m",
+    "ja_JP": "{segments} 区間、約 {distance} m",
+    "ko_KR": "{segments}구간, 약 {distance}m"
+  },
+  "下架作品": {
+    "zh_TW": "下架作品",
+    "en_US": "Withdraw work",
+    "ja_JP": "公開を停止",
+    "ko_KR": "공개 중지"
+  },
+  "下架后无法下载，已安装的版本也会在同步后停用。": {
+    "zh_TW": "下架後無法下載，已安裝的版本也會在同步後停用。",
+    "en_US": "Withdrawing stops downloads. Installed versions will be disabled at the next sync.",
+    "ja_JP": "公開を停止するとダウンロードできなくなり、インストール済みのバージョンも次回同期時に無効になります。",
+    "ko_KR": "공개를 중지하면 다운로드할 수 없으며 설치된 버전도 다음 동기화 시 비활성화됩니다."
+  },
+  "下载 ZIP": {
+    "zh_TW": "下載 ZIP",
+    "en_US": "Download ZIP",
+    "ja_JP": "ZIP をダウンロード",
+    "ko_KR": "ZIP 다운로드"
+  },
+  "下载最多": {
+    "zh_TW": "下載最多",
+    "en_US": "Most downloaded",
+    "ja_JP": "ダウンロード数順",
+    "ko_KR": "다운로드순"
+  },
+  "与创意工坊的连接异常。请检查网络或代理设置。": {
+    "zh_TW": "與創意工坊的連線異常。請檢查網路或代理伺服器設定。",
+    "en_US": "There was a problem connecting to the Workshop. Check your network or proxy settings.",
+    "ja_JP": "ワークショップへの接続に問題が発生しました。ネットワークまたはプロキシの設定を確認してください。",
+    "ko_KR": "창작마당에 연결하는 중 문제가 발생했습니다. 네트워크 또는 프록시 설정을 확인하세요."
+  },
+  "举报": {
+    "zh_TW": "檢舉",
+    "en_US": "Report",
+    "ja_JP": "通報",
+    "ko_KR": "신고"
+  },
+  "举报作品": {
+    "zh_TW": "檢舉作品",
+    "en_US": "Report work",
+    "ja_JP": "作品を通報",
+    "ko_KR": "작품 신고"
+  },
+  "举报原因": {
+    "zh_TW": "檢舉原因",
+    "en_US": "Reason for reporting",
+    "ja_JP": "通報の理由",
+    "ko_KR": "신고 사유"
+  },
+  "举报评论": {
+    "zh_TW": "檢舉留言",
+    "en_US": "Report comment",
+    "ja_JP": "コメントを通報",
+    "ko_KR": "댓글 신고"
+  },
+  "从 ZIP 投稿": {
+    "zh_TW": "從 ZIP 投稿",
+    "en_US": "Submit ZIP",
+    "ja_JP": "ZIP から投稿",
+    "ko_KR": "ZIP 제출"
+  },
+  "作品与版本历史": {
+    "zh_TW": "作品與版本記錄",
+    "en_US": "Details and version history",
+    "ja_JP": "作品とバージョン履歴",
+    "ko_KR": "작품 및 버전 기록"
+  },
+  "作品介绍": {
+    "zh_TW": "作品介紹",
+    "en_US": "Description",
+    "ja_JP": "作品の説明",
+    "ko_KR": "작품 소개"
+  },
+  "作品名、作者、标签或分享码 AP-123": {
+    "zh_TW": "作品名稱、作者、標籤或分享碼 AP-123",
+    "en_US": "Title, author, tag or share code AP-123",
+    "ja_JP": "作品名、作者、タグ、共有コード AP-123",
+    "ko_KR": "작품명, 작성자, 태그 또는 공유 코드 AP-123"
+  },
+  "作品名称": {
+    "zh_TW": "作品名稱",
+    "en_US": "Title",
+    "ja_JP": "作品名",
+    "ko_KR": "작품명"
+  },
+  "作品文件已更改，请刷新后重试。": {
+    "zh_TW": "作品檔案已變更，請重新整理後再試。",
+    "en_US": "The files have changed. Refresh and try again.",
+    "ja_JP": "作品のファイルが変更されました。一覧を更新してからもう一度お試しください。",
+    "ko_KR": "작품 파일이 변경되었습니다. 새로 고침한 후 다시 시도하세요."
+  },
+  "作品文件已更改，请重新查看源码后再确认信任。": {
+    "zh_TW": "作品檔案已變更，請重新檢視原始碼後再確認信任。",
+    "en_US": "The files have changed. Review the source again before confirming trust.",
+    "ja_JP": "作品のファイルが変更されました。再度ソースを確認してから信頼を許可してください。",
+    "ko_KR": "작품 파일이 변경되었습니다. 신뢰를 확인하기 전에 소스를 다시 검토하세요."
+  },
+  "作品正在使用，请结束运行后重试。": {
+    "zh_TW": "作品正在使用，請結束執行後重試。",
+    "en_US": "This work is in use. Stop it and try again.",
+    "ja_JP": "作品を使用中です。実行を終了してから再試行してください。",
+    "ko_KR": "작품이 사용 중입니다. 실행을 종료한 뒤 다시 시도하세요."
+  },
+  "作品详情": {
+    "zh_TW": "作品詳情",
+    "en_US": "Details",
+    "ja_JP": "作品の詳細",
+    "ko_KR": "작품 상세"
+  },
+  "使用 GitHub 登录": {
+    "zh_TW": "使用 GitHub 登入",
+    "en_US": "Sign in with GitHub",
+    "ja_JP": "GitHub でログイン",
+    "ko_KR": "GitHub로 로그인"
+  },
+  "信任此版本": {
+    "zh_TW": "信任此版本",
+    "en_US": "Trust this version",
+    "ja_JP": "このバージョンを信頼",
+    "ko_KR": "이 버전 신뢰"
+  },
+  "全部类型": {
+    "zh_TW": "全部類型",
+    "en_US": "All types",
+    "ja_JP": "すべての種類",
+    "ko_KR": "모든 유형"
+  },
+  "写评论": {
+    "zh_TW": "撰寫留言",
+    "en_US": "Write a comment",
+    "ja_JP": "コメントを書く",
+    "ko_KR": "댓글 작성"
+  },
+  "分享作品": {
+    "zh_TW": "分享作品",
+    "en_US": "Share work",
+    "ja_JP": "作品を共有",
+    "ko_KR": "작품 공유"
+  },
+  "创意工坊": {
+    "zh_TW": "創意工坊",
+    "en_US": "Workshop",
+    "ja_JP": "ワークショップ",
+    "ko_KR": "창작마당"
+  },
+  "删除评论": {
+    "zh_TW": "刪除留言",
+    "en_US": "Delete comment",
+    "ja_JP": "コメントを削除",
+    "ko_KR": "댓글 삭제"
+  },
+  "包含飞行路段": {
+    "zh_TW": "包含飛行路段",
+    "en_US": "Includes flying",
+    "ja_JP": "飛行区間あり",
+    "ko_KR": "비행 구간 포함"
+  },
+  "卸载": {
+    "zh_TW": "解除安裝",
+    "en_US": "Uninstall",
+    "ja_JP": "アンインストール",
+    "ko_KR": "제거"
+  },
+  "发布新版本": {
+    "zh_TW": "發布新版本",
+    "en_US": "Submit new version",
+    "ja_JP": "新しいバージョンを投稿",
+    "ko_KR": "새 버전 제출"
+  },
+  "发表评论": {
+    "zh_TW": "送出留言",
+    "en_US": "Post comment",
+    "ja_JP": "投稿",
+    "ko_KR": "댓글 등록"
+  },
+  "取消信任": {
+    "zh_TW": "取消信任",
+    "en_US": "Revoke trust",
+    "ja_JP": "信頼を取り消す",
+    "ko_KR": "신뢰 해제"
+  },
+  "取消收藏": {
+    "zh_TW": "取消收藏",
+    "en_US": "Remove favorite",
+    "ja_JP": "お気に入りから削除",
+    "ko_KR": "즐겨찾기 해제"
+  },
+  "取消点赞": {
+    "zh_TW": "收回讚",
+    "en_US": "Unlike",
+    "ja_JP": "いいねを取り消す",
+    "ko_KR": "좋아요 취소"
+  },
+  "取消订阅": {
+    "zh_TW": "取消訂閱",
+    "en_US": "Unsubscribe",
+    "ja_JP": "登録を解除",
+    "ko_KR": "구독 취소"
+  },
+  "可更新": {
+    "zh_TW": "可更新",
+    "en_US": "Update available",
+    "ja_JP": "更新あり",
+    "ko_KR": "업데이트 가능"
+  },
+  "可选。路线和巡游默认生成地图预览。": {
+    "zh_TW": "選填。路線和巡遊預設產生地圖預覽。",
+    "en_US": "Optional. Routes and patrols get a map preview by default.",
+    "ja_JP": "任意。ルートと巡回には地図プレビューが自動生成されます。",
+    "ko_KR": "선택 사항입니다. 경로와 순찰은 기본적으로 지도 미리보기가 생성됩니다."
+  },
+  "可选。路线默认生成地图预览。": {
+    "zh_TW": "選填。路線預設會產生地圖預覽。",
+    "en_US": "Optional. Routes use an automatic map preview.",
+    "ja_JP": "任意。ルートには地図のプレビューが自動生成されます。",
+    "ko_KR": "선택 사항입니다. 경로는 기본적으로 지도 미리보기를 생성합니다."
+  },
+  "含脚本": {
+    "zh_TW": "含腳本",
+    "en_US": "Includes scripts",
+    "ja_JP": "スクリプトあり",
+    "ko_KR": "스크립트 포함"
+  },
+  "回退版本": {
+    "zh_TW": "回復舊版",
+    "en_US": "Roll back",
+    "ja_JP": "以前の版に戻す",
+    "ko_KR": "이전 버전 복원"
+  },
+  "在浏览器中使用 GitHub 登录，核对下方登录码后授权。": {
+    "zh_TW": "請在瀏覽器中使用 GitHub 登入，確認與下方登入碼一致後再授權。",
+    "en_US": "Sign in with GitHub in your browser. Check that the code matches the one below before approving.",
+    "ja_JP": "ブラウザーで GitHub にログインし、下のコードと一致することを確認してから許可してください。",
+    "ko_KR": "브라우저에서 GitHub로 로그인한 뒤 아래 코드와 일치하는지 확인하고 승인하세요."
+  },
+  "复制分享码": {
+    "zh_TW": "複製分享碼",
+    "en_US": "Copy share code",
+    "ja_JP": "共有コードをコピー",
+    "ko_KR": "공유 코드 복사"
+  },
+  "多次连接创意工坊超时。请检查网络或代理设置后重试。": {
+    "zh_TW": "多次連線至創意工坊皆逾時。請檢查網路或代理伺服器設定後重試。",
+    "en_US": "The connection to the Workshop timed out after several attempts. Check your network or proxy settings and try again.",
+    "ja_JP": "ワークショップへの接続が何度もタイムアウトしました。ネットワークまたはプロキシの設定を確認してから、もう一度お試しください。",
+    "ko_KR": "창작마당에 여러 번 연결을 시도했지만 시간이 초과되었습니다. 네트워크 또는 프록시 설정을 확인한 후 다시 시도하세요."
+  },
+  "子路线列表": {
+    "zh_TW": "子路線清單",
+    "en_US": "Sub-routes",
+    "ja_JP": "サブルート一覧",
+    "ko_KR": "하위 경로 목록"
+  },
+  "存在本地修改，请先确认保留备份。": {
+    "zh_TW": "有本機修改，請先確認保留備份。",
+    "en_US": "There are local changes. Confirm that you want to keep a backup first.",
+    "ja_JP": "ローカルに変更があります。先にバックアップの保存を確認してください。",
+    "ko_KR": "로컬 변경 사항이 있습니다. 먼저 백업 보관을 확인하세요."
+  },
+  "安装": {
+    "zh_TW": "安裝",
+    "en_US": "Install",
+    "ja_JP": "インストール",
+    "ko_KR": "설치"
+  },
+  "安装完成。纯数据作品使用内置策略，无需授权。": {
+    "zh_TW": "安裝完成。純資料作品使用內建策略，無須授權。",
+    "en_US": "Installed. This data-only work uses a built-in strategy and needs no script approval.",
+    "ja_JP": "インストールしました。データのみの作品は内蔵の動作を使うため、スクリプトの実行許可は不要です。",
+    "ko_KR": "설치가 완료되었습니다. 데이터 전용 작품은 내장 전략을 사용하므로 스크립트 실행 승인이 필요하지 않습니다."
+  },
+  "安装完成。请在管理中查看源码，确认可信后再运行。": {
+    "zh_TW": "安裝完成。請在管理中檢視原始碼，確認可信後再執行。",
+    "en_US": "Installed. Open Manage to review the source and confirm trust before running.",
+    "ja_JP": "インストールしました。管理画面でソースを確認し、信頼できる場合のみ実行してください。",
+    "ko_KR": "설치가 완료되었습니다. 관리에서 소스를 확인하고 신뢰할 수 있을 때만 실행하세요."
+  },
+  "审核说明": {
+    "zh_TW": "審核說明",
+    "en_US": "Review notes",
+    "ja_JP": "審査コメント",
+    "ko_KR": "검토 의견"
+  },
+  "审核通过后，所有人都可以下载这些文件。请确认其中没有隐私信息。": {
+    "zh_TW": "審核通過後，所有人都可以下載這些檔案。請確認其中沒有私人資訊。",
+    "en_US": "Once approved, anyone can download these files. Check that they contain no private information.",
+    "ja_JP": "審査を通過すると、誰でもこれらのファイルをダウンロードできます。個人情報が含まれていないことをご確認ください。",
+    "ko_KR": "승인되면 누구나 이 파일을 다운로드할 수 있습니다. 개인 정보가 포함되어 있지 않은지 확인하세요."
+  },
+  "导入 ZIP": {
+    "zh_TW": "匯入 ZIP",
+    "en_US": "Import ZIP",
+    "ja_JP": "ZIP を読み込む",
+    "ko_KR": "ZIP 가져오기"
+  },
+  "导出 ZIP": {
+    "zh_TW": "匯出 ZIP",
+    "en_US": "Export ZIP",
+    "ja_JP": "ZIP に書き出す",
+    "ko_KR": "ZIP 내보내기"
+  },
+  "封面": {
+    "zh_TW": "封面",
+    "en_US": "Cover",
+    "ja_JP": "カバー",
+    "ko_KR": "표지"
+  },
+  "将删除本地文件。": {
+    "zh_TW": "將刪除本機檔案。",
+    "en_US": "Local files will be deleted.",
+    "ja_JP": "ローカルファイルを削除します。",
+    "ko_KR": "로컬 파일이 삭제됩니다."
+  },
+  "将删除本地文件。若正在使用此战斗方案，将恢复内置方案。": {
+    "zh_TW": "將刪除本機檔案。若正在使用此戰鬥方案，將恢復內建方案。",
+    "en_US": "Local files will be deleted. If this combat plan is selected, the built-in plan will be restored.",
+    "ja_JP": "ローカルファイルを削除します。この戦闘プランを選択中の場合は内蔵プランに戻ります。",
+    "ko_KR": "로컬 파일이 삭제됩니다. 이 전투 계획이 선택되어 있으면 내장 계획으로 돌아갑니다."
+  },
+  "将替换当前文件。安装后需重新查看源码并信任。": {
+    "zh_TW": "將取代目前檔案。安裝後需重新檢視原始碼並確認信任。",
+    "en_US": "This replaces the current files. Review and trust the new contents after installation.",
+    "ja_JP": "現在のファイルを置き換えます。インストール後にもう一度ソースを確認し、信頼を許可してください。",
+    "ko_KR": "현재 파일을 교체합니다. 설치 후 소스를 다시 확인하고 신뢰 여부를 결정하세요."
+  },
+  "已下架": {
+    "zh_TW": "已下架",
+    "en_US": "Withdrawn",
+    "ja_JP": "公開停止",
+    "ko_KR": "공개 중지됨"
+  },
+  "已信任": {
+    "zh_TW": "已信任",
+    "en_US": "Trusted",
+    "ja_JP": "信頼済み",
+    "ko_KR": "신뢰함"
+  },
+  "已发布": {
+    "zh_TW": "已發布",
+    "en_US": "Published",
+    "ja_JP": "公開中",
+    "ko_KR": "게시됨"
+  },
+  "已复制分享码 {code}": {
+    "zh_TW": "已複製分享碼 {code}",
+    "en_US": "Copied share code {code}",
+    "ja_JP": "共有コード {code} をコピーしました",
+    "ko_KR": "공유 코드 {code} 복사 완료"
+  },
+  "已安装": {
+    "zh_TW": "已安裝",
+    "en_US": "Installed",
+    "ja_JP": "インストール済み",
+    "ko_KR": "설치됨"
+  },
+  "已导出到 {path}": {
+    "zh_TW": "已匯出至 {path}",
+    "en_US": "Saved to {path}",
+    "ja_JP": "{path} に保存しました",
+    "ko_KR": "{path}에 저장했습니다."
+  },
+  "已提交举报。": {
+    "zh_TW": "已送出檢舉。",
+    "en_US": "Report submitted.",
+    "ja_JP": "通報を送信しました。",
+    "ko_KR": "신고가 접수되었습니다."
+  },
+  "已提交审核，分享码 {code} 已复制。": {
+    "zh_TW": "已送交審核，分享碼 {code} 已複製。",
+    "en_US": "Submitted for review. Share code {code} copied.",
+    "ja_JP": "審査に提出し、共有コード {code} をコピーしました。",
+    "ko_KR": "검토를 요청하고 공유 코드 {code}을(를) 복사했습니다."
+  },
+  "已撤销": {
+    "zh_TW": "已撤銷",
+    "en_US": "Revoked",
+    "ja_JP": "取り消し済み",
+    "ko_KR": "철회됨"
+  },
+  "待审核": {
+    "zh_TW": "待審核",
+    "en_US": "Pending review",
+    "ja_JP": "審査待ち",
+    "ko_KR": "검토 대기"
+  },
+  "我的投稿": {
+    "zh_TW": "我的投稿",
+    "en_US": "My submissions",
+    "ja_JP": "自分の投稿",
+    "ko_KR": "내 작품"
+  },
+  "我的收藏": {
+    "zh_TW": "我的收藏",
+    "en_US": "My favorites",
+    "ja_JP": "お気に入り",
+    "ko_KR": "내 즐겨찾기"
+  },
+  "我的订阅": {
+    "zh_TW": "我的訂閱",
+    "en_US": "My subscriptions",
+    "ja_JP": "登録済み",
+    "ko_KR": "내 구독"
+  },
+  "打开浏览器": {
+    "zh_TW": "開啟瀏覽器",
+    "en_US": "Open browser",
+    "ja_JP": "ブラウザーを開く",
+    "ko_KR": "브라우저 열기"
+  },
+  "打开目录": {
+    "zh_TW": "開啟目錄",
+    "en_US": "Open folder",
+    "ja_JP": "フォルダーを開く",
+    "ko_KR": "폴더 열기"
+  },
+  "打开网页": {
+    "zh_TW": "開啟網頁",
+    "en_US": "Open website",
+    "ja_JP": "ウェブで開く",
+    "ko_KR": "웹에서 열기"
+  },
+  "投稿文件（{count} 个）": {
+    "zh_TW": "投稿檔案（共 {count} 個）",
+    "en_US": "Files to submit ({count})",
+    "ja_JP": "投稿ファイル（{count} 件）",
+    "ko_KR": "제출할 파일({count}개)"
+  },
+  "提交前请核对文件列表和脚本内容。所有版本都需审核。": {
+    "zh_TW": "提交前請核對檔案清單與腳本內容。所有版本都需審核。",
+    "en_US": "Check the file list and any scripts before submitting. Every version requires review.",
+    "ja_JP": "投稿前にファイル一覧とスクリプトの内容を確認してください。すべてのバージョンが審査対象です。",
+    "ko_KR": "제출 전에 파일 목록과 스크립트 내용을 확인하세요. 모든 버전은 심사를 받아야 합니다."
+  },
+  "提交审核": {
+    "zh_TW": "送交審核",
+    "en_US": "Submit for review",
+    "ja_JP": "審査に提出",
+    "ko_KR": "검토 요청"
+  },
+  "搜索": {
+    "zh_TW": "搜尋",
+    "en_US": "Search",
+    "ja_JP": "検索",
+    "ko_KR": "검색"
+  },
+  "操作失败。{error}": {
+    "zh_TW": "操作失敗。{error}",
+    "en_US": "Operation failed. {error}",
+    "ja_JP": "操作に失敗しました。{error}",
+    "ko_KR": "작업에 실패했습니다. {error}"
+  },
+  "收藏": {
+    "zh_TW": "收藏",
+    "en_US": "Favorite",
+    "ja_JP": "お気に入りに追加",
+    "ko_KR": "즐겨찾기"
+  },
+  "新版本的作品类型必须与原作品一致。": {
+    "zh_TW": "新版本的作品類型必須與原作品一致。",
+    "en_US": "The new version must have the same type as the original work.",
+    "ja_JP": "新しいバージョンは元の作品と同じ種類にしてください。",
+    "ko_KR": "새 버전의 작품 유형은 원래 작품과 같아야 합니다."
+  },
+  "无法读取原封面。请重试、选择新封面或清除封面。": {
+    "zh_TW": "無法讀取原封面。請重試、選擇新封面或清除封面。",
+    "en_US": "Could not load the original cover. Try again, choose a new cover, or clear it.",
+    "ja_JP": "元のカバーを読み込めません。再試行するか、新しいカバーを選択するか、カバーをクリアしてください。",
+    "ko_KR": "기존 표지를 불러올 수 없습니다. 다시 시도하거나 새 표지를 선택하거나 표지를 지워 주세요."
+  },
+  "更新": {
+    "zh_TW": "更新",
+    "en_US": "Update",
+    "ja_JP": "更新",
+    "ko_KR": "업데이트"
+  },
+  "更新说明": {
+    "zh_TW": "更新說明",
+    "en_US": "Release notes",
+    "ja_JP": "更新内容",
+    "ko_KR": "변경 사항"
+  },
+  "最近更新": {
+    "zh_TW": "最近更新",
+    "en_US": "Recently updated",
+    "ja_JP": "更新順",
+    "ko_KR": "최근 업데이트순"
+  },
+  "未信任": {
+    "zh_TW": "未信任",
+    "en_US": "Untrusted",
+    "ja_JP": "未承認",
+    "ko_KR": "신뢰하지 않음"
+  },
+  "未能同步更新和撤销状态。{error}": {
+    "zh_TW": "無法同步更新和撤銷狀態。{error}",
+    "en_US": "Could not sync updates and revocations. {error}",
+    "ja_JP": "更新と取り消し状況を同期できませんでした。{error}",
+    "ko_KR": "업데이트 및 철회 상태를 동기화하지 못했습니다. {error}"
+  },
+  "未通过": {
+    "zh_TW": "未通過",
+    "en_US": "Rejected",
+    "ja_JP": "却下",
+    "ko_KR": "반려됨"
+  },
+  "本地作品": {
+    "zh_TW": "本機作品",
+    "en_US": "Local work",
+    "ja_JP": "ローカル作品",
+    "ko_KR": "로컬 작품"
+  },
+  "本地修改将备份到 user_data/workshop/backups。": {
+    "zh_TW": "本機修改將備份至 user_data/workshop/backups。",
+    "en_US": "Local changes will be backed up to user_data/workshop/backups.",
+    "ja_JP": "ローカルの変更を user_data/workshop/backups にバックアップします。",
+    "ko_KR": "로컬 변경 사항을 user_data/workshop/backups에 백업합니다."
+  },
+  "本地已修改": {
+    "zh_TW": "本機已修改",
+    "en_US": "Modified locally",
+    "ja_JP": "ローカルで変更済み",
+    "ko_KR": "로컬에서 수정됨"
+  },
+  "本地文件摘要": {
+    "zh_TW": "本機檔案摘要",
+    "en_US": "Local file digest",
+    "ja_JP": "ローカルファイルのハッシュ",
+    "ko_KR": "로컬 파일 해시"
+  },
+  "查看并信任": {
+    "zh_TW": "檢視並信任",
+    "en_US": "Review and trust",
+    "ja_JP": "確認して信頼",
+    "ko_KR": "검토 후 신뢰"
+  },
+  "查看文件": {
+    "zh_TW": "檢視檔案",
+    "en_US": "View files",
+    "ja_JP": "ファイルを表示",
+    "ko_KR": "파일 보기"
+  },
+  "查看源码": {
+    "zh_TW": "檢視原始碼",
+    "en_US": "View source",
+    "ja_JP": "ソースを表示",
+    "ko_KR": "소스 보기"
+  },
+  "标签（逗号分隔）": {
+    "zh_TW": "標籤（以逗號分隔）",
+    "en_US": "Tags (comma-separated)",
+    "ja_JP": "タグ（カンマ区切り）",
+    "ko_KR": "태그 (쉼표로 구분)"
+  },
+  "正在上传…": {
+    "zh_TW": "正在上傳…",
+    "en_US": "Uploading…",
+    "ja_JP": "アップロード中…",
+    "ko_KR": "업로드 중…"
+  },
+  "正在安装…": {
+    "zh_TW": "正在安裝…",
+    "en_US": "Installing…",
+    "ja_JP": "インストール中…",
+    "ko_KR": "설치 중…"
+  },
+  "正在打包…": {
+    "zh_TW": "正在打包…",
+    "en_US": "Creating package…",
+    "ja_JP": "パッケージを作成中…",
+    "ko_KR": "패키지 생성 중…"
+  },
+  "正在检查更新…": {
+    "zh_TW": "正在檢查更新…",
+    "en_US": "Checking for updates…",
+    "ja_JP": "更新を確認中…",
+    "ko_KR": "업데이트 확인 중…"
+  },
+  "正在申请登录码…": {
+    "zh_TW": "正在申請登入碼…",
+    "en_US": "Requesting a sign-in code…",
+    "ja_JP": "ログインコードを取得中…",
+    "ko_KR": "로그인 코드 요청 중…"
+  },
+  "正在读取作品…": {
+    "zh_TW": "正在讀取作品…",
+    "en_US": "Loading works…",
+    "ja_JP": "作品を読み込み中…",
+    "ko_KR": "작품 불러오는 중…"
+  },
+  "此作品会在本机执行 Python 代码。请检查源码，仅在信任作者和当前内容时授权。": {
+    "zh_TW": "此作品會在本機執行 Python 程式碼。請檢查原始碼，僅在信任作者與目前內容時授權。",
+    "en_US": "This work runs Python code on your computer. Review the source and approve only if you trust the author and this exact content.",
+    "ja_JP": "この作品はお使いの PC で Python コードを実行します。ソースを確認し、作者と現在の内容を信頼できる場合のみ許可してください。",
+    "ko_KR": "이 작품은 컴퓨터에서 Python 코드를 실행합니다. 소스를 검토한 뒤 작성자와 현재 내용을 신뢰할 때만 승인하세요."
+  },
+  "此版本已被撤销，请在「创意工坊」中更换版本。": {
+    "zh_TW": "此版本已被撤銷，請在「創意工坊」中更換版本。",
+    "en_US": "This version was revoked. Choose another in the Workshop.",
+    "ja_JP": "このバージョンは取り消されました。ワークショップで別のバージョンを選んでください。",
+    "ko_KR": "이 버전은 철회되었습니다. 창작마당에서 다른 버전을 선택하세요."
+  },
+  "沿用原封面": {
+    "zh_TW": "沿用原封面",
+    "en_US": "Keep the original cover",
+    "ja_JP": "元のカバーを使用",
+    "ko_KR": "기존 표지 사용"
+  },
+  "沿用原封面（含 ZIP 投稿）": {
+    "zh_TW": "沿用原封面（含 ZIP 投稿）",
+    "en_US": "Keep the original cover, including for ZIP submissions",
+    "ja_JP": "ZIP 投稿時も元のカバーを使用する",
+    "ko_KR": "ZIP으로 제출할 때도 기존 표지 사용"
+  },
+  "浏览作品": {
+    "zh_TW": "瀏覽作品",
+    "en_US": "Browse",
+    "ja_JP": "作品を探す",
+    "ko_KR": "작품 둘러보기"
+  },
+  "清除": {
+    "zh_TW": "清除",
+    "en_US": "Clear",
+    "ja_JP": "クリア",
+    "ko_KR": "지우기"
+  },
+  "点赞": {
+    "zh_TW": "按讚",
+    "en_US": "Like",
+    "ja_JP": "いいね",
+    "ko_KR": "좋아요"
+  },
+  "点赞最多": {
+    "zh_TW": "最多讚",
+    "en_US": "Most liked",
+    "ja_JP": "いいね数順",
+    "ko_KR": "좋아요순"
+  },
+  "版本": {
+    "zh_TW": "版本",
+    "en_US": "Version",
+    "ja_JP": "バージョン",
+    "ko_KR": "버전"
+  },
+  "登录码已过期，请重新登录。": {
+    "zh_TW": "登入碼已過期，請重新登入。",
+    "en_US": "The code expired. Please sign in again.",
+    "ja_JP": "コードの有効期限が切れました。再度ログインしてください。",
+    "ko_KR": "코드가 만료되었습니다. 다시 로그인하세요."
+  },
+  "确认投稿": {
+    "zh_TW": "確認投稿",
+    "en_US": "Confirm submission",
+    "ja_JP": "投稿の確認",
+    "ko_KR": "제출 확인"
+  },
+  "离线包将独立安装，无法同步更新和撤销状态。": {
+    "zh_TW": "離線套件會獨立安裝，無法同步更新和撤銷狀態。",
+    "en_US": "Offline packages install separately and cannot sync updates or revocations.",
+    "ja_JP": "オフラインパッケージは個別にインストールされ、更新と取り消し状況を同期できません。",
+    "ko_KR": "오프라인 패키지는 별도로 설치되며 업데이트 및 철회 상태를 동기화할 수 없습니다."
+  },
+  "第 {page} 页，共 {total} 项": {
+    "zh_TW": "第 {page} 頁，共 {total} 項",
+    "en_US": "Page {page} · {total} items",
+    "ja_JP": "{page} ページ · 全 {total} 件",
+    "ko_KR": "{page}페이지 · 총 {total}개"
+  },
+  "等待创意工坊响应超时。请先确认操作结果，避免重复提交。": {
+    "zh_TW": "等候創意工坊回應逾時。請先確認操作結果，避免重複提交。",
+    "en_US": "The Workshop did not respond in time. Check whether the operation succeeded before trying again to avoid duplicate submissions.",
+    "ja_JP": "ワークショップからの応答がタイムアウトしました。重複送信を避けるため、先に操作結果を確認してください。",
+    "ko_KR": "창작마당의 응답 대기 시간이 초과되었습니다. 중복 제출을 방지하려면 먼저 작업 결과를 확인하세요."
+  },
+  "管理": {
+    "zh_TW": "管理",
+    "en_US": "Manage",
+    "ja_JP": "管理",
+    "ko_KR": "관리"
+  },
+  "管理已安装": {
+    "zh_TW": "管理已安裝",
+    "en_US": "Manage installed",
+    "ja_JP": "インストール済みを管理",
+    "ko_KR": "설치된 항목 관리"
+  },
+  "精确标签": {
+    "zh_TW": "完整標籤",
+    "en_US": "Exact tag",
+    "ja_JP": "タグの完全一致",
+    "ko_KR": "정확한 태그"
+  },
+  "纯数据": {
+    "zh_TW": "純資料",
+    "en_US": "Data only",
+    "ja_JP": "データのみ",
+    "ko_KR": "데이터 전용"
+  },
+  "纯数据作品使用内置策略，无需授权。": {
+    "zh_TW": "純資料作品使用內建策略，無須授權。",
+    "en_US": "Data-only works use built-in strategies and need no script approval.",
+    "ja_JP": "データのみの作品は内蔵の動作を使うため、スクリプトの実行許可は不要です。",
+    "ko_KR": "데이터 전용 작품은 내장 전략을 사용하므로 스크립트 실행 승인이 필요하지 않습니다."
+  },
+  "角色类名（逗号分隔）": {
+    "zh_TW": "角色類別名稱（以逗號分隔）",
+    "en_US": "Character class names (comma-separated)",
+    "ja_JP": "キャラクターのクラス名（カンマ区切り）",
+    "ko_KR": "캐릭터 클래스 이름 (쉼표로 구분)"
+  },
+  "订阅": {
+    "zh_TW": "訂閱",
+    "en_US": "Subscribe",
+    "ja_JP": "登録",
+    "ko_KR": "구독"
+  },
+  "评分": {
+    "zh_TW": "評分",
+    "en_US": "Rate",
+    "ja_JP": "評価",
+    "ko_KR": "평점"
+  },
+  "评分最高": {
+    "zh_TW": "評分最高",
+    "en_US": "Top rated",
+    "ja_JP": "評価順",
+    "ko_KR": "평점순"
+  },
+  "评论": {
+    "zh_TW": "留言",
+    "en_US": "Comments",
+    "ja_JP": "コメント",
+    "ko_KR": "댓글"
+  },
+  "请在「创意工坊」中卸载此路线。": {
+    "zh_TW": "請在「創意工坊」中解除安裝此路線。",
+    "en_US": "Uninstall this route in the Workshop.",
+    "ja_JP": "ワークショップでこのルートをアンインストールしてください。",
+    "ko_KR": "창작마당에서 이 경로를 제거하세요."
+  },
+  "请在「创意工坊」的已安装列表中查看源码并信任此版本。": {
+    "zh_TW": "請在「創意工坊」的已安裝清單中檢視原始碼並信任此版本。",
+    "en_US": "Open Installed in the Workshop to review the source and trust this version.",
+    "ja_JP": "ワークショップのインストール済み一覧でソースを確認し、このバージョンを信頼してください。",
+    "ko_KR": "창작마당의 설치 목록에서 소스를 검토하고 이 버전을 신뢰하도록 설정하세요."
+  },
+  "请通过「创意工坊」导入此作品包后再使用。": {
+    "zh_TW": "請透過「創意工坊」匯入此作品套件後再使用。",
+    "en_US": "Import this package through the Workshop before using it.",
+    "ja_JP": "ワークショップでこのパッケージを読み込んでから使用してください。",
+    "ko_KR": "창작마당에서 이 패키지를 가져온 뒤 사용하세요."
+  },
+  "返回浏览": {
+    "zh_TW": "返回瀏覽",
+    "en_US": "Back to browsing",
+    "ja_JP": "閲覧に戻る",
+    "ko_KR": "둘러보기로 돌아가기"
+  },
+  "退出登录": {
+    "zh_TW": "登出",
+    "en_US": "Sign out",
+    "ja_JP": "ログアウト",
+    "ko_KR": "로그아웃"
+  },
+  "选择封面": {
+    "zh_TW": "選擇封面",
+    "en_US": "Choose cover",
+    "ja_JP": "カバーを選択",
+    "ko_KR": "표지 선택"
+  },
+  "选择本地作品": {
+    "zh_TW": "選擇本機作品",
+    "en_US": "Choose local work",
+    "ja_JP": "ローカル作品を選択",
+    "ko_KR": "로컬 작품 선택"
+  }
+}

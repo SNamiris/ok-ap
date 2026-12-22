@@ -1,0 +1,62 @@
+{
+  "实际按键": {
+    "zh_TW": "實際按鍵",
+    "en_US": "Key sent to game",
+    "ja_JP": "ゲームに送るキー",
+    "ko_KR": "게임에 보낼 키"
+  },
+  "按键映射": {
+    "zh_TW": "按鍵對應",
+    "en_US": "Key mapping",
+    "ja_JP": "キー割り当て",
+    "ko_KR": "키 매핑"
+  },
+  "无法保存按键映射。": {
+    "zh_TW": "無法儲存按鍵對應。",
+    "en_US": "Could not save the key mapping.",
+    "ja_JP": "キーの割り当てを保存できませんでした。",
+    "ko_KR": "키 매핑을 저장할 수 없습니다."
+  },
+  "暂不支持这个键，请按其他键。": {
+    "zh_TW": "暫不支援這個鍵，請按其他鍵。",
+    "en_US": "This key is unsupported. Press another key.",
+    "ja_JP": "このキーには対応していません。別のキーを押してください。",
+    "ko_KR": "지원하지 않는 키입니다. 다른 키를 누르세요."
+  },
+  "添加映射": {
+    "zh_TW": "新增對應",
+    "en_US": "Add mapping",
+    "ja_JP": "割り当てを追加",
+    "ko_KR": "매핑 추가"
+  },
+  "添加映射后，依次按下程序默认键和游戏中的实际键。例如将 F 改为 G，就先按 F，再按 G。点击已有按键可重新录入，修改自动保存。请避开启动和停止等全局快捷键。": {
+    "zh_TW": "新增對應後，依序按下程式預設鍵和遊戲中的實際按鍵。例如要將 F 改為 G，就先按 F，再按 G。點選已有的按鍵可重新設定，變更會自動儲存。請避開啟動和停止等全域快速鍵。",
+    "en_US": "Add a mapping, then press the default key followed by the key you use in the game. For example, press F then G to send G in place of F. Click either key to change it. Changes save automatically. Avoid global shortcuts such as Start/Stop.",
+    "ja_JP": "割り当てを追加し、プログラムの既定のキー、ゲームで使うキーの順に押します。例えば F を G に変更するには、F、G の順に押します。登録済みのキーはクリックして変更できます。変更は自動保存されます。開始・停止などのグローバルショートカットは避けてください。",
+    "ko_KR": "매핑을 추가한 뒤 프로그램의 기본 키와 게임에서 사용하는 키를 차례로 누르세요. 예를 들어 F를 G로 바꾸려면 F를 누른 다음 G를 누르세요. 등록한 키는 클릭해서 변경할 수 있습니다. 변경 사항은 자동으로 저장됩니다. 시작 및 중지 같은 전역 단축키는 피하세요."
+  },
+  "程序按键": {
+    "zh_TW": "程式按鍵",
+    "en_US": "Default key",
+    "ja_JP": "既定のキー",
+    "ko_KR": "기본 키"
+  },
+  "请按不同的键。要恢复默认按键，请删除这一行。": {
+    "zh_TW": "請按不同的鍵。若要還原預設按鍵，請刪除這一列。",
+    "en_US": "Press a different key. Delete this row to restore the default.",
+    "ja_JP": "別のキーを押してください。既定のキーに戻すには、この行を削除してください。",
+    "ko_KR": "다른 키를 누르세요. 기본 키로 복원하려면 이 행을 삭제하세요."
+  },
+  "请按键": {
+    "zh_TW": "請按鍵",
+    "en_US": "Press a key",
+    "ja_JP": "キーを押してください",
+    "ko_KR": "키를 누르세요"
+  },
+  "这个程序按键已有映射，请修改对应行。": {
+    "zh_TW": "這個程式按鍵已有對應，請修改該列。",
+    "en_US": "This default key is already mapped. Edit its existing row.",
+    "ja_JP": "この既定のキーは割り当て済みです。該当する行を編集してください。",
+    "ko_KR": "이미 매핑된 기본 키입니다. 기존 행을 수정하세요."
+  }
+}

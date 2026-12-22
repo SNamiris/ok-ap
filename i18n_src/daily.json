@@ -1,0 +1,296 @@
+{
+  "一场委托": {
+    "zh_TW": "一場委託",
+    "en_US": "One commission",
+    "ja_JP": "依頼を1回実行",
+    "ko_KR": "의뢰 1회"
+  },
+  "一键日常": {
+    "zh_TW": "一鍵日常",
+    "en_US": "Daily Routine",
+    "ja_JP": "デイリー一括実行",
+    "ko_KR": "일일 작업 일괄 실행"
+  },
+  "中断时的任务:": {
+    "zh_TW": "中斷時的任務:",
+    "en_US": "Task at interruption:",
+    "ja_JP": "中断時のタスク:",
+    "ko_KR": "중단 시 작업:"
+  },
+  "任务结束后将执行情况写入 {folder}": {
+    "zh_TW": "任務結束後會將執行結果寫入 {folder}",
+    "en_US": "Write the task report to {folder} when finished.",
+    "ja_JP": "タスクの終了時に実行結果を {folder} に保存します。",
+    "ko_KR": "작업이 끝나면 실행 결과를 {folder}에 저장합니다."
+  },
+  "任务返回 False": {
+    "zh_TW": "任務傳回 False",
+    "en_US": "Task returned False",
+    "ja_JP": "タスクが False を返しました",
+    "ko_KR": "작업에서 False를 반환했습니다"
+  },
+  "使用游戏内自动战斗": {
+    "zh_TW": "使用遊戲內自動戰鬥",
+    "en_US": "Use in-game auto-battle",
+    "ja_JP": "ゲーム内の自動戦闘を使用",
+    "ko_KR": "게임 내 자동 전투 사용"
+  },
+  "先交付已备齐的订单，再补产并回访交付。开启随队制作时由队列跟进。": {
+    "zh_TW": "先交付已備齊的訂單，再補製缺少的物品並回訪交付。啟用「隨隊製作」時由佇列跟進。",
+    "en_US": "Deliver ready orders first, then craft missing items and return to deliver them. With “Craft with queue” on, the queue handles follow-up visits.",
+    "ja_JP": "揃っている注文を先に納品し、不足分を製作してから戻って納品します。「キューと一緒に製作」が有効な場合はキューが再訪を管理します。",
+    "ko_KR": "준비된 주문을 먼저 납품한 뒤 부족한 물품을 제작하고 다시 방문해 납품합니다. ‘대기열과 함께 제작’을 켜면 대기열에서 재방문을 처리합니다."
+  },
+  "免费惊喜盒": {
+    "zh_TW": "免費驚喜盒",
+    "en_US": "Free surprise box",
+    "ja_JP": "無料サプライズボックス",
+    "ko_KR": "무료 서프라이즈 상자"
+  },
+  "关闭时由脚本战斗，通关后开启游戏内自动战斗领取奖励。": {
+    "zh_TW": "關閉時由腳本戰鬥，通關後開啟遊戲內自動戰鬥領取獎勵。",
+    "en_US": "When this is off, the script fights and then turns on in-game auto-battle to collect the rewards.",
+    "ja_JP": "オフの場合はスクリプトで戦闘し、クリア後にゲーム内の自動戦闘をオンにして報酬を受け取ります。",
+    "ko_KR": "이 옵션을 끄면 스크립트가 전투를 진행하고, 클리어 후 게임 내 자동 전투를 켜서 보상을 수령합니다."
+  },
+  "删除已读邮件": {
+    "zh_TW": "刪除已讀郵件",
+    "en_US": "Delete read mail",
+    "ja_JP": "既読メールを削除",
+    "ko_KR": "읽은 우편 삭제"
+  },
+  "大月卡": {
+    "zh_TW": "大月卡",
+    "en_US": "Monthly card",
+    "ja_JP": "月間カード",
+    "ko_KR": "월간 카드"
+  },
+  "失败任务:": {
+    "zh_TW": "失敗任務：",
+    "en_US": "Failed tasks:",
+    "ja_JP": "失敗したタスク：",
+    "ko_KR": "실패한 작업:"
+  },
+  "失败消息:": {
+    "zh_TW": "失敗訊息：",
+    "en_US": "Failure message:",
+    "ja_JP": "失敗メッセージ：",
+    "ko_KR": "실패 메시지:"
+  },
+  "完成": {
+    "zh_TW": "完成",
+    "en_US": "Completed",
+    "ja_JP": "完了",
+    "ko_KR": "완료"
+  },
+  "家园收菜": {
+    "zh_TW": "家園收菜",
+    "en_US": "Collect home produce",
+    "ja_JP": "農園で一括回収",
+    "ko_KR": "홈 일괄 수확"
+  },
+  "已中止": {
+    "zh_TW": "已中止",
+    "en_US": "Stopped",
+    "ja_JP": "中止",
+    "ko_KR": "중단됨"
+  },
+  "已中止任务:": {
+    "zh_TW": "已中止任務:",
+    "en_US": "Stopped tasks:",
+    "ja_JP": "中止したタスク:",
+    "ko_KR": "중단된 작업:"
+  },
+  "成功任务:": {
+    "zh_TW": "成功任務：",
+    "en_US": "Successful tasks:",
+    "ja_JP": "成功したタスク：",
+    "ko_KR": "성공한 작업:"
+  },
+  "所有任务执行成功！": {
+    "zh_TW": "所有任務執行成功！",
+    "en_US": "All tasks succeeded!",
+    "ja_JP": "すべてのタスクに成功しました！",
+    "ko_KR": "모든 작업에 성공했습니다!"
+  },
+  "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）": {
+    "zh_TW": "執行每日委託：消耗體力重複挑戰選定的關卡（需先解鎖自動戰鬥）",
+    "en_US": "Run commission daily: spend power to farm the selected daily commission (auto-combat must be unlocked first)",
+    "ja_JP": "体力を消費して選択したデイリー依頼を周回します（オートバトルの解放が必要です）。",
+    "ko_KR": "의뢰 데일리 실행: 체력을 소모하여 선택한 일일 의뢰를 반복 (자동 전투를 먼저 해제해야 함)"
+  },
+  "执行情况汇总": {
+    "zh_TW": "執行結果彙整",
+    "en_US": "Run summary",
+    "ja_JP": "実行結果の概要",
+    "ko_KR": "실행 결과 요약"
+  },
+  "执行每日收菜：邮件、惊喜盒子、日常/周常活跃、大月卡": {
+    "zh_TW": "執行每日收菜：郵件、驚喜盒子、日常/週常活躍、大月卡",
+    "en_US": "Run daily claim: mail, surprise box, daily/weekly activity, monthly card",
+    "ja_JP": "デイリー報酬受け取りを実行：メール、サプライズボックス、デイリー/ウィークリー活躍度、月間カード",
+    "ko_KR": "일일 보상 수령 실행: 우편, 서프라이즈 상자, 일일/주간 활동도, 월간 카드"
+  },
+  "执行状态: {status}": {
+    "zh_TW": "執行狀態：{status}",
+    "en_US": "Status: {status}",
+    "ja_JP": "実行状況：{status}",
+    "ko_KR": "실행 상태: {status}"
+  },
+  "按「自动孵化」任务的设置领取奇波或补蛋。": {
+    "zh_TW": "依「自動孵化」任務的設定領取奇波或補蛋。",
+    "en_US": "Use the Auto hatch task settings to collect Kibo or refill eggs.",
+    "ja_JP": "「自動孵化」タスクの設定に従ってキボの受け取りやタマゴの補充を行います。",
+    "ko_KR": "자동 부화 작업 설정에 따라 키보를 받거나 알을 보충합니다."
+  },
+  "按顺序执行勾选的任务。已核验账号使用「账号配置」，未核验时使用本机设置。": {
+    "zh_TW": "依序執行勾選的任務。已驗證的帳號使用「帳號配置」，未驗證時使用本機設定。",
+    "en_US": "Run selected tasks in order. Verified accounts use Account Settings. Otherwise, local settings apply.",
+    "ja_JP": "選択したタスクを順に実行します。確認済みのアカウントでは「アカウント設定」を使用し、未確認の場合はローカル設定を使用します。",
+    "ko_KR": "선택한 작업을 순서대로 실행합니다. 확인된 계정에는 ‘계정 설정’을 적용하고, 그 외에는 로컬 설정을 적용합니다."
+  },
+  "按顺序领取邮件、每日惊喜盒子、日常活跃、周常活跃、大月卡任务、大月卡奖励。": {
+    "zh_TW": "依序領取郵件、每日驚喜盒、日常活躍、每週活躍、大月卡任務及大月卡獎勵。",
+    "en_US": "Claim mail, daily surprise boxes, daily and weekly activity rewards, then monthly card missions and rewards.",
+    "ja_JP": "メール、デイリーサプライズボックス、デイリーとウィークリーの活躍度報酬、月間カードのミッション報酬と特典を順に受け取ります。",
+    "ko_KR": "우편, 일일 서프라이즈 상자, 일일 및 주간 활동도, 월간 카드 임무와 보상을 차례로 수령합니다."
+  },
+  "收取建筑和牧场产物，按「家园每日」设置补充种子。": {
+    "zh_TW": "收取建築和牧場產物，並依「家園每日」的設定補充種子。",
+    "en_US": "Collect products from buildings and the ranch, then restock seeds according to your Home Daily settings.",
+    "ja_JP": "建物と牧場の生産物を回収し、「農園デイリー」の設定に従って種を補充します。",
+    "ko_KR": "건물과 목장의 생산물을 수령하고 ‘홈 데일리’ 설정에 따라 씨앗을 보충합니다."
+  },
+  "收菜后按「商品生产」的队列在工作室补产一次。": {
+    "zh_TW": "收菜後按「商品生產」的佇列在工作室補產一次。",
+    "en_US": "After harvesting, fill free workshop slots once using the Goods Production queue.",
+    "ja_JP": "収穫後、商品の生産キューに従って工房の空き枠を1回補充します。",
+    "ko_KR": "수확 후 상품 생산 대기열에 따라 공방의 빈칸을 한 번 채웁니다."
+  },
+  "收菜后按「料理生产」的队列和食材品质补产一次。": {
+    "zh_TW": "收菜後按「料理生產」的佇列和食材品質補產一次。",
+    "en_US": "After harvesting, fill free kitchen slots once using the Cooking queue and each dish’s ingredient quality setting.",
+    "ja_JP": "収穫後、料理の生産キューと各料理の食材品質設定に従って空き枠を1回補充します。",
+    "ko_KR": "수확 후 요리 생산 대기열과 각 요리의 재료 품질 설정에 따라 빈칸을 한 번 채웁니다."
+  },
+  "收菜后按「磨坊生产」设置补满空位，只执行一轮，不等待下一轮。": {
+    "zh_TW": "收菜後按「磨坊生產」設定補滿空位，只執行一輪，不等待下一輪。",
+    "en_US": "After harvesting, fill free slots using Mill Production settings. Run once without waiting for the next batch.",
+    "ja_JP": "収穫後、製粉所の生産設定に従って空き枠を埋めます。次の生産を待たずに1回で終了します。",
+    "ko_KR": "수확 후 제분소 생산 설정에 따라 빈칸을 채웁니다. 다음 생산을 기다리지 않고 한 번만 실행합니다."
+  },
+  "收菜后按所选方案补产一轮，工位满时继续日常。": {
+    "zh_TW": "收菜後按所選方案補產一輪，工位滿時繼續日常。",
+    "en_US": "After harvesting, run the plan once. Continue daily tasks when slots are full.",
+    "ja_JP": "収穫後にプランを一度実行します。空き枠がない場合は次の日課に進みます。",
+    "ko_KR": "수확 후 계획을 한 번 실행합니다. 빈칸이 없으면 다음 일일 작업을 진행합니다."
+  },
+  "收菜并领取已孵化的奇波。可在「家园每日」中开启自动孵蛋、自动买种子和自动添加种子。": {
+    "zh_TW": "收菜並領取已孵化的奇波。可在「家園每日」中開啟自動孵蛋、自動買種子和自動新增種子。",
+    "en_US": "Harvest crops and collect hatched Kibo. You can enable automatic egg hatching, seed purchases and seed storage in Home Daily.",
+    "ja_JP": "収穫して孵化したキボを受け取ります。「農園デイリー」で卵の自動孵化、種の自動購入と自動追加を有効にできます。",
+    "ko_KR": "수확하고 부화한 키보를 받습니다. 홈 일일 설정에서 알 자동 부화, 씨앗 자동 구매 및 자동 추가를 켤 수 있습니다."
+  },
+  "无": {
+    "zh_TW": "無",
+    "en_US": "None",
+    "ja_JP": "なし",
+    "ko_KR": "없음"
+  },
+  "日周活跃": {
+    "zh_TW": "每日和每週活躍",
+    "en_US": "Daily and weekly activity",
+    "ja_JP": "デイリー・ウィークリー活躍度",
+    "ko_KR": "일일 및 주간 활동도"
+  },
+  "日常步骤": {
+    "zh_TW": "日常步驟",
+    "en_US": "Daily step",
+    "ja_JP": "デイリーのステップ",
+    "ko_KR": "일일 작업 단계"
+  },
+  "未处理任务:": {
+    "zh_TW": "未處理任務:",
+    "en_US": "Unprocessed tasks:",
+    "ja_JP": "未処理のタスク:",
+    "ko_KR": "미처리 작업:"
+  },
+  "未能确认活动入口、关卡或体力，已停止委托。": {
+    "zh_TW": "無法確認活動入口、關卡或體力，已停止委託。",
+    "en_US": "Commission stopped. Could not confirm the event, stage, or stamina.",
+    "ja_JP": "イベントの入口、ステージ、またはスタミナを確認できなかったため、依頼を停止しました。",
+    "ko_KR": "이벤트 입구, 스테이지 또는 스태미나를 확인할 수 없어 의뢰를 중지했습니다."
+  },
+  "每日收菜": {
+    "zh_TW": "每日收菜",
+    "en_US": "Daily Claim",
+    "ja_JP": "デイリー報酬受け取り",
+    "ko_KR": "일일 보상 수령"
+  },
+  "活动委托会挑战游戏中当前选中的关卡，请先三星通关。": {
+    "zh_TW": "活動委託會挑戰遊戲中目前選取的關卡，請先以三星通關。",
+    "en_US": "Event commissions use the stage selected in the game. Clear it with three stars first.",
+    "ja_JP": "イベント依頼ではゲーム内で選択中のステージに挑戦します。事前に星3でクリアしてください。",
+    "ko_KR": "이벤트 의뢰는 게임에서 현재 선택한 스테이지에 도전합니다. 먼저 별 3개로 클리어하세요."
+  },
+  "清单任务总数: {total} | 成功: {success} | 失败: {failed} | 已中止: {aborted} | 跳过: {skipped} | 未处理: {pending}": {
+    "zh_TW": "清單任務總數: {total} | 成功: {success} | 失敗: {failed} | 已中止: {aborted} | 略過: {skipped} | 未處理: {pending}",
+    "en_US": "Planned tasks: {total} | Succeeded: {success} | Failed: {failed} | Stopped: {aborted} | Skipped: {skipped} | Unprocessed: {pending}",
+    "ja_JP": "予定タスク数: {total} | 成功: {success} | 失敗: {failed} | 中止: {aborted} | スキップ: {skipped} | 未処理: {pending}",
+    "ko_KR": "계획된 작업 수: {total} | 성공: {success} | 실패: {failed} | 중단: {aborted} | 건너뜀: {skipped} | 미처리: {pending}"
+  },
+  "生成汇总后自动用系统默认程序打开它": {
+    "zh_TW": "產生彙總檔案後，自動使用系統預設程式開啟。",
+    "en_US": "Open the report in the default app when it is ready.",
+    "ja_JP": "レポートを作成したら、既定のアプリで自動的に開きます。",
+    "ko_KR": "요약 파일을 만든 후 기본 앱으로 자동으로 엽니다."
+  },
+  "生成汇总文件": {
+    "zh_TW": "產生彙總檔案",
+    "en_US": "Save summary report",
+    "ja_JP": "レポートを作成",
+    "ko_KR": "요약 파일 생성"
+  },
+  "自动打开汇总文件": {
+    "zh_TW": "自動開啟彙總檔案",
+    "en_US": "Open report automatically",
+    "ja_JP": "レポートを自動で開く",
+    "ko_KR": "요약 파일 자동 열기"
+  },
+  "请先解锁该关的自动战斗。出现开箱弹窗时，按当前体力选择可领取的最高倍数，最多 3 倍。": {
+    "zh_TW": "請先解鎖該關卡的自動戰鬥。出現開箱視窗時，依目前體力選擇可領取的最高倍數，最多 3 倍。",
+    "en_US": "Unlock auto-battle for this stage first. When the chest dialog appears, the script selects the highest reward multiplier your current stamina allows, up to 3×.",
+    "ja_JP": "先にこのステージの自動戦闘を解放してください。宝箱の受け取り画面では、現在のスタミナで選べる最大倍率（最大3倍）で報酬を受け取ります。",
+    "ko_KR": "먼저 해당 스테이지의 자동 전투를 해금하세요. 보물 상자 창이 나타나면 현재 스태미나로 받을 수 있는 가장 높은 배율(최대 3배)로 보상을 받습니다."
+  },
+  "请至少启用一项日常任务。": {
+    "zh_TW": "請至少啟用一項日常任務。",
+    "en_US": "Enable at least one daily task.",
+    "ja_JP": "デイリータスクを1つ以上有効にしてください。",
+    "ko_KR": "일일 작업을 하나 이상 활성화하세요."
+  },
+  "购买「自动买种子」中勾选的种子，每种买到当日上限。": {
+    "zh_TW": "購買「自動買種子」中勾選的種子，每種買到當日上限。",
+    "en_US": "Buy each seed type selected in “Buy seeds” up to its daily limit.",
+    "ja_JP": "「種の自動購入」で選んだ種をそれぞれ当日の上限まで購入します。",
+    "ko_KR": "‘씨앗 자동 구매’에서 선택한 씨앗을 종류별로 일일 한도까지 구매합니다."
+  },
+  "跳过任务:": {
+    "zh_TW": "略過任務：",
+    "en_US": "Skipped tasks:",
+    "ja_JP": "スキップしたタスク：",
+    "ko_KR": "건너뛴 작업:"
+  },
+  "选择委托": {
+    "zh_TW": "選擇委託",
+    "en_US": "Select commission",
+    "ja_JP": "依頼を選択",
+    "ko_KR": "의뢰 선택"
+  },
+  "领取邮件": {
+    "zh_TW": "領取郵件",
+    "en_US": "Claim mail",
+    "ja_JP": "メールを受け取る",
+    "ko_KR": "우편 수령"
+  }
+}

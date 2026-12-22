@@ -617,6 +617,7 @@ MAX 不查成品库存。背包仍分星级显示。
 │   │   ├── base_mixin/         通用能力 mixin（RuntimeMixin、FrameworkOverrideMixin）
 │   │   ├── detector/           单帧识别层（Hit / Detector 统一判据）
 │   │   ├── config_migration.py 配置键迁移工具
+│   │   ├── i18n.py             界面语言列表、译文校验与编译
 │   │   ├── game_window.py      按 exe + 窗口类名定位游戏窗口
 │   │   └── sequence_parser.py  逗号分隔配置串解析
 │   ├── tasks/
@@ -643,15 +644,19 @@ MAX 不查成品库存。背包仍分星级显示。
 ├── ok_templates/               内置截图的完整游戏画面及源 COCO 标注
 ├── assets/templates/           按标注导出的运行时拆分模板
 ├── assets/lang/                游戏画面 OCR 匹配规则，语言覆盖按条目而定
-├── i18n/*/LC_MESSAGES/         五种界面语言的 gettext 译文 ok.po 和编译结果 ok.mo
+├── i18n_src/                   按功能模块维护的界面译文 JSON
+├── i18n/*/LC_MESSAGES/         五种界面语言的编译产物 ok.mo，随包发布，Git 忽略
 ├── user_data/                  项目持久化数据（角色模板、战斗方案、路线、账号任务设置、日常汇总）
 ├── tests/                      unittest 单元测试
-├── scripts/ tools/             编译、检查、多语言维护等工具脚本
+├── scripts/                    发布流程和辅助脚本
+├── tools/                      界面翻译维护、游戏文本同步和资源提取等工具
 ├── docs/                       项目与开发文档
 └── .github/workflows/          CI/CD（build / release / pr-test / docs）
 ```
 
 ## 开发与测试
+
+从源码启动时会按需编译翻译。新增文案和更新游戏原文的步骤见[开发指南](dev/development.md#i18n)。
 
 本项目依赖通过 [uv](https://docs.astral.sh/uv/) 管理，支持 **Python 3.12**：
 

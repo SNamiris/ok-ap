@@ -5,23 +5,12 @@ from pathlib import Path
 
 import json5
 
+from src.core.i18n import DEFAULT_LOCALE, SUPPORTED_LOCALES
+
 from ._lang_typed import _LangAccessorTyped
 
 # 设置页和 OCR 共用语言范围，界面译文仍由 gettext 提供。
-ACTIVE_LOCALES_CONFIG: dict[str, bool] = {
-    "zh_CN": True,
-    "zh_TW": True,
-    "en_US": True,
-    "ja_JP": True,
-    "ko_KR": True,
-}
-
-
-def _discover_supported_locales() -> tuple[str, ...]:
-    return tuple(locale for locale, active in ACTIVE_LOCALES_CONFIG.items() if active)
-
-
-SUPPORTED_LOCALES = _discover_supported_locales()
+ACTIVE_LOCALES_CONFIG: dict[str, bool] = dict.fromkeys(SUPPORTED_LOCALES, True)
 LocaleCode = Enum("LocaleCode", {name: name for name in SUPPORTED_LOCALES}, type=str)
 
 
@@ -31,7 +20,7 @@ def get_supported_locales() -> tuple[str, ...]:
 
 def _normalize_locale(locale: str | Enum | None) -> str:
     if not locale:
-        return "zh_CN"
+        return DEFAULT_LOCALE
     if isinstance(locale, Enum):
         locale = locale.value
     locale = str(locale).replace("-", "_")
@@ -49,7 +38,7 @@ def _normalize_locale(locale: str | Enum | None) -> str:
         for supported in SUPPORTED_LOCALES:
             if supported.lower() == candidate.lower():
                 return supported
-    return "zh_CN"
+    return DEFAULT_LOCALE
 
 
 type LangValue = str | re.Pattern[str] | list[object] | LangNode | None
@@ -182,7 +171,7 @@ class LangAccessor(_LangAccessorTyped):
 
         # 确定当前 locale 及其 fallback
         primary_locale = self.locale
-        fallback_locale = "zh_TW" if self.locale == "zh_TW" else "zh_CN"
+        fallback_locale = "zh_TW" if self.locale == "zh_TW" else DEFAULT_LOCALE
 
         result = {}
         for key, locale_dict in raw_data.items():

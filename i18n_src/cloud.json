@@ -1,0 +1,44 @@
+{
+  "串流恢复次数已耗尽。": {
+    "zh_TW": "串流恢復次數已耗盡。",
+    "en_US": "No stream recovery attempts left.",
+    "ja_JP": "配信の復旧回数が上限に達しました。",
+    "ko_KR": "스트리밍 복구 시도 횟수를 초과했습니다."
+  },
+  "云游戏": {
+    "zh_TW": "雲端遊戲",
+    "en_US": "Cloud Gaming",
+    "ja_JP": "クラウドゲーム",
+    "ko_KR": "클라우드 게임"
+  },
+  "官方云游戏": {
+    "zh_TW": "官方雲端遊戲",
+    "en_US": "Official Cloud Game",
+    "ja_JP": "公式クラウドゲーム",
+    "ko_KR": "공식 클라우드 게임"
+  },
+  "所选程序将以 ok-ap 的权限运行。请只选择可信的 Chromium 内核浏览器。": {
+    "zh_TW": "所選程式將以 ok-ap 的權限執行。請只選擇可信任的 Chromium 核心瀏覽器。",
+    "en_US": "The selected program will run with the same permissions as ok-ap. Choose only a trusted Chromium-based browser.",
+    "ja_JP": "選択したプログラムは ok-ap と同じ権限で実行されます。信頼できる Chromium ベースのブラウザーのみを選択してください。",
+    "ko_KR": "선택한 프로그램은 ok-ap와 같은 권한으로 실행됩니다. 신뢰할 수 있는 Chromium 기반 브라우저만 선택하세요."
+  },
+  "浏览器路径": {
+    "zh_TW": "瀏覽器路徑",
+    "en_US": "Browser Executable",
+    "ja_JP": "ブラウザーのパス",
+    "ko_KR": "브라우저 경로"
+  },
+  "浏览器路径不存在：{path}": {
+    "zh_TW": "瀏覽器路徑不存在：{path}",
+    "en_US": "Browser executable not found at {path}",
+    "ja_JP": "ブラウザーが指定のパスに見つかりません：{path}",
+    "ko_KR": "지정한 경로에서 브라우저를 찾을 수 없습니다: {path}"
+  },
+  "留空则使用 Microsoft Edge": {
+    "zh_TW": "留空則使用 Microsoft Edge",
+    "en_US": "Leave empty to use Microsoft Edge",
+    "ja_JP": "空欄の場合は Microsoft Edge を使用します",
+    "ko_KR": "비워 두면 Microsoft Edge를 사용합니다"
+  }
+}

@@ -8,6 +8,7 @@ def install_startup_patches():
     if _PATCH_INSTALLED:
         return
 
+    from src.core.i18n import ensure_mo_compiled
     from src.patches.cascade_dropdown_patch import install_cascade_dropdown_patch
     from src.patches.child_session_patch import install_child_session_patch
     from src.patches.key_mapping_settings_patch import install_key_mapping_settings_patch
@@ -21,6 +22,7 @@ def install_startup_patches():
     from src.patches.task_config_lock_patch import install_task_config_lock_patch
     from src.patches.task_login_patch import install_task_login_patch
 
+    ensure_mo_compiled()
     install_cascade_dropdown_patch()
     install_child_session_patch()
     install_key_mapping_settings_patch()

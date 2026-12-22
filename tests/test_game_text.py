@@ -1,21 +1,93 @@
-"""三服文本回归。无缓存时仍可校验全部 OCR 样本和发布用的 PO/MO。"""
+"""三服文本回归。无缓存时仍可校验全部 OCR 样本、UI 翻译源和发布用的 MO。"""
 
 import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-import polib
-
+from src.core.i18n import (
+    GAME_TEXT_MODULE,
+    I18N_OUT_DIR,
+    I18N_SRC_DIR,
+    SUPPORTED_LOCALES,
+    ensure_mo_compiled,
+    load_catalogs,
+    mo_path_for,
+    read_mo,
+)
 from src.data.game_map import map_catalog
 from src.data.home_buildings import HomeBuilding
 from src.data.home_forging import EQUIPMENT_OPTION_LABELS, FORGING_OPTION_LABELS
 from src.data.home_orders import BACKPACK_ITEMS
 from src.data.home_recipes import RECIPES_BY_ID
-from src.data.lang import SUPPORTED_LOCALES, get_lang_accessor
+from src.data.lang import get_lang_accessor, get_supported_locales
 from tools import sync_game_text as sync
 from tools.game_cdn import RELEASES
+
+
+class GameTextTests(unittest.TestCase):
+    def test_unchanged_samples_keep_their_reviewed_order(self):
+        with TemporaryDirectory() as tmp:
+            fixture = Path(tmp) / "tw.json"
+            original = b'{"examples": {"home_production": {"a": ["A"], "b": ["B"]}}}'
+            fixture.write_bytes(original)
+            sync._write_fixture(fixture, {"examples": {"home_production": {"b": ["B"], "a": ["A"]}}})
+            self.assertEqual(fixture.read_bytes(), original)
+            updated = {"examples": {"home_production": {"b": ["B"], "a": ["new"]}}}
+            sync._write_fixture(fixture, updated)
+            self.assertEqual(json.loads(fixture.read_bytes()), updated)
+
+    def test_write_updates_only_selected_locale_and_check_rebuilds_missing_mo(self):
+        names = {"家园": "家園", "种子": "種子"}
+        cn = Mock(version="1")
+        game = Mock(server="tw", version="2")
+        game.text.return_value = game.word.return_value = "排除项"
+        login = json.loads(sync.fixture_path("tw").read_bytes())["examples"]["login"]
+        examples = {"map_names": {"area": ["家園"]}, "login": login}
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src, out = root / "i18n_src", root / "i18n"
+            src.mkdir()
+            module = src / "home.json"
+            module.write_text('{"家园": {"zh_TW": "旧", "en_US": "Home"}}', encoding="utf-8")
+            maps = root / "map_names.json"
+            maps.write_text('{"area":{"zh_CN":{"string":"家园"},"zh_TW":{"string":"旧"}}}', encoding="utf-8")
+            (root / "login.json").write_bytes((sync.LANG / "login.json").read_bytes())
+            fixture = root / "tw.json"
+            with (
+                patch.multiple(sync, I18N_SRC_DIR=src, I18N_OUT_DIR=out, LANG=root),
+                patch.object(sync, "fixture_path", return_value=fixture),
+                patch.object(sync, "game_names", return_value=(names, {}, {})),
+                patch.object(sync, "ocr_examples", return_value=examples),
+                patch.object(sync, "compile_all", wraps=sync.compile_all) as compile_catalogs,
+            ):
+                original_map = maps.read_bytes()
+                with (
+                    patch.object(sync, "game_names", return_value=({"家园": "錯誤 {n}"}, {}, {})),
+                    self.assertRaisesRegex(ValueError, "Placeholder mismatch"),
+                ):
+                    sync.sync_text(cn, game, write=True)
+                self.assertEqual(maps.read_bytes(), original_map)
+                self.assertFalse(fixture.exists())
+                compile_catalogs.assert_not_called()
+                sync.sync_text(cn, game, write=True)
+                compile_catalogs.assert_called_once_with(src, out)
+                self.assertEqual(json.loads(module.read_bytes()), {"家园": {"zh_TW": "家園", "en_US": "Home"}})
+                new_module = src / "game_text.json"
+                self.assertEqual(json.loads(new_module.read_bytes()), {"种子": {"zh_TW": "種子"}})
+                self.assertEqual(
+                    json.loads(maps.read_bytes())["area"], {"zh_CN": {"string": "家园"}, "zh_TW": {"string": "家園"}}
+                )
+                self.assertEqual(read_mo(mo_path_for("en_US", out)), {"家园": "Home"})
+                self.assertEqual(read_mo(mo_path_for("zh_TW", out)), names)
+
+                before = {path: path.read_bytes() for path in (module, new_module, maps, fixture)}
+                mo_path_for("zh_TW", out).unlink()
+                sync.sync_text(cn, game, write=False)
+                self.assertEqual(read_mo(mo_path_for("zh_TW", out)), names)
+                for path, content in before.items():
+                    self.assertEqual(path.read_bytes(), content, path)
 
 
 class GameLanguageTests(unittest.TestCase):
@@ -27,6 +99,8 @@ class GameLanguageTests(unittest.TestCase):
         }
 
     def test_ocr_only_matches_supported_locales_and_preserves_three_server_hatch_rules(self):
+        self.assertEqual(SUPPORTED_LOCALES, ("zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR"))
+        self.assertEqual(get_supported_locales(), SUPPORTED_LOCALES)
         for path in sync.LANG.glob("*.json"):
             for key, row in json.loads(path.read_bytes()).items():
                 with self.subTest(module=path.stem, key=key):
@@ -133,28 +207,29 @@ class GameLanguageTests(unittest.TestCase):
             for key, (source,) in source_labels[module].items()
             if not key.endswith("_objective") and key != "event_view"
         }
-        self.assertEqual(SUPPORTED_LOCALES, ("zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR"))
-        for ext in ("po", "mo"):
-            paths = (sync.ROOT / "i18n").glob(f"*/LC_MESSAGES/ok.{ext}")
-            self.assertCountEqual([p.parent.parent.name for p in paths], SUPPORTED_LOCALES)
+        ensure_mo_compiled(I18N_SRC_DIR, I18N_OUT_DIR)
+        catalogs = load_catalogs(I18N_SRC_DIR)
+        protected = json.loads((I18N_SRC_DIR / f"{GAME_TEXT_MODULE}.json").read_bytes())
+        self.assertFalse((required | set(maps.values())) - protected.keys())
+        paths = I18N_OUT_DIR.glob("*/LC_MESSAGES/ok.mo")
+        self.assertCountEqual([p.parent.parent.name for p in paths], SUPPORTED_LOCALES)
         for locale in SUPPORTED_LOCALES:
             with self.subTest(locale=locale):
-                path = sync.po_path(locale)
-                po = {entry.msgid: entry.msgstr for entry in polib.pofile(str(path))}
-                mo = {entry.msgid: entry.msgstr for entry in polib.mofile(str(path.with_suffix(".mo")))}
-                self.assertTrue(po)
-                self.assertEqual(po, mo)
-                self.assertTrue(all(po.values()))
+                catalog = catalogs[locale]
+                mo = read_mo(mo_path_for(locale, I18N_OUT_DIR))
+                self.assertTrue(catalog)
+                self.assertEqual(catalog, mo)
+                self.assertTrue(all(catalog.values()))
                 if locale not in self.snapshots:
                     continue
-                self.assertFalse(required - po.keys())
+                self.assertFalse(required - catalog.keys())
                 cases = self.snapshots[locale]["examples"]
                 self.assertEqual(cases["map_names"].keys(), maps.keys())
                 for key, source in maps.items():
-                    self.assertEqual(po[source], cases["map_names"][key][0], key)
+                    self.assertEqual(catalog[source], cases["map_names"][key][0], key)
                 for (module, key), source in menu_names.items():
-                    self.assertEqual(po[source], cases[module][key][0], key)
+                    self.assertEqual(catalog[source], cases[module][key][0], key)
                 for module, entries in source_labels.items():
                     for key, samples in entries.items():
                         if len(samples) == 1 and samples[0] in required:
-                            self.assertIn(po[samples[0]], cases[module][key], key)
+                            self.assertIn(catalog[samples[0]], cases[module][key], key)

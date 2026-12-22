@@ -1,0 +1,14 @@
+{
+  "启动请求被拒绝，请检查其他任务和闪光保护": {
+    "zh_TW": "啟動請求遭拒，請檢查其他任務和閃光保護",
+    "en_US": "Start request declined. Check other tasks and shiny protection",
+    "ja_JP": "開始要求が拒否されました。他のタスクと輝くキボの保護を確認してください",
+    "ko_KR": "시작 요청이 거부되었습니다. 다른 작업과 이색 키보 보호를 확인하세요"
+  },
+  "游戏正在被其他操作占用": {
+    "zh_TW": "其他操作正在控制遊戲",
+    "en_US": "Another operation is controlling the game",
+    "ja_JP": "別の操作がゲームを使用中です",
+    "ko_KR": "다른 작업이 게임을 제어하고 있습니다"
+  }
+}

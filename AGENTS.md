@@ -143,8 +143,10 @@
 - Python 模块文件用 `snake_case.py`，`tests/` 下用 `test_*.py`；类名仍用 `PascalCase`。
 - 任务类基于 ok-script：`BaseTask` / `TriggerTask`，
   **本项目通用基类为 `src/core/base_game_task.py`**（不要直接继承 `BaseTask`）。
-- 任务字符串国际化：UI 文案走 `self.tr()` + `i18n/*/LC_MESSAGES/ok.po`；
-  OCR 匹配文本走 `assets/lang/*.json` + `self.lang.<模块>.<key>`。两者**不要混用**。
+- UI 文案用 `self.tr()`，唯一维护源为 `i18n_src/<模块>.json`。
+  [翻译维护命令](docs/dev/development.md#维护-ui-翻译)统一使用 `tools/i18n.py`，
+  读写、校验、编译和支持的五种语言由 `src/core/i18n.py` 统一管理。
+  OCR 匹配文本用 `assets/lang/*.json` 和 `self.lang.<模块>.<key>`。两者**不要混用**。
 - 新增任务后必须在 `src/config.py` 的 `onetime_tasks` / `trigger_tasks` 中注册。
 - 新增模块、移动代码或职责归属不明确时，查阅[开发指南中的目录职责表](docs/dev/development.md#目录职责)。
   如需更细的分层判断，可参考本机已有的 `.claude/skills/azurpromilia-project-architecture`。
@@ -163,13 +165,12 @@
    先用 `migrate_config_file_keys(<任务名>, migrations)`（见
    `src/core/config_migration.py`）跑迁移测试，确认旧值已复制到新键。
 
-3. **同步 i18n**：键名变化后必须同步全部 `i18n/*/LC_MESSAGES/ok.po` 的 msgid
-   （msgid 必须与代码键名一致），再编译 `.mo` 并查重：
+3. **同步 i18n**。在 `i18n_src/<模块>.json` 中同步改动对应的 msgid，使其与代码键名逐字一致。
+   其他功能仍引用旧文案时保留原条目。随后格式化、校验并编译。
 
    ```bash
-   python tools/task_i18n_helper.py compile --i18n i18n  # 编译全部 .mo
-   python tools/task_i18n_helper.py check --i18n i18n    # 重复时退出码为 1
-   python scripts/validate_all.py                      # 编译并严查空 msgstr
+   uv run --locked python tools/i18n.py format
+   uv run --locked python tools/i18n.py compile --strict-format
    ```
 
 4. **同步文档**：搜索 `docs/` 中出现的旧键名并更新。
@@ -187,13 +188,18 @@
   格式 `{"string": "..."}` 或 `{"pattern": "..."}`。
   `home.json` 的 13 个键只保留国服、台服、日服已核实的简中、繁中和日语规则，不补写未经核实的译文。
 - 代码通过 `self.lang.<模块名>.<语义化key>` 读取，自动按当前 UI 语言选择（见 `src/data/lang/`）。
-- **lang JSON 只放 OCR 匹配文本**。UI 说明（如 `instructions` 富文本）
-  **不用 lang JSON**，改用 `self.tr("中文msgid")` 走 ok 的 gettext i18n：
-  msgid 写入 `i18n/*/LC_MESSAGES/ok.po`（msgid 必须与代码字符串逐字一致，
-  含全角标点/`{占位符}`），再用
-  `python tools/task_i18n_helper.py compile --i18n i18n` 编译 `ok.mo` 生效。
-  加新文案时先用 `python tools/task_i18n_helper.py scan --task <任务文件>`
-  把该进 `.po` 的字符串列出来，避免漏翻。
+- `assets/lang/` 只存 OCR 匹配文本。UI 说明（包括 `instructions` 富文本）按下节维护。
+
+## UI 翻译
+
+- 新增任务文案时运行 `uv run --locked python tools/i18n.py scan --task <任务文件> --missing`。
+  扫描只覆盖静态字符串，动态引用的词条需另行核对。每个 msgid 只在一个模块中定义，
+  与 `self.tr("中文原文")` 中的原文逐字一致，含标点和占位符。
+- 同一条目合并各语言译文。每条至少保留一种非空译文。有其他译文时，与原文相同的 `zh_CN` 可省略。
+  未翻译的语言省略该键，避免用空串或简中占位而影响回退。各译文须保留占位符的字段、转换标记、格式和出现次数。
+- 只读检查用 `uv run --locked python tools/i18n.py check --strict-format`。
+  从源码启动时按需编译。PR 测试和发布打包前运行上面的严格编译命令。
+  `i18n/*/LC_MESSAGES/ok.mo` 是运行时产物，随包发布，不手改、不提交。
 - **最小原则**：emoji、`└─`/`├─`、HTML
   标签/颜色等无需翻译的内容一律留在代码里拼，只把需翻译的纯文本放进 i18n 数据。
 

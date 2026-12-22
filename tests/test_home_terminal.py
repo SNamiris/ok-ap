@@ -3,22 +3,20 @@
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-import polib
 from ok.ui.qt.kit.inputs import NumberBox
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QApplication, QLineEdit
 
+from src.core.i18n import SUPPORTED_LOCALES, ensure_mo_compiled, mo_path_for, read_mo
 from src.data.home_forging import EQUIPMENT_TARGETS_BY_ID, forging_recipe_label
 from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, TERMINAL_RECIPES
-from src.data.lang import SUPPORTED_LOCALES
 from src.gui.home_item_grid import KEY, RecipeModel, backpack_item_names, matches_item, priority_names
 from src.gui.home_terminal_tab import ComboBox, Dialog, HomeTerminalTab
 from src.home.production import BatchUnconfirmed
 from src.home.terminal import Rule, Slot
 from src.tasks.onetime.home_inventory_task import HomeInventoryTask
 from tests.test_terminal_dispatch import BOARD, WOOD, TerminalQueueFixture
-from tools.sync_game_text import po_path
 
 
 class TerminalResultTests(TerminalQueueFixture):
@@ -181,9 +179,9 @@ class TerminalResultTests(TerminalQueueFixture):
         self.assertEqual(self.tab._review_description(batch)[0], "臻品派派粉  5★ × 2")
 
     def test_translated_short_names_remain_searchable_after_full_name_lookup(self):
+        ensure_mo_compiled()
         for locale in SUPPORTED_LOCALES:
-            catalog = polib.mofile(str(po_path(locale).with_suffix(".mo")))
-            translations = {entry.msgid: entry.msgstr for entry in catalog}
+            translations = read_mo(mo_path_for(locale))
             widget = SimpleNamespace(locale=locale, tr=lambda name: translations.get(name, name))
             with self.subTest(locale=locale), patch("src.gui.home_item_grid.og", app=widget):
                 names, short_names = backpack_item_names(widget)

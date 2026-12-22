@@ -1,0 +1,2336 @@
+{
+  "{status}，已保留装备请求。": {
+    "zh_TW": "{status}，已保留裝備請求。",
+    "en_US": "{status}. The equipment request is still queued.",
+    "ja_JP": "{status}。装備依頼は保留中です。",
+    "ko_KR": "{status}. 장비 요청을 대기 상태로 유지합니다."
+  },
+  "一键家园订单": {
+    "zh_TW": "一鍵家園訂單",
+    "en_US": "Homestead orders",
+    "ja_JP": "農園の注文を一括納品",
+    "ko_KR": "홈 주문 일괄 납품"
+  },
+  "上一步": {
+    "zh_TW": "上一步",
+    "en_US": "Back",
+    "ja_JP": "戻る",
+    "ko_KR": "이전"
+  },
+  "上次开工结果待核对，请检查游戏后重置此队列进度。": {
+    "zh_TW": "上次開工結果待核對，請檢查遊戲後重設此佇列進度。",
+    "en_US": "The previous batch is unconfirmed. Check it in game before resetting progress.",
+    "ja_JP": "前回の生産結果が未確認です。ゲーム内で確認してから進捗をリセットしてください。",
+    "ko_KR": "이전 생산이 확인되지 않았습니다. 게임에서 확인한 뒤 진행 상황을 초기화하세요."
+  },
+  "上次更新 {time}": {
+    "zh_TW": "上次更新 {time}",
+    "en_US": "Last updated {time}",
+    "ja_JP": "最終更新 {time}",
+    "ko_KR": "최근 갱신 {time}"
+  },
+  "上次核验 {time}": {
+    "zh_TW": "上次核驗 {time}",
+    "en_US": "Last verified {time}",
+    "ja_JP": "前回の確認 {time}",
+    "ko_KR": "마지막 검증 {time}"
+  },
+  "上次盘点": {
+    "zh_TW": "上次盤點",
+    "en_US": "Last counted",
+    "ja_JP": "前回確認数",
+    "ko_KR": "최근 확인"
+  },
+  "上次盘点 {count}": {
+    "zh_TW": "上次盤點 {count}",
+    "en_US": "Last counted {count}",
+    "ja_JP": "前回確認数 {count}",
+    "ko_KR": "최근 확인 {count}"
+  },
+  "下单数量": {
+    "zh_TW": "下單數量",
+    "en_US": "Order quantity",
+    "ja_JP": "依頼数",
+    "ko_KR": "주문 수량"
+  },
+  "不可用 · {product}": {
+    "zh_TW": "無法使用 · {product}",
+    "en_US": "Unavailable · {product}",
+    "ja_JP": "利用不可 · {product}",
+    "ko_KR": "사용 불가 · {product}"
+  },
+  "两轮之间等多久；0 表示自动等队列空出位置（推荐），填正数就固定等这么多秒。": {
+    "zh_TW": "兩輪之間等多久；0 表示自動等佇列空出位置（推薦），填正數就固定等這麼多秒。",
+    "en_US": "How long to wait between rounds; 0 waits for a free queue slot automatically (recommended), a positive value always waits that many seconds.",
+    "ja_JP": "ラウンド間の待ち時間。0 は空き枠を自動で待ちます（推奨）。正の値ならその秒数だけ固定で待ちます。",
+    "ko_KR": "라운드 사이 대기 시간. 0이면 빈 칸을 자동으로 기다립니다(권장). 양수를 넣으면 그 초만큼 고정으로 기다립니다."
+  },
+  "产品": {
+    "zh_TW": "產品",
+    "en_US": "Product",
+    "ja_JP": "製品",
+    "ko_KR": "제품"
+  },
+  "产品队列": {
+    "zh_TW": "產品佇列",
+    "en_US": "Product queue",
+    "ja_JP": "製品キュー",
+    "ko_KR": "제품 대기열"
+  },
+  "产物记录": {
+    "zh_TW": "產物記錄",
+    "en_US": "Output log",
+    "ja_JP": "成果物記録",
+    "ko_KR": "산출물 기록"
+  },
+  "仅检查已启用规则涉及的物品，低于阈值时登记补货。": {
+    "zh_TW": "僅檢查已啟用規則涉及的物品，低於門檻時登記補貨。",
+    "en_US": "Check only items with active rules. Request a restock when stock falls below the threshold.",
+    "ja_JP": "有効なルールの対象だけを確認し、在庫が設定数を下回ると補充を依頼します。",
+    "ko_KR": "활성화된 규칙의 대상만 확인하고 재고가 기준 수량보다 적으면 보충을 요청합니다."
+  },
+  "仅检查已启用规则的物品。低于阈值时登记请求，已有待办时跳过。": {
+    "zh_TW": "僅檢查已啟用規則的物品。庫存低於門檻時登記請求，已有待辦時就跳過。",
+    "en_US": "Check only items with active rules. Request a restock below the threshold and skip items with pending requests.",
+    "ja_JP": "有効なルールの対象だけを確認します。在庫が設定数を下回ると補充を依頼し、未完了の依頼がある品目はスキップします。",
+    "ko_KR": "활성화된 규칙의 대상만 확인합니다. 재고가 기준 수량보다 적으면 보충을 요청하고, 처리 중인 요청이 있는 항목은 건너뜁니다."
+  },
+  "仅检查补货规则": {
+    "zh_TW": "僅檢查補貨規則",
+    "en_US": "Check restock rules only",
+    "ja_JP": "補充ルールのみ確認",
+    "ko_KR": "보충 규칙만 확인"
+  },
+  "仅领取": {
+    "zh_TW": "僅領取",
+    "en_US": "Collect only",
+    "ja_JP": "受け取りのみ",
+    "ko_KR": "수령만 하기"
+  },
+  "仅领取不消耗星结卡。补蛋时先领取，再填充空位。": {
+    "zh_TW": "僅領取不消耗星結卡。補蛋時先領取，再填滿空位。",
+    "en_US": "Collecting costs no Starbond Cards. When refilling, collect the hatchlings first, then fill empty slots.",
+    "ja_JP": "受け取りだけならステラカードは消費しません。補充する場合は受け取り後に空き枠を埋めます。",
+    "ko_KR": "수령만 하면 별인연 카드가 소모되지 않습니다. 보충할 때는 키보를 먼저 받은 뒤 빈자리를 채웁니다."
+  },
+  "优先低品质": {
+    "zh_TW": "優先低品質",
+    "en_US": "Low first",
+    "ja_JP": "低品質を優先",
+    "ko_KR": "저품질 우선"
+  },
+  "优先使用同星食材，必要时精确混星。仅在预览星级符合要求且无升星概率时开工。": {
+    "zh_TW": "優先使用同星食材，必要時可混搭不同星級。僅在預覽星級符合要求且無升星機率時開工。",
+    "en_US": "Prefers matching stars and mixes grades when needed. Production starts only if the preview shows the requested stars with no chance of an upgrade.",
+    "ja_JP": "同じ星の数の食材を優先し、必要に応じて異なる星の食材を組み合わせます。プレビューが指定の星の数と一致し、ランクアップ確率が「無」の場合のみ生産を開始します。",
+    "ko_KR": "같은 별 등급의 식재료를 우선 사용하고 필요하면 다른 등급을 섞습니다. 미리 보기의 별 등급이 요청과 일치하고 승급 확률이 없을 때만 제작합니다."
+  },
+  "优先高品质": {
+    "zh_TW": "優先高品質",
+    "en_US": "High first",
+    "ja_JP": "高品質を優先",
+    "ko_KR": "고품질 우선"
+  },
+  "低于": {
+    "zh_TW": "低於",
+    "en_US": "Below",
+    "ja_JP": "未満",
+    "ko_KR": "미만"
+  },
+  "使用元素石炉转换": {
+    "zh_TW": "使用元素石爐轉換",
+    "en_US": "Use the Elemental Kiln for conversions",
+    "ja_JP": "元素石炉で変換する",
+    "ko_KR": "원소 석로 변환 사용"
+  },
+  "使用库存": {
+    "zh_TW": "使用庫存",
+    "en_US": "From stock",
+    "ja_JP": "在庫使用数",
+    "ko_KR": "재고 사용"
+  },
+  "允许特殊标志蛋": {
+    "zh_TW": "允許特殊標誌蛋",
+    "en_US": "Allow marked eggs",
+    "ja_JP": "特殊マーク付きのタマゴを許可",
+    "ko_KR": "특수 표시가 있는 알 허용"
+  },
+  "元素微粒将在开工前核对。": {
+    "zh_TW": "元素微粒將在開工前核對。",
+    "en_US": "Elemental particles will be checked before crafting.",
+    "ja_JP": "製作前に元素の微粒子の数を確認します。",
+    "ko_KR": "제작 전에 원소 입자 수량을 확인합니다."
+  },
+  "先执行家园每日收菜": {
+    "zh_TW": "先執行家園每日收菜",
+    "en_US": "Claim Home Daily First",
+    "ja_JP": "先にホームデイリーの収穫",
+    "ko_KR": "홈 데일리 수확 먼저"
+  },
+  "先选建筑，再按优先顺序添加配方。MAX 补满空位，定量生产请填写件数。": {
+    "zh_TW": "先選建築，再按優先順序新增配方。MAX 補滿空位，定量生產請填寫件數。",
+    "en_US": "Choose a building, then add recipes in priority order. Use MAX to fill open slots or enter a target quantity.",
+    "ja_JP": "施設を選び、優先順にレシピを追加します。空き枠を埋める場合は MAX、数量指定の場合は個数を入力してください。",
+    "ko_KR": "건물을 선택하고 우선순위대로 레시피를 추가하세요. 빈 슬롯을 채우려면 MAX를 선택하고, 정량 생산 시 수량을 입력하세요."
+  },
+  "入包数量按相邻两次背包库存的净增量确认。": {
+    "zh_TW": "入包數量按相鄰兩次揹包庫存的淨增量確認。",
+    "en_US": "Received amounts use the net increase between consecutive backpack scans.",
+    "ja_JP": "連続する2回のバッグ確認での純増分を入手数とします。",
+    "ko_KR": "연속된 두 가방 확인 사이의 순증가량을 획득 수량으로 계산합니다."
+  },
+  "全部套装": {
+    "zh_TW": "全部套裝",
+    "en_US": "All sets",
+    "ja_JP": "すべてのセット",
+    "ko_KR": "모든 세트"
+  },
+  "全部物品": {
+    "zh_TW": "全部物品",
+    "en_US": "All items",
+    "ja_JP": "すべて",
+    "ko_KR": "모든 아이템"
+  },
+  "全部部位": {
+    "zh_TW": "全部部位",
+    "en_US": "All slots",
+    "ja_JP": "すべての部位",
+    "ko_KR": "모든 부위"
+  },
+  "共 {count} 件装备": {
+    "zh_TW": "共 {count} 件裝備",
+    "en_US": "{count} equipment items",
+    "ja_JP": "装備 {count} 種",
+    "ko_KR": "장비 {count}종"
+  },
+  "共 {count} 种物品": {
+    "zh_TW": "共 {count} 種物品",
+    "en_US": "{count} items",
+    "ja_JP": "{count} 種類",
+    "ko_KR": "아이템 {count}종"
+  },
+  "关闭时跳过右上角带特殊标志的奇波蛋。开启后按列表顺序一起孵化。": {
+    "zh_TW": "關閉時跳過右上角帶特殊標誌的奇波蛋。開啟後依清單順序一起孵化。",
+    "en_US": "When off, skip Kibo eggs with a special mark in the upper-right corner. When on, include them in list order.",
+    "ja_JP": "オフの場合、右上に特殊なマークが付いたキボの卵を飛ばします。オンにすると、これらの卵も一覧の順に孵化させます。",
+    "ko_KR": "끄면 오른쪽 위에 특수 표식이 있는 키보 알을 건너뜁니다. 켜면 해당 알도 목록 순서대로 부화시킵니다."
+  },
+  "制作": {
+    "zh_TW": "製作",
+    "en_US": "Craft",
+    "ja_JP": "製作",
+    "ko_KR": "제작"
+  },
+  "制作中": {
+    "zh_TW": "製作中",
+    "en_US": "Crafting",
+    "ja_JP": "製作中",
+    "ko_KR": "제작 중"
+  },
+  "制作前收取产物并盘点背包": {
+    "zh_TW": "製作前收取產物並盤點背包",
+    "en_US": "Collect products and scan the backpack before crafting",
+    "ja_JP": "製作前に生産物を回収してバッグを確認",
+    "ko_KR": "제작 전 생산물 수령 및 가방 확인"
+  },
+  "制作数量": {
+    "zh_TW": "製作數量",
+    "en_US": "Crafting quantity",
+    "ja_JP": "製作数量",
+    "ko_KR": "제작 수량"
+  },
+  "制作数量无效，请输入 {min_qty} 至 {max_qty} 之间的整数。": {
+    "zh_TW": "製作數量無效，請輸入 {min_qty} 至 {max_qty} 之間的整數。",
+    "en_US": "Invalid craft quantity. Please enter an integer between {min_qty} and {max_qty}.",
+    "ja_JP": "製作個数が無効です。{min_qty} から {max_qty} までの整数を入力してください。",
+    "ko_KR": "제작 수량이 올바르지 않습니다. {min_qty}~{max_qty} 사이의 정수를 입력해 주세요."
+  },
+  "制作时按目标部位自动盘点": {
+    "zh_TW": "製作時按目標部位自動盤點",
+    "en_US": "Target slot is counted automatically when crafting",
+    "ja_JP": "製作時に対象部位を自動で確認します",
+    "ko_KR": "제작 시 대상 부위를 자동으로 확인합니다"
+  },
+  "制作详情": {
+    "zh_TW": "製作詳情",
+    "en_US": "Crafting details",
+    "ja_JP": "製作状況",
+    "ko_KR": "제작 상세"
+  },
+  "制作请求": {
+    "zh_TW": "製作請求",
+    "en_US": "Crafting requests",
+    "ja_JP": "製作リクエスト",
+    "ko_KR": "제작 요청"
+  },
+  "制作进度": {
+    "zh_TW": "製作進度",
+    "en_US": "Forging progress",
+    "ja_JP": "製作進捗",
+    "ko_KR": "제작 진행도"
+  },
+  "单轮制作": {
+    "zh_TW": "單輪製作",
+    "en_US": "Craft once",
+    "ja_JP": "1回製作",
+    "ko_KR": "한 번 제작"
+  },
+  "单轮只补空位。定量按件数续排。循环按间隔重复补产。": {
+    "zh_TW": "單輪只補空位。定量按件數續排。循環按間隔重複補產。",
+    "en_US": "Fill open slots once, resume a quantity target, or refill periodically.",
+    "ja_JP": "空き枠を一度補充するか、指定数量まで再開するか、定期的に補充します。",
+    "ko_KR": "빈칸을 한 번 채우거나, 목표 수량까지 이어서 생산하거나, 주기적으로 보충합니다."
+  },
+  "原料不足，已保留请求。": {
+    "zh_TW": "原料不足，已保留請求。",
+    "en_US": "Insufficient materials. The request is still queued.",
+    "ja_JP": "素材が不足しています。依頼は保留中です。",
+    "ko_KR": "재료가 부족해 요청을 대기 상태로 유지합니다."
+  },
+  "原料不足，无法开始生产。": {
+    "zh_TW": "原料不足，無法開始生產。",
+    "en_US": "Not enough materials to start crafting.",
+    "ja_JP": "素材不足のため製作を開始できません。",
+    "ko_KR": "재료가 부족해 제작을 시작할 수 없습니다."
+  },
+  "原材料不足": {
+    "zh_TW": "原材料不足",
+    "en_US": "Insufficient materials",
+    "ja_JP": "素材不足",
+    "ko_KR": "재료 부족"
+  },
+  "原材料不足以再制作 1 件": {
+    "zh_TW": "原材料不足以再製作 1 件",
+    "en_US": "Insufficient materials for one more unit",
+    "ja_JP": "追加で 1 個を作るための素材が不足しています",
+    "ko_KR": "한 개 더 제작할 재료가 부족합니다"
+  },
+  "原订单已不在看板，已解除对应预留。": {
+    "zh_TW": "原訂單已不在看板上，已解除對應的預留。",
+    "en_US": "The original order is no longer on the board. The items reserved for it have been released.",
+    "ja_JP": "元の注文が掲示板にないため、その注文用に確保していた分を解放しました。",
+    "ko_KR": "기존 주문이 게시판에서 사라져 해당 주문의 물품 예약을 해제했습니다."
+  },
+  "取消待办": {
+    "zh_TW": "取消待辦",
+    "en_US": "Cancel pending",
+    "ja_JP": "未完了分を取り消す",
+    "ko_KR": "미완료 요청 취소"
+  },
+  "取消未完成的请求？已开工的批次会继续生产，相关工位记录将保留。": {
+    "zh_TW": "要取消未完成的請求嗎？已開工的批次會繼續生產，並保留相關工位紀錄。",
+    "en_US": "Cancel unfinished requests? Batches already in progress will continue, and their slot records will be kept.",
+    "ja_JP": "未完了の依頼を取り消しますか？すでに開始した生産は続行され、該当する生産枠の記録も残ります。",
+    "ko_KR": "완료되지 않은 요청을 취소할까요? 이미 시작한 생산은 계속되며 해당 슬롯 기록도 유지됩니다."
+  },
+  "可以直接登记制作请求，开工时检查原料。": {
+    "zh_TW": "可以直接登記製作請求，開工時再檢查原料。",
+    "en_US": "Place a crafting request now. Materials will be checked when crafting starts.",
+    "ja_JP": "そのまま製作を依頼できます。素材は製作開始時に確認します。",
+    "ko_KR": "바로 제작을 요청할 수 있습니다. 재료는 제작을 시작할 때 확인합니다."
+  },
+  "可做 {count}，未满 {minimum}": {
+    "zh_TW": "可製作 {count}，未滿 {minimum}",
+    "en_US": "Can craft {count} (min. {minimum})",
+    "ja_JP": "製作可能数 {count}（最低 {minimum}）",
+    "ko_KR": "제작 가능 {count}개 (최소 {minimum}개)"
+  },
+  "可制作": {
+    "zh_TW": "可製作",
+    "en_US": "Craftable",
+    "ja_JP": "製作可能",
+    "ko_KR": "제작 가능"
+  },
+  "可补 {count}": {
+    "zh_TW": "可補 {count}",
+    "en_US": "Can restock {count}",
+    "ja_JP": "補充可能数 {count}",
+    "ko_KR": "보충 가능 {count}개"
+  },
+  "启动制作时核实库存和原料，按确认开工量记录进度。": {
+    "zh_TW": "啟動製作時核實庫存和原料，按確認開工量記錄進度。",
+    "en_US": "Stock and materials are checked at the start. Progress counts confirmed starts.",
+    "ja_JP": "製作開始時に在庫と素材を確認し、開始を確認できた数量を進捗に反映します。",
+    "ko_KR": "제작을 시작할 때 재고와 재료를 확인하고 시작이 확인된 수량만큼 진행도를 기록합니다."
+  },
+  "商品": {
+    "zh_TW": "商品",
+    "en_US": "Goods",
+    "ja_JP": "商品",
+    "ko_KR": "상품"
+  },
+  "商品生产": {
+    "zh_TW": "商品生產",
+    "en_US": "Goods Production",
+    "ja_JP": "商品の生産",
+    "ko_KR": "상품 생산"
+  },
+  "商品队列": {
+    "zh_TW": "商品佇列",
+    "en_US": "Goods queue",
+    "ja_JP": "商品キュー",
+    "ko_KR": "상품 대기열"
+  },
+  "在家园中枢的磨坊里按优先级自动生产。": {
+    "zh_TW": "在家園中樞的磨坊裡依優先級自動生產。",
+    "en_US": "Queue mill recipes in priority order from the homestead.",
+    "ja_JP": "農園本部の製粉所で優先度順に自動生産します。",
+    "ko_KR": "홈 허브의 제분소에서 우선순위대로 자동 생산합니다."
+  },
+  "在家园建筑中为指定产品安排生产。": {
+    "zh_TW": "在家園建築中為指定產品安排生產。",
+    "en_US": "Schedule production of selected products in homestead buildings.",
+    "ja_JP": "農園の施設で指定したアイテムの生産を手配します。",
+    "ko_KR": "홈 시설에서 선택한 제품의 생산을 예약합니다."
+  },
+  "在家园锻造铺制作指定套装与数量的装备，自动收取并记录产物。": {
+    "zh_TW": "在家園鍛造鋪製作指定套裝與數量的裝備，自動收取並記錄產物。",
+    "en_US": "Forge the selected equipment set and quantity in the homestead forge, automatically claiming and recording outputs.",
+    "ja_JP": "農園の武器工房で指定したセットと個数の装備を製作し、自動で受け取って成果物を記録します。",
+    "ko_KR": "홈 무기 공방에서 지정한 세트와 수량의 장비를 제작하고 자동으로 수령하여 산출물을 기록합니다."
+  },
+  "在工作室按顺序制作商品，工位满或队列执行一遍后结束。": {
+    "zh_TW": "在工作室按順序製作商品，工位滿或佇列執行一遍後結束。",
+    "en_US": "Craft goods in order at the workshop. Stop when all slots are full or the queue has been processed once.",
+    "ja_JP": "工房で商品を順番に作ります。全枠が埋まるか、キューを一巡すると終了します。",
+    "ko_KR": "공방에서 상품을 순서대로 제작합니다. 모든 칸이 차거나 대기열을 한 번 처리하면 종료합니다."
+  },
+  "在料理铺按顺序制作料理，工位满或队列执行一遍后结束。": {
+    "zh_TW": "在料理鋪依序製作料理，工位已滿或佇列執行一次後結束。",
+    "en_US": "Cook dishes in order. Stop when all slots are full or the queue has run once.",
+    "ja_JP": "料理店で順番に調理し、枠が埋まるかリストを一巡したら終了します。",
+    "ko_KR": "요리점에서 순서대로 요리합니다. 슬롯이 가득 차거나 목록을 한 번 돌면 종료합니다."
+  },
+  "在耕作小屋使用一键添加，将背包里的种子放入种子仓库。": {
+    "zh_TW": "在耕作小屋使用「一鍵新增」，將背包裡的種子放入種子倉庫。",
+    "en_US": "Use “Add All” in the farm hut to move seeds from your backpack into seed storage.",
+    "ja_JP": "畑小屋で「一括追加」を使い、バッグにある種を種子倉庫に移します。",
+    "ko_KR": "경작 오두막에서 ‘일괄 추가’를 눌러 가방에 있는 씨앗을 씨앗 창고로 옮깁니다."
+  },
+  "孵化带特殊标志的蛋": {
+    "zh_TW": "孵化帶特殊標誌的蛋",
+    "en_US": "Hatch eggs with a special mark",
+    "ja_JP": "特殊なマークの付いた卵も孵化させる",
+    "ko_KR": "특수 표식이 있는 알도 부화"
+  },
+  "孵化模式": {
+    "zh_TW": "孵化模式",
+    "en_US": "Hatching mode",
+    "ja_JP": "孵化モード",
+    "ko_KR": "부화 모드"
+  },
+  "孵化设置无效，请重新选择。": {
+    "zh_TW": "孵化設定無效，請重新選擇。",
+    "en_US": "Invalid hatching settings. Choose again.",
+    "ja_JP": "孵化の設定が無効です。選び直してください。",
+    "ko_KR": "부화 설정이 올바르지 않습니다. 다시 선택하세요."
+  },
+  "孵蛋": {
+    "zh_TW": "孵蛋",
+    "en_US": "Hatch eggs",
+    "ja_JP": "卵を孵化させる",
+    "ko_KR": "알 부화"
+  },
+  "完成数": {
+    "zh_TW": "完成數",
+    "en_US": "Completed",
+    "ja_JP": "完成数",
+    "ko_KR": "완료 수량"
+  },
+  "定量生产": {
+    "zh_TW": "定量生產",
+    "en_US": "Target quantity",
+    "ja_JP": "指定数量を生産",
+    "ko_KR": "목표 수량 생산"
+  },
+  "定量生产需要为每项填写件数，不能使用 MAX。": {
+    "zh_TW": "定量生產需要為每項填寫件數，不能使用 MAX。",
+    "en_US": "Enter a number for each target. MAX is unavailable in this mode.",
+    "ja_JP": "指定数量モードでは各行に個数を入力してください。MAX は使用できません。",
+    "ko_KR": "목표 생산 시 각 항목에 수량을 입력하세요. MAX를 사용할 수 없습니다."
+  },
+  "家园每日": {
+    "zh_TW": "家園每日",
+    "en_US": "Home Daily",
+    "ja_JP": "農園デイリー",
+    "ko_KR": "홈 데일리"
+  },
+  "家园生产队列": {
+    "zh_TW": "家園生產佇列",
+    "en_US": "Homestead production queue",
+    "ja_JP": "農園の生産キュー",
+    "ko_KR": "홈 생산 대기열"
+  },
+  "家园终端": {
+    "zh_TW": "家園終端",
+    "en_US": "Home Terminal",
+    "ja_JP": "農園端末",
+    "ko_KR": "홈 터미널"
+  },
+  "家园订单": {
+    "zh_TW": "家園訂單",
+    "en_US": "Home order",
+    "ja_JP": "農園の注文",
+    "ko_KR": "홈 주문"
+  },
+  "小铺已有待购买商品，请清空后重试。": {
+    "zh_TW": "小舖已有待購買商品，請清空後重試。",
+    "en_US": "The cart already contains items. Clear it and try again.",
+    "ja_JP": "すでに選択された商品があります。選択を解除してからやり直してください。",
+    "ko_KR": "이미 선택된 상품이 있습니다. 선택을 해제하고 다시 시도하세요."
+  },
+  "尚未保存生产方案。": {
+    "zh_TW": "尚未儲存生產方案。",
+    "en_US": "No production plans have been saved.",
+    "ja_JP": "保存された製作プランはありません。",
+    "ko_KR": "저장된 제작 계획이 없습니다."
+  },
+  "工位 {index}": {
+    "zh_TW": "工位 {index}",
+    "en_US": "Slot {index}",
+    "ja_JP": "生産枠 {index}",
+    "ko_KR": "슬롯 {index}"
+  },
+  "工位已满": {
+    "zh_TW": "工位已滿",
+    "en_US": "No free slots",
+    "ja_JP": "生産枠に空きなし",
+    "ko_KR": "빈 슬롯 없음"
+  },
+  "已下单，待制作后再次交付。": {
+    "zh_TW": "已下單，待制作後再次交付。",
+    "en_US": "Order placed. Deliver again after crafting.",
+    "ja_JP": "発注しました。製作後に再度納品してください。",
+    "ko_KR": "주문했습니다. 제작 후 다시 납품하세요."
+  },
+  "已交付 {count}": {
+    "zh_TW": "已交付 {count}",
+    "en_US": "Delivered {count}",
+    "ja_JP": "納品済み {count}",
+    "ko_KR": "납품 완료 {count}"
+  },
+  "已停止。再次生产前请更新库存。": {
+    "zh_TW": "已停止。再次生產前請更新庫存。",
+    "en_US": "Stopped. Update inventory before resuming.",
+    "ja_JP": "停止しました。再開前に在庫を更新してください。",
+    "ko_KR": "중지했습니다. 재개하기 전에 재고를 갱신하세요."
+  },
+  "已停止。未完成的装备请求已保留。": {
+    "zh_TW": "已停止。未完成的裝備請求已保留。",
+    "en_US": "Stopped. Unfinished equipment requests are still queued.",
+    "ja_JP": "停止しました。未完了の装備依頼は保留されています。",
+    "ko_KR": "중지했습니다. 완료되지 않은 장비 요청은 대기 상태로 유지됩니다."
+  },
+  "已入包 / 请求": {
+    "zh_TW": "已入包 / 請求",
+    "en_US": "Received / requested",
+    "ja_JP": "入手済み / 依頼数",
+    "ko_KR": "획득 / 요청"
+  },
+  "已入包 {done} / {quantity}": {
+    "zh_TW": "已入包 {done} / {quantity}",
+    "en_US": "Received {done} / {quantity}",
+    "ja_JP": "入手済み {done} / {quantity}",
+    "ko_KR": "획득 {done} / {quantity}"
+  },
+  "已冻结，待核对": {
+    "zh_TW": "已凍結，待核對",
+    "en_US": "On hold for review",
+    "ja_JP": "保留中・要確認",
+    "ko_KR": "보류 중 · 확인 필요"
+  },
+  "已备齐": {
+    "zh_TW": "已備齊",
+    "en_US": "Ready",
+    "ja_JP": "準備完了",
+    "ko_KR": "준비 완료"
+  },
+  "已尝试一键添加 3 次，种子仓库仍有空位且背包还有种子。请检查后继续。": {
+    "zh_TW": "已嘗試「一鍵新增」3 次，種子倉庫仍有空位，背包裡也還有種子。請檢查後再繼續。",
+    "en_US": "After 3 attempts to use “Add All”, seed storage still has room and there are still seeds in your backpack. Check both before continuing.",
+    "ja_JP": "「一括追加」を3回試しましたが、種子倉庫にはまだ空きがあり、バッグにも種が残っています。確認してから続行してください。",
+    "ko_KR": "‘일괄 추가’를 3회 시도했지만 씨앗 창고에 아직 빈칸이 있고 가방에도 씨앗이 남아 있습니다. 확인 후 계속해 주세요."
+  },
+  "已开工": {
+    "zh_TW": "已開工",
+    "en_US": "Started",
+    "ja_JP": "開始済み",
+    "ko_KR": "시작됨"
+  },
+  "已开工 / 请求": {
+    "zh_TW": "已開工 / 請求",
+    "en_US": "Started / Requested",
+    "ja_JP": "開始済み / 依頼数",
+    "ko_KR": "시작 / 요청"
+  },
+  "已开工 {started} / {quantity} 次，剩余 {remaining} 次": {
+    "zh_TW": "已開工 {started} / {quantity} 次，剩餘 {remaining} 次",
+    "en_US": "Started {started} / {quantity} attempts, {remaining} left",
+    "ja_JP": "鍛造開始 {started} / {quantity} 回、残り {remaining} 回",
+    "ko_KR": "시작한 단조 {started} / {quantity}회, 남은 횟수 {remaining}회"
+  },
+  "已排产": {
+    "zh_TW": "已排產",
+    "en_US": "Queued",
+    "ja_JP": "生産予約",
+    "ko_KR": "생산 예약"
+  },
+  "已排产 {count}": {
+    "zh_TW": "已排產 {count}",
+    "en_US": "Queued {count}",
+    "ja_JP": "生産予約 {count}",
+    "ko_KR": "생산 예약 {count}"
+  },
+  "已提交订单": {
+    "zh_TW": "已提交訂單",
+    "en_US": "Orders delivered",
+    "ja_JP": "納品した注文",
+    "ko_KR": "납품한 주문"
+  },
+  "已收取": {
+    "zh_TW": "已收取",
+    "en_US": "Claimed",
+    "ja_JP": "受取済",
+    "ko_KR": "수령 완료"
+  },
+  "已核对": {
+    "zh_TW": "已核對",
+    "en_US": "I’ve checked",
+    "ja_JP": "確認済み",
+    "ko_KR": "확인했습니다"
+  },
+  "已核对游戏内的批次？确认后将解除该产品的开工保护。": {
+    "zh_TW": "已核對遊戲內的批次嗎？確認後將解除此產品的開工保護。",
+    "en_US": "Have you checked the batch in the game? Confirming allows production of this item to start again.",
+    "ja_JP": "ゲーム内で前回の生産を確認しましたか？確定すると、この品目の生産を再開できます。",
+    "ko_KR": "게임에서 이전 생산 내역을 확인했나요? 확인하면 이 제품의 생산을 다시 시작할 수 있습니다."
+  },
+  "已点击购买但未确认到账，请检查背包后再运行。": {
+    "zh_TW": "已點擊購買但未確認收到物品，請檢查背包後再執行。",
+    "en_US": "Purchase clicked, but receipt was not confirmed. Check your inventory before running again.",
+    "ja_JP": "購入を押しましたが、入手を確認できませんでした。再実行の前にバッグを確認してください。",
+    "ko_KR": "구매를 눌렀지만 획득 여부를 확인하지 못했습니다. 다시 실행하기 전에 가방을 확인하세요."
+  },
+  "已登记": {
+    "zh_TW": "已登記",
+    "en_US": "Registered",
+    "ja_JP": "登録済み",
+    "ko_KR": "등록됨"
+  },
+  "已解除上次开工保护。": {
+    "zh_TW": "已解除上次開工保護。",
+    "en_US": "Production can start again.",
+    "ja_JP": "生産を再開できるようになりました。",
+    "ko_KR": "다시 생산을 시작할 수 있습니다."
+  },
+  "已购买种子": {
+    "zh_TW": "已購買種子",
+    "en_US": "Seeds purchased",
+    "ja_JP": "購入した種",
+    "ko_KR": "구매한 씨앗"
+  },
+  "已重置当前队列的定量进度。": {
+    "zh_TW": "已重設目前佇列的定量進度。",
+    "en_US": "Target progress reset for this queue.",
+    "ja_JP": "このキューの進捗をリセットしました。",
+    "ko_KR": "현재 대기열의 목표 진행 상황을 초기화했습니다."
+  },
+  "库存": {
+    "zh_TW": "庫存",
+    "en_US": "In stock",
+    "ja_JP": "在庫",
+    "ko_KR": "재고"
+  },
+  "库存低于": {
+    "zh_TW": "庫存低於",
+    "en_US": "When stock is below",
+    "ja_JP": "在庫がこの数未満",
+    "ko_KR": "재고 기준치 미만"
+  },
+  "库存或请求已变化，请重新确认计划。": {
+    "zh_TW": "庫存或請求已變化，請重新確認計劃。",
+    "en_US": "Inventory or requests changed. Review the plan again.",
+    "ja_JP": "在庫または依頼が変わりました。計画を再確認してください。",
+    "ko_KR": "재고나 요청이 변경되었습니다. 계획을 다시 확인하세요."
+  },
+  "建筑": {
+    "zh_TW": "建築",
+    "en_US": "Building",
+    "ja_JP": "施設",
+    "ko_KR": "건물"
+  },
+  "建筑忙碌": {
+    "zh_TW": "建築忙碌",
+    "en_US": "Building busy",
+    "ja_JP": "施設は稼働中",
+    "ko_KR": "시설 사용 중"
+  },
+  "开始生产": {
+    "zh_TW": "開始生產",
+    "en_US": "Start crafting",
+    "ja_JP": "製作開始",
+    "ko_KR": "제작 시작"
+  },
+  "开始生产前先跑一次「家园每日」的收菜，保证原料入账。": {
+    "zh_TW": "開始生產前先跑一次「家園每日」的收菜，確保原料入帳。",
+    "en_US": "Run the Home Daily harvest before producing so the ingredients are counted.",
+    "ja_JP": "生産前にホームデイリーの収穫を実行し、素材を確保します。",
+    "ko_KR": "생산 전에 홈 데일리 수확을 실행해 재료를 확보합니다."
+  },
+  "开工前核对": {
+    "zh_TW": "開工前核對",
+    "en_US": "Check at start",
+    "ja_JP": "開始前に確認",
+    "ko_KR": "시작 전 확인"
+  },
+  "开工时检查": {
+    "zh_TW": "開工時檢查",
+    "en_US": "Check at start",
+    "ja_JP": "製作開始時に確認",
+    "ko_KR": "제작 시작 시 확인"
+  },
+  "开工时检查原料，收取后确认进度。": {
+    "zh_TW": "開工時檢查原料，收取後確認進度。",
+    "en_US": "Materials are checked when crafting starts. Progress is verified after collection.",
+    "ja_JP": "製作開始時に素材を確認し、回収後に進捗を確定します。",
+    "ko_KR": "제작을 시작할 때 재료를 확인하고 수령 후 진행 상황을 확인합니다."
+  },
+  "当前品质无法开工时，换料重试优先挑高品质。关闭时优先挑低品质。": {
+    "zh_TW": "目前品質無法開工時，更換食材重試會優先選擇高品質。關閉時優先選擇低品質。",
+    "en_US": "If production cannot start with the current ingredients, try higher-quality ingredients first. Turn this off to try lower-quality ingredients first.",
+    "ja_JP": "現在の品質で生産を開始できない場合は、高品質の素材を優先して再試行します。オフのときは低品質の素材を優先します。",
+    "ko_KR": "현재 품질의 재료로 생산을 시작할 수 없으면 고품질 재료부터 바꿔 가며 다시 시도합니다. 끄면 저품질 재료부터 시도합니다."
+  },
+  "当前数量": {
+    "zh_TW": "當前數量",
+    "en_US": "Current",
+    "ja_JP": "現在所持",
+    "ko_KR": "현재 보유"
+  },
+  "当前配方": {
+    "zh_TW": "當前配方",
+    "en_US": "Active recipe",
+    "ja_JP": "使用レシピ",
+    "ko_KR": "현재 레시피"
+  },
+  "待交付 {count} 单": {
+    "zh_TW": "待交付 {count} 單",
+    "en_US": "Awaiting delivery {count}",
+    "ja_JP": "納品待ち {count} 件",
+    "ko_KR": "납품 대기 주문 {count}건"
+  },
+  "待排": {
+    "zh_TW": "待排產",
+    "en_US": "To queue",
+    "ja_JP": "未予約",
+    "ko_KR": "예약 대기"
+  },
+  "待查料": {
+    "zh_TW": "待確認原料",
+    "en_US": "Awaiting material check",
+    "ja_JP": "素材確認待ち",
+    "ko_KR": "재료 확인 대기"
+  },
+  "待核对订单": {
+    "zh_TW": "待核對訂單",
+    "en_US": "Orders to verify",
+    "ja_JP": "要確認の注文",
+    "ko_KR": "확인이 필요한 주문"
+  },
+  "待生产": {
+    "zh_TW": "待生產",
+    "en_US": "Awaiting production",
+    "ja_JP": "製作待ち",
+    "ko_KR": "제작 대기"
+  },
+  "待补产订单": {
+    "zh_TW": "待補產訂單",
+    "en_US": "Orders awaiting production",
+    "ja_JP": "追加生産待ちの注文",
+    "ko_KR": "추가 생산 대기 주문"
+  },
+  "循环制作": {
+    "zh_TW": "循環製作",
+    "en_US": "Repeat crafting",
+    "ja_JP": "繰り返し製作",
+    "ko_KR": "반복 제작"
+  },
+  "循环制作 · 等待工位空闲或前置材料完成，下次制作 {time}": {
+    "zh_TW": "循環製作 · 等待工位空閒或前置材料完成，下次製作 {time}",
+    "en_US": "Repeat crafting · Waiting for slots or materials. Next round at {time}",
+    "ja_JP": "繰り返し製作 · 空き枠または素材の完成待ち。次回は {time}",
+    "ko_KR": "반복 제작 · 빈 슬롯 또는 선행 재료 대기 중. 다음 제작 {time}"
+  },
+  "循环执行": {
+    "zh_TW": "循環執行",
+    "en_US": "Loop",
+    "ja_JP": "ループ実行",
+    "ko_KR": "반복 실행"
+  },
+  "循环生产": {
+    "zh_TW": "循環生產",
+    "en_US": "Repeat production",
+    "ja_JP": "繰り返し生産",
+    "ko_KR": "반복 생산"
+  },
+  "循环间隔(秒)": {
+    "zh_TW": "循環間隔(秒)",
+    "en_US": "Loop Interval (s)",
+    "ja_JP": "ループ間隔(秒)",
+    "ko_KR": "반복 간격(초)"
+  },
+  "微粒消耗": {
+    "zh_TW": "微粒消耗",
+    "en_US": "Particles",
+    "ja_JP": "微粒子消費",
+    "ko_KR": "원소 입자"
+  },
+  "总收取": {
+    "zh_TW": "總收取",
+    "en_US": "Total claimed",
+    "ja_JP": "総受取",
+    "ko_KR": "총 수령"
+  },
+  "成品领取未确认": {
+    "zh_TW": "成品領取未確認",
+    "en_US": "Could not confirm collection of finished products",
+    "ja_JP": "完成品の受け取りを確認できません",
+    "ko_KR": "완성품 수령을 확인할 수 없음"
+  },
+  "手动": {
+    "zh_TW": "手動",
+    "en_US": "Manual",
+    "ja_JP": "手動",
+    "ko_KR": "수동"
+  },
+  "手动核对": {
+    "zh_TW": "手動核對",
+    "en_US": "Verify manually",
+    "ja_JP": "手動で確認",
+    "ko_KR": "수동 확인"
+  },
+  "执行模式": {
+    "zh_TW": "執行模式",
+    "en_US": "Mode",
+    "ja_JP": "実行モード",
+    "ko_KR": "실행 모드"
+  },
+  "执行账号": {
+    "zh_TW": "執行帳號",
+    "en_US": "Task account",
+    "ja_JP": "実行アカウント",
+    "ko_KR": "실행 계정"
+  },
+  "批次待核对": {
+    "zh_TW": "批次待核對",
+    "en_US": "Batch needs verification",
+    "ja_JP": "生産分の確認が必要",
+    "ko_KR": "생산분 확인 필요"
+  },
+  "拖动左侧手柄调整补货顺序，双击编辑。MAX 按可用原料和空位补产。": {
+    "zh_TW": "拖曳左側把手調整補貨順序，按兩下即可編輯。MAX 會依可用原料和空位補產。",
+    "en_US": "Drag the handles on the left to change the restock order. Double-click to edit. MAX uses available materials and free slots to craft as much as possible.",
+    "ja_JP": "左端のハンドルをドラッグして補充順を変更し、ダブルクリックで編集します。MAX では手持ちの素材と空き枠の範囲で最大限補充します。",
+    "ko_KR": "왼쪽 손잡이를 드래그해 보충 순서를 바꾸고 더블 클릭해 편집하세요. MAX는 사용 가능한 재료와 빈 슬롯으로 최대한 보충합니다."
+  },
+  "拖动排序": {
+    "zh_TW": "拖曳排序",
+    "en_US": "Drag to reorder",
+    "ja_JP": "ドラッグで並べ替え",
+    "ko_KR": "드래그하여 순서 변경"
+  },
+  "按列表顺序": {
+    "zh_TW": "依清單順序",
+    "en_US": "In list order",
+    "ja_JP": "一覧の順番",
+    "ko_KR": "목록 순서대로"
+  },
+  "按启用的规则、道具请求和锻造次数制作一轮，不等待出炉。": {
+    "zh_TW": "依啟用的規則、道具請求和鍛造次數製作一輪，不等待出爐。",
+    "en_US": "Run enabled rules, item requests and forging attempts once without waiting for completion.",
+    "ja_JP": "有効なルール、アイテムの依頼、鍛造回数に従って1回製作し、完成を待たずに終了します。",
+    "ko_KR": "활성화된 규칙, 아이템 요청 및 단조 횟수에 따라 한 번 제작하고 완료를 기다리지 않습니다."
+  },
+  "按当前账号的补货规则和已登记请求执行单轮制作，包括装备锻造，不等待出炉。": {
+    "zh_TW": "依目前帳號的補貨規則及已登記請求執行單輪製作，包含裝備鍛造，不等待出爐。",
+    "en_US": "Run one round using this account’s restock rules and requests, including equipment forging. Do not wait for completion.",
+    "ja_JP": "現在のアカウントの補充ルールと登録済みの依頼に従い、装備鍛造を含めて1回製作し、完成を待たずに終了します。",
+    "ko_KR": "현재 계정의 보충 규칙과 등록된 요청에 따라 장비 단조를 포함해 한 번 제작하고 완료를 기다리지 않습니다."
+  },
+  "按条件筛选": {
+    "zh_TW": "按條件篩選",
+    "en_US": "Filter by criteria",
+    "ja_JP": "条件で絞り込む",
+    "ko_KR": "조건에 따라 선별"
+  },
+  "按条件筛选会核对蛋名和词条。按列表顺序会依次选择可用的蛋。": {
+    "zh_TW": "按條件篩選會核對蛋名和詞條。依清單順序會逐一選取可用的蛋。",
+    "en_US": "Filtering checks egg names and traits. List order selects available eggs from top to bottom.",
+    "ja_JP": "条件で絞り込む場合はタマゴの名前と特性を確認します。一覧の順番では使用可能なタマゴを上から選びます。",
+    "ko_KR": "조건에 따라 선별할 때는 알 이름과 특성을 확인합니다. 목록 순서대로 선택하면 사용 가능한 알을 위에서부터 고릅니다."
+  },
+  "按现料和空位制作": {
+    "zh_TW": "依現有原料和空位製作",
+    "en_US": "Use available materials and slots",
+    "ja_JP": "手持ちの素材と空き枠で製作",
+    "ko_KR": "보유 재료와 빈 슬롯으로 제작"
+  },
+  "按部位与套装或品质选择目标装备，自动按优先级选用常规原料配方，不消耗织造图谱。": {
+    "zh_TW": "按部位與套裝或品質選擇目標裝備，自動按優先順序選用常規原料配方，不消耗織造圖鑑。",
+    "en_US": "Choose the target equipment by slot and set or rarity; automatically selects prioritized regular-material recipes without consuming weaving blueprints.",
+    "ja_JP": "部位およびセット・レア度から対象装備を選択します。優先順で通常素材のレシピを自動選択し、織造図譜は消費しません。",
+    "ko_KR": "부위와 세트 또는 등급별로 목표 장비를 선택합니다. 우선순위에 따라 일반 재료 레시피를 자동 선택하며 직조 도감은 소모하지 않습니다."
+  },
+  "掉率": {
+    "zh_TW": "掉率",
+    "en_US": "Drop rate",
+    "ja_JP": "排出率",
+    "ko_KR": "드롭률"
+  },
+  "排满 4 个队列后不结束，等队列空出位置再排下一轮（每轮从下一个产物开始试，顺序会轮转）；没有可排产物且队列已空时自动结束，其余情况一直运行到手动停止。": {
+    "zh_TW": "排滿 4 個佇列後不結束，等佇列空出位置再排下一輪（每輪從下一個產物開始試，順序會輪轉）；沒有可排產物且佇列已空時自動結束，其餘情況一直執行到手動停止。",
+    "en_US": "After filling the four queue slots it keeps going, refilling as slots free up (each round starts with the next product, so the order rotates); it stops automatically when nothing can be produced and the queue is empty, otherwise it runs until you stop it.",
+    "ja_JP": "4つの生産枠が埋まっても終了せず、空きが出るたびに次の生産を入れます（各ラウンドは次の産物から開始し、順番は回ります）。作れるものが無く、枠も空のときだけ自動終了します。",
+    "ko_KR": "생산 칸 4개가 차도 끝나지 않고 빈 칸이 생길 때마다 다음 생산을 넣습니다(라운드마다 다음 산물부터 시작해 순서가 순환합니다). 만들 수 있는 것이 없고 칸도 비었을 때만 자동 종료합니다."
+  },
+  "提交可交付的家园订单，缺少的物品加入家园终端。": {
+    "zh_TW": "提交可交付的家園訂單，缺少的物品加入家園終端。",
+    "en_US": "Deliver ready home orders and send missing items to the home terminal.",
+    "ja_JP": "納品できる農園の注文を提出し、不足分を農園端末に追加します。",
+    "ko_KR": "납품 가능한 홈 주문을 제출하고 부족한 물품은 홈 단말기에 추가합니다."
+  },
+  "提交家园订单，并在材料充足时安排建筑并行制作。": {
+    "zh_TW": "提交家園訂單，並在材料充足時安排建築同時製作。",
+    "en_US": "Deliver homestead orders and run buildings in parallel when all materials are available.",
+    "ja_JP": "農園の注文を納品します。素材がそろっていれば、複数の施設で並行して生産します。",
+    "ko_KR": "홈 주문을 납품하고 재료가 충분한 주문은 여러 건물에서 동시에 제작합니다."
+  },
+  "提交普通订单": {
+    "zh_TW": "提交普通訂單",
+    "en_US": "Submit normal orders",
+    "ja_JP": "普通の注文を納品する",
+    "ko_KR": "일반 주문 납품"
+  },
+  "搜索物品": {
+    "zh_TW": "搜索物品",
+    "en_US": "Search items",
+    "ja_JP": "アイテムを検索",
+    "ko_KR": "아이템 검색"
+  },
+  "搜索物品、全拼或首字母": {
+    "zh_TW": "搜索物品、全拼或首字母",
+    "en_US": "Search by name, pinyin or initials",
+    "ja_JP": "名前、ピンイン、頭文字で検索",
+    "ko_KR": "이름, 병음 또는 첫 글자로 검색"
+  },
+  "搜索装备、套装、全拼或首字母": {
+    "zh_TW": "搜尋裝備、套裝、全拼或首字母",
+    "en_US": "Search equipment, sets, pinyin or initials",
+    "ja_JP": "装備・セット・ピンイン・頭文字で検索",
+    "ko_KR": "장비, 세트, 병음 또는 첫 글자로 검색"
+  },
+  "搜索装备或套装": {
+    "zh_TW": "搜尋裝備或套裝",
+    "en_US": "Search equipment or sets",
+    "ja_JP": "装備またはセットを検索",
+    "ko_KR": "장비 또는 세트 검색"
+  },
+  "收取建筑和牧场产物，可用背包里的种子补充种子仓库。": {
+    "zh_TW": "收取建築和牧場產物，也可用背包裡的種子補充種子倉庫。",
+    "en_US": "Collect products from buildings and the ranch. You can also refill seed storage from your backpack.",
+    "ja_JP": "建物と牧場の生産物を回収します。バッグにある種を種子倉庫に補充することもできます。",
+    "ko_KR": "건물과 목장의 생산물을 수령합니다. 가방에 있는 씨앗으로 씨앗 창고를 채울 수도 있습니다."
+  },
+  "收菜后、处理孵化桩前，在耕作小屋的种子管理中点击「一键添加」。": {
+    "zh_TW": "收菜後、處理孵化樁前，在耕作小屋的種子管理中點擊「一鍵添加」。",
+    "en_US": "After harvesting and before checking hatch stations, use Add All in the farm hut’s seed management screen.",
+    "ja_JP": "収穫後、孵化器の処理前に、畑小屋の種管理で「一括追加」を押します。",
+    "ko_KR": "수확 후 부화대를 확인하기 전에 경작 오두막의 씨앗 관리에서 ‘일괄 추가’를 누릅니다."
+  },
+  "收集家园产物，盘点常规道具并更新补货规则状态。": {
+    "zh_TW": "收集家園產物，盤點一般道具並更新補貨規則狀態。",
+    "en_US": "Collect Home products, check regular items and refresh the restock rules’ status.",
+    "ja_JP": "農園の生産物を回収し、通常アイテムの在庫と補充ルールの状態を更新します。",
+    "ko_KR": "홈 생산물을 수령하고 일반 아이템의 재고와 보충 규칙 상태를 갱신합니다."
+  },
+  "数量": {
+    "zh_TW": "數量",
+    "en_US": "Quantity",
+    "ja_JP": "数量",
+    "ko_KR": "수량"
+  },
+  "料理": {
+    "zh_TW": "料理",
+    "en_US": "Dish",
+    "ja_JP": "料理",
+    "ko_KR": "요리"
+  },
+  "料理生产": {
+    "zh_TW": "料理生產",
+    "en_US": "Cook dishes",
+    "ja_JP": "料理生産",
+    "ko_KR": "요리 생산"
+  },
+  "料理队列": {
+    "zh_TW": "料理佇列",
+    "en_US": "Cooking queue",
+    "ja_JP": "料理キュー",
+    "ko_KR": "요리 대기열"
+  },
+  "新增建筑": {
+    "zh_TW": "新增建築",
+    "en_US": "Add building",
+    "ja_JP": "施設を追加",
+    "ko_KR": "건물 추가"
+  },
+  "新增请求": {
+    "zh_TW": "新增請求",
+    "en_US": "New request",
+    "ja_JP": "リクエストを追加",
+    "ko_KR": "요청 추가"
+  },
+  "新增配方": {
+    "zh_TW": "新增配方",
+    "en_US": "Add recipe",
+    "ja_JP": "レシピを追加",
+    "ko_KR": "레시피 추가"
+  },
+  "无法核对制作数量": {
+    "zh_TW": "無法核對製作數量",
+    "en_US": "Could not verify the production quantity",
+    "ja_JP": "製作数を確認できません",
+    "ko_KR": "제작 수량을 확인할 수 없음"
+  },
+  "无法核对原料品质": {
+    "zh_TW": "無法核對原料品質",
+    "en_US": "Could not verify ingredient quality",
+    "ja_JP": "材料の品質を確認できません",
+    "ko_KR": "재료 품질을 확인할 수 없음"
+  },
+  "无法核对商品或最大数量，已停止购买。": {
+    "zh_TW": "無法核對商品或最大數量，已停止購買。",
+    "en_US": "Could not verify the item or maximum quantity. Purchasing stopped.",
+    "ja_JP": "商品または最大数量を確認できなかったため、購入を停止しました。",
+    "ko_KR": "상품 또는 최대 수량을 확인하지 못해 구매를 중단했습니다."
+  },
+  "无法确认孵化桩的空位。": {
+    "zh_TW": "無法確認孵化樁的空位。",
+    "en_US": "Could not verify the free slots at the hatch station.",
+    "ja_JP": "孵化台の空き枠を確認できませんでした。",
+    "ko_KR": "부화대의 빈자리를 확인할 수 없습니다."
+  },
+  "无法确认工作室工位，请检查游戏画面和生产队列。": {
+    "zh_TW": "無法確認工作室工位，請檢查遊戲畫面和生產佇列。",
+    "en_US": "Could not verify workshop slots. Check the game screen and production queue.",
+    "ja_JP": "工房の生産枠を確認できません。ゲーム画面と生産キューを確認してください。",
+    "ko_KR": "공방 작업 칸을 확인하지 못했습니다. 게임 화면과 생산 대기열을 확인하세요."
+  },
+  "无法确认料理铺工位，请检查游戏画面和生产队列。": {
+    "zh_TW": "無法確認料理鋪工位，請檢查遊戲畫面和生產佇列。",
+    "en_US": "Could not verify kitchen slots. Check the game screen and production queue.",
+    "ja_JP": "料理店の枠を確認できません。ゲーム画面と生産キューを確認してください。",
+    "ko_KR": "요리점 슬롯을 확인할 수 없습니다. 게임 화면과 생산 대기열을 확인하세요."
+  },
+  "无法确认磨坊配方或原料品质（{product}）。": {
+    "zh_TW": "無法確認磨坊配方或原料品質（{product}）。",
+    "en_US": "Could not verify the mill recipe or ingredient quality ({product}).",
+    "ja_JP": "製粉所のレシピまたは素材の品質を確認できませんでした（{product}）。",
+    "ko_KR": "제분소 레시피 또는 재료 품질을 확인할 수 없습니다({product})."
+  },
+  "无法确认种子仓库的 12 格数量。": {
+    "zh_TW": "無法確認種子倉庫中 12 格的種子數量。",
+    "en_US": "Could not verify the seed counts in all 12 storage slots.",
+    "ja_JP": "種子倉庫の全12枠に入っている種の数を確認できませんでした。",
+    "ko_KR": "씨앗 창고 12칸 각각의 씨앗 수량을 확인할 수 없습니다."
+  },
+  "无法确认进出家园的提示。": {
+    "zh_TW": "無法確認進出家園的提示。",
+    "en_US": "Could not identify the prompt to enter or leave home.",
+    "ja_JP": "農園への出入りを確認する画面を認識できません。",
+    "ko_KR": "홈 입장 또는 퇴장 안내를 인식하지 못했습니다."
+  },
+  "无法访问生产方案。{error}": {
+    "zh_TW": "無法存取生產方案。{error}",
+    "en_US": "Could not access the production plan. {error}",
+    "ja_JP": "製作プランにアクセスできません。{error}",
+    "ko_KR": "제작 계획에 접근할 수 없습니다. {error}"
+  },
+  "无法识别": {
+    "zh_TW": "無法辨識",
+    "en_US": "Not recognized",
+    "ja_JP": "認識できません",
+    "ko_KR": "인식 불가"
+  },
+  "无法读取家园终端数据。{error}": {
+    "zh_TW": "無法讀取家園終端數據。{error}",
+    "en_US": "Could not read home terminal data. {error}",
+    "ja_JP": "農園端末のデータを読み込めません。{error}",
+    "ko_KR": "홈 터미널 데이터를 읽을 수 없습니다. {error}"
+  },
+  "无法读取建筑队列": {
+    "zh_TW": "無法讀取建築佇列",
+    "en_US": "Could not read the building queue",
+    "ja_JP": "施設のキューを読み取れません",
+    "ko_KR": "건물 대기열을 읽을 수 없음"
+  },
+  "无法读取锻造铺界面": {
+    "zh_TW": "無法讀取鍛造鋪介面",
+    "en_US": "Could not read the forge screen",
+    "ja_JP": "武器工房の画面を読み取れません",
+    "ko_KR": "무기 공방 화면을 읽을 수 없음"
+  },
+  "更新库存时，低于阈值就按设定数量下单。同一物品有待办时不重复下单。": {
+    "zh_TW": "更新庫存時，低於閾值就按設定數量下單。同一物品有待辦時不重複下單。",
+    "en_US": "An inventory update orders the set quantity if stock is below the threshold. Items with a pending request are skipped.",
+    "ja_JP": "在庫更新時に基準を下回ったアイテムを指定数だけ依頼します。未完了の依頼があるアイテムは対象外です。",
+    "ko_KR": "재고 갱신 시 기준치 미만인 아이템을 설정 수량만큼 주문합니다. 미완료 요청이 있는 아이템은 제외합니다."
+  },
+  "更新背包库存": {
+    "zh_TW": "更新揹包庫存",
+    "en_US": "Update inventory",
+    "ja_JP": "バッグを更新",
+    "ko_KR": "가방 재고 갱신"
+  },
+  "最小下单数量": {
+    "zh_TW": "最小下單數量",
+    "en_US": "Min. order quantity",
+    "ja_JP": "最小発注数",
+    "ko_KR": "최소 주문 수량"
+  },
+  "最小下单数量不能超过目标库存。": {
+    "zh_TW": "最小下單數量不能超過目標庫存。",
+    "en_US": "The minimum order quantity can’t exceed the target stock.",
+    "ja_JP": "最小発注数は目標在庫数以下にしてください。",
+    "ko_KR": "최소 주문 수량은 목표 재고를 초과할 수 없습니다."
+  },
+  "有可推进的需求时继续制作。MAX 可能持续消耗原料，可随时停止。": {
+    "zh_TW": "有可推進的需求時繼續製作。MAX 可能持續消耗原料，可隨時停止。",
+    "en_US": "Keep crafting while there is work to do. MAX may keep using materials. Stop at any time.",
+    "ja_JP": "進められる依頼がある限り製作します。MAX は素材を消費し続ける場合があります。いつでも停止できます。",
+    "ko_KR": "진행할 수 있는 요청이 있으면 계속 제작합니다. MAX는 재료를 계속 소모할 수 있습니다. 언제든지 중지할 수 있습니다."
+  },
+  "有库存": {
+    "zh_TW": "有庫存",
+    "en_US": "In stock only",
+    "ja_JP": "在庫あり",
+    "ko_KR": "재고 있음"
+  },
+  "有批次尚未核实入包，请检查游戏后更新库存。": {
+    "zh_TW": "有批次尚未覈實入包，請檢查遊戲後更新庫存。",
+    "en_US": "Some batches are unverified. Check the game and update inventory.",
+    "ja_JP": "入手を確認できない製作があります。ゲーム内で確認してから在庫を更新してください。",
+    "ko_KR": "일부 제작품의 획득이 확인되지 않았습니다. 게임을 확인한 뒤 재고를 갱신하세요."
+  },
+  "未在建筑管理中找到工作室。": {
+    "zh_TW": "未在建築管理中找到工作室。",
+    "en_US": "Workshop not found in Building Management.",
+    "ja_JP": "設備管理に工房が見つかりません。",
+    "ko_KR": "건물 관리에서 공방을 찾지 못했습니다."
+  },
+  "未在建筑管理中找到料理铺。": {
+    "zh_TW": "未在建築管理中找到料理鋪。",
+    "en_US": "Kitchen not found in building management.",
+    "ja_JP": "建物管理で料理店が見つかりませんでした。",
+    "ko_KR": "건물 관리에서 요리점을 찾지 못했습니다."
+  },
+  "未在建筑管理中找到磨坊，请确认磨坊建在「生产建筑」里": {
+    "zh_TW": "未在建築管理中找到磨坊，請確認磨坊建在「生產建築」裡",
+    "en_US": "Mill not found in building management; make sure it is a production building.",
+    "ja_JP": "設備管理に製粉所が見つかりません。「生産設備」に製粉所があるか確認してください。",
+    "ko_KR": "건물 관리에서 제분소를 찾지 못했습니다. '생산 건물'인지 확인하세요."
+  },
+  "未找到产品": {
+    "zh_TW": "找不到產品",
+    "en_US": "Product not found",
+    "ja_JP": "製品が見つかりません",
+    "ko_KR": "제품을 찾을 수 없음"
+  },
+  "未找到可购买的种子": {
+    "zh_TW": "未找到可購買的種子",
+    "en_US": "Seeds not found or unavailable",
+    "ja_JP": "未検出または購入できない種",
+    "ko_KR": "찾지 못했거나 구매할 수 없는 씨앗"
+  },
+  "未找到建筑": {
+    "zh_TW": "找不到建築",
+    "en_US": "Building not found",
+    "ja_JP": "施設が見つかりません",
+    "ko_KR": "건물을 찾을 수 없음"
+  },
+  "未找到栗栗花小铺的交互图标。": {
+    "zh_TW": "未找到栗栗花小舖的互動圖示。",
+    "en_US": "Could not find the seed shop interaction icon.",
+    "ja_JP": "種屋の会話アイコンが見つかりません。",
+    "ko_KR": "씨앗 상점의 상호작용 아이콘을 찾지 못했습니다."
+  },
+  "未找到生产队列任务。": {
+    "zh_TW": "未找到生產佇列任務。",
+    "en_US": "Production Queue task not found.",
+    "ja_JP": "生産キューのタスクが見つかりません。",
+    "ko_KR": "생산 대기열 작업을 찾지 못했습니다."
+  },
+  "未找到自动孵蛋任务": {
+    "zh_TW": "找不到自動孵蛋任務",
+    "en_US": "Could not find the Auto Hatch Eggs task.",
+    "ja_JP": "「卵の自動孵化」タスクが見つかりません。",
+    "ko_KR": "알 자동 부화 작업을 찾을 수 없습니다."
+  },
+  "未找到配方": {
+    "zh_TW": "找不到配方",
+    "en_US": "Recipe not found",
+    "ja_JP": "レシピが見つかりません",
+    "ko_KR": "레시피를 찾을 수 없음"
+  },
+  "未能打开小铺或开启批量购买。": {
+    "zh_TW": "未能開啟小舖或批次購買。",
+    "en_US": "Could not open the shop or enable bulk buying.",
+    "ja_JP": "店を開くか、まとめ買いを有効にすることができませんでした。",
+    "ko_KR": "상점을 열거나 일괄 구매를 켜지 못했습니다."
+  },
+  "未能排产，跳过「{dish}」。": {
+    "zh_TW": "未能排產，跳過「{dish}」。",
+    "en_US": "Could not start {dish}. Skipping it.",
+    "ja_JP": "「{dish}」を開始できなかったためスキップします。",
+    "ko_KR": "생산을 시작하지 못해 {dish} 항목을 건너뜁니다."
+  },
+  "未能确认孵化已开始，已停止放入奇波蛋。": {
+    "zh_TW": "無法確認孵化是否已開始，已停止放入奇波蛋。",
+    "en_US": "Could not verify that incubation started. No more Kibo eggs will be added.",
+    "ja_JP": "孵化の開始を確認できなかったため、キボの卵の追加を停止しました。",
+    "ko_KR": "부화 시작 여부를 확인할 수 없어 키보 알 추가를 중단했습니다."
+  },
+  "未能确认孵化领取结果。": {
+    "zh_TW": "無法確認是否已領取孵化的奇波。",
+    "en_US": "Could not confirm that the hatched Kibo was collected.",
+    "ja_JP": "孵化したキボを受け取れたか確認できませんでした。",
+    "ko_KR": "부화한 키보를 받았는지 확인할 수 없습니다."
+  },
+  "未能确认选中的奇波蛋可以孵化。": {
+    "zh_TW": "無法確認選取的奇波蛋是否可以孵化。",
+    "en_US": "Could not verify that the selected Kibo egg is available for hatching.",
+    "ja_JP": "選択したキボの卵を孵化できるか確認できませんでした。",
+    "ko_KR": "선택한 키보 알을 부화시킬 수 있는지 확인하지 못했습니다."
+  },
+  "本次已排产": {
+    "zh_TW": "本次已排產",
+    "en_US": "Queued this run",
+    "ja_JP": "今回生産予約",
+    "ko_KR": "이번 생산 예약"
+  },
+  "本次放入的奇波蛋": {
+    "zh_TW": "本次放入的奇波蛋",
+    "en_US": "Kibo eggs added",
+    "ja_JP": "今回入れたキボの卵",
+    "ko_KR": "이번에 넣은 키보 알"
+  },
+  "本次登记将创建新请求。": {
+    "zh_TW": "本次登記將建立新請求。",
+    "en_US": "This will create a new request.",
+    "ja_JP": "新しい依頼として登録します。",
+    "ko_KR": "새 요청으로 등록됩니다."
+  },
+  "本次计划新制作的装备件数；超过空闲槽位时自动分批排产并收取。": {
+    "zh_TW": "本次計畫新製作的裝備件數；超過空閒槽位時自動分批排產並收取。",
+    "en_US": "Number of new equipment pieces to forge; automatically schedules and claims across batches when exceeding free slots.",
+    "ja_JP": "今回新しく製作する装備の個数です。空きスロット数を超える場合は自動で複数回に分けて生産と受け取りを行います。",
+    "ko_KR": "이번에 새로 제작할 장비 개수입니다. 빈 슬롯 수를 초과하면 자동으로 나누어 예약하고 수령합니다."
+  },
+  "本轮可补数量不足时跳过，达到时按实际可补数量制作": {
+    "zh_TW": "本輪可補數量未達最小下單數量時略過，達到時依實際可補數量製作",
+    "en_US": "If you can restock at least the minimum this round, craft the full restock quantity. Otherwise, skip this item.",
+    "ja_JP": "今回の補充可能数が最小発注数に満たない場合はスキップし、達した場合は補充可能な数だけ製作します。",
+    "ko_KR": "이번에 보충할 수 있는 수량이 최소 주문 수량에 못 미치면 건너뜁니다. 그 이상이면 보충 가능한 수량만큼 제작합니다."
+  },
+  "本轮没有可排产的请求。": {
+    "zh_TW": "本輪沒有可排產的請求。",
+    "en_US": "No requests can be queued for production this round.",
+    "ja_JP": "今回は生産予約できる依頼がありません。",
+    "ko_KR": "이번에는 생산을 예약할 수 있는 요청이 없습니다."
+  },
+  "材料已为订单预留": {
+    "zh_TW": "材料已為訂單預留",
+    "en_US": "Materials reserved for orders",
+    "ja_JP": "注文用に確保済みの素材です",
+    "ko_KR": "주문용으로 확보한 재료입니다"
+  },
+  "来源": {
+    "zh_TW": "來源",
+    "en_US": "Source",
+    "ja_JP": "依頼元",
+    "ko_KR": "출처"
+  },
+  "查看其他账号不会切换游戏账号。请切回执行账号后再运行任务。": {
+    "zh_TW": "檢視其他帳號不會切換遊戲帳號。請先切回執行帳號，再執行任務。",
+    "en_US": "Viewing another account doesn’t switch accounts in the game. Return to the task account before running tasks.",
+    "ja_JP": "別のアカウントを表示しても、ゲーム内のアカウントは切り替わりません。実行アカウントに表示を戻してからタスクを開始してください。",
+    "ko_KR": "다른 계정을 조회해도 게임 계정은 전환되지 않습니다. 실행 계정으로 돌아간 후 작업을 시작하세요."
+  },
+  "查看账号": {
+    "zh_TW": "檢視帳號",
+    "en_US": "Viewing account",
+    "ja_JP": "表示中のアカウント",
+    "ko_KR": "조회 계정"
+  },
+  "核对上次开工": {
+    "zh_TW": "核對上次開工",
+    "en_US": "Review last batch",
+    "ja_JP": "前回の生産を確認",
+    "ko_KR": "이전 생산 확인"
+  },
+  "正在单轮制作…": {
+    "zh_TW": "正在單輪製作…",
+    "en_US": "Crafting one round…",
+    "ja_JP": "1回製作中…",
+    "ko_KR": "한 번 제작 중…"
+  },
+  "正在循环制作…": {
+    "zh_TW": "正在循環製作…",
+    "en_US": "Repeating crafting…",
+    "ja_JP": "繰り返し製作中…",
+    "ko_KR": "반복 제작 중…"
+  },
+  "正在执行生产计划…": {
+    "zh_TW": "正在執行生產計劃…",
+    "en_US": "Carrying out the crafting plan…",
+    "ja_JP": "製作計画を実行中…",
+    "ko_KR": "제작 계획 실행 중…"
+  },
+  "正在收集并扫描背包…": {
+    "zh_TW": "正在收集並掃描揹包…",
+    "en_US": "Collecting items and scanning the backpack…",
+    "ja_JP": "一括回収してバッグを確認中…",
+    "ko_KR": "일괄 수집 후 가방을 확인하는 중…"
+  },
+  "此物品没有家园制作配方。": {
+    "zh_TW": "此物品沒有家園製作配方。",
+    "en_US": "This item has no home crafting recipe.",
+    "ja_JP": "このアイテムには農園で使える製作レシピがありません。",
+    "ko_KR": "홈에서 제작할 수 없는 아이템입니다."
+  },
+  "每批取 MAX，成功后继续制作同一商品。连续两次未开工才换下一项。": {
+    "zh_TW": "每批取 MAX，成功後繼續製作同一商品。連續兩次未開工才換下一項。",
+    "en_US": "Use MAX for each batch. Keep making the same item until two consecutive attempts fail, then try the next one.",
+    "ja_JP": "毎回 MAX を選び、成功したら同じ商品を作り続けます。2 回続けて生産を開始できなければ次に進みます。",
+    "ko_KR": "매번 MAX를 선택하고 성공하면 같은 상품을 계속 만듭니다. 연속 두 번 시작하지 못하면 다음 상품으로 넘어갑니다."
+  },
+  "每次确认开工计一次，不保证获得所选装备，不消耗织造图谱。随队制作、路线和日常等自动入口也会执行已登记的锻造次数。": {
+    "zh_TW": "每次確認開工計一次，不保證獲得所選裝備，不消耗織造圖鑑。隨隊製作、路線和日常等自動入口也會執行已登記的鍛造次數。",
+    "en_US": "Each confirmed start counts as one attempt. The selected item is not guaranteed. No weaving blueprints are used. Queue crafting, routes and dailies also run these attempts.",
+    "ja_JP": "鍛造開始を確認するたびに1回と数えます。選んだ装備の入手は保証されません。織物のレシピは消費しません。キュー、ルート、デイリーの自動製作でも登録した回数の鍛造を行います。",
+    "ko_KR": "단조 시작이 확인될 때마다 1회로 계산합니다. 선택한 장비 획득은 보장되지 않으며 직조 도안은 소모하지 않습니다. 대기열, 경로, 일일 임무의 자동 제작도 등록된 단조 횟수를 실행합니다."
+  },
+  "每行单独选择食材品质。每批取 MAX，成功后继续做同一道，连续两次未开工才换下一道。": {
+    "zh_TW": "每列可單獨選擇食材品質。每批取 MAX，成功後繼續做同一道，連續兩次未開工才換下一道。",
+    "en_US": "Set ingredient quality for each row. Each batch uses MAX. Keep cooking the same dish until two attempts in a row fail to start.",
+    "ja_JP": "行ごとに食材の品質を選びます。毎回 MAX で同じ料理を作り続け、2 回連続で開始できなければ次の料理に進みます。",
+    "ko_KR": "각 행에서 재료 품질을 선택하세요. 매번 MAX로 같은 요리를 계속 만들고, 두 번 연속 시작하지 못하면 다음 요리로 넘어갑니다."
+  },
+  "每轮先收取制作和牧场产物，再扫描常规背包。关闭后只用现场能核实的数量，不等下一轮。": {
+    "zh_TW": "每輪先收取製作和牧場產物，再掃描一般背包。關閉後只使用現場能核實的數量，不等待下一輪。",
+    "en_US": "Each round collects crafted items and ranch products, then scans regular backpack items. When off, only quantities verified on site are used and no follow-up round is scheduled.",
+    "ja_JP": "各回の最初に製作物と牧場の生産物を回収し、バッグの通常アイテムを確認します。オフの場合は現地で確認できた数量だけを使い、次の製作を待ちません。",
+    "ko_KR": "매 회차마다 제작품과 목장 생산물을 수령한 후 가방의 일반 아이템을 확인합니다. 끄면 현장에서 확인한 수량만 사용하고 다음 회차를 기다리지 않습니다."
+  },
+  "没有匹配的物品": {
+    "zh_TW": "沒有匹配的物品",
+    "en_US": "No items match",
+    "ja_JP": "該当するアイテムがありません",
+    "ko_KR": "일치하는 아이템이 없습니다"
+  },
+  "没有匹配的装备": {
+    "zh_TW": "沒有匹配的裝備",
+    "en_US": "No equipment matches",
+    "ja_JP": "該当する装備がありません",
+    "ko_KR": "일치하는 장비가 없습니다"
+  },
+  "没有可用的建筑、空位或原料，已保留请求。": {
+    "zh_TW": "沒有可用的建築、空位或原料，已保留請求。",
+    "en_US": "No available building, slot or material. The request is still queued.",
+    "ja_JP": "建物、空き枠、素材のいずれかが不足しています。依頼は保留中です。",
+    "ko_KR": "건물, 빈 슬롯 또는 재료가 부족해 요청을 대기 상태로 유지합니다."
+  },
+  "清除所有未完成请求和待核对记录？游戏内已开工的批次会继续生产。": {
+    "zh_TW": "清除所有未完成請求和待覈對記錄？遊戲內已開工的批次會繼續生產。",
+    "en_US": "Clear all pending requests and unverified batches? Batches already started in the game will keep running.",
+    "ja_JP": "未完了の依頼と未確認の記録をすべて削除しますか？ゲーム内で開始した製作は続きます。",
+    "ko_KR": "미완료 요청과 미확인 기록을 모두 지울까요? 게임에서 시작한 제작은 계속됩니다."
+  },
+  "灰卡用相对亮度判定": {
+    "zh_TW": "灰卡用相對亮度判定",
+    "en_US": "Grey card: relative brightness",
+    "ja_JP": "グレーカードは相対輝度で判定",
+    "ko_KR": "회색 카드 상대 밝기 판정"
+  },
+  "点「MAX」按现有原料尽量排满；关闭时每次只排 1 个（同一种产物可能占多格），方便把多种产物都排上去。": {
+    "zh_TW": "點「MAX」依現有原料盡量排滿；關閉時每次只排 1 個（同一種產物可能佔多格），方便把多種產物都排上去。",
+    "en_US": "MAX fills each slot with available material; when off each batch is 1 unit (the same product may take several slots), so several products still get queued.",
+    "ja_JP": "「MAX」で素材の許す限り生産します。オフなら1回1個（同じ産物が複数枠を使うこともあります）。",
+    "ko_KR": "MAX는 보유 재료만큼 생산합니다. 끄면 회당 1개(같은 산물이 여러 칸을 차지할 수 있습니다)."
+  },
+  "点击失败，已停止购买。": {
+    "zh_TW": "點擊失敗，已停止購買。",
+    "en_US": "Click failed. Purchasing stopped.",
+    "ja_JP": "クリックに失敗したため、購入を停止しました。",
+    "ko_KR": "클릭에 실패하여 구매를 중단했습니다."
+  },
+  "物品": {
+    "zh_TW": "物品",
+    "en_US": "Item",
+    "ja_JP": "アイテム",
+    "ko_KR": "아이템"
+  },
+  "生产·新月薯泥": {
+    "zh_TW": "生產·新月薯泥",
+    "en_US": "Produce: Moon Potato Mash",
+    "ja_JP": "生産・イモペースト",
+    "ko_KR": "생산·초승달 감자"
+  },
+  "生产·派派粉": {
+    "zh_TW": "生產·派派粉",
+    "en_US": "Produce: Pie Flour",
+    "ja_JP": "生産・ペペパウダー",
+    "ko_KR": "생산·파이 가루"
+  },
+  "生产·狼椒粉": {
+    "zh_TW": "生產·狼椒粉",
+    "en_US": "Produce: Wolf Pepper",
+    "ja_JP": "生産・レッチルフの粉",
+    "ko_KR": "생산·늑대 후추"
+  },
+  "生产·玉米粉": {
+    "zh_TW": "生產·玉米粉",
+    "en_US": "Produce: Corn Flour",
+    "ja_JP": "生産・コーンミール",
+    "ko_KR": "생산·옥수수가루"
+  },
+  "生产·盐": {
+    "zh_TW": "生產·鹽",
+    "en_US": "Produce: Salt",
+    "ja_JP": "生産・塩",
+    "ko_KR": "생산·소금"
+  },
+  "生产·红茄酱": {
+    "zh_TW": "生產·紅茄醬",
+    "en_US": "Produce: Tomato Sauce",
+    "ja_JP": "生産・潤いトマトソース",
+    "ko_KR": "생산·토마토 소스"
+  },
+  "生产·金麦面粉": {
+    "zh_TW": "生產·金麥麵粉",
+    "en_US": "Produce: Wheat Flour",
+    "ja_JP": "生産・金麦粉",
+    "ko_KR": "생산·금밀가루"
+  },
+  "生产与家园待办冲突": {
+    "zh_TW": "生產與家園待辦衝突",
+    "en_US": "Production conflicts with a pending home task",
+    "ja_JP": "農園の未完了タスクと生産が競合しています",
+    "ko_KR": "생산이 대기 중인 홈 작업과 충돌합니다"
+  },
+  "生产数量": {
+    "zh_TW": "生產數量",
+    "en_US": "Quantity to produce",
+    "ja_JP": "生産数",
+    "ko_KR": "생산 수량"
+  },
+  "生产数量取最大": {
+    "zh_TW": "生產數量取最大",
+    "en_US": "Use Max Quantity",
+    "ja_JP": "生産数を最大にする",
+    "ko_KR": "생산 수량 최대로"
+  },
+  "生产方案": {
+    "zh_TW": "生產方案",
+    "en_US": "Production plan",
+    "ja_JP": "生産プラン",
+    "ko_KR": "생산 계획"
+  },
+  "生产方案格式有误，请检查 {path}。": {
+    "zh_TW": "生產方案格式有誤，請檢查 {path}。",
+    "en_US": "The production plan format is invalid. Check {path}.",
+    "ja_JP": "製作プランの形式が正しくありません。{path} を確認してください。",
+    "ko_KR": "제작 계획의 형식이 올바르지 않습니다. {path}을(를) 확인하세요."
+  },
+  "生产计划": {
+    "zh_TW": "生產計劃",
+    "en_US": "Crafting plan",
+    "ja_JP": "製作計画",
+    "ko_KR": "제작 계획"
+  },
+  "生产进度无效，请检查后重置。": {
+    "zh_TW": "生產進度無效，請檢查後重設。",
+    "en_US": "Invalid progress. Check production before resetting.",
+    "ja_JP": "進捗が無効です。確認してからリセットしてください。",
+    "ko_KR": "진행 정보가 잘못되었습니다. 확인 후 초기화하세요."
+  },
+  "生产队列": {
+    "zh_TW": "生產佇列",
+    "en_US": "Production queue",
+    "ja_JP": "生産キュー",
+    "ko_KR": "생산 대기열"
+  },
+  "生产队列含有无效的产品或数量。": {
+    "zh_TW": "生產佇列含有無效的產品或數量。",
+    "en_US": "The production queue contains an invalid product or quantity.",
+    "ja_JP": "生産キューに無効な製品または数量があります。",
+    "ko_KR": "생산 대기열에 잘못된 제품 또는 수량이 있습니다."
+  },
+  "用量根据上次盘点估算。即使缺料也可登记，开工时再检查。": {
+    "zh_TW": "用量依上次盤點估算。即使缺料也可登記，開工時會再檢查。",
+    "en_US": "Estimates use the last inventory count. You can place the request even if materials are missing. They will be checked again when crafting starts.",
+    "ja_JP": "前回の在庫確認に基づく見積もりです。素材が不足していても依頼できます。製作開始時に再確認します。",
+    "ko_KR": "최근 재고 확인 결과로 사용량을 추정합니다. 재료가 부족해도 요청을 등록할 수 있으며, 제작 시작 시 다시 확인합니다."
+  },
+  "由游戏按优先级选料，成品不限星级，各星级合计入包。": {
+    "zh_TW": "由遊戲按優先順序選料，成品不限星級，各星級合計入包。",
+    "en_US": "The game selects ingredients by priority. All star ratings count toward this request.",
+    "ja_JP": "ゲーム内の優先設定で食材を選びます。完成品は星の数にかかわらず合算します。",
+    "ko_KR": "게임 내 우선순위에 따라 재료를 선택합니다. 완성품은 별 등급과 관계없이 합산합니다."
+  },
+  "登记锻造次数": {
+    "zh_TW": "登記鍛造次數",
+    "en_US": "Set forging attempts",
+    "ja_JP": "鍛造回数を登録",
+    "ko_KR": "단조 횟수 등록"
+  },
+  "白色 · 软木板": {
+    "zh_TW": "白色 · 軟木板",
+    "en_US": "White · Softwood Plank",
+    "ja_JP": "白 · 軟木板",
+    "ko_KR": "흰색 · 연목판"
+  },
+  "目前仅支持收取": {
+    "zh_TW": "目前僅支援收取。",
+    "en_US": "Collection only",
+    "ja_JP": "現在は受け取りのみ対応しています。",
+    "ko_KR": "현재 수령만 지원합니다."
+  },
+  "目标套装": {
+    "zh_TW": "目標套裝",
+    "en_US": "Target set",
+    "ja_JP": "対象セット",
+    "ko_KR": "목표 세트"
+  },
+  "目标库存": {
+    "zh_TW": "目標庫存",
+    "en_US": "Target stock",
+    "ja_JP": "目標在庫数",
+    "ko_KR": "목표 재고"
+  },
+  "目标数量": {
+    "zh_TW": "目標數量",
+    "en_US": "Target quantity",
+    "ja_JP": "目標個数",
+    "ko_KR": "목표 수량"
+  },
+  "目标数量无效，请输入 {min_qty} 至 {max_qty} 之间的整数。": {
+    "zh_TW": "目標數量無效，請輸入 {min_qty} 至 {max_qty} 之間的整數。",
+    "en_US": "Invalid target quantity. Please enter an integer between {min_qty} and {max_qty}.",
+    "ja_JP": "目標個数が無効です。{min_qty} から {max_qty} までの整数を入力してください。",
+    "ko_KR": "목표 수량이 올바르지 않습니다. {min_qty}~{max_qty} 사이의 정수를 입력해 주세요."
+  },
+  "目标装备": {
+    "zh_TW": "目標裝備",
+    "en_US": "Target equipment",
+    "ja_JP": "対象装備",
+    "ko_KR": "목표 장비"
+  },
+  "确认下单": {
+    "zh_TW": "確認下單",
+    "en_US": "Place order",
+    "ja_JP": "発注を確定",
+    "ko_KR": "주문 확정"
+  },
+  "确认已开工": {
+    "zh_TW": "確認已開工",
+    "en_US": "Confirm it started",
+    "ja_JP": "開始済みと確認",
+    "ko_KR": "시작됨 확인"
+  },
+  "确认已核对游戏内的批次？下次将从零排产。": {
+    "zh_TW": "已核對遊戲內的批次嗎？下次將從零排產。",
+    "en_US": "Have you checked the in-game batches? Next time scheduling will start from zero.",
+    "ja_JP": "ゲーム内の生産枠を確認しましたか？次回はゼロから開始します。",
+    "ko_KR": "게임 내 생산을 확인했나요? 다음에는 처음부터 시작합니다."
+  },
+  "确认未开工": {
+    "zh_TW": "確認未開工",
+    "en_US": "Confirm it never started",
+    "ja_JP": "未開始を確認",
+    "ko_KR": "미시작 확인"
+  },
+  "确认未开工后，下次制作可能重新排产。": {
+    "zh_TW": "確認未開工後，下次製作可能重新排產。",
+    "en_US": "If you confirm it never started, it may be queued again next time.",
+    "ja_JP": "未開始と確認すると、次回の製作で再度キューに入ることがあります。",
+    "ko_KR": "시작되지 않았다고 확인하면 다음 제작 때 다시 예약될 수 있습니다."
+  },
+  "确认移除「{building}」下的所有配方？": {
+    "zh_TW": "確認移除「{building}」下的所有配方？",
+    "en_US": "Remove all recipes from “{building}”?",
+    "ja_JP": "「{building}」のレシピをすべて削除しますか？",
+    "ko_KR": "‘{building}’의 모든 레시피를 삭제할까요?"
+  },
+  "磨坊操作未确认，请检查游戏画面和生产队列。": {
+    "zh_TW": "磨坊操作未確認，請檢查遊戲畫面和生產佇列。",
+    "en_US": "Could not confirm the mill action. Check the game screen and production queue.",
+    "ja_JP": "製粉所の操作を確認できませんでした。ゲーム画面と生産キューを確認してください。",
+    "ko_KR": "제분소 작업을 확인할 수 없습니다. 게임 화면과 생산 대기열을 확인하세요."
+  },
+  "磨坊生产": {
+    "zh_TW": "磨坊生產",
+    "en_US": "Mill Production",
+    "ja_JP": "製粉所生産",
+    "ko_KR": "제분소 생산"
+  },
+  "移除建筑": {
+    "zh_TW": "移除建築",
+    "en_US": "Remove building",
+    "ja_JP": "施設を削除",
+    "ko_KR": "건물 삭제"
+  },
+  "等待前置": {
+    "zh_TW": "等待前置製作",
+    "en_US": "Waiting for components",
+    "ja_JP": "素材の製作待ち",
+    "ko_KR": "선행 제작 대기"
+  },
+  "紫色 · 丰获恩典": {
+    "zh_TW": "紫色 · 豐獲恩典",
+    "en_US": "Purple · Harvest Blessing",
+    "ja_JP": "紫 · 豊穣の恵み",
+    "ko_KR": "보라 · 풍요의 축복"
+  },
+  "紫色 · 公正之仪摆件": {
+    "zh_TW": "紫色 · 公正之儀擺件",
+    "en_US": "Purple · Scales of Justice",
+    "ja_JP": "紫 · 正義の天秤飾り",
+    "ko_KR": "보라색 · 정의의 저울 장식"
+  },
+  "紫色 · 凝辉吊坠": {
+    "zh_TW": "紫色 · 凝輝吊墜",
+    "en_US": "Purple · Radiant Pendant",
+    "ja_JP": "紫 · 凝輝のペンダント",
+    "ko_KR": "보라색 · 빛의 펜던트"
+  },
+  "紫色 · 南瓜杰克蛋糕": {
+    "zh_TW": "紫色 · 南瓜傑克蛋糕",
+    "en_US": "Purple · Pumpkin Jack Cake",
+    "ja_JP": "紫 · パンプキンジャックケーキ",
+    "ko_KR": "보라 · 호박 잭 케이크"
+  },
+  "紫色 · 古力炉": {
+    "zh_TW": "紫色 · 古力爐",
+    "en_US": "Purple · Guli Stove",
+    "ja_JP": "紫 · グリの炉",
+    "ko_KR": "보라색 · 구리 화로"
+  },
+  "紫色 · 拼色皮革风景画": {
+    "zh_TW": "紫色 · 拼色皮革風景畫",
+    "en_US": "Purple · Leather Patchwork Landscape",
+    "ja_JP": "紫 · 革のパッチワーク風景画",
+    "ko_KR": "보라색 · 조각 가죽 풍경화"
+  },
+  "紫色 · 新芽塔香": {
+    "zh_TW": "紫色 · 新芽塔香",
+    "en_US": "Purple · Sprout Incense Cone",
+    "ja_JP": "紫 · 新芽のコーン香",
+    "ko_KR": "보라색 · 새싹 원뿔 향"
+  },
+  "紫色 · 木关节岩蹄玩具": {
+    "zh_TW": "紫色 · 木關節岩蹄玩具",
+    "en_US": "Purple · Jointed Rockhoof Toy",
+    "ja_JP": "紫 · 岩蹄の木製関節人形",
+    "ko_KR": "보라색 · 관절식 바위발굽 장난감"
+  },
+  "紫色 · 浓郁茄汁烩面": {
+    "zh_TW": "紫色 · 濃郁茄汁燴麵",
+    "en_US": "Purple · Rich Tomato Pasta",
+    "ja_JP": "紫 · 濃厚トマトパスタ",
+    "ko_KR": "보라 · 진한 토마토 파스타"
+  },
+  "紫色 · 灵角摆饰": {
+    "zh_TW": "紫色 · 靈角擺飾",
+    "en_US": "Purple · Spirit Horn Ornament",
+    "ja_JP": "紫 · 霊角の置物",
+    "ko_KR": "보라색 · 영혼의 뿔 장식"
+  },
+  "紫色 · 珍珠薯泥": {
+    "zh_TW": "紫色 · 珍珠薯泥",
+    "en_US": "Purple · Pearl Mashed Potatoes",
+    "ja_JP": "紫 · パールマッシュポテト",
+    "ko_KR": "보라 · 진주 으깬 감자"
+  },
+  "紫色 · 红茄汁": {
+    "zh_TW": "紫色 · 紅茄汁",
+    "en_US": "Purple · Tomato Juice",
+    "ja_JP": "紫 · トマトジュース",
+    "ko_KR": "보라 · 토마토 주스"
+  },
+  "紫色 · 茄红肉丸": {
+    "zh_TW": "紫色 · 茄紅肉丸",
+    "en_US": "Purple · Tomato Meatballs",
+    "ja_JP": "紫 · トマトミートボール",
+    "ko_KR": "보라 · 토마토 미트볼"
+  },
+  "紫色 · 锋喙契印": {
+    "zh_TW": "紫色 · 鋒喙契印",
+    "en_US": "Purple · Sharpbeak Seal",
+    "ja_JP": "紫 · 鋭いくちばしの印章",
+    "ko_KR": "보라색 · 날카로운 부리 인장"
+  },
+  "紫色武器": {
+    "zh_TW": "紫色武器",
+    "en_US": "Purple Weapons",
+    "ja_JP": "紫武器",
+    "ko_KR": "보라색 무기"
+  },
+  "终端": {
+    "zh_TW": "終端",
+    "en_US": "Terminal",
+    "ja_JP": "端末",
+    "ko_KR": "터미널"
+  },
+  "结算前商品或数量发生变化，已取消付款。": {
+    "zh_TW": "結帳前商品或數量發生變化，已取消付款。",
+    "en_US": "The items or quantities changed before checkout. Payment was cancelled.",
+    "ja_JP": "会計前に商品または数量が変わったため、支払いを中止しました。",
+    "ko_KR": "결제 전에 상품이나 수량이 변경되어 결제를 취소했습니다."
+  },
+  "继续生产": {
+    "zh_TW": "繼續生產",
+    "en_US": "Resume crafting",
+    "ja_JP": "製作を再開",
+    "ko_KR": "제작 재개"
+  },
+  "绿色 · 凝质晶球": {
+    "zh_TW": "綠色 · 凝質晶球",
+    "en_US": "Green · Condensed Crystal Orb",
+    "ja_JP": "緑 · 凝質の水晶玉",
+    "ko_KR": "녹색 · 응축 수정구"
+  },
+  "绿色 · 密文环饰": {
+    "zh_TW": "綠色 · 密文環飾",
+    "en_US": "Green · Cipher Ring",
+    "ja_JP": "緑 · 暗号の環飾り",
+    "ko_KR": "녹색 · 암호 고리 장식"
+  },
+  "绿色 · 斑斓羽冠": {
+    "zh_TW": "綠色 · 斑斕羽冠",
+    "en_US": "Green · Colorful Feather Crown",
+    "ja_JP": "緑 · 彩りの羽冠",
+    "ko_KR": "녹색 · 화려한 깃털관"
+  },
+  "绿色 · 浮音风铃": {
+    "zh_TW": "綠色 · 浮音風鈴",
+    "en_US": "Green · Floating Wind Chime",
+    "ja_JP": "緑 · 浮音の風鈴",
+    "ko_KR": "녹색 · 부유하는 풍경"
+  },
+  "绿色 · 皮制加多利摆件": {
+    "zh_TW": "綠色 · 皮製加多利擺件",
+    "en_US": "Green · Leather Gadori Figurine",
+    "ja_JP": "緑 · ガドリの革細工",
+    "ko_KR": "녹색 · 가도리 가죽 장식"
+  },
+  "绿色 · 苗鸡木雕": {
+    "zh_TW": "綠色 · 苗雞木雕",
+    "en_US": "Green · Chick Carving",
+    "ja_JP": "緑 · ヒヨコの木彫り",
+    "ko_KR": "녹색 · 병아리 목각"
+  },
+  "绿色 · 软绒围巾": {
+    "zh_TW": "綠色 · 軟絨圍巾",
+    "en_US": "Green · Plush Scarf",
+    "ja_JP": "緑 · ふわふわマフラー",
+    "ko_KR": "녹색 · 포근한 목도리"
+  },
+  "绿色 · 迷你狼神石俑": {
+    "zh_TW": "綠色 · 迷你狼神石俑",
+    "en_US": "Green · Mini Wolf God Statue",
+    "ja_JP": "緑 · 狼神のミニ石像",
+    "ko_KR": "녹색 · 미니 늑대 신 석상"
+  },
+  "编辑装备请求": {
+    "zh_TW": "編輯裝備請求",
+    "en_US": "Edit equipment request",
+    "ja_JP": "装備依頼を編集",
+    "ko_KR": "장비 요청 편집"
+  },
+  "编辑请求": {
+    "zh_TW": "編輯請求",
+    "en_US": "Edit request",
+    "ja_JP": "リクエストを編集",
+    "ko_KR": "요청 편집"
+  },
+  "缺口 {count}": {
+    "zh_TW": "缺口 {count}",
+    "en_US": "Short by {count}",
+    "ja_JP": "あと {count} 個",
+    "ko_KR": "{count}개 부족"
+  },
+  "缺口 {count}，未满 {minimum}": {
+    "zh_TW": "缺口 {count}，未滿 {minimum}",
+    "en_US": "Short by {count} (min. {minimum})",
+    "ja_JP": "不足数 {count}（最低 {minimum}）",
+    "ko_KR": "부족분 {count}개 (최소 {minimum}개)"
+  },
+  "缺少": {
+    "zh_TW": "缺少",
+    "en_US": "Missing",
+    "ja_JP": "不足数",
+    "ko_KR": "부족"
+  },
+  "缺少 {count}": {
+    "zh_TW": "缺少 {count}",
+    "en_US": "Short {count}",
+    "ja_JP": "{count} 不足",
+    "ko_KR": "{count}개 부족"
+  },
+  "缺料订单": {
+    "zh_TW": "缺料訂單",
+    "en_US": "Orders short on materials",
+    "ja_JP": "素材不足の注文",
+    "ko_KR": "재료 부족 주문"
+  },
+  "自动": {
+    "zh_TW": "自動",
+    "en_US": "Auto",
+    "ja_JP": "自動",
+    "ko_KR": "자동"
+  },
+  "自动买种子": {
+    "zh_TW": "自動買種子",
+    "en_US": "Buy seeds",
+    "ja_JP": "種の自動購入",
+    "ko_KR": "씨앗 자동 구매"
+  },
+  "自动孵化": {
+    "zh_TW": "自動孵化",
+    "en_US": "Auto hatch",
+    "ja_JP": "自動孵化",
+    "ko_KR": "자동 부화"
+  },
+  "自动孵化桩": {
+    "zh_TW": "自動孵化樁",
+    "en_US": "Automatically manage hatch stations",
+    "ja_JP": "孵化器の自動処理",
+    "ko_KR": "부화대 자동 관리"
+  },
+  "自动孵蛋": {
+    "zh_TW": "自動孵蛋",
+    "en_US": "Auto Hatch Eggs",
+    "ja_JP": "卵の自動孵化",
+    "ko_KR": "알 자동 부화"
+  },
+  "自动收取已关闭，请收取产物后再制作。": {
+    "zh_TW": "自動收取已關閉，請收取產物後再製作。",
+    "en_US": "Automatic collection is off. Collect the products before crafting again.",
+    "ja_JP": "自動回収がオフです。生産物を回収してから再度製作してください。",
+    "ko_KR": "자동 수령이 꺼져 있습니다. 생산물을 수령한 후 다시 제작하세요."
+  },
+  "自动添加种子": {
+    "zh_TW": "自動新增種子",
+    "en_US": "Automatically add seeds",
+    "ja_JP": "種を自動追加",
+    "ko_KR": "씨앗 자동 추가"
+  },
+  "自动生产": {
+    "zh_TW": "自動生產",
+    "en_US": "Automatic production",
+    "ja_JP": "自動生産",
+    "ko_KR": "자동 생산"
+  },
+  "自动补货": {
+    "zh_TW": "自動補貨",
+    "en_US": "Auto-restock",
+    "ja_JP": "自動補充",
+    "ko_KR": "자동 보충"
+  },
+  "自动进家园，按每日剩余限额批量购买勾选的种子。已在家园时会先退出再进入。": {
+    "zh_TW": "自動進入家園，依每日剩餘限額批次購買勾選的種子。已在家園時會先離開再進入。",
+    "en_US": "Enter your home and buy the remaining daily stock of the selected seeds in one order. If already home, leave and re-enter first.",
+    "ja_JP": "農園に入り、選択した種を本日の残り購入上限までまとめて購入します。すでに農園にいる場合は一度出て入り直します。",
+    "ko_KR": "홈에 들어가 선택한 씨앗을 오늘 남은 한도까지 한꺼번에 구매합니다. 이미 홈에 있다면 나갔다가 다시 들어갑니다."
+  },
+  "蓝色 · 森镜木鼓": {
+    "zh_TW": "藍色 · 森鏡木鼓",
+    "en_US": "Blue · Forest Mirror Drum",
+    "ja_JP": "青 · 森鏡の木太鼓",
+    "ko_KR": "파란색 · 숲거울 나무 북"
+  },
+  "蓝色 · 硬木板": {
+    "zh_TW": "藍色 · 硬木板",
+    "en_US": "Blue · Hardwood Plank",
+    "ja_JP": "青 · 硬木板",
+    "ko_KR": "파란색 · 경목판"
+  },
+  "蓝色 · 轻羽冠": {
+    "zh_TW": "藍色 · 輕羽冠",
+    "en_US": "Blue · Light Feather Crown",
+    "ja_JP": "青 · 軽羽の冠",
+    "ko_KR": "파란색 · 가벼운 깃털관"
+  },
+  "蓝色 · 雕花首饰盒": {
+    "zh_TW": "藍色 · 雕花首飾盒",
+    "en_US": "Blue · Carved Jewelry Box",
+    "ja_JP": "青 · 彫刻入りの宝石箱",
+    "ko_KR": "파란색 · 조각 보석함"
+  },
+  "蓝色装备": {
+    "zh_TW": "藍色裝備",
+    "en_US": "Blue Equipment",
+    "ja_JP": "青装備",
+    "ko_KR": "파란색 장비"
+  },
+  "补产间隔(分钟)": {
+    "zh_TW": "補產間隔(分鐘)",
+    "en_US": "Refill interval (minutes)",
+    "ja_JP": "補充間隔（分）",
+    "ko_KR": "보충 간격(분)"
+  },
+  "装备制作": {
+    "zh_TW": "裝備製作",
+    "en_US": "Equipment forging",
+    "ja_JP": "装備製作",
+    "ko_KR": "장비 제작"
+  },
+  "装备按确认开工的锻造次数计数。双击装备行可编辑请求。": {
+    "zh_TW": "裝備按確認開工的鍛造次數計算。按兩下裝備列可編輯請求。",
+    "en_US": "Equipment requests count confirmed forging attempts. Double-click a row to edit its request.",
+    "ja_JP": "装備は開始を確認した鍛造回数で数えます。装備の行をダブルクリックすると依頼を編集できます。",
+    "ko_KR": "장비는 시작이 확인된 단조 횟수로 계산합니다. 장비 행을 두 번 클릭하면 요청을 수정할 수 있습니다."
+  },
+  "装备锻造": {
+    "zh_TW": "裝備鍛造",
+    "en_US": "Equipment forge",
+    "ja_JP": "装備鍛造",
+    "ko_KR": "장비 단조"
+  },
+  "要在磨坊里生产的产物；按下面的先后顺序排队，原料不够的自动跳过。": {
+    "zh_TW": "要在磨坊裡生產的產物；依下面的先後順序排隊，原料不夠的自動跳過。",
+    "en_US": "Products to make at the mill, queued in this order; ones without material are skipped.",
+    "ja_JP": "製粉所で作る産物。上から順に生産し、素材が足りないものは飛ばします。",
+    "ko_KR": "제분소에서 만들 산물. 위에서부터 생산하며 재료가 부족한 것은 건너뜁니다."
+  },
+  "订单未全部确认交付，请核对看板和终端预留。": {
+    "zh_TW": "訂單未全部確認交付，請核對看板和終端預留。",
+    "en_US": "Some deliveries are unconfirmed. Check the board and the items reserved in the Home Terminal.",
+    "ja_JP": "一部の納品を確認できません。掲示板と農園端末の確保分を確認してください。",
+    "ko_KR": "일부 납품을 확인하지 못했습니다. 게시판과 홈 터미널에 예약된 물품을 확인하세요."
+  },
+  "订单预留 {count}": {
+    "zh_TW": "訂單預留 {count}",
+    "en_US": "Reserved for orders: {count}",
+    "ja_JP": "注文用に確保：{count}",
+    "ko_KR": "주문 예약 수량 {count}"
+  },
+  "该套装或难度尚未解锁": {
+    "zh_TW": "該套裝或難度尚未解鎖",
+    "en_US": "Set or tier not unlocked",
+    "ja_JP": "このセットまたは難易度は未解放です",
+    "ko_KR": "해당 세트 또는 난이도가 아직 해금되지 않음"
+  },
+  "请为队列第 {number} 项选择产品。": {
+    "zh_TW": "請為佇列第 {number} 項選擇產品。",
+    "en_US": "Select a product for queue item {number}.",
+    "ja_JP": "キューの {number} 番目の製品を選択してください。",
+    "ko_KR": "대기열 {number}번째 항목의 제품을 선택하세요."
+  },
+  "请为队列第 {number} 项选择商品。": {
+    "zh_TW": "請為佇列第 {number} 項選擇商品。",
+    "en_US": "Select goods for queue entry {number}.",
+    "ja_JP": "キューの {number} 番目の商品を選択してください。",
+    "ko_KR": "대기열의 {number}번째 상품을 선택하세요."
+  },
+  "请为队列第 {number} 项选择建筑。": {
+    "zh_TW": "請為佇列第 {number} 項選擇建築。",
+    "en_US": "Select a building for queue item {number}.",
+    "ja_JP": "キューの {number} 番目の施設を選択してください。",
+    "ko_KR": "대기열 {number}번째 항목의 건물을 선택하세요."
+  },
+  "请为队列第 {number} 项选择料理。": {
+    "zh_TW": "請為佇列第 {number} 項選擇料理。",
+    "en_US": "Select a dish for queue entry {number}.",
+    "ja_JP": "キューの {number} 番目に料理を選択してください。",
+    "ko_KR": "대기열 {number}번째 항목의 요리를 선택하세요."
+  },
+  "请先勾选要购买的种子。": {
+    "zh_TW": "請先勾選要購買的種子。",
+    "en_US": "Select the seeds to buy first.",
+    "ja_JP": "購入する種を選択してください。",
+    "ko_KR": "구매할 씨앗을 먼저 선택하세요."
+  },
+  "请先在生产队列保存方案。": {
+    "zh_TW": "請先在生產佇列儲存方案。",
+    "en_US": "Save a plan in Production Queue first.",
+    "ja_JP": "先に生産キューでプランを保存してください。",
+    "ko_KR": "먼저 생산 대기열에서 계획을 저장하세요."
+  },
+  "请先更新背包库存。": {
+    "zh_TW": "請先更新揹包庫存。",
+    "en_US": "Update your inventory first.",
+    "ja_JP": "先にバッグの在庫を更新してください。",
+    "ko_KR": "먼저 가방 재고를 갱신하세요."
+  },
+  "请先核对开工结果，再更新库存。": {
+    "zh_TW": "請先核對開工結果，再更新庫存。",
+    "en_US": "Confirm whether crafting started before updating inventory.",
+    "ja_JP": "製作を開始したか確認してから在庫を更新してください。",
+    "ko_KR": "제작이 시작되었는지 확인한 후 재고를 갱신하세요."
+  },
+  "请先添加商品。": {
+    "zh_TW": "請先新增商品。",
+    "en_US": "Add goods first.",
+    "ja_JP": "先に商品を追加してください。",
+    "ko_KR": "먼저 상품을 추가하세요."
+  },
+  "请先添加家园产品和数量。": {
+    "zh_TW": "請先新增家園產品和數量。",
+    "en_US": "Add a homestead product and quantity first.",
+    "ja_JP": "先に農園製品と数量を追加してください。",
+    "ko_KR": "홈 생산품과 수량을 먼저 추가하세요."
+  },
+  "请先添加料理。": {
+    "zh_TW": "請先新增料理。",
+    "en_US": "Add a dish first.",
+    "ja_JP": "先に料理を追加してください。",
+    "ko_KR": "먼저 요리를 추가하세요."
+  },
+  "请在制作详情中手动核对锻造是否已开工。": {
+    "zh_TW": "請在製作詳情中手動核對鍛造是否已開工。",
+    "en_US": "Check whether forging started in Crafting details.",
+    "ja_JP": "製作状況から鍛造が始まったかどうかを手動で確認してください。",
+    "ko_KR": "제작 상세에서 단조가 시작되었는지 직접 확인해 주세요."
+  },
+  "请求管理": {
+    "zh_TW": "請求管理",
+    "en_US": "Requests",
+    "ja_JP": "リクエスト管理",
+    "ko_KR": "요청 관리"
+  },
+  "请确认本批是否已开工。无法确认整批结果时，请取消。": {
+    "zh_TW": "請確認本批是否已開工。無法確認整批結果時，請取消。",
+    "en_US": "Did this batch start? Cancel if you cannot confirm the result for the entire batch.",
+    "ja_JP": "この一括製作を開始しましたか？ 全数について確認できない場合はキャンセルしてください。",
+    "ko_KR": "이번 제작을 시작했나요? 전체 수량의 시작 여부를 확인할 수 없으면 취소하세요."
+  },
+  "请选择执行模式。": {
+    "zh_TW": "請選擇執行模式。",
+    "en_US": "Select a mode.",
+    "ja_JP": "実行モードを選択してください。",
+    "ko_KR": "실행 모드를 선택하세요."
+  },
+  "请选择有效的生产方案。": {
+    "zh_TW": "請選擇有效的生產方案。",
+    "en_US": "Select a valid production plan.",
+    "ja_JP": "有効な生産プランを選択してください。",
+    "ko_KR": "유효한 생산 계획을 선택하세요."
+  },
+  "请选择有效的目标套装。": {
+    "zh_TW": "請選擇有效的目標套裝。",
+    "en_US": "Please select a valid target equipment set.",
+    "ja_JP": "有効な対象セットを選択してください。",
+    "ko_KR": "유효한 목표 세트를 선택해 주세요."
+  },
+  "请选择有效的目标装备。": {
+    "zh_TW": "請選擇有效的目標裝備。",
+    "en_US": "Please select a valid target equipment piece.",
+    "ja_JP": "有効な対象装備を選択してください。",
+    "ko_KR": "유효한 목표 장비를 선택해 주세요."
+  },
+  "请重新填写锻造次数": {
+    "zh_TW": "請重新填寫鍛造次數",
+    "en_US": "Enter the number of forging attempts again",
+    "ja_JP": "鍛造回数を再入力してください",
+    "ko_KR": "단조 횟수를 다시 입력해 주세요"
+  },
+  "读取后将替换当前生产队列。": {
+    "zh_TW": "讀取後將取代目前的生產佇列。",
+    "en_US": "Loading this plan will replace the current production queue.",
+    "ja_JP": "読み込むと現在の製作キューが置き換わります。",
+    "ko_KR": "불러오면 현재 제작 대기열을 바꿉니다."
+  },
+  "跟随执行账号": {
+    "zh_TW": "跟隨執行帳號",
+    "en_US": "Follow task account",
+    "ja_JP": "実行アカウントに合わせる",
+    "ko_KR": "실행 계정에 맞추기"
+  },
+  "运行记录已变化，请重新核对。": {
+    "zh_TW": "運行記錄已變化，請重新覈對。",
+    "en_US": "Run history changed. Review it again.",
+    "ja_JP": "実行記録が変わりました。再確認してください。",
+    "ko_KR": "실행 기록이 변경되었습니다. 다시 확인하세요."
+  },
+  "还没有制作请求。请在终端选择物品。": {
+    "zh_TW": "還沒有製作請求。請在終端選擇物品。",
+    "en_US": "No requests yet. Choose an item in the terminal.",
+    "ja_JP": "製作依頼がありません。端末でアイテムを選択してください。",
+    "ko_KR": "제작 요청이 없습니다. 터미널에서 아이템을 선택하세요."
+  },
+  "还没有制作请求。请在道具或装备页选择目标。": {
+    "zh_TW": "還沒有製作請求。請在道具或裝備頁選擇目標。",
+    "en_US": "No requests yet. Choose an item or equipment piece to craft.",
+    "ja_JP": "製作依頼がありません。アイテムまたは装備タブで対象を選択してください。",
+    "ko_KR": "제작 요청이 없습니다. 아이템 또는 장비 탭에서 대상을 선택하세요."
+  },
+  "进入孵化桩并领取已孵化的奇波。": {
+    "zh_TW": "進入孵化樁並領取已孵化的奇波。",
+    "en_US": "Open hatch stations and collect hatched Kibo.",
+    "ja_JP": "孵化器を開いて、孵化したキボを受け取ります。",
+    "ko_KR": "부화대에서 부화한 키보를 수령합니다."
+  },
+  "进出家园后未检测到加载画面，已停止移动。": {
+    "zh_TW": "進出家園後未偵測到載入畫面，已停止移動。",
+    "en_US": "No loading screen appeared after confirming travel. Movement stopped.",
+    "ja_JP": "農園の移動時にロード画面を確認できなかったため、移動を停止しました。",
+    "ko_KR": "홈 이동을 확인한 후 로딩 화면이 나타나지 않아 이동을 중단했습니다."
+  },
+  "选择商品": {
+    "zh_TW": "選擇商品",
+    "en_US": "Select goods",
+    "ja_JP": "商品を選択",
+    "ko_KR": "상품 선택"
+  },
+  "选择建筑": {
+    "zh_TW": "選擇建築",
+    "en_US": "Select building",
+    "ja_JP": "施設を選択",
+    "ko_KR": "건물 선택"
+  },
+  "选择数量": {
+    "zh_TW": "選擇數量",
+    "en_US": "Choose quantity",
+    "ja_JP": "数量を選択",
+    "ko_KR": "수량 선택"
+  },
+  "选择料理": {
+    "zh_TW": "選擇料理",
+    "en_US": "Select a dish",
+    "ja_JP": "料理を選択",
+    "ko_KR": "요리 선택"
+  },
+  "选择核对结果": {
+    "zh_TW": "選擇核對結果",
+    "en_US": "Select the result",
+    "ja_JP": "確認結果を選択",
+    "ko_KR": "확인 결과 선택"
+  },
+  "选择生产方案": {
+    "zh_TW": "選擇生產方案",
+    "en_US": "Select a production plan",
+    "ja_JP": "生産プランを選択",
+    "ko_KR": "생산 계획 선택"
+  },
+  "选择要制作的装备套装与难度，仅使用常规原料，不消耗织造图谱。": {
+    "zh_TW": "選擇要製作的裝備套裝與難度，僅使用常規原料，不消耗織造圖鑑。",
+    "en_US": "Choose the equipment set and tier to forge using regular materials only, without consuming weaving blueprints.",
+    "ja_JP": "製作する装備セットと難易度を選択します。通常素材のみを使用し、織造図譜は消費しません。",
+    "ko_KR": "제작할 장비 세트와 난이도를 선택합니다. 일반 재료만 사용하며 직조 도감은 소모하지 않습니다."
+  },
+  "选择要核对的批次": {
+    "zh_TW": "選擇要核對的批次",
+    "en_US": "Select a batch to review",
+    "ja_JP": "確認する生産分を選択",
+    "ko_KR": "확인할 제작 건 선택"
+  },
+  "选择配方": {
+    "zh_TW": "選擇配方",
+    "en_US": "Select recipe",
+    "ja_JP": "レシピを選択",
+    "ko_KR": "레시피 선택"
+  },
+  "选蛋策略": {
+    "zh_TW": "選蛋策略",
+    "en_US": "Egg selection",
+    "ja_JP": "タマゴの選び方",
+    "ko_KR": "알 선택 방식"
+  },
+  "逐桩领取已孵化的奇波，按列表顺序用星结卡孵蛋，跳过已在孵化或排队的蛋。": {
+    "zh_TW": "逐樁領取已孵化的奇波，依清單順序用星結卡孵蛋，跳過孵化中或排隊中的蛋。",
+    "en_US": "Collect hatched Kibo at each station, then use Starbond Cards to hatch eggs in list order. Skip eggs already incubating or queued.",
+    "ja_JP": "各孵化台で孵化したキボを受け取り、ステラカードを使って一覧の先頭から順に卵を孵化させます。孵化中や待機中の卵は飛ばします。",
+    "ko_KR": "각 부화대에서 부화한 키보를 받고 별인연 카드로 목록 순서대로 알을 부화시킵니다. 부화 중이거나 대기 중인 알은 건너뜁니다."
+  },
+  "部分物品已冻结，请手动核对开工结果。": {
+    "zh_TW": "部分物品已凍結，請手動核對開工結果。",
+    "en_US": "Some items are on hold. Check manually whether crafting started.",
+    "ja_JP": "一部のアイテムを保留中です。製作が始まったか手動で確認してください。",
+    "ko_KR": "일부 아이템이 보류되었습니다. 제작이 시작되었는지 직접 확인해 주세요."
+  },
+  "部分装备未能完成，已保留请求。": {
+    "zh_TW": "部分裝備未能完成，已保留請求。",
+    "en_US": "Some equipment requests could not finish and remain queued.",
+    "ja_JP": "一部の装備依頼を完了できなかったため、保留しました。",
+    "ko_KR": "일부 장비 요청을 완료하지 못해 대기 상태로 유지합니다."
+  },
+  "部分请求原料不足或未解锁，已保留请求。": {
+    "zh_TW": "部分請求原料不足或未解鎖，已保留請求。",
+    "en_US": "Some requests lack materials or unlocked recipes and remain queued.",
+    "ja_JP": "一部の依頼で素材不足または未解放レシピがあるため、保留しました。",
+    "ko_KR": "일부 요청의 재료가 부족하거나 레시피가 잠겨 있어 대기 상태로 유지합니다."
+  },
+  "配方": {
+    "zh_TW": "配方",
+    "en_US": "Recipe",
+    "ja_JP": "レシピ",
+    "ko_KR": "레시피"
+  },
+  "配方或建筑不可用": {
+    "zh_TW": "配方或建築無法使用",
+    "en_US": "Recipe or building unavailable",
+    "ja_JP": "レシピまたは施設が使用不可",
+    "ko_KR": "레시피 또는 건물 사용 불가"
+  },
+  "重置定量进度": {
+    "zh_TW": "重設定量進度",
+    "en_US": "Reset target progress",
+    "ja_JP": "指定数量の進捗をリセット",
+    "ko_KR": "목표 진행 초기화"
+  },
+  "金色 · 彩窗装饰": {
+    "zh_TW": "金色 · 彩窗裝飾",
+    "en_US": "Gold · Stained Glass Decoration",
+    "ja_JP": "金 · ステンドグラス飾り",
+    "ko_KR": "금색 · 스테인드글라스 장식"
+  },
+  "金色 · 旋转小马音乐盒": {
+    "zh_TW": "金色 · 旋轉小馬音樂盒",
+    "en_US": "Gold · Carousel Music Box",
+    "ja_JP": "金 · メリーゴーランドのオルゴール",
+    "ko_KR": "금색 · 회전목마 오르골"
+  },
+  "金色 · 暖洋洋炖菜": {
+    "zh_TW": "金色 · 暖洋洋燉菜",
+    "en_US": "Gold · Warm Stew",
+    "ja_JP": "金 · ぽかぽかシチュー",
+    "ko_KR": "금색 · 따끈한 스튜"
+  },
+  "金色 · 金麦腿扒千层": {
+    "zh_TW": "金色 · 金麥腿扒千層",
+    "en_US": "Gold · Golden Wheat Ham Sandwich",
+    "ja_JP": "金 · 金麦ハムサンド",
+    "ko_KR": "금색 · 황금밀 햄 샌드위치"
+  },
+  "金色 · 铁艺花园雕塑": {
+    "zh_TW": "金色 · 鐵藝花園雕塑",
+    "en_US": "Gold · Iron Garden Sculpture",
+    "ja_JP": "金 · 鉄製の庭園彫刻",
+    "ko_KR": "금색 · 철제 정원 조각상"
+  },
+  "金色武器": {
+    "zh_TW": "金色武器",
+    "en_US": "Gold Weapons",
+    "ja_JP": "金武器",
+    "ko_KR": "금색 무기"
+  },
+  "锻造后无法确认已返回家园，已停止本次调度。": {
+    "zh_TW": "鍛造後無法確認已返回家園，已停止本次排程。",
+    "en_US": "Could not confirm the return to Home after forging. The queue has stopped.",
+    "ja_JP": "鍛造後にホームに戻ったことを確認できなかったため、キューを停止しました。",
+    "ko_KR": "단조 후 홈으로 돌아왔는지 확인할 수 없어 대기열 실행을 중지했습니다."
+  },
+  "锻造次数": {
+    "zh_TW": "鍛造次數",
+    "en_US": "Forging attempts",
+    "ja_JP": "鍛造回数",
+    "ko_KR": "단조 횟수"
+  },
+  "队列被占用": {
+    "zh_TW": "佇列被佔用",
+    "en_US": "Queue occupied",
+    "ja_JP": "キューが使用中です",
+    "ko_KR": "대기열 사용 중"
+  },
+  "队列运行中": {
+    "zh_TW": "隊列運行中",
+    "en_US": "Queue active",
+    "ja_JP": "キュー実行中",
+    "ko_KR": "대기열 실행 중"
+  },
+  "需制作": {
+    "zh_TW": "需製作",
+    "en_US": "To craft",
+    "ja_JP": "製作数",
+    "ko_KR": "제작 필요"
+  },
+  "顺序": {
+    "zh_TW": "順序",
+    "en_US": "Priority",
+    "ja_JP": "優先順",
+    "ko_KR": "우선순위"
+  },
+  "预计": {
+    "zh_TW": "預計",
+    "en_US": "Planned",
+    "ja_JP": "予定",
+    "ko_KR": "예정"
+  },
+  "预计已有批次完成，等待收取": {
+    "zh_TW": "預計已有批次完成，等待收取",
+    "en_US": "A batch is expected to be ready for collection",
+    "ja_JP": "完成予定時刻を過ぎた分は受け取り待ちです",
+    "ko_KR": "완료 예정 시각이 지난 제작분이 수령 대기 중입니다"
+  },
+  "预计最早完成 {time}": {
+    "zh_TW": "預計最早完成 {time}",
+    "en_US": "Earliest estimated completion {time}",
+    "ja_JP": "最も早い完成予定 {time}",
+    "ko_KR": "가장 이른 완료 예정 시각 {time}"
+  },
+  "预计核对背包时间 {time}": {
+    "zh_TW": "預計覈對揹包時間 {time}",
+    "en_US": "Expected backpack check at {time}",
+    "ja_JP": "バッグ確認予定 {time}",
+    "ko_KR": "가방 확인 예정 시각 {time}"
+  },
+  "领取后孵化符合条件的奇波蛋。": {
+    "zh_TW": "領取後孵化符合條件的奇波蛋。",
+    "en_US": "After collecting, incubate eligible Kibo eggs.",
+    "ja_JP": "受け取り後、条件を満たすキボの卵を孵化させます。",
+    "ko_KR": "수령 후 조건에 맞는 키보 알을 부화시킵니다."
+  },
+  "领取奇波后消耗星结卡孵蛋。是否孵化带特殊标志的蛋可在「自动孵蛋」任务中设置。": {
+    "zh_TW": "領取奇波後消耗星結卡孵蛋。是否孵化帶特殊標誌的蛋可在「自動孵蛋」任務中設定。",
+    "en_US": "Use Starbond Cards to hatch eggs after collecting Kibo. Choose whether to include marked eggs in Auto Hatch Eggs.",
+    "ja_JP": "キボを受け取った後、ステラカードを消費して卵を孵化させます。特殊なマーク付きの卵を含めるかどうかは「卵の自動孵化」で設定できます。",
+    "ko_KR": "키보를 받은 뒤 별인연 카드를 소모해 알을 부화시킵니다. 특수 표식이 있는 알의 포함 여부는 ‘알 자동 부화’에서 설정하세요."
+  },
+  "领取已孵化的奇波": {
+    "zh_TW": "領取已孵化的奇波",
+    "en_US": "Collect hatched Kibo",
+    "ja_JP": "孵化したキボを受け取る",
+    "ko_KR": "부화한 키보 수령"
+  },
+  "领取已孵化的奇波，可选择消耗星结卡补蛋。": {
+    "zh_TW": "領取已孵化的奇波，可選擇消耗星結卡補蛋。",
+    "en_US": "Collect hatched Kibo. Optionally use Starbond Cards to fill empty slots.",
+    "ja_JP": "孵化したキボを受け取ります。ステラカードを使ってタマゴを補充することもできます。",
+    "ko_KR": "부화한 키보를 받습니다. 원하면 별인연 카드를 사용해 알을 보충합니다."
+  },
+  "领取并补蛋": {
+    "zh_TW": "領取並補蛋",
+    "en_US": "Collect and refill eggs",
+    "ja_JP": "受け取り後にタマゴを補充",
+    "ko_KR": "수령 후 알 보충"
+  },
+  "食材品质": {
+    "zh_TW": "食材品質",
+    "en_US": "Ingredient quality",
+    "ja_JP": "食材の品質",
+    "ko_KR": "재료 품질"
+  },
+  "首选配方": {
+    "zh_TW": "首選配方",
+    "en_US": "Primary recipe",
+    "ja_JP": "優先レシピ",
+    "ko_KR": "우선 레시피"
+  },
+  "默认按绝对亮度判灰卡（1080p SDR 实测）。开 HDR 或显卡色彩增强时勾上，改成与同帧其它卡片比亮度：只有明显更暗才算灰卡；同帧其它产物卡片不足 2 张时不判灰卡。": {
+    "zh_TW": "預設按絕對亮度判灰卡（1080p SDR 實測）。開 HDR 或顯卡色彩增強時勾上，改成與本幀其它卡片比亮度：只有明顯更暗才算灰卡；同幀其它產物卡片不足 2 張時不判灰卡。",
+    "en_US": "Off uses an absolute brightness threshold (measured at 1080p SDR). Enable it with HDR or GPU colour enhancement to compare with the other cards in the same frame: a card is grey only when clearly darker. It is not treated as grey when fewer than two other product cards are visible.",
+    "ja_JP": "オフなら絶対輝度で判定します（1080p SDR 実測）。HDR や GPU の色強調を使う場合はオンにすると同じフレーム内の他のカードと比較し、明確に暗いときだけグレーと判定します。他の産物カードが2枚未満のときは判定しません。",
+    "ko_KR": "끄면 절대 밝기로 판정합니다(1080p SDR 실측). HDR이나 GPU 색상 보정을 켜는 경우 이 옵션을 켜면 같은 프레임의 다른 카드와 비교해 확실히 어두울 때만 회색으로 봅니다. 다른 산물 카드가 2장 미만이면 판정하지 않습니다."
+  }
+}

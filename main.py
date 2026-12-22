@@ -10,11 +10,13 @@ from ok.util.GlobalConfig import (
 
 from cloud.launcher import CLOUD_CONFIG_FOLDER, WindowChoiceApp, cloud_options
 from src.config import config
+from src.core.i18n import ensure_mo_compiled
 
 
 def main(*, debug=False, cloud_profile=None, cloud_browser=None):
     import pyappify
 
+    ensure_mo_compiled()
     launch_config = config.copy()
     launch_config["onetime_tasks"] = [
         ["cloud.window_route", name] if name in ("RunRouteTask", "SuperQueueTask") else [module, name]

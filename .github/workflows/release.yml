@@ -195,10 +195,12 @@ jobs:
         run: |
           uv run --locked --no-sync python -m ok.update.inline_ok_requirements --tag "$env:RELEASE_TAG"
 
+      - name: Validate and compile i18n catalogs
+        run: uv run --locked --no-sync python tools/i18n.py compile --strict-format
+
       - name: Install dependencies
         run: |
           pip install --no-deps -r requirements.txt
-          pip install polib
 
       - name: Generate Windows launcher icon
         shell: pwsh
@@ -261,7 +263,17 @@ jobs:
               }
               foreach ($locale in $locales) {
                 $catalog = "$i18n/$locale/LC_MESSAGES/ok.mo"
-                if (!$archive.GetEntry($catalog).Length) { throw "Missing or empty $catalog in $($zip.Name)" }
+                $entry = $archive.GetEntry($catalog)
+                if (!$entry.Length) { throw "Missing or empty $catalog in $($zip.Name)" }
+                $compiled = Get-FileHash -LiteralPath "i18n/$locale/LC_MESSAGES/ok.mo" -ErrorAction Stop
+                $stream = $entry.Open()
+                try {
+                  if ((Get-FileHash -InputStream $stream).Hash -ne $compiled.Hash) {
+                    throw "Stale i18n catalog $catalog in $($zip.Name)"
+                  }
+                } finally {
+                  $stream.Dispose()
+                }
               }
               $reader = [System.IO.StreamReader]::new($archive.GetEntry('ok-ap/data/apps/ok-ap/pyappify-package.json').Open())
               try {

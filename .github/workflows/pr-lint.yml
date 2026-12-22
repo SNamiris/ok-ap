@@ -41,9 +41,15 @@ jobs:
           # -z + NUL 分隔，避免路径含空格或中文时被拆坏
           git diff --name-only --diff-filter=ACMR -z "$base...$head" -- '*.py' > /tmp/py.z
           git diff --name-only --diff-filter=ACMR -z "$base...$head" -- '*.md' > /tmp/md.z
+          git diff --name-only --diff-filter=ACMRD -z "$base...$head" -- 'i18n_src/*.json' > /tmp/i18n.z
           echo "py=$(tr -cd '\0' < /tmp/py.z | wc -c)" >> "$GITHUB_OUTPUT"
           echo "md=$(tr -cd '\0' < /tmp/md.z | wc -c)" >> "$GITHUB_OUTPUT"
-          echo "Python 文件: $(tr -cd '\0' < /tmp/py.z | wc -c)，Markdown 文件: $(tr -cd '\0' < /tmp/md.z | wc -c)"
+          echo "i18n=$(tr -cd '\0' < /tmp/i18n.z | wc -c)" >> "$GITHUB_OUTPUT"
+          echo "Python 文件: $(tr -cd '\0' < /tmp/py.z | wc -c)，Markdown 文件: $(tr -cd '\0' < /tmp/md.z | wc -c)，i18n_src 文件: $(tr -cd '\0' < /tmp/i18n.z | wc -c)"
+
+      - name: i18n_src（校验翻译源与格式）
+        if: steps.changed.outputs.i18n != '0'
+        run: uv run --locked --no-sync python tools/i18n.py check --strict-format
 
       - name: ruff（仅改动的 Python 文件）
         if: steps.changed.outputs.py != '0'

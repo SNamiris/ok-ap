@@ -1,0 +1,56 @@
+{
+  "已解锁结局": {
+    "zh_TW": "已解鎖結局",
+    "en_US": "Endings unlocked",
+    "ja_JP": "解放済みエンディング",
+    "ko_KR": "해금한 엔딩"
+  },
+  "心眼尚未开放，当前可领取的活动奖励已领完。开放后请再次运行。": {
+    "zh_TW": "心眼尚未開放，目前可領取的活動獎勵已領完。開放後請再次執行。",
+    "en_US": "All currently available rewards have been claimed. Run again when Mind’s Eye unlocks.",
+    "ja_JP": "心眼はまだ解放されていません。現在受け取れる報酬はすべて受け取りました。解放後にもう一度実行してください。",
+    "ko_KR": "심안 해금 전에 받을 수 있는 보상을 모두 수령했습니다. 해금 후 다시 실행하세요."
+  },
+  "心眼开放倒计时": {
+    "zh_TW": "心眼開放倒數",
+    "en_US": "Time until Mind’s Eye unlocks",
+    "ja_JP": "心眼の解放まで",
+    "ko_KR": "심안 해금까지"
+  },
+  "本轮结局评分": {
+    "zh_TW": "本輪結局評分",
+    "en_US": "Ending score this run",
+    "ja_JP": "今回のエンディングスコア",
+    "ko_KR": "이번 엔딩 점수"
+  },
+  "源千代活动奖励已全部领取。": {
+    "zh_TW": "源千代活動獎勵已全部領取。",
+    "en_US": "All Minamoto Chiyo event rewards claimed.",
+    "ja_JP": "源千代イベントの報酬をすべて受け取りました。",
+    "ko_KR": "미나모토 치요 이벤트 보상을 모두 받았습니다."
+  },
+  "源千代活动画面未能确认，已停止操作。": {
+    "zh_TW": "源千代活動畫面未能確認，已停止操作。",
+    "en_US": "Stopped because the Minamoto Chiyo event screen could not be verified.",
+    "ja_JP": "源千代イベントの画面を確認できなかったため、操作を停止しました。",
+    "ko_KR": "미나모토 치요 이벤트 화면을 확인할 수 없어 중지했습니다."
+  },
+  "自动参加狩猎盛典，完成修行、游历和出征，领取结局与任务奖励。": {
+    "zh_TW": "自動參加狩獵盛典，完成修行、遊歷和出征，領取結局與任務獎勵。",
+    "en_US": "Enter the Hunting Festival, train, travel, fight and claim ending and quest rewards.",
+    "ja_JP": "狩猟の祭典に参加し、修行・遊歴・出撃を自動で進め、エンディングとクエストの報酬を受け取ります。",
+    "ko_KR": "사냥 축제에 참가해 수련, 여행, 출정을 자동으로 진행하고 엔딩 및 퀘스트 보상을 받습니다."
+  },
+  "自动源千代活动": {
+    "zh_TW": "自動源千代活動",
+    "en_US": "Auto Minamoto Chiyo Event",
+    "ja_JP": "源千代イベント自動攻略",
+    "ko_KR": "미나모토 치요 이벤트 자동 진행"
+  },
+  "试炼结算后仍有未完成的奖励，请核对试炼记录。": {
+    "zh_TW": "試煉結算後仍有未完成的獎勵，請核對試煉紀錄。",
+    "en_US": "Some rewards are still missing after the trial. Check the trial record.",
+    "ja_JP": "試練の終了後も未達成の報酬があります。試練の記録を確認してください。",
+    "ko_KR": "시련이 끝났지만 아직 획득하지 못한 보상이 있습니다. 시련 기록을 확인하세요."
+  }
+}

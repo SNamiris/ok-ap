@@ -1,0 +1,518 @@
+{
+  "从已保存的账号列表中选择": {
+    "zh_TW": "從已儲存的帳號列表中選擇",
+    "en_US": "Choose from the saved account list",
+    "ja_JP": "保存したアカウントリストから選択",
+    "ko_KR": "저장한 계정 목록에서 선택"
+  },
+  "以下账号块将使用修改后的方案。": {
+    "zh_TW": "下列帳號區塊將使用修改後的方案。",
+    "en_US": "The following account blocks will use the updated plan.",
+    "ja_JP": "次のアカウントブロックに変更後のプランが適用されます。",
+    "ko_KR": "다음 계정 블록에 변경된 계획이 적용됩니다."
+  },
+  "任务": {
+    "zh_TW": "任務",
+    "en_US": "Task",
+    "ja_JP": "タスク",
+    "ko_KR": "작업"
+  },
+  "任务属性配置": {
+    "zh_TW": "任務屬性配置",
+    "en_US": "Task Attribute Settings",
+    "ja_JP": "タスク属性設定",
+    "ko_KR": "작업 속성 설정"
+  },
+  "任务设置": {
+    "zh_TW": "任務設定",
+    "en_US": "Task settings",
+    "ja_JP": "タスク設定",
+    "ko_KR": "작업 설정"
+  },
+  "保存当前账号配置": {
+    "zh_TW": "儲存目前帳號配置",
+    "en_US": "Save Current Account Settings",
+    "ja_JP": "現在のアカウント設定を保存",
+    "ko_KR": "현재 계정 설정 저장"
+  },
+  "保存编排": {
+    "zh_TW": "儲存編排",
+    "en_US": "Save batch",
+    "ja_JP": "実行リストを保存",
+    "ko_KR": "실행 목록 저장"
+  },
+  "保存账号列表": {
+    "zh_TW": "儲存帳號列表",
+    "en_US": "Save Account List",
+    "ja_JP": "アカウントリストを保存",
+    "ko_KR": "계정 목록 저장"
+  },
+  "修改共享方案": {
+    "zh_TW": "修改共用方案",
+    "en_US": "Edit shared plan",
+    "ja_JP": "共有プランを編集",
+    "ko_KR": "공유 계획 편집"
+  },
+  "共享方案": {
+    "zh_TW": "共用方案",
+    "en_US": "Shared plan",
+    "ja_JP": "共有プラン",
+    "ko_KR": "공유 계획"
+  },
+  "删除编排": {
+    "zh_TW": "刪除編排",
+    "en_US": "Delete batch",
+    "ja_JP": "実行リストを削除",
+    "ko_KR": "실행 목록 삭제"
+  },
+  "删除编排「{name}」？账号、方案和历史记录将保留。": {
+    "zh_TW": "要刪除編排「{name}」嗎？帳號、方案和歷史紀錄都會保留。",
+    "en_US": "Delete the batch “{name}”? Accounts, plans, and history will be kept.",
+    "ja_JP": "実行リスト「{name}」を削除しますか？アカウント、プラン、履歴は残ります。",
+    "ko_KR": "실행 목록 ‘{name}’을 삭제할까요? 계정, 계획, 기록은 유지됩니다."
+  },
+  "另存为独立方案": {
+    "zh_TW": "另存為獨立方案",
+    "en_US": "Save as separate plan",
+    "ja_JP": "別のプランとして保存",
+    "ko_KR": "별도 계획으로 저장"
+  },
+  "启动全部": {
+    "zh_TW": "全部啟動",
+    "en_US": "Start all",
+    "ja_JP": "すべて開始",
+    "ko_KR": "모두 시작"
+  },
+  "启动选中块": {
+    "zh_TW": "啟動選取的區塊",
+    "en_US": "Start selected block",
+    "ja_JP": "選択したブロックを開始",
+    "ko_KR": "선택한 블록 시작"
+  },
+  "复制到其他块": {
+    "zh_TW": "複製到其他區塊",
+    "en_US": "Copy to another block",
+    "ja_JP": "別のブロックにコピー",
+    "ko_KR": "다른 블록으로 복사"
+  },
+  "复制账号块": {
+    "zh_TW": "複製帳號區塊",
+    "en_US": "Duplicate block",
+    "ja_JP": "ブロックを複製",
+    "ko_KR": "블록 복제"
+  },
+  "就绪": {
+    "zh_TW": "就緒",
+    "en_US": "Ready",
+    "ja_JP": "準備完了",
+    "ko_KR": "준비됨"
+  },
+  "展开": {
+    "zh_TW": "展開",
+    "en_US": "Expand",
+    "ja_JP": "展開",
+    "ko_KR": "펼치기"
+  },
+  "已保存当前账号配置": {
+    "zh_TW": "已儲存目前帳號配置",
+    "en_US": "Current account settings saved",
+    "ja_JP": "現在のアカウント設定を保存しました",
+    "ko_KR": "현재 계정 설정이 저장되었습니다"
+  },
+  "已保存编排「{name}」。": {
+    "zh_TW": "已儲存編排「{name}」。",
+    "en_US": "Saved batch “{name}”.",
+    "ja_JP": "実行リスト「{name}」を保存しました。",
+    "ko_KR": "실행 목록 ‘{name}’을 저장했습니다."
+  },
+  "已恢复默认设置": {
+    "zh_TW": "已還原預設值",
+    "en_US": "Defaults restored",
+    "ja_JP": "初期設定に戻しました",
+    "ko_KR": "기본값으로 복원했습니다"
+  },
+  "当前账号已被移除，请重新选择。": {
+    "zh_TW": "目前的帳號已移除，請重新選擇。",
+    "en_US": "This account has been removed. Select another account.",
+    "ja_JP": "現在のアカウントは削除されました。別のアカウントを選択してください。",
+    "ko_KR": "현재 계정이 삭제되었습니다. 다른 계정을 선택하세요."
+  },
+  "当前账号配置没有变化": {
+    "zh_TW": "目前帳號配置沒有變化",
+    "en_US": "No changes to current account settings",
+    "ja_JP": "現在のアカウント設定に変更はありません",
+    "ko_KR": "현재 계정 설정에 변경 사항이 없습니다"
+  },
+  "恢复默认设置": {
+    "zh_TW": "還原預設值",
+    "en_US": "Restore Defaults",
+    "ja_JP": "初期設定に戻す",
+    "ko_KR": "기본값 복원"
+  },
+  "成员参数": {
+    "zh_TW": "成員參數",
+    "en_US": "Member settings",
+    "ja_JP": "項目の設定",
+    "ko_KR": "항목 설정"
+  },
+  "所选账号块不存在或已禁用。": {
+    "zh_TW": "選取的帳號區塊不存在或已停用。",
+    "en_US": "The selected account block is missing or disabled.",
+    "ja_JP": "選択したアカウントブロックが存在しないか、無効になっています。",
+    "ko_KR": "선택한 계정 블록이 없거나 비활성화되어 있습니다."
+  },
+  "找不到引用的方案。": {
+    "zh_TW": "找不到參照的方案。",
+    "en_US": "The referenced plan could not be found.",
+    "ja_JP": "参照先のプランが見つかりません。",
+    "ko_KR": "참조한 계획을 찾을 수 없습니다."
+  },
+  "折叠": {
+    "zh_TW": "收合",
+    "en_US": "Collapse",
+    "ja_JP": "折りたたむ",
+    "ko_KR": "접기"
+  },
+  "按账号和任务配置独立参数。先保存账号列表，再选择账号和任务。": {
+    "zh_TW": "為每個帳號的各項任務設定個別參數。請先儲存帳號列表，再選擇帳號和任務。",
+    "en_US": "Customize task settings for each account. Save the account list first, then select an account and a task.",
+    "ja_JP": "アカウントごとに各タスクの設定を変更できます。先にアカウントリストを保存してから、アカウントとタスクを選択してください。",
+    "ko_KR": "계정별로 각 작업의 설정을 변경할 수 있습니다. 먼저 계정 목록을 저장한 다음 계정과 작업을 선택하세요."
+  },
+  "放弃未保存的编排和方案修改？": {
+    "zh_TW": "要捨棄尚未儲存的編排和方案變更嗎？",
+    "en_US": "Discard unsaved changes to the batch and its plans?",
+    "ja_JP": "実行リストとプランの未保存の変更を破棄しますか？",
+    "ko_KR": "실행 목록과 계획의 저장하지 않은 변경 사항을 버릴까요?"
+  },
+  "新建编排": {
+    "zh_TW": "新增編排",
+    "en_US": "New batch",
+    "ja_JP": "実行リストを作成",
+    "ko_KR": "새 실행 목록"
+  },
+  "方案": {
+    "zh_TW": "方案",
+    "en_US": "Plan",
+    "ja_JP": "プラン",
+    "ko_KR": "계획"
+  },
+  "方案 ID 重复。": {
+    "zh_TW": "方案 ID 重複。",
+    "en_US": "Duplicate plan ID.",
+    "ja_JP": "プラン ID が重複しています。",
+    "ko_KR": "계획 ID가 중복됩니다."
+  },
+  "方案已变更，请重新读取或另存为新方案。": {
+    "zh_TW": "方案已變更，請重新讀取或另存為新方案。",
+    "en_US": "The plan has changed. Reload it or save as a new plan.",
+    "ja_JP": "プランが変更されました。再読み込みするか、新しいプランとして保存してください。",
+    "ko_KR": "계획이 변경되었습니다. 다시 불러오거나 새 계획으로 저장하세요."
+  },
+  "方案格式或成员依赖无效。": {
+    "zh_TW": "方案格式或成員相依關係無效。",
+    "en_US": "The plan format or member dependencies are invalid.",
+    "ja_JP": "プランの形式または項目の依存関係が無効です。",
+    "ko_KR": "계획 형식 또는 항목 간 의존 관계가 올바르지 않습니다."
+  },
+  "无法读取账号编排，请检查账号和方案。": {
+    "zh_TW": "無法讀取帳號編排，請檢查帳號和方案。",
+    "en_US": "Could not load the account batch. Check the accounts and plans.",
+    "ja_JP": "実行リストを読み込めません。アカウントとプランを確認してください。",
+    "ko_KR": "실행 목록을 불러올 수 없습니다. 계정과 계획을 확인하세요."
+  },
+  "暂无编排。": {
+    "zh_TW": "目前沒有編排。",
+    "en_US": "No batches yet.",
+    "ja_JP": "実行リストはまだありません。",
+    "ko_KR": "아직 실행 목록이 없습니다."
+  },
+  "未执行": {
+    "zh_TW": "未執行",
+    "en_US": "Not run",
+    "ja_JP": "未実行",
+    "ko_KR": "실행 안 됨"
+  },
+  "未知账号": {
+    "zh_TW": "未知帳號",
+    "en_US": "Unknown account",
+    "ja_JP": "不明なアカウント",
+    "ko_KR": "알 수 없는 계정"
+  },
+  "未能确认切换账号，已停止当前编排。": {
+    "zh_TW": "無法確認帳號切換，已停止目前的編排。",
+    "en_US": "Could not verify the account switch. The current batch has stopped.",
+    "ja_JP": "アカウントの切り替えを確認できなかったため、今回の一括実行を停止しました。",
+    "ko_KR": "계정 전환을 확인할 수 없어 현재 일괄 실행을 중지했습니다."
+  },
+  "本机会话": {
+    "zh_TW": "本機工作階段",
+    "en_US": "Local session",
+    "ja_JP": "ローカルセッション",
+    "ko_KR": "로컬 세션"
+  },
+  "正在收尾": {
+    "zh_TW": "正在收尾",
+    "en_US": "Finishing up",
+    "ja_JP": "終了処理中",
+    "ko_KR": "마무리 중"
+  },
+  "正在登录": {
+    "zh_TW": "正在登入",
+    "en_US": "Signing in",
+    "ja_JP": "ログイン中",
+    "ko_KR": "로그인 중"
+  },
+  "此方案已被引用，请另存为新方案。": {
+    "zh_TW": "此方案已被參照，請另存為新方案。",
+    "en_US": "This plan is already in use. Save it as a new plan.",
+    "ja_JP": "このプランはすでに参照されています。新しいプランとして保存してください。",
+    "ko_KR": "이미 사용 중인 계획입니다. 새 계획으로 저장하세요."
+  },
+  "每个账号独立保存任务设置。切换账号或任务时自动保存修改。": {
+    "zh_TW": "每個帳號的任務設定都會分開儲存。切換帳號或任務時會自動儲存變更。",
+    "en_US": "Each account has its own task settings. Changes are saved automatically when you switch accounts or tasks.",
+    "ja_JP": "タスク設定はアカウントごとに保存されます。アカウントやタスクを切り替えると、変更が自動的に保存されます。",
+    "ko_KR": "작업 설정은 계정별로 저장됩니다. 계정이나 작업을 전환하면 변경 사항이 자동으로 저장됩니다."
+  },
+  "每行一个账号名，无需密码": {
+    "zh_TW": "每行一個帳號名，無需密碼",
+    "en_US": "One account name per line, no password needed",
+    "ja_JP": "1行にアカウント名を1つ、パスワード不要",
+    "ko_KR": "한 줄에 계정 이름 하나, 비밀번호 불필요"
+  },
+  "添加账号块": {
+    "zh_TW": "新增帳號區塊",
+    "en_US": "Add block",
+    "ja_JP": "ブロックを追加",
+    "ko_KR": "블록 추가"
+  },
+  "登录状态已变化，请重新核对账号。": {
+    "zh_TW": "登入狀態已變更，請重新確認帳號。",
+    "en_US": "The sign-in status has changed. Verify the account again.",
+    "ja_JP": "ログイン状態が変わりました。アカウントをもう一度確認してください。",
+    "ko_KR": "로그인 상태가 변경되었습니다. 계정을 다시 확인하세요."
+  },
+  "确定要将账号「{account}」的「{task}」恢复为默认设置吗？": {
+    "zh_TW": "確定要將帳號「{account}」的「{task}」還原為預設值嗎？",
+    "en_US": "Restore the default settings for “{task}” on account “{account}”?",
+    "ja_JP": "アカウント「{account}」の「{task}」を初期設定に戻しますか？",
+    "ko_KR": "‘{account}’ 계정의 ‘{task}’ 작업 설정을 기본값으로 복원하시겠습니까?"
+  },
+  "确定要将账号「{account}」的所有任务恢复为默认设置吗？": {
+    "zh_TW": "確定要將帳號「{account}」的所有任務還原為預設值嗎？",
+    "en_US": "Restore the default settings for all tasks on account “{account}”?",
+    "ja_JP": "アカウント「{account}」のすべてのタスクを初期設定に戻しますか？",
+    "ko_KR": "‘{account}’ 계정의 모든 작업 설정을 기본값으로 복원하시겠습니까?"
+  },
+  "编排名": {
+    "zh_TW": "編排名稱",
+    "en_US": "Batch name",
+    "ja_JP": "実行リスト名",
+    "ko_KR": "실행 목록 이름"
+  },
+  "编排已变更或名称重复，请重新读取或改名。": {
+    "zh_TW": "編排已變更或名稱重複，請重新載入或重新命名。",
+    "en_US": "The batch has changed or its name is already in use. Reload it or choose a different name.",
+    "ja_JP": "実行リストが変更されたか、名前が重複しています。再読み込みするか、名前を変更してください。",
+    "ko_KR": "실행 목록이 변경되었거나 이름이 중복됩니다. 다시 불러오거나 이름을 변경하세요."
+  },
+  "编排结果": {
+    "zh_TW": "編排結果",
+    "en_US": "Batch results",
+    "ja_JP": "一括実行結果",
+    "ko_KR": "일괄 실행 결과"
+  },
+  "试跑也会真实登录，可能发生购买和交付。": {
+    "zh_TW": "試跑也會實際登入遊戲，並可能購買或交付物品。",
+    "en_US": "A test run signs in to the game and may make purchases or deliver items.",
+    "ja_JP": "試運転でも実際にゲームにログインし、アイテムを購入したり納品したりすることがあります。",
+    "ko_KR": "시험 실행 중에도 실제로 게임에 로그인하며 아이템을 구매하거나 납품할 수 있습니다."
+  },
+  "该任务暂无可编辑配置项": {
+    "zh_TW": "該任務暫無可編輯配置項",
+    "en_US": "This task has no editable settings",
+    "ja_JP": "このタスクには編集可能な設定がありません",
+    "ko_KR": "이 작업에는 편집 가능한 설정이 없습니다"
+  },
+  "请先保存修改过的方案。": {
+    "zh_TW": "請先儲存修改過的方案。",
+    "en_US": "Save the modified plans first.",
+    "ja_JP": "先に変更したプランを保存してください。",
+    "ko_KR": "먼저 변경한 계획을 저장하세요."
+  },
+  "请先核对家园待办，再切换账号。": {
+    "zh_TW": "請先核對家園待辦事項，再切換帳號。",
+    "en_US": "Review pending home tasks before switching accounts.",
+    "ja_JP": "農園の未完了タスクを確認してから、アカウントを切り替えてください。",
+    "ko_KR": "대기 중인 홈 작업을 확인한 후 계정을 전환하세요."
+  },
+  "请先登记账号并保存单账号方案。": {
+    "zh_TW": "請先登記帳號並儲存單一帳號方案。",
+    "en_US": "Register an account and save a single-account plan first.",
+    "ja_JP": "先にアカウントを登録し、単一アカウントのプランを保存してください。",
+    "ko_KR": "먼저 계정을 등록하고 단일 계정 계획을 저장하세요."
+  },
+  "请先选择账号": {
+    "zh_TW": "請先選擇帳號",
+    "en_US": "Select an account first",
+    "ja_JP": "先にアカウントを選択してください",
+    "ko_KR": "먼저 계정을 선택하세요"
+  },
+  "请先选择账号与任务": {
+    "zh_TW": "請先選擇帳號與任務",
+    "en_US": "Select an account and a task first",
+    "ja_JP": "先にアカウントとタスクを選択してください",
+    "ko_KR": "먼저 계정과 작업을 선택하세요"
+  },
+  "请填写未使用的方案名称。": {
+    "zh_TW": "請輸入尚未使用的方案名稱。",
+    "en_US": "Enter a plan name that isn’t already in use.",
+    "ja_JP": "まだ使われていないプラン名を入力してください。",
+    "ko_KR": "아직 사용하지 않은 계획 이름을 입력하세요."
+  },
+  "请核对登录顺序。当前方案结束后才会进入下一块。": {
+    "zh_TW": "請確認登入順序。目前的方案結束後才會進入下一個區塊。",
+    "en_US": "Check the sign-in order. The next block starts only after the current plan ends.",
+    "ja_JP": "ログイン順を確認してください。現在のプランが終了してから次のブロックに進みます。",
+    "ko_KR": "로그인 순서를 확인하세요. 현재 계획이 끝나야 다음 블록으로 넘어갑니다."
+  },
+  "请添加账号块。": {
+    "zh_TW": "請新增帳號區塊。",
+    "en_US": "Add an account block.",
+    "ja_JP": "アカウントブロックを追加してください。",
+    "ko_KR": "계정 블록을 추가하세요."
+  },
+  "请至少启用一个账号块。": {
+    "zh_TW": "請至少啟用一個帳號區塊。",
+    "en_US": "Enable at least one account block.",
+    "ja_JP": "アカウントブロックを1つ以上有効にしてください。",
+    "ko_KR": "계정 블록을 하나 이상 활성화하세요."
+  },
+  "请输入编排名。": {
+    "zh_TW": "請輸入編排名稱。",
+    "en_US": "Enter a batch name.",
+    "ja_JP": "実行リスト名を入力してください。",
+    "ko_KR": "실행 목록 이름을 입력하세요."
+  },
+  "读取编排": {
+    "zh_TW": "載入編排",
+    "en_US": "Load batch",
+    "ja_JP": "実行リストを読み込む",
+    "ko_KR": "실행 목록 불러오기"
+  },
+  "账号": {
+    "zh_TW": "帳號",
+    "en_US": "Account",
+    "ja_JP": "アカウント",
+    "ko_KR": "계정"
+  },
+  "账号A\n账号B": {
+    "zh_TW": "帳號A\n帳號B",
+    "en_US": "Account A\nAccount B",
+    "ja_JP": "アカウントA\nアカウントB",
+    "ko_KR": "계정 A\n계정 B"
+  },
+  "账号任务设置": {
+    "zh_TW": "帳號任務設定",
+    "en_US": "Account Task Settings",
+    "ja_JP": "アカウント別のタスク設定",
+    "ko_KR": "계정별 작업 설정"
+  },
+  "账号任务选择": {
+    "zh_TW": "帳號任務選擇",
+    "en_US": "Account Task Selection",
+    "ja_JP": "アカウントタスク選択",
+    "ko_KR": "계정 작업 선택"
+  },
+  "账号列表": {
+    "zh_TW": "帳號列表",
+    "en_US": "Account List",
+    "ja_JP": "アカウントリスト",
+    "ko_KR": "계정 목록"
+  },
+  "账号列表已保存（新建 {created}，复用 {reused}）": {
+    "zh_TW": "帳號列表已儲存（新建 {created}，復用 {reused}）",
+    "en_US": "Account list saved (created {created}, reused {reused})",
+    "ja_JP": "アカウントリストを保存しました（新規 {created}、再利用 {reused}）",
+    "ko_KR": "계정 목록이 저장되었습니다 (새로 만듦 {created}, 재사용 {reused})"
+  },
+  "账号列表操作": {
+    "zh_TW": "帳號列表操作",
+    "en_US": "Account List Actions",
+    "ja_JP": "アカウントリスト操作",
+    "ko_KR": "계정 목록 작업"
+  },
+  "账号块": {
+    "zh_TW": "帳號區塊",
+    "en_US": "Account block",
+    "ja_JP": "アカウントブロック",
+    "ko_KR": "계정 블록"
+  },
+  "账号基础设置": {
+    "zh_TW": "帳號基礎設定",
+    "en_US": "Account Basic Settings",
+    "ja_JP": "アカウント基本設定",
+    "ko_KR": "계정 기본 설정"
+  },
+  "账号未登记或标识不唯一。": {
+    "zh_TW": "帳號未登記，或有多個帳號使用相同的識別碼。",
+    "en_US": "The account is unregistered or its ID matches more than one account.",
+    "ja_JP": "アカウントが未登録か、同じ識別子に複数のアカウントが一致しています。",
+    "ko_KR": "등록되지 않은 계정이거나 같은 ID에 해당하는 계정이 여러 개입니다."
+  },
+  "账号编排": {
+    "zh_TW": "帳號編排",
+    "en_US": "Account batches",
+    "ja_JP": "アカウント一括実行",
+    "ko_KR": "계정 일괄 실행"
+  },
+  "账号配置": {
+    "zh_TW": "帳號配置",
+    "en_US": "Account Settings",
+    "ja_JP": "アカウント設定",
+    "ko_KR": "계정 설정"
+  },
+  "账号配置中心": {
+    "zh_TW": "帳號配置中心",
+    "en_US": "Account Settings Center",
+    "ja_JP": "アカウント設定センター",
+    "ko_KR": "계정 설정 센터"
+  },
+  "选择任务后自动渲染属性控件": {
+    "zh_TW": "選擇任務後自動渲染屬性控制項",
+    "en_US": "Renders the attribute widgets after selecting a task",
+    "ja_JP": "タスク選択後に属性ウィジェットを描画します",
+    "ko_KR": "작업 선택 후 속성 위젯을 렌더링합니다"
+  },
+  "重置全部任务": {
+    "zh_TW": "重設所有任務",
+    "en_US": "Reset All Tasks",
+    "ja_JP": "すべてのタスクをリセット",
+    "ko_KR": "모든 작업 초기화"
+  },
+  "重置当前任务": {
+    "zh_TW": "重設目前任務",
+    "en_US": "Reset Current Task",
+    "ja_JP": "現在のタスクをリセット",
+    "ko_KR": "현재 작업 초기화"
+  },
+  "预览": {
+    "zh_TW": "預覽",
+    "en_US": "Preview",
+    "ja_JP": "プレビュー",
+    "ko_KR": "미리 보기"
+  },
+  "预览不会登录或操作游戏。": {
+    "zh_TW": "預覽不會登入或操作遊戲。",
+    "en_US": "Previewing won’t sign in or perform any actions in the game.",
+    "ja_JP": "プレビューではゲームへのログインや操作は行いません。",
+    "ko_KR": "미리 보기에서는 게임에 로그인하거나 게임을 조작하지 않습니다."
+  },
+  "默认值": {
+    "zh_TW": "預設值",
+    "en_US": "Default value",
+    "ja_JP": "既定値",
+    "ko_KR": "기본값"
+  }
+}

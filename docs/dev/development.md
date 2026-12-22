@@ -14,7 +14,7 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | 目录 | 职责 |
 |------|------|
 | `main.py` / `main_debug.py` | 正式和调试入口。框架通过 `src/globals.py` 的 `my_app` 钩子安装其余启动补丁，CLI 共用此入口 |
-| `src/config.py` | 在框架初始化前安装窗口捕获和时间戳补丁，配置窗口、OCR、模板匹配、任务与 Tab |
+| `src/config.py` | 在框架初始化前安装语言、窗口捕获和时间戳补丁，配置窗口、OCR、模板匹配、任务与 Tab |
 | `cloud/browser.py` | 云游戏专用浏览器会话，默认使用 Edge，支持指定 Chromium 内核浏览器。复用框架 WebRTC 取帧，在浏览器事件循环内启动和关闭项目的 Playwright 驱动 |
 | `src/core/base_game_task.py` | **任务基类**：暂停感知计时、临时睡眠检查、配置迁移、异常处理、配置分组 |
 | `src/core/base_mixin/runtime_mixin.py` | 通用能力库，负责分辨率映射、单帧识别、识别器绑定和键鼠输入 |
@@ -22,6 +22,7 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/core/base_mixin/framework_override_mixin.py` | 用同名覆写扩展框架方法，复用 `super()` 做模板和坐标分派。键鼠输入透传设备拒绝信号，保留校验、调试框和场景缓存重置 |
 | `src/core/detector/` | **识别层**：把四类识别源（模板 / YOLO / OCR / 按钮）归一成统一判据 `Hit` / `Detector`，供截图状态循环逐帧调用 |
 | `src/core/config_migration.py` | 配置键迁移工具（改键名时使用，防丢用户配置） |
+| `src/core/i18n.py` | 支持的语言列表、界面翻译模块的读写和校验，以及用 Python 标准库实现的 gettext 编译器 |
 | `src/core/game_window.py` | 定位游戏窗口，手动截图前后核对捕获目标，仅在子会话内处理截图焦点 |
 | `src/core/gathering.py` | 自动收集和路线收集共用的 F 提示定位、选中行图标与名称检查 |
 | `src/core/user_data.py` | 角色模板、战斗方案、路线及其调度配置、路线方案、账号记录、按键映射和日常汇总的持久化路径 |
@@ -85,11 +86,13 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `assets/map/` | 每个区域的灰度定位底图 `reference.jpg` 和保存原始坐标系、地图投影与传送点的 `map.json` |
 | `ok-script-toolkit.json` | VS Code 的 ok 开发插件使用的源目录、标签枚举路径与类名 |
 | `assets/lang/` | **OCR 匹配文本**（不是 UI 文案） |
-| `i18n/` | gettext 目录（**UI 文案**） |
-| `scripts/` `tools/` | 语言同步、PO 修复、lang 类型桩生成、更新 CDN 下载、地图和家园资产提取等工具 |
+| `i18n_src/` | **UI 文案**的唯一维护源，按功能分为多个 JSON 文件，同一条目汇集各语言的译文 |
+| `i18n/` | gettext 编译产物 `<语言>/LC_MESSAGES/ok.mo`，Git 忽略，发布包使用 |
+| `scripts/` `tools/` | 发布、OCR 类型桩生成、更新 CDN 下载、地图和家园资产提取等工具 |
+| `tools/i18n.py` | [维护 UI 翻译](#维护-ui-翻译)的命令行入口，提供扫描、格式化、校验、编译和修复命令 |
 | `tools/extract_home.py` | 家园资产统一入口，选择区服、版本和输出目录，一次更新全部家园资产 |
 | `tools/home/` | 家园表解析、建筑和配方关联、订单和背包索引、纹理导出与文件发布 |
-| `tools/sync_game_text.py` | 按游戏 ID 核对国服、日服和台服文本，更新 gettext、地图名称和 OCR 回归样本 |
+| `tools/sync_game_text.py` | 按游戏 ID 核对国服、日服和台服文本，更新界面译文、地图名称和 OCR 回归样本 |
 | `tests/` | unittest 测试 |
 
 ## 页面导航与加载
@@ -1633,39 +1636,93 @@ class MyTask(BaseGameTask):
 
 ## i18n
 
-本项目有**两条互不混用**的翻译链路：
+`src/core/i18n.py` 的 `SUPPORTED_LOCALES` 供界面、OCR 和同步工具共用，
+包括简体中文（`zh_CN`）、繁体中文（`zh_TW`）、英语（`en_US`）、日语（`ja_JP`）和韩语（`ko_KR`）。
+`src/patches/language_patch.py` 在设置页保留独立的「跟随系统」选项。
+旧版西班牙语设置按跟随系统处理，启动时不改写用户设置。系统语言按语言和文字匹配，匹配不到时回退简中。
 
-**UI 文案**使用 gettext，支持简体中文（`zh_CN`）、繁体中文（`zh_TW`）、英语（`en_US`）、
-日语（`ja_JP`）和韩语（`ko_KR`）。代码用 `self.tr("中文")`，将 msgid 写入各语言的
-`i18n/<语言>/LC_MESSAGES/ok.po`，再编译为同目录的 `ok.mo`。
+### 维护 UI 翻译
 
-```bash
-python tools/task_i18n_helper.py compile --i18n i18n  # 编译全部 .mo
-python tools/task_i18n_helper.py check --i18n i18n    # 重复时退出码为 1
-python scripts/validate_all.py                      # 编译并检查空 msgstr
+在代码中用 `self.tr("中文原文")`，在 `i18n_src/<模块>.json` 中以原文为键（msgid）。
+键与代码逐字一致，包含标点和占位符。每个键只在定义它的功能模块收录一次，其他页面直接复用。
+例如，若一条文案暂时只有繁中和英语译文，可按下面的格式保存。
+
+```json
+{
+  "已完成 {count} 项": {
+    "zh_TW": "已完成 {count} 項",
+    "en_US": "Completed {count} items"
+  }
+}
 ```
 
-新增文案时，先用 `scan` 把该进 `.po` 的字符串列出来，避免漏翻：
+每条至少提供一种非空译文。省略 `zh_CN` 时按键名编译简中译文。其他语言缺译时省略对应语言键，
+让运行时按原有逻辑回退。例如，家园物品缺少带星级的全名译文时会尝试已翻译的基础名。
+不要用空串或批量复制的简中原文填充缺译。具名占位符可以按语序调整位置，
+但必须保留字段名、转换标记、格式和出现次数。例如，`{time:.1f}` 不能简写为 `{time}`。
 
-```bash
-python tools/task_i18n_helper.py scan --task src/tasks/onetime/daily_task.py
+| 文案来源 | `i18n_src/` 模块 |
+| --- | --- |
+| 通用按钮、任务基类、运行状态和截图提示 | `common.json` |
+| 账号配置与切换 | `account.json` |
+| 云游戏设置、登录与串流恢复 | `cloud.json` |
+| 按键映射 | `key_mapping.json` |
+| 角色与头像模板管理 | `character.json` |
+| 战斗方案与自动战斗 | `combat.json` |
+| 一键日常、委托与汇总 | `daily.json` |
+| 源千代活动 | `chiyo.json` |
+| 家园日常、终端、库存、订单与制作 | `home.json` |
+| 路线录制、回放和共用导航提示 | `route.json` |
+| 巡游地图、飞行、途径点编辑与报告 | `patrol.json` |
+| 队列方案、成员、定时与调度 | `super_queue.json` |
+| 远控提示 | `remote.json` |
+| 创意工坊、投稿与安装 | `workshop.json` |
+| 自动收集、小游戏等触发任务 | `trigger.json` |
+| 开发测试任务 | `debug.json` |
+| [从游戏表同步](#同步游戏文本)的角色名、物品名、地图名等 | `game_text.json` |
+
+在仓库根目录运行下列命令。先扫描任务名称、配置和 `self.tr()` 中的字符串常量，
+按上表补充词条后再格式化、校验和编译。`--missing` 只列出尚未收录的键，
+不检查单个语言是否缺译。动态生成的键需另外核实，不能仅凭扫描结果清理词条。
+
+```powershell
+uv run --locked python tools/i18n.py scan --missing `
+    --task src/tasks/onetime/daily_task.py
+uv run --locked python tools/i18n.py format
+uv run --locked python tools/i18n.py check --strict-format
+uv run --locked python tools/i18n.py compile --strict-format
 ```
 
-**OCR 匹配文本**放在 `assets/lang/<模块>.json`，通过 `self.lang.<模块>.<key>` 读取。
-常规键使用上述五种语言节点。`home.json` 的 13 个键只收录国服、台服和日服已核实的简中、繁中和日语规则。
-缺少游戏原文时，不用界面译文补齐 OCR 规则。
+- `format` 先校验全部模块，再规范排序、缩进和 LF 换行。
+- `check` 只读检查 JSON、重复键、跨模块重复的 msgid、语言代码、空译文和占位符。
+  加 `--strict-format` 还会检查排序、缩进和换行。译表改动会在提交钩子与 PR 中触发这项严格检查。
+- `compile` 先校验，再写入五种语言的 `i18n/<语言>/LC_MESSAGES/ok.mo`。
+  加 `--strict-format` 时，格式不合规也会在写入前报错。
+- `repair` 默认仅在本地统计疑似语言错用的词条。加 `--apply --local-only` 后用 OpenCC
+  修复简繁中文并在有改动时重新编译。修复会跳过 `game_text.json`，官方名称按游戏表核对。
 
-其它相关工具：
+```powershell
+uv run --locked python tools/i18n.py repair
+uv run --locked python tools/i18n.py repair --apply --local-only
+git diff -- i18n_src
+```
 
-```bash
-# 重新生成 src/data/lang/_lang_typed.py 类型桩
+如需同时在线修复日文和韩文，可运行
+`uv run --locked --with deep-translator python tools/i18n.py repair --apply`。
+该命令会将相应候选词条的简中原文发送给 Google 翻译。写回后检查专名和占位符。
+
+从源码启动或运行译表相关测试时，缺失或过期的译表会自动重编。调试版「诊断 → 开发者」中的「生成i18n文件」
+和「编译i18n文件」都从 JSON 重编五语译表，前者还会在资源管理器中打开输出目录。
+缺少翻译源或校验失败时会提示错误。编译产物由 Git 忽略，无翻译源的安装包直接加载随包提供的译表。
+
+### 维护 OCR 匹配文本
+
+游戏画面的 OCR 规则放在 `assets/lang/<模块>.json`，通过 `self.lang.<模块>.<key>` 读取。
+常规键使用上述五种语言节点。`assets/lang/home.json` 的 13 个键只收录国服、台服和日服已核实的简中、繁中和日语规则。
+缺少游戏原文时，不用界面译文补齐 OCR 规则。改动简中规则后重新生成 `src/data/lang/_lang_typed.py` 类型桩。
+
+```powershell
 uv run --locked python tools/gen_lang_stubs.py
-
-# 预览 assets/lang/*.json 缺失语言的补全结果，核对后去掉 --dry-run 写入
-uv run --locked python scripts/lang_fill_missing.py --dry-run
-
-# 修复 .po 中语言写错的条目
-python tools/repair_po_locales.py --apply
 ```
 
 ### 每日委托体力
@@ -1680,7 +1737,7 @@ python tools/repair_po_locales.py --apply
 
 ### 同步游戏文本
 
-在仓库根目录运行。默认核对三服，不修改项目文件。
+在仓库根目录运行。默认核对三服，不改动翻译源、OCR 规则和样本。若本地译表缺失或过期，会重新编译 `ok.mo`。
 用 `--server cn`、`--server jp` 或 `--server tw` 选择一个区服。
 按需下载的字符串池和配置表保留在 `cache/game_cdn/`。
 
@@ -1697,13 +1754,13 @@ uv run --locked python -m unittest discover -s tests -p test_game_text.py
 `words` 按标题定位，保留完整的有符号文本 ID。
 缺少原文、装备引用变化或同一简中名对应不同译名时，先核对差异再同步。
 
-- UI 名称写入 `i18n/<语言>/LC_MESSAGES/ok.po` 并编译 `ok.mo`。保留配置键和简中原文。
+- 新增 UI 名称写入 `i18n_src/game_text.json`，已有名称在原模块中更新，随后编译 `ok.mo`。保留配置键和简中原文。
   配方和分品质成品分别对照。例如台服「奶香薯泥」的配方叫「乳香薯泥」，成品有「普通奶香薯泥」。
   日服种子商店选项去掉「普通の」，背包中的种子保留完整品质名。
 - 地区、普通传送点和家园路牌分别使用 `world_area`、`world_filter_mark` 和 `world_borthpos`。
   OCR 文件只自动写入 `assets/lang/map_names.json` 对应语言的 `string`。
   其他 OCR 规则逐语言核对，遇到不匹配时会指出模块和键名。
-  手工修正规则时保留已验证的 OCR 字形。改动简中规则后重新运行 `tools/gen_lang_stubs.py`。
+  手工修正规则时保留已验证的 OCR 字形，按[维护 OCR 匹配文本](#维护-ocr-匹配文本)更新类型桩。
 - `tests/fixtures/{cn,jp,tw}_ocr.json` 记录版本及各服可见文本。动态提示填入示例数量和道具名，
   按键提示去除按键标签。更换星结卡和资源完整性检查是不能自动确认的反例。
   测试无需联网，本地有对应缓存时还会从原表重新核对名称和样本。
@@ -1736,8 +1793,8 @@ uv run --locked python -m unittest tests.test_chiyo_task tests.test_game_text
 
 委托配置和账号记录保存国服关名。选关时，
 列表与详情标题都匹配该关已核实的各服名称，因此脚本界面和游戏可以使用不同语言。
-OCR 数据在 `assets/lang/commission.json`，下拉菜单的本地化名称在 gettext
-目录中。待核实的语言节点留空。
+OCR 数据在 `assets/lang/commission.json`，待核实的 OCR 节点留空。
+下拉菜单的本地化名称从 `i18n_src/` 编译，缺译的语言键省略。
 
 - 「活动」单独走 F1 入口。「祖灵战歌」按 `ui_top_bar` 121 核对三服标题，
   国服和日服另核对 `game_events` 10001 的列表名。活动配置只保存活动名。
@@ -1793,6 +1850,12 @@ uv run python main_debug.py    # Debug（更多日志、overlay、热重载）
   发布工作流从本仓库的 tag 构建安装包，发布到本仓库的 GitHub Releases，
   并由 GitHub 生成更新日志。
   提交到 `main` 的 PR 由 `.github/workflows/pr-test.yml` 运行单元测试，发布时不再重复运行。
+
+- PR 测试和发布打包前运行
+  `uv run --locked --no-sync python tools/i18n.py compile --strict-format`。
+  China 和 Global 的完整 ZIP 均须包含五种语言的非空 `ok.mo`，并逐个与本次编译结果核对 SHA-256。
+  项目译表不得出现其他语言。
+  维护步骤见[界面翻译](#维护-ui-翻译)。
 
 - 两个地区均使用 `SNamiris/ok-ap`。`pyappify.yml` 的 `profiles[].git_url` 指向本仓库，
   `profiles[].update.sources` 仅使用本仓库的 GitHub Releases。

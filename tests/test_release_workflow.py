@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from zipfile import ZipFile
 
+from src.core.i18n import SUPPORTED_LOCALES, compile_all, mo_path_for
+
 ROOT = Path(__file__).resolve().parents[1]
 POWERSHELL = shutil.which("pwsh")
 
@@ -26,6 +28,13 @@ def workflow_step_script(step_id):
     return textwrap.dedent("\n".join(script_lines)) + "\n"
 
 
+class TestReleaseInputs(unittest.TestCase):
+    def test_deploy_includes_generated_catalogs_without_sources(self):
+        entries = (ROOT / "deploy.txt").read_text(encoding="utf-8").splitlines()
+        self.assertIn("i18n", entries)
+        self.assertNotIn("i18n_src", entries)
+
+
 @unittest.skipUnless(POWERSHELL, "PowerShell Core required")
 class TestReleaseAssets(unittest.TestCase):
     def setUp(self):
@@ -35,6 +44,9 @@ class TestReleaseAssets(unittest.TestCase):
         self.dist.mkdir()
 
     def build(self, *, global_catalog_overrides=None, repo="SNamiris/ok-ap"):
+        # Build from the checked-in JSON, with no tracked or pre-existing MO files.
+        out = self.directory / "i18n"
+        compile_all(out_dir=out)
         manifest = {"update": {"sources": [{"type": "github", "repo": repo}]}}
         app = "ok-ap/data/apps/ok-ap"
         for region in ("China", "Global"):
@@ -51,8 +63,7 @@ class TestReleaseAssets(unittest.TestCase):
                 root = f"{app}/working" if region == "China" else app
                 archive.writestr(f"{app}/python/Lib/site-packages/lib/i18n/es_ES/LC_MESSAGES/ok.mo", b"third-party")
                 catalogs = {
-                    f"{locale}/LC_MESSAGES/ok.mo": b"catalog"
-                    for locale in ("zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR")
+                    f"{locale}/LC_MESSAGES/ok.mo": mo_path_for(locale, out).read_bytes() for locale in SUPPORTED_LOCALES
                 }
                 if region == "Global" and global_catalog_overrides:
                     catalogs.update(global_catalog_overrides)
@@ -130,6 +141,13 @@ class TestReleaseAssets(unittest.TestCase):
         result = self.run_step()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("ko_KR/LC_MESSAGES/ok.mo", result.stderr)
+
+    def test_rejects_stale_catalog_even_with_valid_zip_hash(self):
+        self.build(global_catalog_overrides={"en_US/LC_MESSAGES/ok.mo": b"old catalog"})
+        result = self.run_step()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Stale i18n catalog", result.stderr)
+        self.assertIn("en_US/LC_MESSAGES/ok.mo", result.stderr)
 
     def test_rejects_leftover_spanish_catalog(self):
         self.build(global_catalog_overrides={"es_ES/LC_MESSAGES/ok.po": b"obsolete"})

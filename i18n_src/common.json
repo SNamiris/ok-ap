@@ -1,0 +1,222 @@
+{
+  "safe_back 超时（{time_out}s），目标未出现": {
+    "zh_TW": "safe_back 逾時（{time_out} 秒），未顯示目標。",
+    "ja_JP": "safe_back がタイムアウトしました（{time_out}秒）。対象が表示されませんでした。"
+  },
+  "上一页": {
+    "zh_TW": "上一頁",
+    "en_US": "Previous",
+    "ja_JP": "前へ",
+    "ko_KR": "이전"
+  },
+  "上移": {
+    "zh_TW": "上移",
+    "en_US": "Move up",
+    "ja_JP": "上へ移動",
+    "ko_KR": "위로 이동"
+  },
+  "下一页": {
+    "zh_TW": "下一頁",
+    "en_US": "Next",
+    "ja_JP": "次へ",
+    "ko_KR": "다음"
+  },
+  "下移": {
+    "zh_TW": "下移",
+    "en_US": "Move down",
+    "ja_JP": "下へ移動",
+    "ko_KR": "아래로 이동"
+  },
+  "保存": {
+    "zh_TW": "儲存",
+    "en_US": "Save",
+    "ja_JP": "保存",
+    "ko_KR": "저장"
+  },
+  "停止": {
+    "zh_TW": "停止",
+    "en_US": "Stop",
+    "ja_JP": "停止",
+    "ko_KR": "중지"
+  },
+  "停用": {
+    "zh_TW": "停用",
+    "en_US": "Disabled",
+    "ja_JP": "無効",
+    "ko_KR": "사용 안 함"
+  },
+  "关闭": {
+    "zh_TW": "關閉",
+    "en_US": "Close",
+    "ja_JP": "閉じる",
+    "ko_KR": "닫기"
+  },
+  "分享": {
+    "zh_TW": "分享",
+    "en_US": "Share",
+    "ja_JP": "共有",
+    "ko_KR": "공유"
+  },
+  "删除": {
+    "zh_TW": "刪除",
+    "en_US": "Delete",
+    "ja_JP": "削除",
+    "ko_KR": "삭제"
+  },
+  "刷新": {
+    "zh_TW": "重新整理",
+    "en_US": "Refresh",
+    "ja_JP": "更新",
+    "ko_KR": "새로 고침"
+  },
+  "取消": {
+    "zh_TW": "取消",
+    "en_US": "Cancel",
+    "ja_JP": "キャンセル",
+    "ko_KR": "취소"
+  },
+  "启用": {
+    "zh_TW": "啓用",
+    "en_US": "Enabled",
+    "ja_JP": "有効",
+    "ko_KR": "사용"
+  },
+  "失败": {
+    "zh_TW": "失敗",
+    "en_US": "Failed",
+    "ja_JP": "失敗",
+    "ko_KR": "실패"
+  },
+  "导入": {
+    "zh_TW": "匯入",
+    "en_US": "Import",
+    "ja_JP": "インポート",
+    "ko_KR": "가져오기"
+  },
+  "已停止": {
+    "zh_TW": "已停止",
+    "en_US": "Stopped",
+    "ja_JP": "停止済み",
+    "ko_KR": "중지됨"
+  },
+  "已完成": {
+    "zh_TW": "已完成",
+    "en_US": "Completed",
+    "ja_JP": "完了",
+    "ko_KR": "완료"
+  },
+  "已让位": {
+    "zh_TW": "已讓位",
+    "en_US": "Yielded",
+    "ja_JP": "割り込み待機中",
+    "ko_KR": "순서 양보함"
+  },
+  "开启": {
+    "zh_TW": "開啟",
+    "en_US": "On",
+    "ja_JP": "オン",
+    "ko_KR": "켜기"
+  },
+  "截图时游戏窗口已失去焦点，请重试。": {
+    "zh_TW": "截圖時遊戲視窗失去焦點，請重試。",
+    "en_US": "The game window lost focus during capture. Please try again.",
+    "ja_JP": "撮影中にゲームウィンドウからフォーカスが外れました。もう一度お試しください。",
+    "ko_KR": "캡처 도중 게임 창이 포커스를 잃었습니다. 다시 시도해 주세요."
+  },
+  "排队中": {
+    "zh_TW": "排隊中",
+    "en_US": "Queued",
+    "ja_JP": "待機中",
+    "ko_KR": "대기 중"
+  },
+  "新增": {
+    "zh_TW": "新增",
+    "en_US": "Add",
+    "ja_JP": "追加",
+    "ko_KR": "추가"
+  },
+  "无法将游戏窗口置于前台，已取消截图。": {
+    "zh_TW": "無法將遊戲視窗切換至前景，已取消截圖。",
+    "en_US": "Could not bring the game window to the foreground. Screenshot cancelled.",
+    "ja_JP": "ゲームウィンドウを最前面に表示できなかったため、撮影を中止しました。",
+    "ko_KR": "게임 창을 맨 앞으로 가져올 수 없어 캡처를 취소했습니다."
+  },
+  "未能获取游戏画面，请重试。": {
+    "zh_TW": "無法擷取遊戲畫面，請重試。",
+    "en_US": "Could not capture the game screen. Please try again.",
+    "ja_JP": "ゲーム画面を取得できませんでした。もう一度お試しください。",
+    "ko_KR": "게임 화면을 캡처할 수 없습니다. 다시 시도해 주세요."
+  },
+  "添加": {
+    "zh_TW": "新增",
+    "en_US": "Add",
+    "ja_JP": "追加",
+    "ko_KR": "추가"
+  },
+  "状态": {
+    "zh_TW": "狀態",
+    "en_US": "Status",
+    "ja_JP": "状態",
+    "ko_KR": "상태"
+  },
+  "确认": {
+    "zh_TW": "確認",
+    "en_US": "Confirm",
+    "ja_JP": "確認",
+    "ko_KR": "확인"
+  },
+  "移除": {
+    "zh_TW": "移除",
+    "en_US": "Remove",
+    "ja_JP": "リストから外す",
+    "ko_KR": "목록에서 제거"
+  },
+  "编辑": {
+    "zh_TW": "編輯",
+    "en_US": "Edit",
+    "ja_JP": "編集",
+    "ko_KR": "편집"
+  },
+  "请先停止正在运行的任务。": {
+    "zh_TW": "請先停止正在執行的任務。",
+    "en_US": "Stop the running task first.",
+    "ja_JP": "先に実行中のタスクを停止してください。",
+    "ko_KR": "먼저 실행 중인 작업을 중지하세요."
+  },
+  "请先连接游戏窗口。": {
+    "zh_TW": "請先連接遊戲窗口。",
+    "en_US": "Connect to the game window first.",
+    "ja_JP": "先にゲーム画面に接続してください。",
+    "ko_KR": "먼저 게임 창에 연결하세요."
+  },
+  "请先连接游戏窗口，再截图。": {
+    "zh_TW": "請先連線遊戲視窗，再截圖。",
+    "en_US": "Connect to the game window before capturing.",
+    "ja_JP": "ゲームウィンドウに接続してから撮影してください。",
+    "ko_KR": "게임 창을 연결한 후 캡처하세요."
+  },
+  "运行中": {
+    "zh_TW": "運行中",
+    "en_US": "Running",
+    "ja_JP": "実行中",
+    "ko_KR": "실행 중"
+  },
+  "部分失败": {
+    "zh_TW": "部分失敗",
+    "en_US": "Partially failed",
+    "ja_JP": "一部失敗",
+    "ko_KR": "일부 실패"
+  },
+  "配置默认隐藏，选择后展开对应配置项。": {
+    "zh_TW": "配置預設隱藏，選擇後展開對應配置項。",
+    "en_US": "Settings are hidden by default; select to expand.",
+    "ja_JP": "設定は既定で非表示です。選択すると展開されます。",
+    "ko_KR": "설정은 기본적으로 숨겨져 있으며 선택하면 펼쳐집니다."
+  },
+  "重命名": {
+    "zh_TW": "重新命名",
+    "en_US": "Rename",
+    "ja_JP": "名前を変更",
+    "ko_KR": "이름 변경"
+  }
+}
