@@ -162,6 +162,32 @@ class HostCase(QueueFixture):
         assert dialog.member is not None
         self.assertEqual(dialog.member.options, old.options)
 
+    def test_order_labels_show_grades_but_saved_targets_are_still_string_ids(self):
+        from src.data.home_orders import FOOD_PRIORITIES
+        from src.gui.super_queue_tab import MemberDialog
+        from src.super_queue.store import load_plan, save_plan
+
+        page, _ = self.queue_page()
+        choices = page.choices("order")
+        self.assertEqual(choices["1400601"], "普通派派粉  1★")
+        self.assertEqual(choices["1400605"], "臻品派派粉  5★")
+        self.assertEqual(choices["350000"], "软木板")
+        priority = str(next(iter(FOOD_PRIORITIES)))
+        self.assertNotIn("★", choices[priority])
+        targets = ["1400601", "1400605", priority]
+        rows = []
+        for key in targets:
+            dialog = MemberDialog(page, Member("order", key, options={"quantity": 3}))
+            self.assertEqual(dialog.target.currentText(), choices[key])
+            self.assertEqual(dialog.target.currentData(), key)
+            self.assertTrue(dialog.validate())
+            assert dialog.member is not None
+            rows.append(dialog.member)
+        save_plan("orders", Plan(tuple(rows)), page.plans)
+        loaded = load_plan("orders", page.plans)
+        self.assertEqual([row.target for row in loaded.members], targets)
+        self.assertEqual([page._name(row) for row in loaded.members], [choices[key] for key in targets])
+
     def test_trial_runs_once_without_consuming_or_waiting_for_formal_cooldown(self):
         page, start = self.queue_page()
         self.assertFalse(page.in_batch or page.plan.members)

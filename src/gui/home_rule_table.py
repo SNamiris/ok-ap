@@ -92,7 +92,7 @@ class RuleTable(Table):
         if cell := self.item(row, 0):
             self.editRequested.emit(cell.data(KEY))
 
-    def populate(self, state, names, status_for):
+    def populate(self, state, item_name, status_for):
         previous = self.currentItem()
         selected = previous.data(KEY) if previous else None
         top = self.verticalScrollBar().value()
@@ -107,6 +107,7 @@ class RuleTable(Table):
             widths[i] = metrics.horizontalAdvance(title.toolTip() or title.text())
         for index, rule in enumerate(state.rules):
             recipe = TERMINAL_RECIPES[rule.item]
+            name = item_name(rule.item)
             building = " / ".join(
                 self.tr(b.display_name) for b in recipe.buildings if not rule.building or b == rule.building
             )
@@ -116,7 +117,7 @@ class RuleTable(Table):
             status, role = status_for(rule)
             values = (
                 f"⠿  {index + 1}",
-                names[rule.item],
+                name,
                 building,
                 count,
                 rule.target_stock or "MAX",
@@ -139,7 +140,7 @@ class RuleTable(Table):
                 elif column == 6:
                     cell.setForeground(theme.color(role))
                 self.setItem(index, column, cell)
-            self._actions(index, rule.rule_id, names[rule.item])
+            self._actions(index, rule.rule_id, name)
             if rule.rule_id == selected:
                 self.setCurrentCell(index, 0)
         # Translated headings and status messages can outgrow a fixed breakpoint.

@@ -1,7 +1,9 @@
 """Offscreen terminal buttons, saved rules and order progress on an isolated account."""
 
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import polib
 from ok.ui.qt.kit.inputs import NumberBox
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtGui import QKeyEvent
@@ -9,12 +11,14 @@ from PySide6.QtWidgets import QApplication, QLineEdit
 
 from src.data.home_forging import EQUIPMENT_TARGETS_BY_ID, forging_recipe_label
 from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, TERMINAL_RECIPES
-from src.gui.home_item_grid import KEY, matches_item
+from src.data.lang import SUPPORTED_LOCALES
+from src.gui.home_item_grid import KEY, RecipeModel, backpack_item_names, matches_item, priority_names
 from src.gui.home_terminal_tab import ComboBox, Dialog, HomeTerminalTab
 from src.home.production import BatchUnconfirmed
-from src.home.terminal import Rule
+from src.home.terminal import Rule, Slot
 from src.tasks.onetime.home_inventory_task import HomeInventoryTask
 from tests.test_terminal_dispatch import BOARD, WOOD, TerminalQueueFixture
+from tools.sync_game_text import po_path
 
 
 class TerminalResultTests(TerminalQueueFixture):
@@ -133,6 +137,68 @@ class TerminalResultTests(TerminalQueueFixture):
             self.assertEqual(grid.verticalScrollBar().value(), before)
         self.assertEqual(resets, [])
         self.assertEqual(len(changes), 2)
+
+    def test_grade_is_displayed_once_and_never_changes_rule_keys_or_search(self):
+        self.tab.tabs.set_current("inventory")
+        grid = self.tab.grid
+        self.assertEqual(self.tab.names[1400601], "普通派派粉")
+        self.assertEqual(self.tab._item_name(1000001), "普通的星结卡")
+        self.assertEqual(self.tab._item_name(-1), "元素微粒")
+        self.assertNotIn("★", self.tab._item_name(next(iter(FOOD_PRIORITIES))))
+        self.tab.search.setText("★")
+        self.assertEqual(grid.model().rowCount(), 0)
+        self.tab.search.setText("因子果树种子")
+        self.assertEqual(grid.model().rowCount(), 5)
+        for row in range(5):
+            index = grid.model().index(row, 0)
+            self.assertEqual(index.data(), "因子果树种子")
+            label = f"因子果树种子  {BACKPACK_ITEMS[index.data(KEY)].grade}★"
+            self.assertEqual(index.data(Qt.ItemDataRole.AccessibleTextRole), label)
+            self.assertEqual(index.data(Qt.ItemDataRole.ToolTipRole).split("  ·  ")[0], label)
+
+        def create(dialog):
+            search = dialog.findChild(QLineEdit)
+            recipes, _ = dialog.findChildren(ComboBox)
+            search.setText("★")
+            self.assertEqual(recipes.count(), 0)
+            self.assertFalse(dialog.ok_button.isEnabled())
+            search.setText("臻品派派粉")
+            self.assertEqual(recipes.currentData(), 1400605)
+            self.assertEqual(recipes.currentText(), "臻品派派粉  5★")
+            return True
+
+        self.tab.tabs.set_current("rules")
+        with patch.object(Dialog, "exec", autospec=True, side_effect=create):
+            self.tab.add_rule.click()
+        self.assertEqual(self.home.read().rules[0].item, 1400605)
+        cell = self.tab.rules.item(0, 1)
+        assert cell is not None
+        self.assertEqual(cell.toolTip(), "臻品派派粉  5★")
+        self.tab.tabs.set_current("details")
+        self.assertEqual(self.tab.history.item(0, 0).text(), "臻品派派粉  5★")
+        building = next(iter(TERMINAL_RECIPES[1400605].buildings))
+        batch = Slot(building.value, 0, 1400605, 2, 0, 10)
+        self.assertEqual(self.tab._review_description(batch)[0], "臻品派派粉  5★ × 2")
+
+    def test_translated_short_names_remain_searchable_after_full_name_lookup(self):
+        for locale in SUPPORTED_LOCALES:
+            catalog = polib.mofile(str(po_path(locale).with_suffix(".mo")))
+            translations = {entry.msgid: entry.msgstr for entry in catalog}
+            widget = SimpleNamespace(locale=locale, tr=lambda name: translations.get(name, name))
+            with self.subTest(locale=locale), patch("src.gui.home_item_grid.og", app=widget):
+                names, short_names = backpack_item_names(widget)
+                names.update(priority_names(widget))
+                model = RecipeModel(self.tab, names, short_names)
+                chinese = locale.startswith("zh")
+                model.filter_items("", chinese)
+                labels = {model.index(i, 0).data() for i in range(model.rowCount())}
+                self.assertEqual(len(labels), len(TERMINAL_RECIPES))
+                for key in (1400601, 9001001):
+                    raw = BACKPACK_ITEMS[key].name
+                    base = translations[raw[2:]]
+                    self.assertEqual(names[key], translations.get(raw, base))
+                    model.filter_items(base, chinese)
+                    self.assertIn(key, model.keys)
 
     def test_inventory_modes_and_pinyin_keep_priority_recipes_and_exclude_them_from_stock(self):
         self.tab.tabs.set_current("inventory")

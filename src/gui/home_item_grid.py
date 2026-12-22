@@ -4,6 +4,7 @@ import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from functools import cached_property, lru_cache
 
+from ok import og
 from ok.ui.qt.kit.theme import theme
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QFont, QIcon, QIconEngine, QImage, QPainter, QPen, QPixmap
@@ -12,6 +13,7 @@ from PySide6.QtWidgets import QListView, QStyle, QStyledItemDelegate
 from src.data.home_buildings import ITEM_DIR
 from src.data.home_forging import EQUIPMENT_TARGETS_BY_ID, forging_recipe_label
 from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, TERMINAL_RECIPES, output_ids
+from src.data.lang import get_lang_accessor
 
 KEY = Qt.ItemDataRole.UserRole
 _ROOT = QModelIndex()
@@ -69,10 +71,12 @@ def matches_item(name, query, *, chinese):
     return False
 
 
-def _matches_stack(key, name, text, chinese):
+def _matches_stack(key, name, text, chinese, short_names):
+    short = short_names.get(key)
     return (
         not text
         or matches_item(name, text, chinese=chinese)
+        or (short is not None and short not in name and matches_item(short, text, chinese=chinese))
         or (
             chinese
             and key in BACKPACK_ITEMS
@@ -80,6 +84,31 @@ def _matches_stack(key, name, text, chinese):
             and matches_item(BACKPACK_ITEMS[key].name, text, chinese=True)
         )
     )
+
+
+def backpack_item_names(widget, keys=BACKPACK_ITEMS):
+    """Keep localized names and searchable short names free of rendered stars."""
+    # CustomTab.tr uses the app locale even before the tab has an executor.
+    chinese = get_lang_accessor(og.app or widget).locale.startswith("zh")
+    names, short_names = {}, {}
+    for key in keys:
+        item = BACKPACK_ITEMS[key]
+        raw = item.name
+        name = widget.tr(raw)
+        if item.grade and raw.startswith(("普通", "优质", "卓越", "完美", "臻品")):
+            base = widget.tr(raw[2:])
+            # A valid traditional Chinese translation can equal its source.
+            if not chinese and name == raw and base != raw[2:]:
+                name = base
+            if base != name and (chinese or base != raw[2:]):
+                short_names[key] = base
+        names[key] = name
+    return names, short_names
+
+
+def graded_name(key: int, name: str) -> str:
+    item = BACKPACK_ITEMS.get(key)
+    return f"{name}  {item.grade}★" if item and item.grade else name
 
 
 def priority_names(widget):
@@ -158,13 +187,19 @@ def _paint_card_frame(painter, option, icon):
     return box, y
 
 
-def _draw_card_label(painter, base_font, rect, text, role, size, strong=False, align=Qt.AlignmentFlag.AlignCenter):
+def _draw_card_label(
+    painter, base_font, rect, text, role, size, strong=False, align=Qt.AlignmentFlag.AlignCenter, *, short_text=None
+):
     font = QFont(base_font)
     font.setPixelSize(size)
     font.setBold(strong)
     painter.setFont(font)
     painter.setPen(theme.color(role))
-    painter.drawText(rect, align, painter.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, rect.width()))
+    metrics = painter.fontMetrics()
+    label = metrics.elidedText(text, Qt.TextElideMode.ElideRight, rect.width())
+    if short_text and label != text:
+        label = metrics.elidedText(short_text, Qt.TextElideMode.ElideRight, rect.width())
+    painter.drawText(rect, align, label)
 
 
 class _CardDelegate(QStyledItemDelegate):
@@ -180,6 +215,10 @@ class _CardDelegate(QStyledItemDelegate):
 
 
 class _StackDelegate(_CardDelegate):
+    def __init__(self, grid, short_names):
+        super().__init__(grid)
+        self.short_names = short_names
+
     def paint(self, painter, option, index):
         key = index.data(KEY)
         name = index.data()
@@ -192,7 +231,6 @@ class _StackDelegate(_CardDelegate):
             name, _, craft = name.rpartition(" · ")
         elif grade := BACKPACK_ITEMS[key].grade:
             # Keep grades visible even when a localized item name has to be elided.
-            name = name.removesuffix(f"  {grade}★")
             _draw_card_label(
                 painter, option.font, QRect(box.right() - 24, y + 25, 24, 18), f"{grade}★", "warning", 11, True
             )
@@ -207,7 +245,9 @@ class _StackDelegate(_CardDelegate):
                 True,
                 Qt.AlignmentFlag.AlignLeft,
             )
-        _draw_card_label(painter, option.font, box.adjusted(5, 59, -5, -27), name, "text", 13)
+        _draw_card_label(
+            painter, option.font, box.adjusted(5, 59, -5, -27), name, "text", 13, short_text=self.short_names.get(key)
+        )
         if count or key not in TERMINAL_RECIPES:
             _draw_card_label(
                 painter,
@@ -281,20 +321,29 @@ class _KeyModel(QAbstractListModel):
         if role == KEY:
             return key
         if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole):
-            return self.names[key]
+            return self.display_name(key)
         return self.detail(key, role)
+
+    def display_name(self, key):
+        return self.names[key]
 
     def detail(self, key, role):
         raise NotImplementedError
 
 
 class RecipeModel(_KeyModel):
-    def __init__(self, parent, names):
+    def __init__(self, parent, names, short_names):
         super().__init__(parent)
         self.names = names
+        self.short_names = short_names
+
+    def display_name(self, key):
+        return graded_name(key, self.names[key])
 
     def filter_items(self, text, chinese):
-        keys = (key for key in TERMINAL_RECIPES if _matches_stack(key, self.names[key], text, chinese))
+        keys = (
+            key for key in TERMINAL_RECIPES if _matches_stack(key, self.names[key], text, chinese, self.short_names)
+        )
         self.apply_filter((text, chinese), keys)
 
     def detail(self, key, role):
@@ -390,12 +439,14 @@ class _StackModel(_KeyModel):
         self.filters = None
 
     def detail(self, key, role):
+        if role == Qt.ItemDataRole.AccessibleTextRole:
+            return graded_name(key, self.names[key])
         if role not in (KEY + 1, Qt.ItemDataRole.ToolTipRole):
             return None
         count = self.state.stock[key] if self.state.updated else None
         if role == KEY + 1:
             return count, self.state.delta[key], self.craft
-        tip = [self.names[key]]
+        tip = [graded_name(key, self.names[key])]
         if key not in FOOD_PRIORITIES:
             tip.append(self.inventory + "  " + (str(count) if count is not None else "—"))
         if key in TERMINAL_RECIPES:
@@ -404,11 +455,12 @@ class _StackModel(_KeyModel):
 
 
 class ItemGrid(_CardGrid):
-    def __init__(self):
+    def __init__(self, short_names):
         super().__init__()
+        self.short_names = short_names
         self.cards = _StackModel(self)
         self.setModel(self.cards)
-        self.setItemDelegate(_StackDelegate(self))
+        self.setItemDelegate(_StackDelegate(self, short_names))
 
     def populate(self, names, state, craft, inventory, text="", chinese=False, mode=0):
         if self.cards.filters is None and chinese:
@@ -424,7 +476,7 @@ class ItemGrid(_CardGrid):
             for key in self._all
             if (mode != 1 or key in TERMINAL_RECIPES)
             and (mode != 2 or (state.updated and state.stock[key]))
-            and _matches_stack(key, self.cards.names[key], text, chinese)
+            and _matches_stack(key, self.cards.names[key], text, chinese, self.short_names)
         )
         return self._filter((text, chinese, mode), keys)
 

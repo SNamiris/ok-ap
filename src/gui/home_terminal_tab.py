@@ -47,7 +47,9 @@ from src.gui.home_item_grid import (
     EquipmentGrid,
     ItemGrid,
     RecipeModel,
+    backpack_item_names,
     equipment_progress,
+    graded_name,
     item_icon,
     priority_names,
 )
@@ -132,12 +134,7 @@ class HomeTerminalTab(CustomTab):
         self._single_round = False
         self._rules_view: tuple[TerminalStore, TerminalState] | None = None
         self._dirty_pages = {"inventory", "equipment", "details"}
-        self.names = {}
-        for key, item in BACKPACK_ITEMS.items():
-            name = item.name
-            if item.grade and name.startswith(("普通", "优质", "卓越", "完美", "臻品")):
-                name = name[2:]
-            self.names[key] = self.tr(name) + (f"  {item.grade}★" if item.grade else "")
+        self.names, self._short_names = backpack_item_names(self)
         self.names.update(priority_names(self))
         self.equip_names = {key: self.tr(target.item.name) for key, target in EQUIPMENT_TARGETS_BY_ID.items()}
         self.vBoxLayout.setSpacing(12)
@@ -202,7 +199,7 @@ class HomeTerminalTab(CustomTab):
         self.add_widget(self.caption)
         self.pages = QStackedWidget()
         self.add_widget(self.pages, 1)
-        self.grid = ItemGrid()
+        self.grid = ItemGrid(self._short_names)
         self.grid.clicked.connect(self._choose)
         self.pages.addWidget(self.grid)
         self.equip_grid = EquipmentGrid()
@@ -741,7 +738,7 @@ class HomeTerminalTab(CustomTab):
         self.caption.setText("   ·   ".join((status, "+ " + self.tr("登记锻造次数"))))
 
     def _item_name(self, key):
-        return self.tr("元素微粒") if key == PARTICLES else self.names[key]
+        return self.tr("元素微粒") if key == PARTICLES else graded_name(key, self.names[key])
 
     def _equip_status(self, req: EquipRequest) -> tuple[str, str]:
         if req.needs_review:
@@ -979,7 +976,7 @@ class HomeTerminalTab(CustomTab):
                 _row(
                     self.history,
                     row.item,
-                    self.names[row.item],
+                    self._item_name(row.item),
                     source,
                     progress,
                     status,
@@ -1152,7 +1149,7 @@ class HomeTerminalTab(CustomTab):
             self.rules.cancel_drag()
             return
         self._rules_view = self.store, self.state
-        self.rules.populate(self.state, self.names, self._rule_status)
+        self.rules.populate(self.state, self._item_name, self._rule_status)
 
     def _save_rules(self, view, rules, selected=None):
         store, reviewed = view
@@ -1239,7 +1236,7 @@ class HomeTerminalTab(CustomTab):
             search.setClearButtonEnabled(True)
             dialog.body.addWidget(search)
             chinese = self.chinese
-            recipes = RecipeModel(choices, self.names)
+            recipes = RecipeModel(choices, self.names, self._short_names)
             choices.setModel(recipes)
             view_list = choices.view()
             if isinstance(view_list, QListView):
@@ -1260,7 +1257,7 @@ class HomeTerminalTab(CustomTab):
             choices.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             dialog.body.addWidget(choices)
         else:
-            dialog.body.addWidget(Label(self.names[rule.item], "strong"))
+            dialog.body.addWidget(Label(self._item_name(rule.item), "strong"))
             dialog.add_button("delete", self.tr("删除"), variant="danger")
             update_buildings()
         form = QFormLayout()
@@ -1311,7 +1308,7 @@ class HomeTerminalTab(CustomTab):
     def _choose(self, item):
         key = item.data(KEY)
         if key not in TERMINAL_RECIPES:
-            self.message.setText(self.names[key] + "  ·  " + self.tr("此物品没有家园制作配方。"))
+            self.message.setText(self._item_name(key) + "  ·  " + self.tr("此物品没有家园制作配方。"))
             return
         self._choose_quantity(key, 1, False)
 
@@ -1323,7 +1320,7 @@ class HomeTerminalTab(CustomTab):
             art = Label()
             art.setPixmap(item_icon(key).pixmap(48, 48))
             heading.addWidget(art)
-            heading.addWidget(Label(self.names[key], "strong"), 1)
+            heading.addWidget(Label(self._item_name(key), "strong"), 1)
             dialog.body.addLayout(heading)
             number = NumberBox(quantity, 1, MAX_QUANTITY)
             number.spin_box.setAccessibleName(self.tr("制作数量"))
@@ -1368,7 +1365,7 @@ class HomeTerminalTab(CustomTab):
             self.message.setText(self._review_hint(state))
             return False
         title = self.tr("生产计划")
-        description = f"{self.names[key]}  ×  {quantity:,}"
+        description = f"{self._item_name(key)}  ×  {quantity:,}"
         dialog = Dialog(self, title, description, ok_text=self.tr("确认下单"), cancel_text=self.tr("取消"), width=650)
         dialog.add_button("back", self.tr("上一步"))
         if state.updated and not state.stale:
@@ -1456,7 +1453,7 @@ class HomeTerminalTab(CustomTab):
                 location += " · " + self.tr(FORGING_OPTION_LABELS.get(batch.recipe, batch.recipe))
             return product, location
         label = self.tr("工位 {index}").format(index=batch.index + 1)
-        return f"{self.names[batch.item]} × {batch.quantity:,}", f"{self._station_name(batch)} · {label}"
+        return f"{self._item_name(batch.item)} × {batch.quantity:,}", f"{self._station_name(batch)} · {label}"
 
     def _manual_review(self):
         reviewed = self.state

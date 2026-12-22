@@ -36,9 +36,9 @@ from PySide6.QtWidgets import (
 from src.account.session import session_account
 from src.account.store import account_label
 from src.core.user_data import QUEUE_PLANS_FILE
-from src.data.home_orders import BACKPACK_ITEMS, ITEM_RECIPES
+from src.data.home_orders import ITEM_RECIPES
 from src.gui.account_batch_editor import AccountBatchEditor, PlanDraft
-from src.gui.home_item_grid import priority_names
+from src.gui.home_item_grid import backpack_item_names, graded_name, priority_names
 from src.gui.queue_group_editor import GroupEditor
 from src.gui.queue_plan_dialogs import choose_plan_name, confirm_overwrite
 from src.home.hatch_config import COLLECT, FILTERED, MODE, ORDERED, REFILL, SPECIAL, STRATEGY, is_hatch
@@ -702,7 +702,8 @@ class SuperQueueTab(CustomTab):
                 "seed": self.tr("自动买种子"),
             }
         if kind == "order":
-            choices = {str(key): f"{self.tr(BACKPACK_ITEMS[key].name)} · {key}" for key in ITEM_RECIPES}
+            names, _ = backpack_item_names(self, ITEM_RECIPES)
+            choices = {str(key): graded_name(key, name) for key, name in names.items()}
             choices.update({str(key): name for key, name in priority_names(self).items()})
             return choices
         return _folders(route_store if kind == "route" else patrol_store)
