@@ -125,10 +125,8 @@ class Workshop:
         return min(job.quantity, quantity // cost)
 
     def _choose_grade(self, job, grade, priority, ingredients):
-        if priority:
-            self.panel.refresh_quality(job.recipe, priority, force=True)
-            return
-        frame = self.panel.refresh_quality(job.recipe, "low" if grade <= 2 else "high")
+        # The game's prefill can skip stacks with exactly one serving left.
+        frame = self.panel.refresh_quality(job.recipe, priority or ("low" if grade <= 2 else "high"))
         for index, expected in ingredients:
             if ingredient_grade(frame, index) == expected:
                 continue
@@ -248,6 +246,7 @@ class Workshop:
         self.idle_slot = QUEUE_CAPACITY - free
         frame = self.panel.open_recipe(frame, job.recipe)
         priority = FOOD_PRIORITIES.get(job.item)
+        cooking = self.building in (HomeBuilding.COOKING_POT, HomeBuilding.COOKING_SHOP)
         grade = BACKPACK_ITEMS[job.item].grade if not priority and len(job.recipe.products) > 1 else 0
         ingredients = [
             (i, BACKPACK_ITEMS[job.inputs[i][0]].grade)
@@ -265,6 +264,8 @@ class Workshop:
             manual_mill = self.building is HomeBuilding.MILL and not self.panel._quality_control(frame)
             if manual_mill:
                 quantity = self._choose_mill(job, ingredients[0][1])
+            elif priority and not cooking:
+                self.panel.refresh_quality(job.recipe, priority, force=True)
             else:
                 self._choose_grade(job, grade, priority, ingredients)
         for index, key in herbs:
@@ -280,6 +281,9 @@ class Workshop:
             if any(ingredient_grade(current, i) != g for i, g in ingredients):
                 return False
             if priority:
+                if cooking:
+                    # After manual changes the priority label may no longer describe the selected slots.
+                    return bool(product_grade(current))
                 if manual_mill:
                     return product_grade(current) == ingredients[0][1]
                 control = self.panel._quality_control(current)
