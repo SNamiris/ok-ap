@@ -4,9 +4,12 @@ from unittest.mock import Mock, patch
 
 from ok.ui.qt.kit.inputs import NumberBox
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QApplication, QLineEdit
 
-from src.gui.home_item_grid import KEY
+from src.data.home_forging import EQUIPMENT_TARGETS_BY_ID, forging_recipe_label
+from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, TERMINAL_RECIPES
+from src.gui.home_item_grid import KEY, matches_item
 from src.gui.home_terminal_tab import ComboBox, Dialog, HomeTerminalTab
 from src.home.production import BatchUnconfirmed
 from src.home.terminal import Rule
@@ -65,6 +68,144 @@ class TerminalResultTests(TerminalQueueFixture):
         self.assertEqual(task.last_round_result, result)
         return result
 
+    def test_only_current_page_builds_rows_and_reuses_them_until_the_ledger_changes(self):
+        self.assertEqual(self.tab.equip_grid.model().rowCount(), 0)
+        self.tab.tabs.set_current("inventory")
+        with (
+            patch.object(self.tab, "_update_details", wraps=self.tab._update_details) as details,
+            patch.object(self.tab.rules, "populate", wraps=self.tab.rules.populate) as rules,
+            patch.object(self.tab.grid, "populate", wraps=self.tab.grid.populate) as inventory,
+        ):
+            with self.home.edit() as state:
+                state.set_rules([Rule(BOARD, 10)])
+            self.tab.timer.timeout.emit()
+            self.tab.hide()
+            self.tab.show()
+            self.tab.tabs.set_current("equipment")
+            self.assertEqual(self.tab.equip_grid.model().rowCount(), len(EQUIPMENT_TARGETS_BY_ID))
+            self.tab.tabs.set_current("inventory")
+            inventory.assert_not_called()
+            details.assert_not_called()
+            rules.assert_not_called()
+            self.tab.tabs.set_current("rules")
+            self.assertEqual(self.tab.rules.rowCount(), 1)
+            self.tab.tabs.set_current("details")
+            self.assertEqual(self.tab.history.rowCount(), 1)
+            self.tab.tabs.set_current("rules")
+            self.tab.hide()
+            self.tab.show()
+            rules.assert_called_once()
+            details.assert_called_once()
+
+    def test_visible_cards_load_icons_and_stock_changes_keep_selection_and_scroll(self):
+        self.tab.resize(860, 630)
+        self.tab.tabs.set_current("inventory")
+        with self.home.edit() as state:
+            state.snapshot({BOARD: 2})
+        self.tab.timer.timeout.emit()
+        grid = self.tab.grid
+        model = grid.model()
+        self.qt.processEvents()
+        grid.grab()
+        for job in tuple(grid._loading.values()):
+            job.result(timeout=5)
+        grid._finish_icons()
+        self.assertFalse(grid.card_icon(BOARD).isNull())
+        self.assertLess(len(grid._icons), model.rowCount())
+        self.assertEqual(model.rowCount(), len(BACKPACK_ITEMS) + len(FOOD_PRIORITIES))
+        first = model.index(0, 0)
+        self.assertEqual(first.data(KEY), BOARD)
+        selected = model.index(100, 0)
+        grid.setCurrentIndex(selected)
+        grid.scrollTo(selected)
+        before = grid.verticalScrollBar().value()
+        self.assertGreater(before, 0)
+        resets, changes = [], []
+        model.modelReset.connect(lambda: resets.append(1))
+        model.dataChanged.connect(lambda *_: changes.append(1))
+        for expected_delta in (5, 0):
+            with self.home.edit() as state:
+                state.snapshot({BOARD: 7})
+            self.tab.timer.timeout.emit()
+            self.assertEqual(first.data(KEY + 1)[:2], (7, expected_delta))
+            self.assertIn("7", first.data(Qt.ItemDataRole.ToolTipRole))
+            self.assertEqual(grid.currentIndex(), selected)
+            self.assertEqual(grid.verticalScrollBar().value(), before)
+        self.assertEqual(resets, [])
+        self.assertEqual(len(changes), 2)
+
+    def test_inventory_modes_and_pinyin_keep_priority_recipes_and_exclude_them_from_stock(self):
+        self.tab.tabs.set_current("inventory")
+        model = self.tab.grid.model()
+        self.tab.mode.setCurrentIndex(1)
+        self.assertEqual(model.rowCount(), len(TERMINAL_RECIPES))
+        priority = next(iter(FOOD_PRIORITIES))
+        (index,) = model.match(model.index(0, 0), KEY, priority, 1, Qt.MatchFlag.MatchExactly)
+        self.assertNotIn(self.tab.tr("上次盘点"), index.data(Qt.ItemDataRole.ToolTipRole))
+        self.tab.mode.setCurrentIndex(2)
+        self.assertEqual(model.rowCount(), 0)
+        with self.home.edit() as state:
+            state.snapshot({WOOD: 23, BOARD: 1})
+        self.tab.timer.timeout.emit()
+        self.assertEqual([model.index(i, 0).data(KEY) for i in range(model.rowCount())], [WOOD, BOARD])
+        self.tab.grid.setCurrentIndex(model.index(1, 0))
+        self.tab.search.setText("r木b")
+        self.assertEqual(model.rowCount(), 1)
+        self.assertEqual(model.index(0, 0).data(KEY), BOARD)
+        self.assertEqual(self.tab.grid.currentIndex().data(KEY), BOARD)
+        self.assertTrue(matches_item("软木板", "ＲＵＡＮ ｍｕｂ", chinese=True))
+        self.assertFalse(matches_item("软木板", "rmb", chinese=False))
+        self.tab.search.setText("no-such-item")
+        self.assertEqual(model.rowCount(), 0)
+        with patch.object(Dialog, "exec", return_value=False) as show:
+            self.press_return(self.tab.grid)
+            show.assert_not_called()
+        self.tab.search.clear()
+        self.assertEqual(self.tab.grid.currentIndex().data(KEY), BOARD)
+
+    @staticmethod
+    def press_return(grid):
+        event = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier)
+        QCoreApplication.sendEvent(grid, event)
+
+    def test_equipment_filters_keyboard_order_and_progress_use_confirmed_starts(self):
+        key = 50016
+        target = EQUIPMENT_TARGETS_BY_ID[key]
+        self.tab.tabs.set_current("equipment")
+        self.tab.equip_slot.setCurrentIndex(self.tab.equip_slot.findData(target.slot))
+        self.tab.equip_group.setCurrentIndex(self.tab.equip_group.findData(target.group_name))
+        self.tab.search.setText(target.item.name)
+        grid = self.tab.equip_grid
+        model = grid.model()
+        self.assertEqual(model.rowCount(), 1)
+        index = model.index(0, 0)
+        self.assertEqual(index.data(KEY), key)
+        self.assertEqual(index.data(KEY + 1)[0], self.tab.tr(target.slot_name))
+        recipe = target.candidates[0]
+        self.assertIn(self.tab.tr(forging_recipe_label(recipe.recipe)), index.data(Qt.ItemDataRole.ToolTipRole))
+
+        def order(dialog):
+            dialog.findChild(NumberBox).setValue(3)
+            return True
+
+        grid.setCurrentIndex(index)
+        with patch.object(Dialog, "exec", autospec=True, side_effect=order):
+            self.press_return(grid)
+        self.assertEqual(self.tab.tabs.current_key(), "details")
+        self.assertEqual(self.tab.history.item(0, 2).text(), "0 / 3")
+        with self.home.edit() as state:
+            batch = state.reserve_equipment_start(key, 2, recipe=recipe.recipe_key, duration=120)
+        self.tab.timer.timeout.emit()
+        self.tab.tabs.set_current("equipment")
+        self.assertEqual(model.index(0, 0).data(KEY + 1)[2:], (self.tab.tr("批次待核对"), "warning"))
+        with self.home.edit() as state:
+            state.confirm_equipment_start(batch, 2)
+        self.tab.timer.timeout.emit()
+        self.assertEqual(model.index(0, 0).data(KEY + 1)[::2], (self.tab.tr("已开工"), "2 / 3"))
+        self.tab.tabs.set_current("details")
+        self.assertEqual(self.tab.history.item(0, 2).text(), "2 / 3")
+        self.start.assert_not_called()
+
     def test_production_buttons_request_connection_only_for_an_idle_matching_session(self):
         self.executor.device_manager.capture_method = None
         with self.home.edit() as state:
@@ -119,7 +260,16 @@ class TerminalResultTests(TerminalQueueFixture):
 
     def test_saved_stock_rule_obeys_gap_materials_and_minimum_before_starting(self):
         def create(dialog):
-            dialog.findChild(QLineEdit).setText("ruanmub")
+            search = dialog.findChild(QLineEdit)
+            recipes, building = dialog.findChildren(ComboBox)
+            self.assertEqual(recipes.count(), len(TERMINAL_RECIPES))
+            search.setText("no-such-recipe")
+            self.assertEqual((recipes.count(), building.count()), (0, 0))
+            self.assertFalse(dialog.ok_button.isEnabled())
+            search.setText("ruanmub")
+            self.assertEqual(recipes.currentData(), BOARD)
+            self.assertFalse(recipes.itemIcon(0).pixmap(24, 24).isNull())
+            self.assertEqual(building.count(), 1 + len(TERMINAL_RECIPES[BOARD].buildings))
             target, minimum = dialog.findChildren(NumberBox)
             target.setValue(100)
             minimum.setValue(10)
@@ -155,9 +305,8 @@ class TerminalResultTests(TerminalQueueFixture):
     def test_discarding_an_unconfirmed_tail_preserves_the_first_batch_and_retries_only_the_gap(self):
         self.live[WOOD] = 1503
         self.tab.tabs.set_current("inventory")
-        card = next(
-            self.tab.grid.item(i) for i in range(self.tab.grid.count()) if self.tab.grid.item(i).data(KEY) == BOARD
-        )
+        cards = self.tab.grid.model()
+        (card,) = cards.match(cards.index(0, 0), KEY, BOARD, 1, Qt.MatchFlag.MatchExactly)
 
         def choose(dialog):
             if box := dialog.findChild(NumberBox):
@@ -165,7 +314,7 @@ class TerminalResultTests(TerminalQueueFixture):
             return True
 
         with patch.object(Dialog, "exec", autospec=True, side_effect=choose):
-            self.tab.grid.itemClicked.emit(card)
+            self.tab.grid.clicked.emit(card)
         self.start.assert_not_called()
         self.assertEqual(self.tab.tabs.current_key(), "details")
         self.assertEqual(self.home.read().pending[0].quantity, 501)

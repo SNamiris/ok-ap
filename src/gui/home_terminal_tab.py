@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLineEdit,
+    QListView,
     QSizePolicy,
     QStackedWidget,
     QTableWidgetItem,
@@ -45,9 +46,9 @@ from src.gui.home_item_grid import (
     KEY,
     EquipmentGrid,
     ItemGrid,
+    RecipeModel,
     equipment_progress,
     item_icon,
-    matches_item,
     priority_names,
 )
 from src.gui.home_rule_table import RuleTable, fit_recipe_column
@@ -130,6 +131,7 @@ class HomeTerminalTab(CustomTab):
         self._completed_before_update = 0
         self._single_round = False
         self._rules_view: tuple[TerminalStore, TerminalState] | None = None
+        self._dirty_pages = {"inventory", "equipment", "details"}
         self.names = {}
         for key, item in BACKPACK_ITEMS.items():
             name = item.name
@@ -201,10 +203,10 @@ class HomeTerminalTab(CustomTab):
         self.pages = QStackedWidget()
         self.add_widget(self.pages, 1)
         self.grid = ItemGrid()
-        self.grid.itemClicked.connect(self._choose)
+        self.grid.clicked.connect(self._choose)
         self.pages.addWidget(self.grid)
         self.equip_grid = EquipmentGrid()
-        self.equip_grid.itemClicked.connect(lambda item: self._equip_dialog(item.data(KEY)))
+        self.equip_grid.clicked.connect(lambda item: self._equip_dialog(item.data(KEY)))
         self.pages.addWidget(self.equip_grid)
         self.search.textChanged.connect(self._on_search_changed)
         self.mode.currentIndexChanged.connect(self._filter)
@@ -558,41 +560,35 @@ class HomeTerminalTab(CustomTab):
             self.message.setText(self.tr("已完成"))
 
     def _display(self, state, force):
+        changed = self.state != state
         if (
             force
-            or self.state != state
+            or changed
             or not self.pages.isEnabled()
-            or (self._rules_view and self._rules_view[0] is not self._store)
+            or (self.tabs.current_key() == "rules" and self._rules_view and self._rules_view[0] is not self._store)
         ):
-            refresh_grid = (
-                not self.grid.count()
-                or self.state.account != state.account
+            if (
+                self.state.account != state.account
                 or self.state.updated != state.updated
                 or self.state.stock != state.stock
+                or self.state.delta != state.delta
                 or self.state.stale != state.stale
-            )
-            refresh_equip = not self.equip_grid.count() or self.state.equip_requests != state.equip_requests
-            self.state = state
+            ):
+                self._dirty_pages.add("inventory")
+            if self.state.equip_requests != state.equip_requests:
+                self._dirty_pages.add("equipment")
+            if changed:
+                self._dirty_pages.add("details")
+                self.state = state
             self.prepare_inventory.setChecked(state.prepare_inventory)
             self.pages.setEnabled(True)
             self.pages.show()
             self.caption.show()
             self.add_rule.setEnabled(True)
             self.cancel_button.setEnabled(True)
-            if refresh_grid:
-                craft = self.tr("可制作") if state.updated and not state.stale else self.tr("开工时检查")
-                self.grid.populate(self.names, state, craft, self.tr("上次盘点"))
-                if self.tabs.current_key() != "inventory":
-                    self.grid.filter_items(self.search.text(), self.chinese, self.mode.currentIndex())
-            if refresh_equip:
-                self.equip_grid.populate(self.equip_names, state, self.tr)
-                if self.tabs.current_key() != "equipment":
-                    self._filter_equip(update_caption=False)
             pending_reviews = sum(not slot.allocations for slot in state.pending_starts)
             self.tabs.set_count("details", (len(state.pending) + len(state.equip_requests) + pending_reviews) or None)
             self.tabs.set_count("rules", len(state.rules) or None)
-            self._update_details()
-            self._update_rules()
             self._page(self.tabs.current_key())
         elif self.tabs.current_key() == "details":
             # The first deadline can pass without a ledger write or a page change.
@@ -655,13 +651,20 @@ class HomeTerminalTab(CustomTab):
         )
         self.refresh.setVisible(not self._busy and key != "equipment")
         self.stop.setVisible(self._busy)
+        # While hidden a running task still needs status and launch guards, but no table or card layout.
+        if not self.isVisible() or not self.pages.isEnabled():
+            return
         if key == "inventory":
             self._filter()
         elif key == "equipment":
             self._filter_equip()
         elif key == "rules":
+            self._update_rules()
             self.caption.setText(self.tr("拖动左侧手柄调整补货顺序，双击编辑。MAX 按可用原料和空位补产。"))
         else:
+            if "details" in self._dirty_pages:
+                self._update_details()
+                self._dirty_pages.remove("details")
             self._update_details_caption()
 
     def _update_details_caption(self):
@@ -706,7 +709,13 @@ class HomeTerminalTab(CustomTab):
         return self.tr("预计最早完成 {time}").format(time=earliest.strftime("%m-%d %H:%M:%S"))
 
     def _filter(self):
-        count = self.grid.filter_items(self.search.text(), self.chinese, self.mode.currentIndex())
+        filters = self.search.text(), self.chinese, self.mode.currentIndex()
+        if "inventory" in self._dirty_pages:
+            craft = self.tr("可制作") if self.state.updated and not self.state.stale else self.tr("开工时检查")
+            count = self.grid.populate(self.names, self.state, craft, self.tr("上次盘点"), *filters)
+            self._dirty_pages.remove("inventory")
+        else:
+            count = self.grid.filter_items(*filters)
         status = self.tr("共 {count} 种物品").format(count=count) if count else self.tr("没有匹配的物品")
         parts = [status, "+ " + self.tr("可制作")]
         if self.state.updated:
@@ -716,12 +725,18 @@ class HomeTerminalTab(CustomTab):
             parts.append(self.tr("启动制作时核实库存和原料，按确认开工量记录进度。"))
         self.caption.setText("   ·   ".join(parts))
 
-    def _filter_equip(self, *, update_caption=True):
-        slot_id = self.equip_slot.currentData() or 0
-        group_name = self.equip_group.currentData() or ""
-        count = self.equip_grid.filter_items(self.search.text(), self.chinese, slot_id, group_name)
-        if not update_caption:
-            return
+    def _filter_equip(self):
+        filters = (
+            self.search.text(),
+            self.chinese,
+            self.equip_slot.currentData() or 0,
+            self.equip_group.currentData() or "",
+        )
+        if "equipment" in self._dirty_pages:
+            count = self.equip_grid.populate(self.equip_names, self.state, self.tr, *filters)
+            self._dirty_pages.remove("equipment")
+        else:
+            count = self.equip_grid.filter_items(*filters)
         status = self.tr("共 {count} 件装备").format(count=count) if count else self.tr("没有匹配的装备")
         self.caption.setText("   ·   ".join((status, "+ " + self.tr("登记锻造次数"))))
 
@@ -1224,18 +1239,17 @@ class HomeTerminalTab(CustomTab):
             search.setClearButtonEnabled(True)
             dialog.body.addWidget(search)
             chinese = self.chinese
+            recipes = RecipeModel(choices, self.names)
+            choices.setModel(recipes)
+            view_list = choices.view()
+            if isinstance(view_list, QListView):
+                view_list.setUniformItemSizes(True)
 
             def filter_choices(text):
                 choices.blockSignals(True)
                 try:
-                    choices.clear()
-                    for key in TERMINAL_RECIPES:
-                        if matches_item(self.names[key], text, chinese=chinese) or (
-                            chinese
-                            and key in BACKPACK_ITEMS
-                            and matches_item(BACKPACK_ITEMS[key].name, text, chinese=True)
-                        ):
-                            choices.addItem(item_icon(key), self.names[key], key)
+                    recipes.filter_items(text, chinese)
+                    choices.setCurrentIndex(0 if choices.count() else -1)
                 finally:
                     choices.blockSignals(False)
                 update_buildings()
