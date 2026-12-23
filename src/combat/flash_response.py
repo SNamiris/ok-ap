@@ -4,7 +4,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from threading import Event, RLock, Thread
+from threading import Event, RLock, Thread, current_thread
 
 
 class FlashResponse:
@@ -170,6 +170,12 @@ class FlashDefenseMonitor[FrameT]:
             self._signals.clear()
             return signals
 
+    @property
+    def allowed_colors(self) -> tuple[bool, bool]:
+        """当前红、黄检测开关，包含本轮处理的 SET_MODE 信号。"""
+        with self._state_lock:
+            return self._allow_red, self._allow_yellow
+
     def _is_color_allowed(self, color: str) -> bool:
         with self._state_lock:
             if color == "red":
@@ -213,6 +219,8 @@ class FlashDefenseMonitor[FrameT]:
 
         fired = False
         for color in manual_triggers:
+            if self._stop_event.is_set():
+                return fired
             if self._is_color_allowed(color) and self._on_flash(color):
                 fired = True
 
@@ -220,11 +228,11 @@ class FlashDefenseMonitor[FrameT]:
             return fired
 
         frame = self._get_frame()
-        if frame is None:
+        if frame is None or self._stop_event.is_set():
             return fired
         now = self._get_time()
         color = self.response.observe(frame, now, self._detect)
-        if color is None:
+        if color is None or self._stop_event.is_set():
             return fired
         if not self._is_color_allowed(color):
             self.response.reset_confirmation()
@@ -259,6 +267,9 @@ class FlashDefenseMonitor[FrameT]:
     def is_stopped(self) -> bool:
         return self._stop_event.is_set()
 
+    def wait_until_stopped(self, timeout: float) -> bool:
+        return self._stop_event.wait(timeout)
+
     def start(self) -> None:
         with self._state_lock:
             if self._thread is not None and self._thread.is_alive():
@@ -269,11 +280,12 @@ class FlashDefenseMonitor[FrameT]:
             self._thread.start()
 
     def stop(self, timeout: float = 1.0) -> None:
+        """Cancel pending work. A zero timeout never waits for an input to finish."""
         with self._state_lock:
             thread = self._thread
             self._stop_event.set()
             self._wake_event.set()
-        if thread is not None and thread.is_alive():
+        if timeout > 0 and thread is not None and thread is not current_thread():
             thread.join(timeout=timeout)
         with self._state_lock:
             if self._thread is thread and (thread is None or not thread.is_alive()):

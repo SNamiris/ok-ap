@@ -84,7 +84,7 @@ class BrowserInput:
             if self.held.get(control) is press:
                 self._schedule(control, press, time.monotonic() + 0.15)
 
-    async def send(self, op, fields, deadline):
+    async def send(self, op, fields, deadline, *, cancelled=None):
         key = op == "key"
         kind = fields["type"]
         control = "key:" + fields["code"] if key else "mouse:" + fields.get("button", "")
@@ -102,11 +102,13 @@ class BrowserInput:
             control = "mouse"
         async with self.lock:
             while not self.closed:
+                if cancelled is not None and cancelled():
+                    return False
                 until_ms = None if deadline is None else (time.time() + (deadline - time.monotonic())) * 1000
                 grant = await self.page.evaluate(
                     "args => window.__okApArm?.(...args)", [action, control, *point, until_ms]
                 )
-                if not grant or self.closed:
+                if not grant or self.closed or (cancelled is not None and cancelled()):
                     return False
                 stamp, token = grant["stamp"], grant["token"]
                 for old, press in list(self.held.items()):

@@ -11,9 +11,21 @@ from ok.task.exceptions import FinishedException
 from pynput import keyboard
 
 from src.combat import Combat
-from src.combat.flash_defense import FlashDefenseSettings, get_flash_defense_settings
+from src.combat.flash_defense import (
+    DEFAULT_FLASH_SAMPLE_HZ,
+    FLASH_DODGE_ENABLED,
+    FLASH_DODGE_KEY,
+    FLASH_KEY_DEFAULTS,
+    FLASH_PARRY_ENABLED,
+    FLASH_PARRY_KEY,
+    FLASH_SAMPLE_HZ,
+    MAX_FLASH_SAMPLE_HZ,
+    FlashDefenseSettings,
+    register_flash_settings_provider,
+)
 from src.combat.flash_response import FlashSignal
 from src.core.base_game_task import BaseGameTask
+from src.core.config_migration import FLASH_MIGRATION_KEY, FLASH_MIGRATION_VERSION, migrate_flash_defense_config
 from src.icons import Icons
 from src.patches.native_background import native_background_paused
 from src.super_queue.shiny import background_blocked
@@ -105,6 +117,11 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
         self.icon = Icons.Trigger
         self.default_config.update(
             {
+                FLASH_MIGRATION_KEY: FLASH_MIGRATION_VERSION,
+                FLASH_DODGE_ENABLED: False,
+                FLASH_PARRY_ENABLED: False,
+                FLASH_SAMPLE_HZ: DEFAULT_FLASH_SAMPLE_HZ,
+                **FLASH_KEY_DEFAULTS,
                 RED_THRESHOLD: 100,
                 BAR_FILL: 55,
                 DETECT_TIMER: True,
@@ -115,6 +132,9 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
         )
         self.config_description.update(
             {
+                FLASH_DODGE_ENABLED: self.tr("检测到红光招式提示时自动按下闪避键。"),
+                FLASH_PARRY_ENABLED: self.tr("检测到黄光招式提示时自动按下弹反键。"),
+                FLASH_SAMPLE_HZ: self.tr("闪光采样的目标帧率，实际帧率取决于游戏和截图方式。"),
                 RED_THRESHOLD: self.tr(
                     "红条检测灵敏度百分比。数值越高，要求红色越纯，可减少场景红色特效造成的误触发；100 为原设定。"
                 ),
@@ -135,8 +155,13 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
                 ),
             }
         )
+        for key in FLASH_KEY_DEFAULTS:
+            self.config_description[key] = self.tr(
+                "游戏改键时填写对应键名。鼠标键用 mouse_left、mouse_right 或 mouse_middle。"
+            )
         self.config_type.update(
             {
+                FLASH_SAMPLE_HZ: {"min": 1, "max": MAX_FLASH_SAMPLE_HZ, "step": 1},
                 RED_THRESHOLD: {"min": 50, "max": 200, "step": 5},
                 BAR_FILL: {"min": 10, "max": 100, "step": 1},
                 EXIT_RED_THRESHOLD: {"min": 30, "max": 200, "step": 5},
@@ -302,11 +327,31 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
                 self._skill_key_pressed = False
             self._suppressed_by_sprint = False
             self.combat.clear_force_combat()
-            if monitor := self.combat.flash_monitor:
-                monitor.stop()
+            self.combat.stop_flash_monitor()
+
+    def load_config(self):
+        migrate_flash_defense_config()
+        super().load_config()
 
     def _flash_settings(self) -> FlashDefenseSettings:
-        return get_flash_defense_settings()
+        options = self.config or self.default_config
+        sample_hz = options.get(FLASH_SAMPLE_HZ)
+        dodge_key = options.get(FLASH_DODGE_KEY)
+        parry_key = options.get(FLASH_PARRY_KEY)
+        try:
+            hz_val = int(sample_hz) if isinstance(sample_hz, (int, float, str)) else DEFAULT_FLASH_SAMPLE_HZ
+        except (TypeError, ValueError):
+            hz_val = DEFAULT_FLASH_SAMPLE_HZ
+        dodge = bool(options.get(FLASH_DODGE_ENABLED, False))
+        parry = bool(options.get(FLASH_PARRY_ENABLED, False))
+        return FlashDefenseSettings(
+            enabled=dodge or parry,
+            dodge_enabled=dodge,
+            parry_enabled=parry,
+            sample_hz=max(1, min(MAX_FLASH_SAMPLE_HZ, hz_val)),
+            dodge_key=dodge_key if isinstance(dodge_key, str) else FLASH_KEY_DEFAULTS[FLASH_DODGE_KEY],
+            parry_key=parry_key if isinstance(parry_key, str) else FLASH_KEY_DEFAULTS[FLASH_PARRY_KEY],
+        )
 
     def send_flash_signal(self, signal: FlashSignal) -> bool:
         return self.combat.send_flash_signal(signal)
@@ -339,6 +384,7 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
     def on_create(self):
         super().on_create()
         register_combat_task(self)
+        register_flash_settings_provider(self._flash_settings)
         self._sync_listener()
 
     def enable(self):
@@ -349,10 +395,13 @@ class AutoCombatTask(BaseGameTask, TriggerTask):
 
     def disable(self):
         super().disable()
+        self.combat.stop_flash_monitor()
         self._sync_listener()
 
     def on_destroy(self):
         self._destroyed = True
         register_combat_task(None)
+        register_flash_settings_provider(None)
+        self.combat.stop_flash_monitor()
         self._sync_listener()
         super().on_destroy()

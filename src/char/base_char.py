@@ -42,6 +42,7 @@ class BaseChar:
     """角色的身份和专属动作。战斗信息从所属 Combat 的共享状态读取。"""
 
     display_name = "默认"
+    preempt_on_parry = False
     defer_opening = False
     ATTACK_DOWN_TIME = 0.045
     ATTACK_INTERVAL = 0.28

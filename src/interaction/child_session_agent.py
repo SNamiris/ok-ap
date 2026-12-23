@@ -565,6 +565,34 @@ def install_agent_enhancements() -> None:
 
     @wraps(original_handle)
     def enhanced_handle(self, cmd, req):
+        if cmd in ("hello", "ping"):
+            reply, payload = original_handle(self, cmd, req)
+            reply["ap_agent"] = True
+            return reply, payload
+        if cmd == "flash_tap":
+            lock = _get_input_lock(self)
+            if not lock.acquire(blocking=False):
+                return {"ok": False}, None
+            try:
+                hwnd = self.window.hwnd
+                if not hwnd or self.input._blocker(hwnd, None) is not None:
+                    return {"ok": False}, None
+                if req["mouse"]:
+                    device, control = self.input.mouse, self.input._button(req["control"])
+                else:
+                    device, control = self.input.keyboard, self.input._key(req["control"])
+                deadline = float(req["deadline"])
+                duration = float(req["duration"])
+                if not math.isfinite(deadline) or deadline <= time.monotonic():
+                    return {"ok": False}, None
+                device.press(control)
+                try:
+                    time.sleep(max(0, min(duration, deadline - time.monotonic())))
+                finally:
+                    device.release(control)
+                return {"ok": True}, None
+            finally:
+                lock.release()
         if cmd == "launch":
             path = req.get("path") or ""
             if has_running_game_process(self.window.exe_names, self.session, extra_path=path):

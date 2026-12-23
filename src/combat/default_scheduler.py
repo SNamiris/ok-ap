@@ -43,11 +43,11 @@ class DefaultScheduler(BaseScheduler):
             if opener is not current:
                 combat.switch_to(opener)
                 return
-        if combat.flash_monitor is None:
+        if combat.flash_monitor is None or not current.preempt_on_parry:
             current.perform()
         else:
             try:
-                with combat.preempt_perform_on_flash():
+                with combat.preempt_perform_on_flash(dodge=False, parry=True):
                     current.perform()
             except FlashDefensePreempted:
                 return

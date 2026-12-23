@@ -1102,6 +1102,19 @@ ok-script 维护安装根目录的 `configs/`（本地任务参数和界面设�
 `META["scheduler"]` 中配置类或工厂。移除调度方法原有的 `combat` 形参，
 方法内通过 `self.combat` 访问当前战斗。
 
+### 自动闪避与弹反
+
+自动战斗、委托和刷闪等托管战斗共用「自动战斗」中的两项设置。
+`CombatPolicy.auto_dodge` 控制红光闪避，`auto_parry` 控制黄光弹反。
+每项为 `None` 时继承宿主设置，`True` 或 `False` 可单独覆盖。两项都关闭时不启动监控。
+两色同时出现时优先响应已启用的红光。离开战斗或停止调度时，当前监控停止接收输入。
+
+开启 `collect_events` 后，发送成功会产生 `combat.flash_red` 或 `combat.flash_yellow` 事件。
+事件只能说明输入已发送，游戏内是否生效仍需看后续画面。关闭事件收集不影响发键。
+默认调度器只允许黄光在检查点打断声明了 `preempt_on_parry = True` 的角色。
+自定义调度器可以用 `combat.preempt_perform_on_flash(dodge=False, parry=True)` 选择允许打断的颜色，
+在上下文外捕获 `src.combat.combat_events.FlashDefensePreempted` 并决定如何继续。
+
 源千代的 [业火识别器](../../src/image/minamoto_chiyo_fire.py)按当前帧读取 0 到 6 层，
 遮挡或判断不可靠时返回 `None`。识别器本身不触发技能。
 [源千代个人轴](../../src/char/minamoto_chiyo.py)根据业火层数选择补火和追击，在首领破防期最多追加一轮。

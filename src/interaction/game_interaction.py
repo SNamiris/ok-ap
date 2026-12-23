@@ -118,13 +118,18 @@ class GameInteraction(PostMessageInteraction):
         return True
 
     @_serialized_input
-    def mouse_down(self, x=-1, y=-1, name=None, key="left"):
+    def mouse_down(self, x=-1, y=-1, name=None, key="left", *, activate=True):
         if key not in ("left", "right", "middle"):
             raise ValueError(f"不支持的鼠标按键 {key}")
         if key in self._held_buttons:
+            if not activate:
+                return False
             raise RuntimeError(f"鼠标按键已按下 {key}")
         hwnd = self.hwnd_window.hwnd
-        self.try_activate()
+        if activate:
+            self.try_activate()
+        else:
+            require_foreground(hwnd)
         position = x >= 0 and y >= 0
         if not position:
             _, _, width, height = win32gui.GetClientRect(hwnd)

@@ -16,6 +16,88 @@ from src.interaction.key_mapping import key_mapping
 
 
 class CloudTests(unittest.TestCase):
+    def test_flash_tap_releases_after_stop_and_keeps_confirmed_down_on_missing_up_receipt(self):
+        session = Mock()
+        device = cloud_game.CloudInteraction(SimpleNamespace(session=session, connected=lambda: True), None)
+        clock = self.enterContext(patch.object(cloud_game, "time"))
+        clock.monotonic.return_value = 1.0
+        wait = Mock(return_value=True)
+        session.call.side_effect = [False, False, True, TimeoutError()]
+        for _ in range(2):
+            self.assertFalse(device.tap_flash_control("mouse_right", "right", 0.08, 0.25, wait))
+        wait.assert_not_called()
+        with self.assertLogs(cloud_game.__name__, level="WARNING"):
+            self.assertTrue(device.tap_flash_control("mouse_right", "right", 0.08, 0.25, wait))
+        fields = {"x": 960, "y": 540, "button": "right", "clickCount": 1}
+        down = call("mouse", type="mousePressed", key_deadline=1.25, timeout=0.25, **fields)
+        up = call("mouse", type="mouseReleased", timeout=0.25, **fields)
+        self.assertEqual(session.call.call_args_list, [down, down, down, up])
+        wait.assert_called_once_with(0.08)
+        self.assertFalse(device.buttons)
+
+    def test_flash_keeps_held_route_keys_and_pairs_remapped_key_on_interruption(self):
+        self.enterContext(patch.object(key_mapping, "_bindings", {"shift": "s", "w": "s"}))
+        session = Mock()
+        session.call.return_value = True
+        device = cloud_game.CloudInteraction(SimpleNamespace(session=session, connected=lambda: True), None)
+        device.send_key_down("w")
+        wait = Mock(side_effect=InterruptedError)
+        self.assertFalse(device.tap_flash_control("lshift", None, 0.08, 0.25, wait))
+        device.send_key_up("w")
+        self.assertFalse(device.tap_flash_control("lshift", None, 0.08, 0, wait))
+        self.assertFalse(device.tap_flash_control("lshift", None, 0.08, 0.25, wait, cancelled=lambda: True))
+        self.assertEqual(session.call.call_count, 2)
+        with self.assertRaises(InterruptedError):
+            device.tap_flash_control("lshift", None, 0.08, 0.25, wait)
+        self.assertEqual(
+            [(c.kwargs["code"], c.kwargs["type"]) for c in session.call.call_args_list],
+            [("KeyS", "keyDown"), ("KeyS", "keyUp")] * 2,
+        )
+        self.assertFalse(device.keys)
+
+    def test_confirmed_parry_stays_confirmed_if_browser_disconnects_during_release(self):
+        session = Mock()
+        session.call.side_effect = [True, ConnectionError("closed")]
+        device = cloud_game.CloudInteraction(SimpleNamespace(session=session, connected=lambda: True), None)
+        with self.assertLogs(cloud_game.__name__, level="WARNING"):
+            self.assertTrue(device.tap_flash_control("mouse_right", "right", 0.08, 0.25, Mock()))
+        self.assertEqual([c.kwargs["type"] for c in session.call.call_args_list], ["mousePressed", "mouseReleased"])
+
+    def test_browser_rechecks_cancellation_after_arming_without_blocking_normal_input(self):
+        stopped = threading.Event()
+        page = AsyncMock()
+        cdp = AsyncMock()
+        session = object.__new__(BrowserSession)
+        session.page = page
+        session.inputs = BrowserInput(page, cdp)
+        run = self.enterContext(patch.object(session, "_run", side_effect=lambda coro, timeout: asyncio.run(coro)))
+        device = cloud_game.CloudInteraction(SimpleNamespace(session=session, connected=lambda: True), None)
+
+        async def arm(*_args):
+            stopped.set()
+            return {"stamp": 1, "token": 2, "modifiers": 0}
+
+        page.evaluate.side_effect = arm
+        wait = Mock()
+        self.assertFalse(device.tap_flash_control("mouse_right", "right", 0.08, 0.25, wait, cancelled=stopped.is_set))
+        self.assertTrue(stopped.is_set())
+        self.assertLessEqual(run.call_args.kwargs["timeout"], 0.25)
+        wait.assert_not_called()
+        cdp.send.assert_not_awaited()
+        self.assertFalse(session.inputs.held)
+
+        page.evaluate.side_effect = [
+            {"stamp": 1, "token": 3, "modifiers": 0},
+            True,
+            {"token": 4, "modifiers": 0},
+            True,
+        ]
+        self.assertTrue(session.call("key", type="keyDown", code="KeyW"))
+        self.assertTrue(session.call("key", type="keyUp", code="KeyW"))
+        self.assertEqual(run.call_args.kwargs["timeout"], 12)
+        self.assertEqual([c.args[1]["type"] for c in cdp.send.await_args_list], ["keyDown", "keyUp"])
+        self.assertFalse(session.inputs.held)
+
     def test_camera_wrap_resumes_only_an_active_unexpired_route_key(self):
         self.enterContext(patch.object(key_mapping, "_bindings", {}))
         clock = self.enterContext(patch.object(cloud_game, "time"))

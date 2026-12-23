@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
 class Faridah(BaseChar):
     display_name = "法兰塔"
+    preempt_on_parry = True
     defer_opening = True
 
     PURSUIT_RHYTHM_INTERVAL = 0.5

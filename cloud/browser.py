@@ -426,15 +426,15 @@ class BrowserSession(BrowserCaptureMethod):
             self._stream_frames.identity = ((surface, generation), stamp)
         return result
 
-    def call(self, op, *, key_deadline=None, **fields):
-        return self._run(self._call(op, fields, key_deadline))
+    def call(self, op, *, key_deadline=None, timeout=12, cancelled=None, **fields):
+        return self._run(self._call(op, fields, key_deadline, cancelled), timeout=timeout)
 
-    async def _call(self, op, fields, key_deadline):
+    async def _call(self, op, fields, key_deadline, cancelled=None):
         inputs, page = self.inputs, self.page
         if inputs is None or page is None:
             raise ConnectionError("云游戏浏览器尚未就绪")
         if op in ("key", "mouse"):
-            return await inputs.send(op, fields, key_deadline)
+            return await inputs.send(op, fields, key_deadline, cancelled=cancelled)
         if op == "release":
             return await inputs.release_all()
         if op == "resume":

@@ -13,6 +13,7 @@ from __future__ import annotations
 import atexit
 import json
 import os
+import socket
 import struct
 import time
 import winreg
@@ -23,6 +24,7 @@ from threading import Lock, RLock, Timer
 from typing import Any, cast
 
 from ok import Logger, og
+from ok.child_session import protocol
 from ok.device.interaction_methods.base import BaseInteraction
 from ok.device.interaction_methods.child_session import ChildSessionInteraction
 
@@ -150,6 +152,74 @@ class GameChildSessionInteraction(ChildSessionInteraction):
 
     def _call_ok(self, cmd: str, **kwargs) -> bool:
         return self._call(cmd, **kwargs) is not None
+
+    def tap_flash_control(
+        self,
+        key: str,
+        button: str | None,
+        duration: float,
+        timeout: float,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> bool:
+        """Use one deadline across the connection, handshake and remote press/release."""
+        deadline = time.monotonic() + timeout
+
+        def remaining() -> float:
+            seconds = deadline - time.monotonic()
+            if seconds <= 0:
+                raise TimeoutError
+            return seconds
+
+        if not self.input_lock.acquire(blocking=False):
+            return False
+        try:
+            if button is None:
+                source = normalize_key(key)
+                target = agent_key_name(key_mapping.resolve(source))
+                if source in self._pressed_keys or any(held == target for held, _ in self._pressed_keys.values()):
+                    return False
+            else:
+                if button in self._held_buttons:
+                    return False
+                target = button
+            info = self.client.agent_info()
+            if not info or not info.get("port") or not info.get("token"):
+                return False
+            # Avoid queueing behind capture RPCs or replaying a press on reconnect.
+            with socket.create_connection((protocol.HOST, int(info["port"])), timeout=remaining()) as sock:
+                for request in (
+                    {"cmd": "hello", "token": info["token"], "version": protocol.PROTOCOL_VERSION},
+                    {
+                        "cmd": "flash_tap",
+                        "control": target,
+                        "mouse": button is not None,
+                        "duration": duration,
+                        "deadline": deadline,
+                    },
+                ):
+                    # Once dispatched, the agent owns the entire press/release pair.
+                    if cancelled is not None and cancelled():
+                        return False
+                    sock.settimeout(remaining())
+                    protocol.send_message(sock, request)
+                    reply = bytearray()
+                    while not reply.endswith(b"\n"):
+                        sock.settimeout(remaining())
+                        data = sock.recv(4096)
+                        if not data:
+                            return False
+                        reply.extend(data)
+                        if len(reply) > 4096:
+                            return False
+                    response = json.loads(reply)
+                    if not isinstance(response, dict) or not response.get("ok"):
+                        return False
+            return True
+        except (OSError, ValueError):
+            return False
+        finally:
+            self.input_lock.release()
 
     @_serialized_input
     def click(self, x=-1, y=-1, move_back=False, name=None, move=True, down_time=0.05, key="left"):

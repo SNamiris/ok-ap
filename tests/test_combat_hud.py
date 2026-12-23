@@ -10,6 +10,7 @@ import numpy as np
 
 from src.combat import FlashDefenseMonitor, SkillCastResult
 from src.combat.flash_defense import CombatFlashDefense, FlashDefenseSettings
+from src.image.combat_flash import read_combat_flash
 from src.image.combat_hud import battle_visible
 from tests.test_combat_framework import make_combat
 
@@ -27,8 +28,8 @@ def hud_frames(name, count, x, y):
         yield frame
 
 
-def flash_frame(color, x=480):
-    frame = np.zeros((540, 960, 3), dtype=np.uint8)
+def flash_frame(color, x=480, *, background=(0, 0, 0)):
+    frame = np.full((540, 960, 3), background, dtype=np.uint8)
     cv2.line(frame, (x - 78, 270), (x + 78, 270), color, 2)
     cv2.line(frame, (x, 192), (x, 348), color, 2)
     return frame
@@ -107,6 +108,33 @@ class TestCombatHud(unittest.TestCase):
                 self.assertIs(actor.cast_skill_once(key), expected)
                 self.assertEqual(task.sent_keys, [key] * 3 if expected.sent else [])
 
+    def test_flash_requires_bright_thin_arms_even_when_the_background_is_bright(self):
+        for background, color, expected in (
+            ((240, 238, 252), (140, 150, 255), "red"),
+            ((230, 245, 255), (145, 235, 255), "yellow"),
+            ((120, 175, 200), (110, 240, 255), "yellow"),
+        ):
+            with self.subTest(background=background):
+                frame = flash_frame(color, background=background)
+                self.assertEqual(read_combat_flash(frame), expected)
+                cv2.line(frame, (402, 270), (558, 270), color, 16)
+                self.assertIsNone(read_combat_flash(frame))
+
+        for dull, center in (((80, 165, 180), (20, 207, 255)), ((60, 60, 175), (20, 20, 255))):
+            with self.subTest(dull=dull):
+                frame = flash_frame(dull)
+                frame[270, 480] = center
+                self.assertIsNone(read_combat_flash(frame))
+                cv2.line(frame, (402, 272), (558, 272), (255, 255, 255), 1)
+                cv2.line(frame, (482, 192), (482, 348), (255, 255, 255), 1)
+                self.assertIsNone(read_combat_flash(frame))
+
+        corner = flash_frame((80, 220, 255))
+        corner[268:360, 478:580] = (80, 220, 255)
+        corner[270, 480] = (200, 245, 255)
+        self.assertIsNone(read_combat_flash(corner))
+        self.assertIsNone(read_combat_flash(flash_frame((255, 255, 255), background=(120, 175, 200))))
+
     def test_flash_retries_rejected_input_and_preempts_only_once_for_each_cue(self):
         red = flash_frame((20, 20, 255))
         yellow = flash_frame((20, 207, 255), x=24)
@@ -115,7 +143,7 @@ class TestCombatHud(unittest.TestCase):
         task = combat.task
         device = task.executor.interaction
         device.hwnd_window = SimpleNamespace(hwnd=42, top_hwnd=42)
-        task.send_key = Mock(side_effect=[False, True])
+        task.send_key = Mock(side_effect=[False, False, True])
         defense = CombatFlashDefense(combat, FlashDefenseSettings(enabled=True))
         with (
             patch("src.combat.flash_defense.win32gui.GetForegroundWindow", return_value=42),
@@ -128,6 +156,8 @@ class TestCombatHud(unittest.TestCase):
                 (flash_frame((20, 20, 255), x=24), False),  # 边缘残缺红光。
                 (red, False),
                 (red, False),  # 同一帧不再次发键。
+                (red.copy(), False),
+                (None, False),
                 (red.copy(), True),
                 (red.copy(), False),
                 (yellow, True),
@@ -138,7 +168,7 @@ class TestCombatHud(unittest.TestCase):
                 with combat.preempt_perform_on_flash() as interrupted:
                     self.assertEqual(monitor.step_once(), fired)
                     self.assertEqual(interrupted.is_set(), fired)
-            self.assertEqual(task.send_key.call_args_list, [call("lshift", down_time=0.08, after_sleep=0)] * 2)
+            self.assertEqual(task.send_key.call_args_list, [call("lshift", down_time=0.08, after_sleep=0)] * 3)
             device.click.assert_called_once_with(key="right", down_time=0.08)
             events = combat.state.events.drain()
             self.assertEqual([e.name for e in events], ["combat.flash_red", "combat.flash_yellow"])

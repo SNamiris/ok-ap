@@ -9,7 +9,6 @@ from ok import TaskDisabledException
 from src.char.metsa import Metsa
 from src.char.mitty import Mitty
 from src.combat import META, BaseChar, Combat, CombatOutcome, CombatScene, SwitchTimeoutException, TeamManager
-from src.combat.flash_defense import FlashDefenseSettings
 from src.combat.team_manager import TeamSlot
 from src.core.base_game_task import BaseGameTask
 
@@ -49,7 +48,7 @@ def make_combat(*names, meta=META):
     manager = TeamManager()
     manager.team_state = lambda frame: task.hud
     manager.observe = Mock(return_value=tuple(TeamSlot(char_name=name, similarity=0.95) for name in names))
-    return Combat(task, meta, team_manager=manager, flash_settings=FlashDefenseSettings)
+    return Combat(task, meta, team_manager=manager)
 
 
 class TestCombat(unittest.TestCase):

@@ -75,6 +75,8 @@ class TestTaskVisibility(unittest.TestCase):
         entries = config["onetime_tasks"] + config["trigger_tasks"]
         names = [name for _, name in entries]
         self.assertEqual(names[18:20], ["HomeInventoryTask", "ChiyoTask"])
+        self.assertIn("AutoCombatTask", names)
+        self.assertNotIn("AutoFlashDefenseTask", names)
         self.assertEqual(len(names), len(set(names)))
         self.assertLessEqual(EXPECTED_VISIBLE_KEYS.keys() | HIDDEN, set(names))
 
@@ -91,6 +93,10 @@ class TestTaskVisibility(unittest.TestCase):
                     self.assertLessEqual(task.config_description.keys(), defaults.keys())
                     if name in EXPECTED_VISIBLE_KEYS:
                         self.assertEqual([k for k in defaults if not k.startswith("_")], EXPECTED_VISIBLE_KEYS[name])
+                    if name == "AutoCombatTask":
+                        self.assertFalse(defaults["启用红光闪避"])
+                        self.assertFalse(defaults["启用黄光弹反"])
+                        self.assertNotIn("自动闪避与弹反", defaults)
                     if name == "AutoMinigameTask":
                         self.assertEqual(defaults["_校准稳定帧数"], 5)
                         self.assertEqual(defaults["_条带存在阈值"], 0.15)

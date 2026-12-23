@@ -1,11 +1,14 @@
 """ok-script capture and input for the private cloud game window."""
 
+import logging
 import math
 import threading
 import time
+from collections.abc import Callable
 
 from ok.device.capture import BaseCaptureMethod
 from ok.device.interaction import BaseInteraction
+from playwright.async_api import Error as PlaywrightError
 
 from src.interaction.key_mapping import key_fields, key_mapping, normalize_key
 from src.interaction.mouse import IDLE_CURSOR_RESTORE_DELAY, idle_cursor_pos
@@ -270,6 +273,60 @@ class CloudInteraction(BaseInteraction):
                 time.sleep(down_time)
             finally:
                 self.mouse_up(key=key)
+
+    def tap_flash_control(
+        self,
+        key: str,
+        button: str | None,
+        duration: float,
+        timeout: float,
+        wait: Callable[[float], object],
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> bool:
+        """Return whether the browser confirmed the press, independently of the release receipt."""
+        deadline = time.monotonic() + timeout
+        if not self.lock.acquire(blocking=False):
+            return False
+        try:
+            if not self.capture or not self.capture.connected():
+                return False
+            if button is None:
+                source = normalize_key(key)
+                name, code, vk = key_fields(key_mapping.resolve(source))
+                if source in self._targets or code in self.keys:
+                    return False
+                op, down, up = "key", "keyDown", "keyUp"
+                fields = {"key": name, "code": code, "windowsVirtualKeyCode": vk}
+            else:
+                if button in self.buttons:
+                    return False
+                op, down, up = "mouse", "mousePressed", "mouseReleased"
+                x, y = self.position
+                fields = {"x": round(x), "y": round(y), "button": button, "clickCount": 1}
+            session = self.capture.session
+            if cancelled is not None and cancelled():
+                return False
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return False
+            # The browser owns the expiry timer even if the press receipt never arrives.
+            check = {} if cancelled is None else {"cancelled": cancelled}
+            if not session.call(op, type=down, key_deadline=deadline, timeout=remaining, **check, **fields):
+                return False
+            try:
+                wait(max(0, min(duration, deadline - time.monotonic())))
+            finally:
+                try:
+                    released = session.call(op, type=up, timeout=timeout, **fields)
+                except (TimeoutError, ConnectionError, PlaywrightError):
+                    # BrowserInput shields the release task and retries any missing receipt.
+                    released = False
+                if not released:
+                    logging.getLogger(__name__).warning("Cloud flash %s confirmed, %s unconfirmed", down, up)
+            return True
+        finally:
+            self.lock.release()
 
     def scroll(self, x, y, scroll_amount):
         ticks = int(scroll_amount)

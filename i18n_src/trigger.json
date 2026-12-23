@@ -187,12 +187,6 @@
     "ja_JP": "トーテムの位置を合わせています",
     "ko_KR": "토템 위치 맞추는 중"
   },
-  "独立检测敌人红光/黄光招式提示并自动闪避或弹反，无需开启自动战斗。": {
-    "zh_TW": "獨立偵測敵人紅光/黃光招式提示並自動閃避或彈反，無需開啟自動戰鬥。",
-    "en_US": "Independently detects red/yellow attack flash cues and dodges or parries without enabling Auto Combat.",
-    "ja_JP": "自動戦闘を有効にせず、敵の赤/黄の攻撃サインを単独で検知して回避またはパリィします。",
-    "ko_KR": "자동 전투를 켜지 않고도 적의 붉은/노란 섬광 공격 신호를 단독으로 감지해 회피하거나 패리합니다."
-  },
   "用换行、逗号或顿号分隔正则表达式。名称匹配任一规则时跳过。规则无效或名称识别不清时跳过当前目标。": {
     "zh_TW": "用換行、逗號或頓號分隔正規表示式。名稱符合任一規則時跳過。規則無效或名稱辨識不清時跳過目前的目標。",
     "en_US": "Separate regular expressions with commas or line breaks. Skip the current target if its name matches any rule, a rule is invalid, or the name cannot be read.",
@@ -238,12 +232,6 @@
     "en_US": "Auto Minigames",
     "ja_JP": "ミニゲーム自動プレイ",
     "ko_KR": "미니게임 자동 진행"
-  },
-  "自动闪避与弹反": {
-    "zh_TW": "自動閃避與彈反",
-    "en_US": "Auto Dodge & Parry",
-    "ja_JP": "自動回避・パリィ",
-    "ko_KR": "자동 회피 및 패링"
   },
   "要求环形": {
     "zh_TW": "僅偵測環形光效",

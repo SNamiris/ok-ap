@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
 class Cathbelle(BaseChar):
     display_name = "姬瑟贝露"
+    preempt_on_parry = True
     defer_opening = True
 
     HEAVY2_HOLD_TIME = 0.85

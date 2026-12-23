@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
 class Abby(BaseChar):
     display_name = "阿比"
+    preempt_on_parry = True
     defer_opening = True
 
     GATHER_HEAVY_HOLD_TIME = 0.85

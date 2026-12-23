@@ -65,6 +65,20 @@ class GameInputTest(unittest.TestCase):
         self.event.assert_not_called()
         callback.assert_not_called()
 
+    def test_flash_mouse_releases_after_focus_loss_without_reactivating(self):
+        self.assertTrue(self.device.mouse_down(key="right", activate=False))
+        self.assertFalse(self.device.mouse_down(key="right", activate=False))
+        self.fg.return_value = 99
+        self.device.mouse_up(key="right")
+        with self.assertRaises(mouse.InputFocusError):
+            self.device.mouse_down(key="right", activate=False)
+        self.assertEqual(
+            [(c.args[0], c.args[1]) for c in self.post.call_args_list],
+            [(42, win32con.WM_RBUTTONDOWN), (42, win32con.WM_RBUTTONUP)],
+        )
+        self.activate.assert_not_called()
+        self.move.assert_not_called()
+
     def test_interrupted_drag_and_held_key_release_without_refocusing(self):
         self.assertTrue(self.device.send_key_down("w", activate=False))
         output = self.device.keyboard.press.call_args.args[0]
