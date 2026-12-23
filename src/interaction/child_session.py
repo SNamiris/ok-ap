@@ -153,6 +153,35 @@ class GameChildSessionInteraction(ChildSessionInteraction):
     def _call_ok(self, cmd: str, **kwargs) -> bool:
         return self._call(cmd, **kwargs) is not None
 
+    def _settlement_click(self, payload: dict[str, Any]) -> bool:
+        """Send one debit-bearing click. False means the agent definitely did not press."""
+        # ok-script 3.0.27 AgentClient.request replays the command after a lost response.
+        # Use the same authenticated connection under its lock without the replay.
+        client = self.client
+        with client._lock:
+            try:
+                client._connect()
+            except (protocol.AgentError, OSError, ValueError):
+                client.close()
+                return False
+            try:
+                protocol.send_message(client._sock, {"cmd": "click", **payload})
+                reply, _ = protocol.read_message(client._reader)
+            except BaseException:
+                # A late receipt cannot be consumed by the next capture or input.
+                client.close()
+                raise
+            error = reply.get("error")
+            if reply.get("ok") is True and not error:
+                return True
+            # Agent.handle rejects missing windows and NotInFront before the mouse press.
+            # Other errors can also occur after the click, including during cursor parking.
+            if error in ("game window not found in the child session", "unauthorized") or str(error).startswith(
+                "game window is not in front ("
+            ):
+                return False
+            raise protocol.AgentError(error or "Unconfirmed child-session click")
+
     def tap_flash_control(
         self,
         key: str,
@@ -223,12 +252,24 @@ class GameChildSessionInteraction(ChildSessionInteraction):
 
     @_serialized_input
     def click(
-        self, x=-1, y=-1, move_back=False, name=None, move=True, down_time=0.05, key="left", *, keep_cursor=False
+        self,
+        x=-1,
+        y=-1,
+        move_back=False,
+        name=None,
+        move=True,
+        down_time=0.05,
+        key="left",
+        *,
+        keep_cursor=False,
+        settlement=False,
     ):
         BaseInteraction.click(self, x, y, move_back=move_back, name=name, move=move, down_time=down_time, key=key)
         payload: dict[str, Any] = {"x": int(x), "y": int(y), "key": key, "down_time": float(down_time)}
         if x >= 0 and y >= 0 and not self._held_buttons and not keep_cursor:
             payload["park"] = True
+        if settlement:
+            return self._settlement_click(payload)
         return self._call_ok("click", **payload)
 
     @_serialized_input

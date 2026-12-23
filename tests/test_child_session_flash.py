@@ -34,6 +34,30 @@ class ChildSessionFlashTests(unittest.TestCase):
             self.device.click(200, 80)
             self.assertTrue(send.call_args.kwargs["park"])
 
+    def test_settlement_click_distinguishes_connection_failure_from_unconfirmed_dispatch(self):
+        client = self.device.client
+        client._lock = nullcontext()
+        client._connect.side_effect = [ConnectionError(), None, None, None]
+        with (
+            patch.object(child_session.protocol, "send_message") as send,
+            patch.object(child_session.protocol, "read_message") as read,
+        ):
+            self.assertFalse(self.device.click(200, 80, settlement=True))
+            send.assert_not_called()
+            read.return_value = ({"error": "game window not found in the child session"}, None)
+            self.assertFalse(self.device.click(200, 80, settlement=True))
+            read.return_value = ({"error": "click failed: cursor parking"}, None)
+            with self.assertRaises(child_session.protocol.AgentError):
+                self.device.click(200, 80, settlement=True)
+            send.side_effect = ConnectionError("partial write")
+            with self.assertRaises(ConnectionError):
+                self.device.click(200, 80, settlement=True)
+            self.assertEqual(send.call_count, 3)
+            self.assertEqual(client.close.call_count, 2)
+            client.call.assert_not_called()
+            self.assertTrue(self.device.click(200, 80))
+            client.call.assert_called_once()
+
     def test_cancelled_or_expired_handshake_never_dispatches_input(self):
         for action in ("cancel", "partial", "expired", "denied"):
             with self.subTest(action=action):

@@ -4,12 +4,15 @@ from dataclasses import replace
 from unittest.mock import Mock, call, patch
 
 import numpy as np
+from ok.child_session import protocol
+from ok.child_session.client import AgentClient
 
 from src.data.home_orders import ORDER_DEMANDS
 from src.home.orders.board import BoardScan, OrderBoard
 from src.home.planner import Order
 from src.home.reading import HomeReadError
 from src.image.home_order_board import Card
+from src.interaction.child_session import GameChildSessionInteraction
 from src.super_queue.model import PRODUCTION, Member, Plan
 from src.tasks.queue_members import ReviewRequired
 from tests.test_terminal_dispatch import BOARD, BRICK, FIGURE, SALT, STONE, WOOD, TerminalQueueFixture, order
@@ -49,6 +52,41 @@ class BoardVisitTests(TerminalQueueFixture):
         self.finish(replace(self.orders, retries=2, retry_interval=0), production=False)
         self.assertEqual(self.scan.call_count, 3)
         self.assertEqual(click.call_count, 2)
+
+    def child_order(self, counts, frames, replies):
+        task = self.board_task
+        task.config["提交普通订单"] = True
+        self.replay_board([Card(793, 300, 1, True)], counts, frames=frames)
+        # Exercise the real relative click, queue binding, and AgentClient with offline transport.
+        del task.click
+        task.executor.method.width, task.executor.method.height = 1920, 1080
+        task.executor.device_manager.supported_ratio = 16 / 9
+        client = AgentClient(str(self.root))
+        task.executor.interaction = GameChildSessionInteraction(Mock(), client=client)
+        self.enterContext(patch.object(client, "_connect"))
+        send = self.enterContext(patch.object(protocol, "send_message"))
+        self.enterContext(patch.object(protocol, "read_message", side_effect=replies))
+        step = replace(self.orders, retries=1, retry_interval=0)
+        self.host.pending_plan = Plan((step, self.member), production=False, repeat=False)
+        return send
+
+    def test_child_order_lost_receipt_never_replays_the_click_or_the_visit(self):
+        send = self.child_order([1], [1], [TimeoutError("lost receipt"), ({"ok": True}, None)])
+        with self.assertRaisesRegex(ReviewRequired, "确认交付"):
+            self.host.run()
+        send.assert_called_once()
+        self.assertEqual(send.call_args.args[1]["cmd"], "click")
+        self.assertTrue(send.call_args.args[1]["park"])
+        self.scan.assert_called_once()
+        self.child.run.assert_not_called()
+
+    def test_child_order_definite_rejection_can_retry_from_a_fresh_visit(self):
+        rejection = {"error": "game window is not in front (foreground: other)"}
+        send = self.child_order([1, 1, 0], [1, 2], [(rejection, None), ({"ok": True}, None)])
+        self.assertEqual(self.host.run().status, "completed")
+        self.assertEqual(send.call_count, 2)
+        self.assertEqual(self.scan.call_count, 2)
+        self.child.run.assert_called_once()
 
     def test_ordinary_order_interrupted_in_click_stops_dispatch(self):
         card = Card(793, 300, 1, True)

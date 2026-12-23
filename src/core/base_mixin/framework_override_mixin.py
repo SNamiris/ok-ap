@@ -9,7 +9,11 @@ from ok.feature.FeatureSet import adjust_coordinates
 
 from src.core.base_mixin._typing import TaskMixinBase
 from src.interaction import mouse
-from src.interaction.child_session import is_child_session_interaction, is_child_session_window
+from src.interaction.child_session import (
+    GameChildSessionInteraction,
+    is_child_session_interaction,
+    is_child_session_window,
+)
 from src.interaction.cloud_game import CLOUD_SCROLL_CHUNK_TICKS, CloudInteraction
 from src.interaction.key import release_held_input
 from src.interaction.mouse import run_at_window_pos
@@ -226,7 +230,12 @@ class FrameworkOverrideMixin(TaskMixinBase):
         communicate.emit_draw_box(f"{key}_click", [marker], "green")
         try:
             extra = {"keep_cursor": True} if keep_cursor else {}
-            accepted = self.executor.interaction.click(
+            interaction = self.executor.interaction
+            if isinstance(interaction, GameChildSessionInteraction) and getattr(
+                vars(self).get("queue_context"), "pending_review", ""
+            ):
+                extra["settlement"] = True
+            accepted = interaction.click(
                 x, y, move_back=move_back, name=name, move=move, down_time=down_time, key=key, **extra
             )
             if name:
