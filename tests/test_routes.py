@@ -14,8 +14,8 @@ from src.config import config
 from src.core.base_mixin.map_mixin import MapArrivalTimeout
 from src.data.game_map import map_catalog
 from src.image.kibo_hunt import restore_shiny_badges, special_kibo_badges
-from src.route.base_scheduler import RoutePause
 from src.route.navigation import RoutePathBlocked
+from src.route.shiny_alert import HISTORY, ShinyAlert
 from src.route.store import RoutePose, RouteStore
 from src.route.task import RecordingControl
 from src.super_queue.shiny import shiny_guard
@@ -199,7 +199,7 @@ class RouteTests(QueueFixture):
                 self.executor.pause.assert_not_called()
 
         self.host.teleport_to = Mock(side_effect=teleport)
-        with self.assertRaises(RoutePause):
+        with self.assertRaises(ShinyAlert) as raised:
             self.host.run()
         self.assertEqual(self.executor.next_frame.call_count, 5)
         self.executor.pause.assert_called_once()
@@ -207,6 +207,10 @@ class RouteTests(QueueFixture):
         self.assertTrue(shiny_guard.stopped(""))
         self.assertTrue(self.host.log_info.call_args.kwargs["notify"])
         annotated = self.host.log_info.call_args.kwargs["images"]
+        saved = raised.exception.saved_path
+        assert saved is not None
+        self.assertEqual(list(HISTORY.iterdir()), [saved])
+        np.testing.assert_array_equal(cv2.imdecode(np.frombuffer(saved.read_bytes(), np.uint8), 1), annotated)
         masked = config["screenshot_processor"](frame.copy())
         self.assertFalse(np.array_equal(annotated, masked))
         np.testing.assert_array_equal(restore_shiny_badges(annotated, special_kibo_badges(frame)), masked)

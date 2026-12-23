@@ -9,6 +9,7 @@ from ok.task.exceptions import FinishedException, TaskDisabledException
 from src.core.base_mixin.map_mixin import MapLockedError, WaypointLockedError
 from src.route.base_scheduler import RoutePause
 from src.route.navigation import RouteInputReleaseError, RouteNavigationError
+from src.route.shiny_alert import notify_route_pause
 
 if TYPE_CHECKING:
     from src.route.task import BaseRouteTask as _RecoveryBase
@@ -48,7 +49,7 @@ class RouteRecoverySupport(_RecoveryBase):
                             handler(interrupted, released=False)
                         else:
                             self.executor.pause()
-                            self.log_info(str(interrupted), notify=True, images=interrupted.notification_frame)
+                            notify_route_pause(self, interrupted, str(interrupted))
                     if isinstance(interrupted, (TaskDisabledException, FinishedException)):
                         raise interrupted
                 if self._can_drive():

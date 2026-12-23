@@ -25,6 +25,7 @@ from src.patrol import PatrolPoint
 from src.route.base_scheduler import RoutePause
 from src.route.navigation import RouteInputReleaseError, RouteNavigationError
 from src.route.queue_adapter import RouteQueueMixin, execute_difficulty, execute_route
+from src.route.shiny_alert import notify_route_pause
 from src.route.store import route_store
 from src.route.task import BaseRouteTask
 from src.super_queue.model import PRODUCTION, Member, Plan, digest, new_id
@@ -496,7 +497,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         else:
             message = self.tr("发现闪光，已冻结相关任务。")
         notice = shiny_notice(self, str(message), hold=hold, account=active_account(self))
-        self.log_info(notice, notify=True, images=exc.notification_frame)
+        notify_route_pause(self, exc, notice)
         return hold
 
     def _offer_final_production(self):

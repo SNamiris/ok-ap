@@ -6,10 +6,11 @@ from src.core.base_mixin.map_mixin import MapLockedError, MapUnavailableError, W
 from src.image.combat_hud import BOSS_BAR_WIDTH, battle_visible, boss_health_width
 from src.image.kibo_hunt import ShinyConfirmation, draw_shiny_badges, has_kibo_target_lock
 from src.image.route_navigation import minimap_heading
-from src.route.base_scheduler import RoutePause, _route_subroutes
+from src.route.base_scheduler import _route_subroutes
 from src.route.default_scheduler import DefaultScheduler, PointResult
 from src.route.navigation import RouteInputReleaseError, RouteNavigationError, party_and_minimap_visible
 from src.route.recovery import RouteRetriesExhausted
+from src.route.shiny_alert import ShinyAlert
 
 # Include the leading キ in the longer Japanese recall prompt.
 KIBO_PROMPT_REGION = (0.86, 0.72, 0.97, 0.76)
@@ -130,7 +131,7 @@ class ShinyScheduler(DefaultScheduler):
         if confirmed := self._shiny_confirmation.scan(frame, self.task.executor.method):
             # Apply UID masking before notification providers receive the screenshot.
             annotated = app_config["screenshot_processor"](draw_shiny_badges(frame, confirmed))
-            raise RoutePause(
+            raise ShinyAlert(
                 self.task.tr("发现闪光奇波！已停止操作，请前往捕捉。"),
                 frame,
                 notification_frame=annotated,

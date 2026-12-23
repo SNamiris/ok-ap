@@ -405,8 +405,10 @@
 ### 闪光保护
 
 [刷闪检测器](../../src/route/shiny_scheduler.py)复核攻击前的新画面。确认后携带原始帧、带框通知图和区域 ID 抛出
-`RoutePause`。宿主在释放输入后调用 `on_shiny_found`，写入[保护记录](../../src/super_queue/shiny.py)
+[`ShinyAlert`](../../src/route/shiny_alert.py)（`RoutePause` 的子类）。宿主在释放输入后调用 `on_shiny_found`，写入[保护记录](../../src/super_queue/shiny.py)
 并通知一次。闪光既不标记成功，也不消耗重试预算。
+发送通知时将已遮挡 UID 的带框图保存到 `user_data/reports/shiny/`，所有账号合计保留最近 12 张。
+图片写入失败时仍会发出通知并保留保护记录。
 
 | `Plan.shiny_policy` | 行为 |
 | --- | --- |

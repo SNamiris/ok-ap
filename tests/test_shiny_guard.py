@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import numpy as np
 from ok import TaskDisabledException
 from PIL import Image
 
@@ -12,6 +13,7 @@ from src.data.game_map import map_catalog
 from src.remote.events import SHINY_MESSAGE, StopEvents
 from src.route.base_scheduler import RoutePause
 from src.route.navigation import RouteInputReleaseError
+from src.route.shiny_alert import ShinyAlert
 from src.route.store import RoutePose, RouteStore
 from src.super_queue import shiny
 from src.super_queue.control import prepare_start
@@ -28,6 +30,8 @@ class TestShinyGuard(QueueFixture):
         self.executor.current_task = self.host
         self.host.loop = Mock(return_value=range(10))
         self.host.log_info = Mock()
+        self.history = self.root / "shiny"
+        self.enterContext(patch("src.route.shiny_alert.HISTORY", self.history))
         self.enterContext(patch.object(shiny, "ROUTE_DIR", self.root / "route"))
         routes = RouteStore(shiny.ROUTE_DIR)
         self.enterContext(patch("src.tasks.onetime.super_queue_task.route_store", routes))
@@ -63,32 +67,67 @@ class TestShinyGuard(QueueFixture):
         self.assertEqual(events.latest()["kind"], "shiny")
         self.assertTrue(events.latest()["has_image"])
         self.assertEqual(events.latest()["info"]["当前成员"], "hunt")
+        self.assertFalse(self.history.exists())
+
+    def cancel_while_waiting(self, seconds):
+        if self.host.wait_message:
+            self.assertIn("闪光保护", self.host.wait_message)
+            raise TaskDisabledException()
+
+    def test_history_write_failure_preserves_remote_freeze_and_safe_work(self):
+        events = StopEvents(SimpleNamespace(executor=self.executor, app=self.app))
+        self.addCleanup(events.close)
+        frame = np.ones((90, 160, 3), np.uint8)
+        sighting = ShinyAlert(SHINY_MESSAGE, frame, notification_frame=np.zeros_like(frame), area_id=100000)
+        self.hunt.side_effect = sighting
+        prepare_start(self.host, Plan(self.rows, production=False, repeat=False, shiny_policy="risky"))
+
+        with (
+            patch.object(self.host, "sleep", side_effect=self.cancel_while_waiting),
+            patch.object(self.host.logger, "exception"),
+            patch("src.route.shiny_alert.atomic_write", side_effect=OSError("disk full")) as write,
+            self.assertRaises(TaskDisabledException),
+        ):
+            self.host.run()
+        write.assert_called_once()
+        self.assertIsNone(sighting.saved_path)
+        self.collect.assert_called_once()
+        self.executor.pause.assert_not_called()
+        self.host.log_info.assert_called_once()
+        notice = self.host.log_info.call_args
+        events.notification(notice.args[0], frames=[notice.kwargs["images"]])
+        [event] = events.since(0)
+        self.assertEqual(event["kind"], "shiny_freeze")
+        self.assertEqual(event["policy"], "risky")
+        self.assertEqual(event["areas"], [100000])
+        self.assertTrue(event["has_image"])
 
     def test_map_hold_allows_collect_but_failed_input_release_requires_a_global_stop(self):
         plan = Plan(self.rows, production=False, repeat=False, shiny_policy="map")
-        self.hunt.side_effect = RoutePause(SHINY_MESSAGE, object(), area_id=100000)
-
-        def cancel_while_waiting(seconds):
-            if self.host.wait_message:
-                self.assertIn("闪光保护", self.host.wait_message)
-                raise TaskDisabledException()
+        frame = np.ones((90, 160, 3), np.uint8)
+        first = ShinyAlert(SHINY_MESSAGE, frame, notification_frame=np.zeros_like(frame), area_id=100000)
+        self.hunt.side_effect = first
 
         prepare_start(self.host, plan)
         with (
-            patch.object(self.host, "sleep", side_effect=cancel_while_waiting),
+            patch.object(self.host, "sleep", side_effect=self.cancel_while_waiting),
             self.assertRaises(TaskDisabledException),
         ):
             self.host.run()
         self.hunt.assert_called_once()
         self.collect.assert_called_once()
         self.executor.pause.assert_not_called()
+        self.assertEqual(list(self.history.iterdir()), [first.saved_path])
+        self.assertEqual(self.host.log_info.call_args.args[0].fields["kind"], "shiny_freeze")
         self.assertEqual(shiny_guard.frozen(self.owner, self.rows), {self.rows[0].id})
         hold = shiny_guard.holds()[self.owner]
         self.assertTrue(shiny_guard.clear(self.owner, expected=hold))
 
+        second = ShinyAlert(SHINY_MESSAGE, frame, notification_frame=np.zeros_like(frame), area_id=100000)
+
         def failed_release():
             try:
-                raise RoutePause(SHINY_MESSAGE, object(), area_id=100000)
+                raise second
             finally:
                 raise RouteInputReleaseError("stuck", pending=("w",))
 
@@ -100,5 +139,7 @@ class TestShinyGuard(QueueFixture):
         self.collect.assert_called_once()
         self.executor.pause.assert_called_once()
         self.assertEqual(self.host.log_info.call_count, 2)
+        self.assertCountEqual(self.history.iterdir(), [first.saved_path, second.saved_path])
+        self.assertEqual(self.host.log_info.call_args.args[0].fields["kind"], "shiny")
         self.assertFalse(shiny_guard.clear(self.owner, expected=hold))
         self.assertTrue(shiny_guard.stopped(self.owner))

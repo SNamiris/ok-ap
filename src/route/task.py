@@ -18,6 +18,7 @@ from src.image.route_navigation import MinimapLocator
 from src.route.base_scheduler import BaseScheduler, RoutePause
 from src.route.navigation import RouteNavigationError, RouteNavigationMixin
 from src.route.registry import route_strategy, snapshot_route
+from src.route.shiny_alert import notify_route_pause
 from src.route.store import POINT_RADIUS, Route, route_store
 from src.super_queue.shiny import check_strategy
 from src.tasks.queue_members import InvalidMember, ReviewRequired
@@ -182,7 +183,7 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
                 handler(exc)
             else:
                 self.executor.pause()
-                self.log_info(str(exc), notify=True, images=exc.notification_frame)
+                notify_route_pause(self, exc, str(exc))
             raise
         finally:
             self.scheduler = None
