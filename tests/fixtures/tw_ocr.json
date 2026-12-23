@@ -896,6 +896,12 @@
         "前往中央廣場"
       ]
     },
+    "navigation": {
+      "panel_exit": [
+        "返回",
+        "關閉"
+      ]
+    },
     "resource_gathering": {
       "egg_name": [
         "奇波蛋"
@@ -982,6 +988,12 @@
       ],
       "egg_hatch_plain_desc": [
         "栗栗花找到的蛋，能夠孵化出星彩奇波。"
+      ]
+    },
+    "navigation": {
+      "panel_exit": [
+        "確認",
+        "重新挑戰"
       ]
     }
   }

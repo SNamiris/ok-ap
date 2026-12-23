@@ -67,6 +67,16 @@ def active_equip_tab(frame: MatLike | None) -> int | None:
     return None
 
 
+def backpack_visible(frame: MatLike) -> bool:
+    """从任意页面辨认背包时，除高亮分类外，还须核对两条深色页签栏。"""
+    ref = reference_frame(frame)
+    return bool(
+        (ref[160:210, 334:1200].max(axis=2) < 110).mean() > 0.94
+        and (ref[210:760, 175:205].max(axis=2) < 110).mean() > 0.70
+        and (active_tab(ref) is not None or active_equip_tab(ref) is not None)
+    )
+
+
 def _vector(image):
     small = cv2.resize(image, (24, 24), interpolation=cv2.INTER_AREA).astype(np.float32)
     if small.shape[2] == 4:

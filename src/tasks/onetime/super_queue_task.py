@@ -134,6 +134,13 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             return capture_manual_frame(self.executor.device_manager)
         return super().next_frame()
 
+    def _ensure_main(self, esc, time_out=30.0):
+        # 仅在队列成员静止归位时允许短暂空帧。路线移动和成员执行期间仍由原检查中止。
+        if self.queue_context and self.running_route_key is None and self.scheduler is None:
+            with _temporary(self, _waiting_for_arrival=True):
+                return super()._ensure_main(esc, time_out=time_out)
+        return super()._ensure_main(esc, time_out=time_out)
+
     def capture_point(self, area_id):
         # The editor may start on an already open regional map or on the ordinary HUD.
         # All map reads, including automatic panning and confirmation, need fresh frames.

@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from src.core.base_game_task import TaskConfigValue
     from src.core.detector import Detector, Hit
     from src.data.lang import LangAccessor
-    from src.data.page import Page
+    from src.data.page import Page, PageAction
     from src.image.button_detector import ButtonThresholds
     from src.interaction.screen_position import ScreenPosition
 
@@ -66,6 +66,8 @@ if TYPE_CHECKING:
             time_out: float = 30.0,
             interval: float | None = None,
             page_not_found_tolerance: float = 3.0,
+            *,
+            on_unknown: Callable[[TaskMixinBase, np.ndarray], PageAction | None] | None = None,
         ) -> bool: ...
         def ui_ensure(self, page: Page | str, time_out: float = 30.0) -> bool: ...
         def detect_with_scroll(

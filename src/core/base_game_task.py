@@ -339,7 +339,11 @@ class BaseGameTask(AccountOverrideMixin, RuntimeMixin, UIMixin, MapMixin, Framew
         run_id = session.host.execution_id if session else self.start_time
         deadline = self.active_time() + time_out
         try:
-            if not self.ui_ensure(page_main, time_out=time_out):
+            if session and esc:
+                arrived = self.ui_goto(page_main, time_out=time_out, on_unknown=session.recover_page)
+            else:
+                arrived = self.ui_ensure(page_main, time_out=time_out)
+            if not arrived:
                 raise TaskDisabledException()
             owner._unknown_esc_run = None
             self._logged_in = True
@@ -373,7 +377,7 @@ class BaseGameTask(AccountOverrideMixin, RuntimeMixin, UIMixin, MapMixin, Framew
         确保回到主界面（游戏世界）。
 
         采用基于 UI 拓扑图导航与兜底恢复机制回到主界面：
-        1. 将剩余活跃时间传给 `ui_ensure(page_main)`，登录加载和弹窗重试共用总超时；
+        1. 将剩余活跃时间传给主界面导航，登录加载和弹窗重试共用总超时；
         2. 处理已知弹窗，优先通过可见的关闭入口返回。连续 3 秒未识别时最多试一次 Esc，
            不代为点击未知弹窗的确认按钮；
         3. 在总超时时间（`time_out`）内循环重试。若在已知页面间拓扑导航超时，

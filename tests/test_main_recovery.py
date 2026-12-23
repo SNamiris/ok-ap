@@ -25,8 +25,8 @@ class TestUnknownPageEscape(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.templates = FeatureSet(debug=False, coco_json="", **config["template_matching"])
-        # 建筑管理页只有右上角弯箭头，既不在页面图里，也没有四瓣叉。
-        cls.unknown = cls.screen("screenshot_20261213_010652")
+        # 过场动画既不在页面图里，也没有可核实的关闭入口。
+        cls.unknown = cls.screen("screenshot_20260917_105124")
         cls.main = cls.screen("screenshot_20260918_224930")
 
     def setUp(self):
@@ -38,7 +38,7 @@ class TestUnknownPageEscape(unittest.TestCase):
         executor.device_manager.supported_ratio = 16 / 9
         task = BaseGameTask(executor, Mock())
         if host is not None:
-            vars(task)["queue_context"] = SimpleNamespace(host=host, check=Mock())
+            vars(task)["queue_context"] = SimpleNamespace(host=host, check=Mock(), recover_page=Mock(return_value=None))
         task.check_resolution = task.info_set = task.sleep = Mock()
         task.active_time = lambda: self.now
         task.back = Mock(side_effect=lambda: self.backs.append(self.now))

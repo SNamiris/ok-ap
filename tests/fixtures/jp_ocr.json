@@ -896,6 +896,12 @@
         "中央広場へ移動"
       ]
     },
+    "navigation": {
+      "panel_exit": [
+        "戻る",
+        "閉じる"
+      ]
+    },
     "resource_gathering": {
       "egg_name": [
         "キボのタマゴ"
@@ -982,6 +988,12 @@
       ],
       "egg_hatch_plain_desc": [
         "リリカが見つけたタマゴ。星彩のキボが孵化する。"
+      ]
+    },
+    "navigation": {
+      "panel_exit": [
+        "確認",
+        "再挑戦"
       ]
     }
   }

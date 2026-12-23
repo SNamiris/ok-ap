@@ -1,4 +1,4 @@
-"""识别全屏面板右上角的关闭叉，坐标以 1920×1080 为基准。"""
+"""识别全屏面板的关闭叉和标题栏，坐标以 1920×1080 为基准。"""
 
 import cv2
 import numpy as np
@@ -22,3 +22,17 @@ def panel_close_visible(frame: np.ndarray | None) -> bool:
     scores = cv2.matchTemplate(detail, _CROSS, cv2.TM_CCOEFF_NORMED)
     _, score, _, (x, y) = cv2.minMaxLoc(np.abs(scores))
     return score >= 0.68 and abs(float(detail[y : y + 35, x : x + 35][_PETALS].mean())) >= 12
+
+
+def panel_header_visible(frame: np.ndarray | None) -> bool:
+    """旧版面板左上角的深色标题栏，星标与水平细线不随区服文字改变。"""
+    if not valid_frame(frame):
+        return False
+    title = cv2.cvtColor(hud_crop(frame, 45, 36, 114, 75), cv2.COLOR_BGR2GRAY)
+    line = title[:, 37:].mean(axis=1)
+    return bool(
+        35 <= np.median(line) <= 80
+        and line[16:22].max() - np.median(line) >= 12
+        and 20 <= np.count_nonzero(title[14:25, 16:27] > 170) <= 65
+        and np.count_nonzero(title > 170) <= 80
+    )

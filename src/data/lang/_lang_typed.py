@@ -909,6 +909,13 @@ class MapUiModule(_LangModuleBaseT):
     """前往中央广场"""
 
 
+class NavigationModule(_LangModuleBaseT):
+    """navigation — OCR 语言节点（值取自 zh_CN）"""
+
+    panel_exit: re.Pattern[str]
+    """^(?:返回|关闭)$"""
+
+
 class ResourceGatheringModule(_LangModuleBaseT):
     """resource_gathering — OCR 语言节点（值取自 zh_CN）"""
 
@@ -943,5 +950,6 @@ class _LangAccessorTyped:
     login: LoginModule
     map_names: MapNamesModule
     map_ui: MapUiModule
+    navigation: NavigationModule
     resource_gathering: ResourceGatheringModule
     skip_dialog: SkipDialogModule

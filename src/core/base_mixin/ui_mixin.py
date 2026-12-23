@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 from ok import Box, Logger, WaitFailedException
 
@@ -155,6 +157,8 @@ class UIMixin(TaskMixinBase):
         time_out: float = 30.0,
         interval: float | None = None,
         page_not_found_tolerance: float = 3.0,
+        *,
+        on_unknown: Callable[[TaskMixinBase, np.ndarray], PageAction | None] | None = None,
     ) -> bool:
         """通过 BFS 路由拓扑导航前往目标页面。
 
@@ -164,6 +168,7 @@ class UIMixin(TaskMixinBase):
             interval: 页面切换动作后的防抖等待时间（秒），默认为 1.5。
             page_not_found_tolerance: 连续无法识别当前所在页面的最大容忍时间（秒）。
                 加载帧会重置此计时。归位时战斗、疑似大世界和未核实的确认框也会重置计时。
+            on_unknown: 页面图未命中时，返回当前帧已核实的退出动作或 None。
 
         Returns:
             bool: 是否成功到达目标页面。
@@ -181,6 +186,8 @@ class UIMixin(TaskMixinBase):
 
         logger.info(f"UI goto destination: {dest_page}")
         page_not_found_time = None
+        deadline = self.active_time() + time_out
+        next_input = 0.0
         settling_login = dest_page is page_main and not self._logged_in
         main_since = None
         last_main = 0.0
@@ -199,7 +206,13 @@ class UIMixin(TaskMixinBase):
                     logger.info("UI goto aborted: task is disabled")
                     return False
 
-                if frame is None or self.is_loading_screen(frame):
+                if on_unknown is not None and self.active_time() >= deadline:
+                    break
+                if (
+                    frame is None
+                    or (on_unknown is not None and not valid_frame(frame))
+                    or self.is_loading_screen(frame)
+                ):
                     page_not_found_time = None
                     main_since = None
                     if frame is not None:
@@ -227,8 +240,19 @@ class UIMixin(TaskMixinBase):
                         page_not_found_time = None
                     elif page_not_found_time is None:
                         page_not_found_time = now
-                    elif now - page_not_found_time >= page_not_found_tolerance:
-                        raise PageNotFoundError(frame=frame)
+                    else:
+                        # 避开切页动画。节流期间仍须检查主界面、弹窗和战斗。
+                        if on_unknown is not None and now >= max(next_input, page_not_found_time + 0.3):
+                            action = on_unknown(self, frame)
+                            if self.active_time() >= deadline:
+                                break
+                            if action is not None:
+                                self._ui_execute_action(action)
+                                page_not_found_time = None
+                                next_input = self.active_time() + max(interval, 0.5)
+                                continue
+                        if now - page_not_found_time >= page_not_found_tolerance:
+                            raise PageNotFoundError(frame=frame)
                     self.sleep(0.1)
                     continue
 
@@ -255,12 +279,20 @@ class UIMixin(TaskMixinBase):
                 if current_page in (page_login, page_small_month_card):
                     self._logged_in = False
                     settling_login = True
+                if on_unknown is not None:
+                    if self.active_time() >= deadline:
+                        break
+                    if self.active_time() < next_input:
+                        self.sleep(0.1)
+                        continue
                 next_page = current_page.parent
                 if next_page is not None:
                     button = current_page.links.get(next_page)
                     logger.info(f"Page switch: {current_page} -> {next_page} via {button}")
                     self._ui_execute_action(button)
-                    if interval > 0:
+                    if on_unknown is not None:
+                        next_input = self.active_time() + max(interval, 0.5)
+                    elif interval > 0:
                         self.sleep(interval)
 
             # 超时检测

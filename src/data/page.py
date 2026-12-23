@@ -267,6 +267,13 @@ page_menu.link(_click_box(0.2932, 0.8861, 0.3099, 0.9204), page_home, back_butto
 page_home_farm_hut = Page(FeatureList.home_seed_manage).link(_send_key("esc"), page_home)
 page_home_seed_storage = Page(FeatureList.home_seed_storage).link(_send_key("esc"), page_home_farm_hut)
 
+# 建筑只能由业务按目标选入，导航只负责逐层退出。队列折角在详情页位置固定，
+# 扩大搜索范围会误匹配商店、邮件等页面的卡片边缘。
+page_home_buildings = Page(FeatureList.home_building_check).link(_send_key("esc"), page_home)
+page_home_building_detail = Page(FeatureList.home_production_queue, check_kwargs={"threshold": 0.94}).link(
+    _send_key("esc"), page_home_buildings
+)
+
 # page_home_order
 page_home_order = Page(FeatureList.home_order_sell)
 page_home.link(_click_box(0.7917, 0.8769, 0.8130, 0.9120), page_home_order, back_button=_send_key("esc"))

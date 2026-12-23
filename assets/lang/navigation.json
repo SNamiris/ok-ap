@@ -1,0 +1,9 @@
+{
+    "panel_exit": {
+        "zh_CN": {"pattern": "^(?:返回|关闭)$"},
+        "zh_TW": {"pattern": "^(?:返回|關閉)$"},
+        "en_US": {"pattern": "(?i)^(?:Back|Return|Close)$"},
+        "ja_JP": {"pattern": "^(?:戻る|閉じる)$"},
+        "ko_KR": {"pattern": "^(?:돌아가기|뒤로|닫기)$"}
+    }
+}

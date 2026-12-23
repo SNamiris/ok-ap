@@ -102,6 +102,16 @@ class MapMixin(TaskMixinBase):
     def _map_hud(self, frame):
         return frame is not None and self._ui_page_appear_in_frame(page_main, frame)
 
+    def map_panel_visible(self, frame) -> bool:
+        """地图标题、进出家园弹窗或可配准的地图地形允许按 Esc 返回。"""
+        return bool(
+            self._map_text(frame, "region_title", TITLE)
+            or self._map_text(frame, "world_title", TITLE)
+            or self._map_text(frame, "leave_home", (0.31, 0.44, 0.69, 0.55))
+            or self._map_text(frame, "enter_home", (0.31, 0.44, 0.69, 0.55))
+            or locate_map_view(frame) is not None
+        )
+
     def _return_map_hud(self):
         """Unwind only recognized map screens and their overlays, one Esc per observed transition."""
         for frame in self.loop(time_out=9, raise_if_time_out=False):
@@ -112,14 +122,7 @@ class MapMixin(TaskMixinBase):
                 return self._arrival_hud()
             if self._map_hud(frame):
                 return
-            if (
-                self._map_text(frame, "region_title", TITLE)
-                or self._map_text(frame, "world_title", TITLE)
-                or self._map_text(frame, "leave_home", (0.31, 0.44, 0.69, 0.55))
-                or self._map_text(frame, "enter_home", (0.31, 0.44, 0.69, 0.55))
-                or locate_map_view(frame) is not None
-                or self._ui_page_appear_in_frame(page_menu, frame)
-            ):
+            if self.map_panel_visible(frame) or self._ui_page_appear_in_frame(page_menu, frame):
                 self.send_key("esc", down_time=0.08, after_sleep=0.45)
             elif party_and_minimap_visible(frame):
                 return
