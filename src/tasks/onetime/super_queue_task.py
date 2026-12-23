@@ -646,6 +646,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             try:
                 self.executor.check_enabled()
                 result = self._execute(ctx)
+                ctx.check_settlement()
                 ctx.elapsed()
             finally:
                 # Adjacent group steps share run.id. Retire this token atomically
@@ -675,9 +676,12 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             raise ReviewRequired(self.tr("运行记录已变化，请重新核对。")) from exc
         except SessionLost as exc:
             raise ReviewRequired(str(exc)) from exc
-        except (FinishedException, TaskDisabledException, InputFocusError, ReviewRequired):
+        except (FinishedException, TaskDisabledException, ReviewRequired):
             raise
         except Exception as exc:
+            ctx.check_settlement()
+            if isinstance(exc, InputFocusError):
+                raise
             if isinstance(exc, HomeReadError) and _is_production(member):
                 ledger = self.session.checked_home(self.tr)
                 if ledger.starting or ledger.uncertain or (ledger.running and not ledger.slots):

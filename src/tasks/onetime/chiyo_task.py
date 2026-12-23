@@ -52,6 +52,7 @@ class ChiyoTask(BaseGameTask):
     def run(self):
         if run_as_preset(self):
             return
+        ctx = vars(self).get("queue_context")
         self._reset_shop()
         self.bonuses = set()
         self.maxed_bonuses = set()
@@ -70,6 +71,7 @@ class ChiyoTask(BaseGameTask):
         combat = Combat(self, META, auto_lock_by_default=True)
         last = None
         next_input = 0.0
+        payment_sent = changed_offer = False
         changed = self.active_time()
         for frame in self.loop(time_out=7200):
             if frame is None or self.is_loading_screen(frame):
@@ -77,16 +79,24 @@ class ChiyoTask(BaseGameTask):
                     self.stage = None
                 continue
             now = self.active_time()
-            if now < next_input and not self.purchase:
+            if now < next_input and not payment_sent:
                 continue
             decision = self._step(frame)
+            if payment_sent:
+                if not any((self.purchase, self.upgrade, self.hunt_offer)):
+                    payment_sent = changed_offer = False
+                elif not decision:
+                    # 来源、价格或余额曾有变化。之后即使又看见旧值也只核对扣款。
+                    changed_offer = True
+                elif changed_offer:
+                    decision = None
             # 提交后的冷却期也要核对扣款，但不能提前补点。
             if now < next_input:
                 continue
             if decision and last != decision[0]:
                 changed = now
                 last = decision[0]
-                if ctx := vars(self).get("queue_context"):
+                if ctx:
                     ctx.progress()
             if now - changed > (
                 90
@@ -124,7 +134,7 @@ class ChiyoTask(BaseGameTask):
                 combat.combat_end_condition = lambda deadline=deadline: self.active_time() >= deadline
                 if combat.combat_once(raise_if_not_found=False):
                     changed = self.active_time()
-                    if ctx := vars(self).get("queue_context"):
+                    if ctx:
                         ctx.progress()
                 continue
             if label in ("team_scroll", "food_scroll"):
@@ -146,16 +156,28 @@ class ChiyoTask(BaseGameTask):
                 self.fighting = True
             if label in ("training", "travel", "deploy"):
                 self.fighting = False
-            self.click_relative(x / 800, y / 450)
+            payment = label in ("buy", "upgrade", "pass_buy")
+            if payment and ctx and not payment_sent:
+                ctx.pending_review = self.tr("源千代活动画面未能确认，已停止操作。")
+            accepted = self.click_relative(x / 800, y / 450)
+            if payment:
+                if accepted is not False:
+                    payment_sent = True
+                elif ctx and not payment_sent:
+                    ctx.pending_review = ""
             next_input = self.active_time() + (
                 2.05
-                if label in ("buy", "upgrade", "pass_buy", "event")
+                if payment or label == "event"
                 else 0.85
                 if label in ("open_shop", "paint_tab", "equipment_tab")
                 else 0.25
                 if label == "encounter_text"
                 else 0.44
             )
+
+    def _confirm_payment(self):
+        if ctx := vars(self).get("queue_context"):
+            ctx.pending_review = ""
 
     def _step(self, frame):
         view = cv2.resize(frame, (800, 450), interpolation=cv2.INTER_AREA)
@@ -171,6 +193,8 @@ class ChiyoTask(BaseGameTask):
             if not ui.hunt_marker(view) or self._numbers(frame, (343, 11, 468, 32)) != [before - price]:
                 return None
             self.hunt_offer = None
+            self._confirm_payment()
+            return None
         if ui.guild(view):
             if self._stable(("guild", ui.hunt_details(view)), 0.85):
                 return self._guild(frame, view)
@@ -562,11 +586,13 @@ class ChiyoTask(BaseGameTask):
         balance = self._numbers(frame, (699, 6, 758, 31))
         panel = ui.bonus_panel(view)
         if self.upgrade:
-            if not panel or len(balance) != 1:
+            if not panel or panel[0] != self.upgrade[0] or len(balance) != 1:
                 return None
             if balance[0] == self.upgrade[1] - self.upgrade[2]:
                 self.upgrade = None
-            elif panel[0] != self.upgrade[0] or balance[0] != self.upgrade[1]:
+                self._confirm_payment()
+                return None
+            if balance[0] != self.upgrade[1]:
                 return None
         if panel:
             i, (x, y), available = panel
@@ -663,6 +689,7 @@ class ChiyoTask(BaseGameTask):
                         self.pages.add("dessert")
                 self.purchase = None
                 self.purchase_item = None
+                self._confirm_payment()
                 # 扣款与货架刷新可能不在同一帧，不能用结算帧继续购买。
                 return None
             # 一旦余额、来源或商品有变化，只核对原单。即使随后又读到旧余额也不能补发。

@@ -1,9 +1,10 @@
-import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import cv2
 import numpy as np
+from ok import WaitFailedException
 from ok.feature.FeatureSet import FeatureSet
 
 from src.config import config
@@ -11,8 +12,11 @@ from src.data.feature_list import FeatureList
 from src.home.buildings import BuildingNavigator
 from src.home.hatch_config import MODE, ORDERED, REFILL, SPECIAL, STRATEGY
 from src.home.production import count_idle_slots
+from src.super_queue.model import Member, Plan
 from src.tasks.onetime.home_hatch_task import HomeHatchTask
+from src.tasks.queue_members import ReviewRequired
 from tests.test_home_fixtures import screen_executor
+from tests.test_super_queue_host import QueueFixture
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -25,7 +29,7 @@ def paste(frame, name, x, y):
     return frame
 
 
-class HomeIncubateTests(unittest.TestCase):
+class HomeIncubateTests(QueueFixture):
     @classmethod
     def setUpClass(cls):
         cls.features = FeatureSet(debug=False, coco_json="", **config["template_matching"])
@@ -49,6 +53,7 @@ class HomeIncubateTests(unittest.TestCase):
         cls.started[550:650, 211:304] = cls.claim[550:650, 211:304]
 
     def setUp(self):
+        super().setUp()
         executor = screen_executor()
         executor.feature_set = self.features
         self.task = task = HomeHatchTask(executor, Mock(tr=str))
@@ -59,11 +64,13 @@ class HomeIncubateTests(unittest.TestCase):
         task.click_box = self.click_box = Mock()
         task.send_key = Mock()
         task.ui_ensure = Mock(return_value=True)
+        task.ensure_main = self.ensure_main = Mock()
+        task.screenshot = Mock()
         task.info_set = self.info = Mock()
         self.nav = BuildingNavigator(task)
         self.nav.ensure_list = Mock()
         self.nav.cards = Mock(return_value={(0, 0): Mock()})
-        self.nav.open = Mock()
+        self.nav.open = self.open_building = Mock()
         self.nav.close = self.close = Mock()
         self.nav.scroll = Mock(return_value=True)
         self.nav.leave_list = self.leave = Mock()
@@ -72,7 +79,7 @@ class HomeIncubateTests(unittest.TestCase):
         # Three empty basket observations precede the placement visit.
         stream = enumerate((self.other, self.other, self.other, *frames))
         self.now = 0.0
-        self.task.active_time = lambda: self.now
+        self.host.active_time = self.task.active_time = lambda: self.now
 
         def observations(*args, **kwargs):
             for index, frame in stream:
@@ -81,9 +88,7 @@ class HomeIncubateTests(unittest.TestCase):
 
         self.task.loop = Mock(side_effect=observations)
 
-    def test_only_starts_first_free_unmarked_egg_and_verifies_slot(self):
-        self.assertEqual(count_idle_slots(self.task, self.other), 4)
-        self.assertEqual(count_idle_slots(self.task, self.started), 3)
+    def placement(self, *result):
         self.replay(
             self.other,
             self.other,
@@ -94,6 +99,14 @@ class HomeIncubateTests(unittest.TestCase):
             self.ready,
             self.ready,
             self.ready,
+            *result,
+        )
+
+    def test_only_starts_first_free_unmarked_egg_and_verifies_slot(self):
+        self.assertEqual(count_idle_slots(self.task, self.other), 4)
+        self.assertEqual(count_idle_slots(self.task, self.started), 3)
+        vars(self.task)["queue_context"] = ctx = SimpleNamespace(pending_review="")
+        self.placement(
             self.prompt,
             self.prompt,
             self.checked,
@@ -106,6 +119,7 @@ class HomeIncubateTests(unittest.TestCase):
         )
         with patch("src.home.hatch.BuildingNavigator", return_value=self.nav):
             self.task.run()
+        self.assertFalse(ctx.pending_review)
         self.info.assert_any_call("本次放入的奇波蛋", 1)
         self.close.assert_called_once_with()
         self.leave.assert_called_once_with()
@@ -117,3 +131,52 @@ class HomeIncubateTests(unittest.TestCase):
             [FeatureList.dialog_remember_uncheck] * 2 + [FeatureList.confirm_button_2] * 2,
         )
         self.assertEqual(len(clicks), 7)
+
+    def test_unconfirmed_placement_stops_daily_retry_and_does_not_repeat_the_visit(self):
+        self.placement(self.prompt, self.checked, self.started, None, self.started, None)
+        self.executor.onetime_tasks.append(self.task)
+        step = Member("daily_step", "hatch", retries=1, retry_interval=0)
+        self.host.pending_plan = Plan((step, self.member), repeat=False, production=False)
+        with (
+            patch("src.home.hatch.BuildingNavigator", return_value=self.nav),
+            self.assertRaisesRegex(ReviewRequired, "未能确认孵化已开始"),
+        ):
+            self.host.run()
+        self.open_building.assert_called_once()
+        self.assertEqual(self.click.call_args.args[0].name, FeatureList.confirm_button_2)
+        self.child.run.assert_not_called()
+
+    def test_failed_collection_still_exits_to_main_before_independent_work(self):
+        self.task.loop = Mock(return_value=())
+        self.executor.onetime_tasks.append(self.task)
+        step = Member("daily_step", "hatch", retries=1, retry_interval=0)
+        self.host.pending_plan = Plan((step, self.member), repeat=False, production=False)
+        with patch("src.home.hatch.BuildingNavigator", return_value=self.nav):
+            result = self.host.run()
+        self.assertIn("未能确认孵化领取结果", result.review)
+        self.ensure_main.assert_called_with(time_out=30)
+        self.click.assert_not_called()
+        self.child.run.assert_called_once()
+
+    def test_rejected_start_only_withdraws_an_unsubmitted_placement(self):
+        for initial in (False, True):
+            with self.subTest(initial=initial):
+                vars(self.task)["queue_context"] = ctx = SimpleNamespace(pending_review="")
+                self.placement(*([self.ready] * 17))
+                self.click.reset_mock()
+                self.click.side_effect = [True, True, initial, False]
+                with (
+                    patch("src.home.hatch.BuildingNavigator", return_value=self.nav),
+                    self.assertRaisesRegex(WaitFailedException, "未能确认孵化已开始"),
+                ):
+                    self.task.run()
+                self.assertEqual(self.click.call_count, 4)
+                self.assertEqual(bool(ctx.pending_review), initial)
+
+    def test_start_click_can_raise_after_dispatch(self):
+        vars(self.task)["queue_context"] = ctx = SimpleNamespace(pending_review="")
+        self.placement()
+        self.click.side_effect = [True, True, InterruptedError()]
+        with patch("src.home.hatch.BuildingNavigator", return_value=self.nav), self.assertRaises(InterruptedError):
+            self.task.run()
+        self.assertIn("未能确认孵化已开始", ctx.pending_review)

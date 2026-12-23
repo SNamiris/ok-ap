@@ -136,9 +136,16 @@ class MemberSession:
         self.checkpoint = run.checkpoint
         self.result = None
         self.retry_allowed = self.member.kind != "task"
+        self.pending_review = ""
         self.pause_reason = ""
         self.last = host.active_time()
         self.next_panel_check = 0.0
+
+    def check_settlement(self):
+        """A possible debit takes priority over a skip, retry or handoff."""
+        if self.pending_review:
+            self.host.session.mark_review(self.pending_review)
+            raise ReviewRequired(self.pending_review)
 
     def recover_page(self, task, frame) -> PageAction | None:
         """只识别本帧可用的退出入口，导航循环核对时限后执行并重新取帧。"""
