@@ -759,6 +759,9 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             self.commission_visit = next_visit
             self.last_completed_step = member.id if completed else None
             self.queue_context = None
+        # The action has settled. Save its end-based cooldown before a popup
+        # check, report or supplemental visit can be interrupted.
+        self._publish()
         if check_popup and not queue.finished:
             self._recover_bond_level_up(ctx)
         if run.member_id not in queue.state.runs:
@@ -768,9 +771,8 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                 from src.tasks.daily.queue_adapter import finish_daily_group
 
                 finish_daily_group(self, ctx)
-        if member != PRODUCTION:
-            self._offer_final_production()
-        self._publish()
+        if member != PRODUCTION and self._offer_final_production():
+            self._publish()
         # A member requesting inspection must pause even when it ends the entire plan.
         if ctx.pause_reason:
             owner = self.preset_owner or self

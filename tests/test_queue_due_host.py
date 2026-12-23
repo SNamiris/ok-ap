@@ -124,6 +124,23 @@ class WakeHostTests(QueueFixture):
             self.assertEqual(self.host.run().status, "completed")
         self.child.run.assert_called_once()
 
+    def test_end_based_cooldown_is_saved_before_popup_cleanup_can_be_cancelled(self):
+        first = replace(self.member, cooldown=600, from_start=False, retries=0)
+        plan = Plan((first, self.member.copy_row()), repeat=False, production=False)
+        self.child.needs_frame = True
+        self.child.run.side_effect = TimeoutError("screen unavailable")
+        self.host.next_frame = Mock(side_effect=TaskDisabledException())
+        del self.host.loop  # Exercise the real popup-cleanup frame loop.
+        prepare_start(self.host, plan)
+        with self.assertRaises(TaskDisabledException):
+            self.host.run()
+        self.child.run.assert_called_once()
+        self.host.next_frame.assert_called_once()
+        self.assertEqual(self.host.snapshot.history[first.id].end, AT)
+        stored = TimingStore(plan).load()[first.id]
+        self.assertEqual(stored.end, AT)
+        self.assertEqual(stored.eligible_at(first), AT + 600)
+
     def test_timed_action_waits_for_step_boundary_and_timed_group_waits_for_group_boundary(self):
         def step(count, **kwargs):
             return Member("task", self.member.target, options={"count": count}, **kwargs)
