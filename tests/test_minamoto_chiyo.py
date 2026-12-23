@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from itertools import pairwise
 from unittest.mock import patch
 
 import numpy as np
@@ -29,6 +30,8 @@ class TestMinamotoChiyo(unittest.TestCase):
         scheduler = DefaultScheduler(self.combat)
         self.assertTrue(c.defer_opening)
         self.assertEqual(c.HEAVY_DOWN_TIME, 1.6)
+        self.assertEqual(c.BURST_SETTLE, 5.7)
+        self.assertEqual(c.MAX_FIELD_DURATION, 20.0)
         self.assertEqual(c.get_switch_priority(), SwitchPriority.LOW)
         self.assertIs(scheduler.choose_opener(c), self.combat.chars[2])
         for ally in self.combat.chars[1:]:
@@ -81,9 +84,72 @@ class TestMinamotoChiyo(unittest.TestCase):
     def test_spend_grace_unknown_and_stall(self) -> None:
         self.assertEqual(self.spend([0, 0, 0, 0]), [])
         self.assertEqual(self.spend([0, 6, 0]), [0.16])
-        self.assertEqual(self.spend([None] * 8), [0.0, 0.32, 0.64, 0.96])
-        self.assertEqual(len(self.spend([6] * 9, step=0.36)), 8)
-        self.assertEqual(len(self.spend([None] * 6 + [5] + [None] * 8)), 7)
+        self.assertEqual(self.spend([None] * 16), [0.0, 0.32, 0.64, 0.96, 1.28, 1.6, 1.92, 2.24])
+        self.assertEqual(len(self.spend([6] * 12, step=0.36)), 11)
+        self.assertEqual(len(self.spend([None] * 6 + [5] + [None] * 17)), 12)
+
+    def test_spend_fire_rise_refreshes_stall_without_speedup(self) -> None:
+        # t=2.20 从 4 涨到 5 刷新停滞计时但不置 consumed，按 3.8s 首次停滞窗口在 t=6.16 停手。
+        clicks = self.spend([4] * 10 + [5] * 19, step=0.22)
+        self.assertEqual(clicks[0], 0.0)
+        self.assertGreater(clicks[-1], 5.0)
+        for prev, curr in pairwise(clicks):
+            self.assertGreaterEqual(round(curr - prev, 3), self.char.ATTACK_INTERVAL)
+
+    def test_cast_burst_r_waits_only_when_confirmed(self) -> None:
+        for result, elapsed, expected_wait in (
+            (SkillCastResult.CONFIRMED, 0.45, 5.25),
+            (SkillCastResult.CONFIRMED, 6.0, None),
+            (SkillCastResult.SENT, 0.45, None),
+            (SkillCastResult.NOT_SENT, 0.0, None),
+        ):
+            with self.subTest(result=result, elapsed=elapsed):
+                self.task.now = 0.0
+
+                def cast_once(
+                    key: str,
+                    *,
+                    settle: float = 0.35,
+                    elapsed: float = elapsed,
+                    result: SkillCastResult = result,
+                ) -> SkillCastResult:
+                    self.assertEqual((key, settle), ("r", 0.45))
+                    self.assertEqual(self.combat.blocked_interrupts, InterruptKind.PREEMPT)
+                    self.task.now += elapsed
+                    return result
+
+                with (
+                    patch.object(self.char, "cast_skill_once", side_effect=cast_once),
+                    patch.object(self.char, "wait_action", return_value=True) as wait_action,
+                ):
+                    self.assertEqual(self.char._cast_burst_r(), result.sent)
+                if expected_wait is None:
+                    wait_action.assert_not_called()
+                else:
+                    wait_action.assert_called_once()
+                    self.assertAlmostEqual(wait_action.call_args.args[0], expected_wait, places=6)
+
+    def test_extend_burst_spends_fire_when_break_ends_during_r(self) -> None:
+        self.combat.state.boss = BossState(present=True, broken=True)
+        actions: list[str] = []
+
+        def cast_r() -> bool:
+            actions.append("r")
+            self.combat.state.boss = BossState(present=True, broken=False)
+            return True
+
+        with (
+            patch.object(self.char, "dodge", side_effect=lambda: actions.append("dodge") or True),
+            patch.object(self.char, "skill_ready", return_value=True),
+            patch.object(
+                self.char, "cast_skill_once", side_effect=lambda key: actions.append(key) or SkillCastResult.CONFIRMED
+            ),
+            patch.object(self.char, "_cast_burst_r", side_effect=cast_r),
+            patch.object(self.char, "_dodge_skip_a12", side_effect=lambda **kw: actions.append("skip") or False),
+            patch.object(self.char, "_spend_fire", side_effect=lambda **kw: actions.append("spend") or True),
+        ):
+            self.char._extend_burst(deadline=self.task.now + 20.0)
+        self.assertEqual(actions, ["dodge", "e", "r", "spend"])
 
     def test_spend_speeds_up_after_decrease(self) -> None:
         self.assertEqual(self.spend([6, 6, 5, 5, 4, 0], step=0.24), [0, 0.48, 0.72, 0.96])
@@ -102,9 +168,10 @@ class TestMinamotoChiyo(unittest.TestCase):
     def rotation(self, fire: int, *, ready: bool = True, break_after: bool = False) -> list[str]:
         actions: list[str] = []
 
-        def cast(key: str) -> SkillCastResult:
+        def cast(key: str, *, settle: float = 0.35) -> SkillCastResult:
             actions.append(key)
             if key == "r":
+                self.assertEqual(settle, 0.45)
                 self.assertEqual(self.combat.blocked_interrupts, InterruptKind.PREEMPT)
             return SkillCastResult.CONFIRMED
 

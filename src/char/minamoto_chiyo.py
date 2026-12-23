@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from src.char.base_char import BaseChar, SwitchPriority
+from src.char.base_char import BaseChar, SkillCastResult, SwitchPriority
 from src.combat.combat_events import InterruptKind
 from src.image.minamoto_chiyo_fire import FIRE_SLOT_COUNT, read_minamoto_chiyo_fire
 
@@ -12,16 +12,20 @@ class MinamotoChiyo(BaseChar):
 
     display_name = "源千代"
     defer_opening = True
+    BURST_SETTLE = 5.7
+    BURST_CONFIRM_SETTLE = 0.45
     HEAVY_DOWN_TIME = 1.6
     HEAVY_SETTLE = 0.3
     MAX_FIRE = FIRE_SLOT_COUNT
     FIRE_SAMPLE_INTERVAL = 0.15
     FIRE_READ_GRACE = 0.45
     FOLLOWUP_INTERVAL = 0.22
+    INITIAL_STALL_TIMEOUT = 3.8
     STALL_TIMEOUT = 2.8
     UNKNOWN_LIMIT = 8
+    UNKNOWN_TIMEOUT = 2.4
     MAX_SPEND_DURATION = 7.0
-    MAX_FIELD_DURATION = 14.0
+    MAX_FIELD_DURATION = 20.0
 
     def get_switch_priority(self, current_char: BaseChar | None = None) -> int:
         if self.state.boss.broken:
@@ -56,7 +60,13 @@ class MinamotoChiyo(BaseChar):
 
     def _cast_burst_r(self) -> bool:
         with self.combat.uninterruptible(InterruptKind.PREEMPT):
-            return self.cast_skill_once("r").sent
+            started = self.task.active_time()
+            result = self.cast_skill_once("r", settle=self.BURST_CONFIRM_SETTLE)
+            if result is SkillCastResult.CONFIRMED:
+                remaining = max(0.0, self.BURST_SETTLE - (self.task.active_time() - started))
+                if remaining > 0 and not self.wait_action(remaining):
+                    return False
+            return result.sent
 
     def _can_act(self, deadline: float) -> bool:
         return self.state.active and self.is_current_char and self.task.active_time() < deadline
@@ -77,6 +87,7 @@ class MinamotoChiyo(BaseChar):
         end = started + timeout
         previous: int | None = None
         unknown = 0
+        unknown_since: float | None = None
         consumed = False
         for frame in self.action_frames(timeout):
             now = self.task.active_time()
@@ -87,18 +98,23 @@ class MinamotoChiyo(BaseChar):
                 fire = self._read_fire(frame)
                 if fire is None:
                     unknown += 1
-                    if unknown >= self.UNKNOWN_LIMIT:
+                    if unknown_since is None:
+                        unknown_since = now
+                    if unknown >= self.UNKNOWN_LIMIT and now - unknown_since >= self.UNKNOWN_TIMEOUT:
                         return True
                 else:
                     unknown = 0
+                    unknown_since = None
                     # 入场或技能刚结束时 HUD 可能仍是空槽，已有正读数后清零则立即停手。
                     if fire == 0 and ((previous is not None and previous > 0) or now - started >= self.FIRE_READ_GRACE):
                         return True
-                    if previous is not None and fire < previous:
+                    if previous is not None and fire != previous:
                         progress_at = now
-                        consumed = True
+                        if fire < previous:
+                            consumed = True
                     previous = fire
-            if now - progress_at >= self.STALL_TIMEOUT:
+            stall_timeout = self.STALL_TIMEOUT if consumed else self.INITIAL_STALL_TIMEOUT
+            if now - progress_at >= stall_timeout:
                 return True
             if now < next_click or (previous == 0 and now - started < self.FIRE_READ_GRACE):
                 continue
@@ -149,7 +165,9 @@ class MinamotoChiyo(BaseChar):
                 return
             if self._needs_e(self._sample_fire(0.25)) and self._can_act(deadline) and self.state.boss.broken:
                 self.cast_skill_once("e")
-        if self._dodge_skip_a12(deadline=deadline) and self.state.boss.broken and self._can_act(deadline):
+        if self.state.boss.broken:
+            self._dodge_skip_a12(deadline=deadline)
+        if self._can_act(deadline):
             self._spend_fire(deadline=deadline)
 
     def do_perform(self) -> None:
