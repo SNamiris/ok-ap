@@ -7,7 +7,7 @@ from src.data.feature_list import FeatureList
 from src.data.game_map import map_catalog
 from src.image.route_navigation import MinimapLocator
 from src.route.default_scheduler import DefaultScheduler, PointResult
-from src.route.navigation import RouteNavigationError, party_and_minimap_visible
+from src.route.navigation import RouteFocusError, RouteNavigationError, party_and_minimap_visible
 
 
 class CollectScheduler(DefaultScheduler):
@@ -31,7 +31,9 @@ class CollectScheduler(DefaultScheduler):
 
     def _require_focus(self):
         if not self.task._can_drive():
-            raise RouteNavigationError(self.task.tr("游戏窗口已失去焦点。"))
+            if self.task._handle_drive_blocked() is True and self.task._can_drive():
+                return
+            raise RouteFocusError(self.task.tr("游戏窗口已失去焦点。"))
 
     def _collect(self):
         task = self.task
@@ -80,7 +82,7 @@ class CollectScheduler(DefaultScheduler):
             kind, name = selected
             self._require_focus()
             if task.send_key("f", down_time=0.06, after_sleep=0.12) is False:
-                raise RouteNavigationError(task.tr("游戏窗口已失去焦点。"))
+                raise RouteFocusError(task.tr("游戏窗口已失去焦点。"))
             pressed = True
             if kind != "拾取":
                 earliest_departure = max(earliest_departure, task.active_time() + self.tool_seconds)

@@ -7,8 +7,7 @@ from cloud.stream_recovery import CloudStreamInterrupted, _page, recover_stream
 from src.combat.combat_state import CombatOutcome
 from src.core.base_mixin.map_mixin import MapUnavailableError
 from src.image.combat_hud import battle_visible
-from src.interaction.mouse import InputFocusError
-from src.route.navigation import RouteInputReleaseError, RouteNavigationError, party_and_minimap_visible
+from src.route.navigation import ROUTE_INPUT_ERRORS, RouteNavigationError, party_and_minimap_visible
 from src.route.shiny_scheduler import ShinyScheduler
 from src.tasks.onetime.super_queue_task import SuperQueueTask as NativeSuperQueueTask
 from src.tasks.queue_members import InvalidMember, ReviewRequired
@@ -66,14 +65,7 @@ class CloudRouteRecovery(NativeSuperQueueTask):
             self._watch_stream = True
             try:
                 return super().run_route(route, scheduler=scheduler)
-            except (
-                TaskDisabledException,
-                FinishedException,
-                RouteInputReleaseError,
-                InputFocusError,
-                InvalidMember,
-                ReviewRequired,
-            ):
+            except (TaskDisabledException, FinishedException, InvalidMember, ReviewRequired, *ROUTE_INPUT_ERRORS):
                 raise
             except Exception as exc:
                 if not self._can_replay_route():
@@ -97,7 +89,7 @@ class CloudRouteRecovery(NativeSuperQueueTask):
                         device.release_inputs()
                         self.logger.info("Cloud route: 串流已恢复，从本轮起点继续")
                         break
-                    except (TaskDisabledException, FinishedException, RouteInputReleaseError, InputFocusError):
+                    except (TaskDisabledException, FinishedException, *ROUTE_INPUT_ERRORS):
                         raise
                     except (ConnectionError, TimeoutError, PlaywrightError) as exc:
                         self.logger.warning(f"Cloud recovery: 保留当前轮次，15 秒后重试：{exc}")
@@ -215,7 +207,7 @@ class ShinyProgress:
         self.task.logger.warning(f"云游戏路线连续未推进，重新连接当前串流：{exc}")
         try:
             self.task.reconnect_cloud_stream(self.task)
-        except TaskDisabledException:
+        except (TaskDisabledException, FinishedException, *ROUTE_INPUT_ERRORS):
             raise
         except Exception as error:
             self.stop(f"云游戏串流恢复失败，已停止重试。{error}")

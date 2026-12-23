@@ -8,7 +8,7 @@ from src.image.kibo_hunt import ShinyConfirmation, draw_shiny_badges, has_kibo_t
 from src.image.route_navigation import minimap_heading
 from src.route.base_scheduler import _route_subroutes
 from src.route.default_scheduler import DefaultScheduler, PointResult
-from src.route.navigation import RouteInputReleaseError, RouteNavigationError, party_and_minimap_visible
+from src.route.navigation import ROUTE_INPUT_ERRORS, RouteFocusError, RouteNavigationError, party_and_minimap_visible
 from src.route.recovery import RouteRetriesExhausted
 from src.route.shiny_alert import ShinyAlert
 
@@ -26,7 +26,7 @@ def _route_confirmation():
 
 
 class ShinyRouteCombat(Combat):
-    plan_interrupts = (*Combat.plan_interrupts, RouteInputReleaseError, RouteNavigationError, MapUnavailableError)
+    plan_interrupts = (*Combat.plan_interrupts, *ROUTE_INPUT_ERRORS, RouteNavigationError, MapUnavailableError)
     REPOSITION_REASON = "route target still locked after 45 seconds without boss damage"
     _tracked_fight = None
 
@@ -229,8 +229,11 @@ class ShinyScheduler(DefaultScheduler):
             if now < next_press or deadline - now < down_time + settle_time + check_interval:
                 continue
             if not self.task._can_drive():
-                raise RouteNavigationError(self.task.tr("游戏窗口已失去焦点。"))
-            self.task.send_key("z", down_time=down_time)
+                if self.task._handle_drive_blocked() is True:
+                    continue
+                raise RouteFocusError(self.task.tr("游戏窗口已失去焦点。"))
+            if self.task.send_key("z", down_time=down_time) is False:
+                raise RouteFocusError(self.task.tr("游戏窗口已失去焦点。"))
             # Throttle only OCR so a lock or a boss bar still interrupts the wait.
             next_check = self.task.active_time() + settle_time
             next_press = next_check + 1.5
@@ -256,8 +259,12 @@ class ShinyScheduler(DefaultScheduler):
                     return frame, observed
                 if self.task.active_time() - sent_at < 0.55:
                     continue
+            if not self.task._can_drive():
+                if self.task._handle_drive_blocked() is True:
+                    continue
+                raise RouteFocusError(self.task.tr("游戏窗口已失去焦点。"))
             if not self.task._route_turn(dx, 0):
-                raise RouteNavigationError(self.task.tr("游戏窗口已失去焦点。"))
+                raise RouteFocusError(self.task.tr("游戏窗口已失去焦点。"))
             sent_at = self.task.active_time()
             self.task.sleep(0.08)
         raise RouteNavigationError(self.task.tr("无法确认本途径点已清空。"))

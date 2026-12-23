@@ -12,18 +12,23 @@ from ok.task.exceptions import CaptureBusyException, CaptureException
 
 from src.account.session import SessionLost, active_account
 from src.core.base_mixin.map_mixin import MapLockedError, MapUnavailableError, WaypointLockedError
+from src.core.base_mixin.runtime_mixin import FocusRecoveryFailed
 from src.core.game_window import capture_manual_frame
-from src.data.page import PageNotFoundError
+from src.data.page import Page, PageNotFoundError
 from src.home.forge import ForgeExitError
 from src.home.production import BatchUnconfirmed
 from src.home.reading import HomeReadError
 from src.home.scheduler import TerminalRunner, Visit
 from src.home.terminal import LedgerConflictError
+from src.image.bond_level_up import bond_level_up_visible
 from src.image.map_location import locate_player
+from src.image.team_portraits import valid_frame
+from src.interaction.game_interaction import GameInteraction
+from src.interaction.key import InputReleaseError
 from src.interaction.mouse import InputFocusError
 from src.patrol import PatrolPoint
 from src.route.base_scheduler import RoutePause
-from src.route.navigation import RouteInputReleaseError, RouteNavigationError
+from src.route.navigation import ROUTE_FOCUS_ERRORS, RouteFocusError, RouteInputReleaseError, RouteNavigationError
 from src.route.queue_adapter import RouteQueueMixin, execute_difficulty, execute_route
 from src.route.shiny_alert import notify_route_pause
 from src.route.store import route_store
@@ -49,6 +54,17 @@ _SCREEN_ERRORS = (
     WaitFailedException,
     TimeoutError,
 )
+
+
+def _interrupted_pause(error):
+    """Both the route and the device can fail to release the same key while unwinding."""
+    seen = set()
+    while error is not None and id(error) not in seen:
+        if isinstance(error, RoutePause):
+            return error
+        seen.add(id(error))
+        error = error.__context__
+    return None
 
 
 def _home_step(member):
@@ -450,12 +466,12 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             if self.executor.current_task is (self.preset_owner or self):
                 raise
             return False
-        except RouteInputReleaseError as error:
+        except (RouteInputReleaseError, InputReleaseError) as error:
             failure = error
             released = False
             # A failed key release can mask RoutePause during stack unwinding.
             # Preserve the single shiny notification instead of reporting a second stop.
-            if not isinstance(error.__context__, RoutePause) or not getattr(error.__context__, "shiny_hold", None):
+            if not getattr(_interrupted_pause(error), "shiny_hold", None):
                 raise
             self.logger.exception("Failed to release input after detecting a shiny")
             raise TaskDisabledException() from error
@@ -645,7 +661,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         try:
             try:
                 self.executor.check_enabled()
-                result = self._execute(ctx)
+                result = self._execute_with_recovery(ctx)
                 ctx.check_settlement()
                 ctx.elapsed()
             finally:
@@ -661,9 +677,9 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             if self.on_shiny_found(exc, final=True).policy == "stop":
                 raise
             queue.freeze(run, time.time())
-        except RouteInputReleaseError as exc:
-            if isinstance(exc.__context__, RoutePause):
-                self.on_shiny_found(exc.__context__, released=False)
+        except (RouteInputReleaseError, InputReleaseError) as exc:
+            if interrupted := _interrupted_pause(exc):
+                self.on_shiny_found(interrupted, released=False)
             raise
         except ForgeExitError as exc:
             message = self.tr("锻造后无法确认已返回家园，已停止本次调度。")
@@ -744,7 +760,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             self.last_completed_step = member.id if completed else None
             self.queue_context = None
         if check_popup and not queue.finished:
-            self._recover_bond_level_up()
+            self._recover_bond_level_up(ctx)
         if run.member_id not in queue.state.runs:
             if member.kind == "replenish" and "route_group" in member.options:
                 self.finish_replenishment(member)
@@ -776,7 +792,90 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             else:
                 (self.preset_owner or self).pause()
 
-    def _recover_bond_level_up(self):
+    def _known_screen(self, frame):
+        # Only inspect the newly captured frame. The member will locate its next action again.
+        if not valid_frame(frame) or self._main_prompt_visible(frame):
+            return False
+        if bond_level_up_visible(frame) or any(
+            self._ui_page_appear_in_frame(page, frame) for page in Page.iter_pages()
+        ):
+            return True
+        return (
+            self.queue_context is not None
+            and not self._unknown_main_blocked(frame)
+            and self.queue_context.recover_page(self, frame) is not None
+        )
+
+    def _restore_focus(self, ctx, focus):
+        ctx.check_settlement()
+        self.executor.check_enabled()
+        ctx.check_target()
+        self.session.check_access(self, shiny_guard)
+        if isinstance(focus, RouteFocusError):
+            focus = InputFocusError(str(focus), hwnd=ctx.hwnd)
+        if focus.hwnd != ctx.hwnd:
+            raise FocusRecoveryFailed(self.tr("游戏窗口或输入设备已变化，请重新连接。")) from focus
+        if _is_production(ctx.member):
+            ledger = self.session.checked_home(self.tr)
+            if ledger.starting or ledger.uncertain or ledger.interrupted_forge or (ledger.running and not ledger.slots):
+                raise ReviewRequired(self.tr("请先核对开工结果，再更新库存。")) from focus
+        if ctx.member.kind == "daily_step" and ctx.member.target == "commission" and not ctx.retry_allowed:
+            raise ReviewRequired(self.tr("待核对")) from focus
+        try:
+            self.recover_input_focus(focus, self._known_screen, time_out=self.start_ensure_main_timeout)
+        except (TaskDisabledException, FinishedException, InputFocusError, InputReleaseError, RoutePause):
+            raise
+        except Exception as exc:
+            raise FocusRecoveryFailed(self.tr("未能确认游戏画面，请检查遮挡或返回主界面。")) from exc
+        ctx.check_target()
+        self.session.check_access(self, shiny_guard)
+        if self.session.blocks(self, shiny_guard, ctx.member):
+            raise ReviewRequired(self.tr("请先解除闪光保护。"))
+
+    def _execute_with_recovery(self, ctx):
+        # One immediate re-entry, within this dispatch and its original checkpoint.
+        # A second interruption goes through the member's normal retry budget.
+        for resumed in (False, True):
+            try:
+                try:
+                    result = self._execute(ctx)
+                finally:
+                    ctx.release_inputs()
+            except (
+                TaskDisabledException,
+                FinishedException,
+                RoutePause,
+                RouteInputReleaseError,
+                InputReleaseError,
+                ReviewRequired,
+            ):
+                raise
+            except Exception as exc:
+                focus = exc if isinstance(exc, ROUTE_FOCUS_ERRORS) else ctx.pending_focus
+                if focus is None or not isinstance(ctx.device, GameInteraction):
+                    raise
+                self._restore_focus(ctx, focus)
+                if ctx.result is not None:
+                    return ctx.result
+                if self.skip_id == ctx.run.id and ctx.member != PRODUCTION:
+                    return Done("skipped")
+                ctx.check()
+                if not isinstance(exc, ROUTE_FOCUS_ERRORS):
+                    raise
+                if resumed or not (ctx.retry_allowed or ctx.resume_flight):
+                    raise RouteNavigationError(str(exc)) from exc
+                self.executor.check_enabled()
+                if ctx.resume_flight:
+                    # Only the interrupted flight may re-enter. The patrol adapter
+                    # will veto ordinary whole-package retries again on exit.
+                    ctx.retry_allowed = True
+                    ctx.resume_flight = False
+            else:
+                if ctx.pending_focus is not None:
+                    self._restore_focus(ctx, ctx.pending_focus)
+                return result
+
+    def _recover_bond_level_up(self, ctx):
         # 成员已释放输入。只清除已识别的遮挡，保留原来的失败结果和重试策略。
         try:
             for frame in self.loop(time_out=3, raise_if_time_out=False):
@@ -784,6 +883,10 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                     continue
                 if not self._handle_bond_level_up(frame):
                     return
+        except InputFocusError as exc:
+            ctx.release_inputs()
+            with _temporary(self, queue_context=ctx):
+                self._restore_focus(ctx, exc)
         except (CaptureBusyException, CaptureException, RouteNavigationError, TimeoutError) as exc:
             self.logger.warning(f"Cannot check for bond level-up after member failure: {exc}")
 

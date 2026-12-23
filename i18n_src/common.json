@@ -141,6 +141,18 @@
     "ja_JP": "ゲームウィンドウを最前面に表示できなかったため、撮影を中止しました。",
     "ko_KR": "게임 창을 맨 앞으로 가져올 수 없어 캡처를 취소했습니다."
   },
+  "未能恢复游戏窗口焦点，请将游戏切回前台。": {
+    "zh_TW": "無法恢復遊戲視窗焦點，請將遊戲切回前景。",
+    "en_US": "Could not restore focus to the game. Bring the game window to the foreground.",
+    "ja_JP": "ゲームウィンドウにフォーカスを戻せません。ゲームを前面に表示してください。",
+    "ko_KR": "게임 창에 다시 포커스를 맞출 수 없습니다. 게임 창을 맨 앞으로 가져와 주세요."
+  },
+  "未能确认游戏画面，请检查遮挡或返回主界面。": {
+    "zh_TW": "無法確認遊戲畫面，請檢查是否有遮擋或返回主畫面。",
+    "en_US": "Could not recognize the game screen. Check for overlays or return to the main screen.",
+    "ja_JP": "ゲーム画面を認識できません。画面を覆う表示がないか確認するか、メイン画面に戻ってください。",
+    "ko_KR": "게임 화면을 인식할 수 없습니다. 화면을 가리는 요소가 있는지 확인하거나 메인 화면으로 돌아가 주세요."
+  },
   "未能获取游戏画面，请重试。": {
     "zh_TW": "無法擷取遊戲畫面，請重試。",
     "en_US": "Could not capture the game screen. Please try again.",
@@ -152,6 +164,12 @@
     "en_US": "Add",
     "ja_JP": "追加",
     "ko_KR": "추가"
+  },
+  "游戏窗口或输入设备已变化，请重新连接。": {
+    "zh_TW": "遊戲視窗或輸入裝置已變更，請重新連線。",
+    "en_US": "The game window or input device changed. Please reconnect.",
+    "ja_JP": "ゲームウィンドウまたは入力デバイスが変わりました。再接続してください。",
+    "ko_KR": "게임 창 또는 입력 장치가 변경되었습니다. 다시 연결해 주세요."
   },
   "状态": {
     "zh_TW": "狀態",

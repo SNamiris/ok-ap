@@ -6,11 +6,13 @@ import contextlib
 import ctypes
 import gc
 import time
+from collections.abc import Callable
 from enum import Enum
 
 import numpy as np
 import win32gui
 from ok import Box, FinishedException, TaskDisabledException
+from ok.task.exceptions import CaptureBusyException, CaptureException
 
 from src.config import config as app_config
 from src.core.base_mixin._typing import TaskMixinBase
@@ -26,14 +28,17 @@ from src.interaction.child_session import (
     is_child_session_interaction,
     is_child_session_window,
 )
+from src.interaction.game_interaction import GameInteraction
 from src.interaction.key import hold_key
 from src.interaction.key import move_keys as send_move_keys
 from src.interaction.mouse import (
-    active_and_send_mouse_delta as send_mouse_delta,
+    InputFocusError,
+    calc_direction_step,
+    ensure_foreground,
+    smooth_drag,
 )
 from src.interaction.mouse import (
-    calc_direction_step,
-    smooth_drag,
+    active_and_send_mouse_delta as send_mouse_delta,
 )
 from src.interaction.mouse import (
     move_to_target_once as move_to_target_once_impl,
@@ -51,6 +56,10 @@ def _find_window_by_class(class_name: str) -> int | None:
     return hwnd if hwnd else None
 
 
+class FocusRecoveryFailed(InputFocusError):
+    """原输入目标不再可信，或本层没有在时限内核实画面。"""
+
+
 class RuntimeMixin(TaskMixinBase):
     """视觉识别、按键输入、鼠标控制与模型加载能力（纯工具方法）。"""
 
@@ -59,6 +68,8 @@ class RuntimeMixin(TaskMixinBase):
     RESOLUTION_STABLE_SECONDS = 2.0
     RESOLUTION_STABLE_TIMEOUT = 6.0
     RESOLUTION_STABLE_INTERVAL = 0.1
+    FOCUS_RECOVERY_TIMEOUT = 4.0
+    _recovering_focus = False
 
     @property
     def GAME_CAPTURE_CONFIG(self) -> dict:
@@ -125,6 +136,122 @@ class RuntimeMixin(TaskMixinBase):
         if is_child_session_window(window):
             return child_session_window_id(window) == hwnd and bool(window.is_foreground())
         return getattr(window, "hwnd", None) == hwnd and win32gui.GetForegroundWindow() == hwnd
+
+    def recover_input_focus(
+        self, error: InputFocusError, recognize: Callable[[np.ndarray], bool], *, time_out: float | None = None
+    ) -> None:
+        """仅在中断的手势已释放后恢复本机输入。调用方必须从新帧重新决定下一步。"""
+        hwnd = error.hwnd
+        device = self.executor.interaction
+        window = self.hwnd
+        session = vars(self).get("queue_context")
+        host = session.host if session else self
+        owner = vars(host).get("preset_owner") or host
+        if (
+            not hwnd
+            or not isinstance(device, GameInteraction)
+            or is_child_session_window(window)
+            or vars(self).get("_capturing")
+            or vars(host).get("_capturing")
+            or self.executor.current_job is not None
+            or self._recovering_focus
+        ):
+            raise error
+
+        budget = self.FOCUS_RECOVERY_TIMEOUT if time_out is None else time_out
+        deadline = self.active_time() + budget
+        if session:
+            # 局部识别器异常退出时，宿主仍须核实原窗口，不能降级成普通成员失败。
+            session.pending_focus = error
+
+        def paused():
+            return self.paused or self.executor.paused or host.paused or owner.paused
+
+        def check_target():
+            self.executor.check_enabled()
+            exiting = self.executor.exit_event and self.executor.exit_event.is_set()
+            if exiting or self.executor.exclusive_owner is not None:
+                raise TaskDisabledException()
+            if (
+                self.executor.interaction is not device
+                or getattr(device, "_retired", False) is True
+                or self.hwnd is not window
+                or device.hwnd_window is not window
+                or getattr(window, "hwnd", None) != hwnd
+                or is_child_session_window(window)
+                or self.executor.current_job is not None
+                or vars(self).get("_capturing")
+                or vars(host).get("_capturing")
+            ):
+                raise FocusRecoveryFailed(self.tr("游戏窗口或输入设备已变化，请重新连接。")) from error
+            if session:
+                session.check_target()
+            if device.has_held_inputs:
+                # 由外层先退出持键或拖拽上下文，禁止带着按键置前。
+                raise error
+
+        self.logger.warning(f"Input interrupted, checking game focus and screen (hwnd={hwnd})")
+        # 框架的 sleep 可能取帧并触发战斗输入。现场核实前暂不执行这些回调。
+        previous_check = getattr(owner, "in_sleep_check", False)
+        owner.in_sleep_check = True
+        self._recovering_focus = True
+        try:
+            delay = 0.1
+            focused = False
+            with session.recovery() if session else contextlib.nullcontext():
+                for _ in self.loop(time_out=budget, yield_frame=False, raise_if_time_out=False):
+                    check_target()
+                    if paused():
+                        self.executor.sleep(0.1)
+                        continue
+                    focused = ensure_foreground(hwnd, activate=error.activate)
+                    check_target()
+                    if not focused:
+                        self.executor.sleep(max(0, min(delay, deadline - self.active_time())))
+                        delay = min(delay * 2, 2)
+                        continue
+                    if self.active_time() >= deadline:
+                        break
+                    if paused():
+                        continue
+                    try:
+                        frame = self.next_frame()
+                    except (CaptureBusyException, CaptureException, TimeoutError):
+                        frame = None
+                    check_target()
+                    if self.active_time() >= deadline:
+                        break
+                    try:
+                        known = (
+                            frame is not None
+                            and not paused()
+                            and not self.is_loading_screen(frame)
+                            and recognize(frame)
+                        )
+                    except (CaptureBusyException, CaptureException, TimeoutError):
+                        known = False
+                    check_target()
+                    if self.active_time() >= deadline:
+                        break
+                    if known and not paused() and (focused := ensure_foreground(hwnd, activate=False)):
+                        check_target()
+                        if paused():
+                            continue
+                        if session:
+                            session.pending_focus = None
+                        self.logger.info(f"Game focus and screen verified (hwnd={hwnd})")
+                        return
+                    self.executor.sleep(max(0, min(0.1, deadline - self.active_time())))
+        finally:
+            self._recovering_focus = False
+            owner.in_sleep_check = previous_check
+        # 保留原目标，地图局部配准超时后，队列仍可核实其他安全的页面。
+        reason = (
+            self.tr("未能确认游戏画面，请检查遮挡或返回主界面。")
+            if focused
+            else self.tr("未能恢复游戏窗口焦点，请将游戏切回前台。")
+        )
+        raise FocusRecoveryFailed(reason, hwnd=hwnd, activate=error.activate) from error
 
     def normalize_pos(self, pos):
         """

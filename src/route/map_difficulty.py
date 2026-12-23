@@ -5,7 +5,7 @@ from ok.task.exceptions import FinishedException
 
 from src.core.base_mixin.map_mixin import MapUnavailableError
 from src.data.feature_list import FeatureList as F
-from src.route.navigation import RouteInputReleaseError
+from src.route.navigation import ROUTE_INPUT_ERRORS
 from src.route.store import DIFFICULTIES, MAP_DIFFICULTY_KEYS
 
 _TITLES = [
@@ -141,7 +141,7 @@ def ensure_difficulty(task, area, target, *, reopen=False):
             elif state == F.map_difficulty_enable:
                 submitted = True
             task.click(button, after_sleep=0.45)
-        except (TaskDisabledException, FinishedException, RouteInputReleaseError):
+        except (TaskDisabledException, FinishedException, *ROUTE_INPUT_ERRORS):
             raise
         except Exception as exc:
             # Capture and OCR failures must share the same budget as missed clicks.

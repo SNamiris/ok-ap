@@ -8,6 +8,7 @@ from src.patrol.runner import MAX_RETRIES, PatrolRunner
 from src.patrol.scheduler import PatrolCheckpoint, PatrolScheduler
 from src.patrol.store import Patrol, patrol_store
 from src.patrol.target_tracker import PatrolTargetSession
+from src.route.navigation import ROUTE_FOCUS_ERRORS
 from src.super_queue.model import Member, Plan
 from src.super_queue.scheduler import Done, Tail
 from src.super_queue.shiny import check_strategy
@@ -91,9 +92,6 @@ def run_patrol(host, folder):
 
 
 def _run_package(host, ctx, checkpoint):
-    # A patrol preset already budgets each subroute independently. Never wrap
-    # an exhausted package in a second layer of whole-package retries.
-    ctx.retry_allowed = False
     member = ctx.member
     parent = ctx.queue.members[ctx.run.member_id]
     siblings = parent.children or ctx.queue.state.plan.members
@@ -161,7 +159,7 @@ def execute_patrol(host, ctx):
             try:
                 host.run_patrol(plan.directory)
             finally:
-                ctx.retry_allowed = checkpoint.replay_safe
+                ctx.retry_allowed = ctx.retry_allowed and checkpoint.replay_safe
             result = Done("skipped") if checkpoint.skipped else Done()
         if isinstance(result, Done):
             context.checkpoints.pop(slot, None)
@@ -170,7 +168,25 @@ def execute_patrol(host, ctx):
                 failures = (error for (owner, _), error in context.failures.items() if owner == execution)
                 host.info_set(host.tr("失败"), "\n".join(failures))
         return result
+    except ROUTE_FOCUS_ERRORS:
+        # Keep the same occurrence and unfinished flight. A script can veto replay
+        # even after declaring queue_replay_safe on its scheduler class.
+        pending = checkpoint.pending_subroutes
+        ctx.retry_allowed = (
+            ctx.retry_allowed
+            and checkpoint.replay_safe
+            and ctx.result is None
+            and not checkpoint.skipped
+            and bool(pending)
+            and not checkpoint.subroutes[pending[0]].finished
+        )
+        ctx.resume_flight = host._patrol_subroutes and ctx.retry_allowed
+        raise
     finally:
+        # The preset already budgets each subroute independently. Never wrap
+        # an exhausted package in a second layer of whole-package retries.
+        if host._patrol_subroutes:
+            ctx.retry_allowed = False
         host.running_route_key = None
         host._checkpoint = host._target_session = None
         host._patrol_subroutes = False

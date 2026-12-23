@@ -45,8 +45,9 @@ from src.patrol.target_tracker import (
 )
 from src.route.navigation import (
     DIRECTIONS,
+    ROUTE_INPUT_ERRORS,
     FlightControl,
-    RouteInputReleaseError,
+    RouteFocusError,
     RouteKeys,
     RouteNavigationError,
     RoutePathBlocked,
@@ -169,7 +170,7 @@ class PatrolCheckpoint:
             self.reported_targets = locations
             task.progress = self.progress = replace(result, report=folder)
             task.info_set(task.tr("巡游报告"), str(folder))
-        except (TaskDisabledException, FinishedException, RouteInputReleaseError):
+        except (TaskDisabledException, FinishedException, *ROUTE_INPUT_ERRORS):
             raise
         except Exception as exc:
             # Reporting must neither replay completed actions nor mask a flight error/stop.
@@ -419,7 +420,7 @@ class PatrolScheduler:
                 and self.locator is not None
             ):
                 self._calibrate()
-        except (TaskDisabledException, FinishedException) as exc:
+        except (TaskDisabledException, FinishedException, *ROUTE_INPUT_ERRORS) as exc:
             self._publish("stopped", str(exc))
             raise
         except Exception as exc:
@@ -534,6 +535,8 @@ class PatrolScheduler:
             self.task._return_map_hud()
             try:
                 here = self.task._resting_position(MinimapLocator(sub.area, sub.origin))
+            except RouteFocusError:
+                raise
             except RouteNavigationError as check:
                 raise exc from check
             if math.dist(here, sub.origin) > 3:
@@ -549,12 +552,21 @@ class PatrolScheduler:
     def _check_control(self):
         self.task.executor.check_enabled()
         if not self._can_move():
-            raise RouteNavigationError(self.task.tr("游戏窗口已失去焦点。"))
+            if self.task._handle_drive_blocked() is True and self._can_move():
+                return
+            raise RouteFocusError(self.task.tr("游戏窗口已失去焦点。"))
+
+    def _movement_keys(self):
+        return RouteKeys(
+            self.task.executor.interaction, self._can_move, on_blocked=getattr(self.task, "_handle_drive_blocked", None)
+        )
 
     def _confirm_rest(self):
         # Never retry a movement from the last fix before a stall or HUD loss.
         try:
             return self.task._resting_position(self.locator)
+        except RouteFocusError:
+            raise
         except RouteNavigationError:
             self._check_control()
             return self.task._resting_position(self.locator)
@@ -584,7 +596,7 @@ class PatrolScheduler:
             reverse = math.degrees(math.atan2(anchor[0] - here[0], anchor[1] - here[1]))
             relative = reverse - camera + locator.area.projection.rotation_deg
             self._check_control()
-            with RouteKeys(self.task.executor.interaction, self._can_move) as keys:
+            with self._movement_keys() as keys:
                 keys.set(*DIRECTIONS[round(relative / 45) % 8], max_hold=0.18)
                 self.task.sleep(0.18)
             return
@@ -629,14 +641,14 @@ class PatrolScheduler:
         climbed = False
         realign = False
         nudge_speed = None
-        with RouteKeys(self.task.executor.interaction, self._can_move) as keys:
+        with self._movement_keys() as keys:
             for attempt in range(3):
                 self._check_control()
                 failure = None
                 if math.dist(locator.position, target) > max(8, self.arrival_radius):
                     try:
                         self._cruise(locator, target, keys)
-                    except RouteInputReleaseError:
+                    except ROUTE_INPUT_ERRORS:
                         raise
                     except RouteNavigationError as exc:
                         # A calibration pause turned the camera. Do not reissue
@@ -746,7 +758,11 @@ class PatrolScheduler:
                 return 0.0
             for frame in self.task.loop(time_out=duration, raise_if_time_out=False):
                 here = locator.locate(frame)
-                if here is None or not self._can_move():
+                if not self._can_move():
+                    keys.set()
+                    self._check_control()
+                    break
+                if here is None:
                     break
                 remaining = math.dist(here, target)
                 if remaining <= release_distance or remaining > best + _POSITION_TOLERANCE:
@@ -766,12 +782,15 @@ class PatrolScheduler:
         key = "space" if height > 0 else "ctrl"
         anchor = self.locator.position
         try:
-            with RouteKeys(self.task.executor.interaction, self._can_move) as keys:
+            with self._movement_keys() as keys:
                 for attempt in range(2):
                     self._lifting_until = self.task.active_time() + seconds
                     keys.set(key, max_hold=seconds)
+                    if key not in keys.held and self._can_move():
+                        self._lifting_until = self.task.active_time() + seconds
+                        keys.set(key, max_hold=seconds)
                     if key not in keys.held:
-                        raise RouteNavigationError(self.task.tr("游戏窗口已失去焦点。"))
+                        raise RouteFocusError(self.task.tr("游戏窗口已失去焦点。"))
                     for frame in self.task.loop(time_out=seconds, raise_if_time_out=False):
                         here = self.locator.locate(frame)
                         remaining = self._lifting_until - self.task.active_time()
@@ -781,7 +800,11 @@ class PatrolScheduler:
                             keys.set()
                             self._check_control()
                             here = self.task._resting_position(self.locator)
-                        if here is None or math.dist(anchor, here) > 3.2 or not self._can_move():
+                        if not self._can_move():
+                            keys.set()
+                            self._check_control()
+                            continue
+                        if here is None or math.dist(anchor, here) > 3.2:
                             raise RouteNavigationError(self.task.tr("升降时无法确认原地位置。"))
                         if remaining <= 0:
                             return
@@ -914,8 +937,7 @@ class PatrolScheduler:
             wait = self._switch_until - self.task.active_time()
             if wait > 0:
                 self.wait(wait)
-            if not self._can_move():
-                raise RouteNavigationError(self.task.tr("游戏窗口已失去焦点。"))
+            self._check_control()
             if brake:
                 self.task._resting_position(locator)
             calibrator = StationaryCalibrator(
@@ -934,7 +956,8 @@ class PatrolScheduler:
             if result.aborted_reason == "location_lost":
                 raise RouteNavigationError(self.task.tr("小地图定位中断超过 3 秒，已停止移动。"))
             if result.aborted_reason in ("cannot_move", "turn_failed"):
-                raise RouteNavigationError(self.task.tr("游戏窗口已失去焦点。"))
+                self._check_control()
+                raise RouteFocusError(self.task.tr("游戏窗口已失去焦点。"))
             if result.completed_early or result.coverage_deg >= 345:
                 self._hint_side = None
         finally:
