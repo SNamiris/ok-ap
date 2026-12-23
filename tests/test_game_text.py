@@ -224,6 +224,7 @@ class GameLanguageTests(unittest.TestCase):
                     continue
                 self.assertFalse(required - catalog.keys())
                 cases = self.snapshots[locale]["examples"]
+                self.assertEqual(catalog["奇波好伙伴"], cases["kibo_pair"]["title"][0])
                 self.assertEqual(cases["map_names"].keys(), maps.keys())
                 for key, source in maps.items():
                     self.assertEqual(catalog[source], cases["map_names"][key][0], key)

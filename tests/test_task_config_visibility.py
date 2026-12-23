@@ -32,7 +32,7 @@ EXPECTED_VISIBLE_KEYS = {
         "切人后首次冲刺延迟 (ms)",
         "长按 Shift 时关闭自动战斗",
     ],
-    "AutoMinigameTask": ["祖赞卡之梯", "音游", "宝箱开锁", "输入延迟 (ms)", "画调试框"],
+    "AutoMinigameTask": ["祖赞卡之梯", "音游", "宝箱开锁", "奇波好伙伴", "输入延迟 (ms)", "画调试框"],
     "StarLinkAssistTask": [
         "检测绿色",
         "检测黄色",
@@ -98,6 +98,7 @@ class TestTaskVisibility(unittest.TestCase):
                         self.assertFalse(defaults["启用黄光弹反"])
                         self.assertNotIn("自动闪避与弹反", defaults)
                     if name == "AutoMinigameTask":
+                        self.assertFalse(defaults["奇波好伙伴"])
                         self.assertEqual(defaults["_校准稳定帧数"], 5)
                         self.assertEqual(defaults["_条带存在阈值"], 0.15)
                         self.assertIn("_单次运行时长上限(秒)", defaults)

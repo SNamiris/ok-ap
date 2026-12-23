@@ -55,10 +55,13 @@ class TestMinigameTriggers(QueueFixture):
         task._place_totems = dispatch.jenga
         task._play_song = dispatch.rhythm
         task._unlock_chest = dispatch.treasure
+        task._play_kibo_pair = dispatch.kibo
+        task.ocr = Mock(return_value=[SimpleNamespace(name="奇波好伙伴")])
         for game, frame, expected in (
             ("祖赞卡之梯", screenshot("jenga/new_hud.png"), call.jenga(42)),
             ("音游", screenshot("rhythm/blue_red.png"), call.rhythm(42)),
             ("宝箱开锁", chest, call.treasure(42)),
+            ("奇波好伙伴", screenshot("kibo/kibo_full.jpg"), call.kibo(42)),
         ):
             task.executor.nullable_frame.return_value = frame
             for enabled in (False, True):

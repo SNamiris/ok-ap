@@ -1,0 +1,16 @@
+{
+    "title": {
+        "zh_CN": {"pattern": "奇波好伙伴"},
+        "zh_TW": {"pattern": "奇波好夥伴"},
+        "en_US": {"pattern": "(?i)kibo\\s*(?:friends|besties)"},
+        "ja_JP": {"pattern": "キボの相棒"},
+        "ko_KR": {"pattern": "(?:키보|기파)"}
+    },
+    "remaining_label": {
+        "zh_CN": {"pattern": "剩余.{0,4}(?:奇波|数量)"},
+        "zh_TW": {"pattern": "剩餘.{0,4}(?:奇波|數量)"},
+        "en_US": {"pattern": "(?i)remaining.{0,12}kibo"},
+        "ja_JP": {"pattern": "(?:残り|のこり).{0,6}キボ"},
+        "ko_KR": {"pattern": "(?:남은|잔여).{0,6}키보"}
+    }
+}

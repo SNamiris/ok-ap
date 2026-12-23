@@ -696,6 +696,16 @@ class HomeProductionModule(_LangModuleBaseT):
     """升星概率[:：]?无"""
 
 
+class KiboPairModule(_LangModuleBaseT):
+    """kibo_pair — OCR 语言节点（值取自 zh_CN）"""
+
+    title: re.Pattern[str]
+    """奇波好伙伴"""
+
+    remaining_label: re.Pattern[str]
+    """剩余.{0,4}(?:奇波|数量)"""
+
+
 class LoginModule(_LangModuleBaseT):
     """login — OCR 语言节点（值取自 zh_CN）"""
 
@@ -953,6 +963,7 @@ class _LangAccessorTyped:
     home_mill: HomeMillModule
     home_order: HomeOrderModule
     home_production: HomeProductionModule
+    kibo_pair: KiboPairModule
     login: LoginModule
     map_names: MapNamesModule
     map_ui: MapUiModule

@@ -156,6 +156,7 @@ def game_names(cn: GameText, game: GameText):
         "ui_home_orderrarity_2",
         "ui_home_orderrarity_3",
         "ui_cellFastProductQueue_02",
+        "puzzle_qiboconnect_name",
     ):
         add_name(names, cn.word(key), game.word(key))
 
@@ -381,6 +382,11 @@ def ocr_examples(game: GameText, stages, maps, names):
             "no_upgrade_chance": [word("ui_page_products_probability") + word("ui_page_products_probability_0")],
             "prefer_low_quality": [word("ui_moduleProduct_01")],
             "prefer_high_quality": [word("ui_moduleProduct_02")],
+        },
+        "kibo_pair": {
+            "title": [word("puzzle_qiboconnect_name")],
+            # 右下角的“剩余奇波”由两个独立词条组成。
+            "remaining_label": [word("notice_DungeonCountDown") + word("notice_pagePet_01")],
         },
         "login": {
             "resource_update": [download_prompt(game)],

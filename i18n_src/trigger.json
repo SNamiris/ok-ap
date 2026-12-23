@@ -101,6 +101,12 @@
     "zh_TW": "僅辨識表示可射擊的環形或弧形彩色光效。關閉後會改為偵測最大的彩色色塊，也可辨識實心提示。",
     "ja_JP": "射撃可能な状態を示すリング状または弧状の光だけを検出します。オフにすると、最も大きな色の塊を検出するため、塗りつぶされた表示にも対応できます。"
   },
+  "奇波好伙伴已停止": {
+    "zh_TW": "奇波好夥伴已停止",
+    "en_US": "Kibo Friends stopped",
+    "ja_JP": "キボの相棒停止",
+    "ko_KR": "키보 친구 중지됨"
+  },
   "宝箱开锁": {
     "zh_TW": "寶箱開鎖",
     "en_US": "Treasure Unlock",
@@ -157,17 +163,23 @@
     "ja_JP": "採掘ブラックリスト",
     "ko_KR": "채광 제외 목록"
   },
+  "无解，新开一局": {
+    "zh_TW": "無解，新開一局",
+    "en_US": "No moves left, starting a new round",
+    "ja_JP": "手詰まり、新しいラウンドを開始",
+    "ko_KR": "해결 불가, 새 라운드 시작"
+  },
   "星结辅助触发式任务：缔结星结时，光标指向目标出现可射击光圈，自动点击屏幕准心完成射击。": {
     "zh_TW": "星結輔助觸發式任務：締結星結時，游標指向目標出現可射擊光圈，自動點擊螢幕準心完成射擊。",
     "en_US": "Star Link assist trigger task: while bonding a Star Link, automatically clicks the screen crosshair to fire when the shootable ring appears over the target.",
     "ja_JP": "スターリンク中にカーソルを対象に合わせ、射撃可能なリングが表示されると、画面中央の照準を自動でクリックして射撃します。",
     "ko_KR": "성결 보조 트리거 작업: 성결을 맺을 때 커서가 대상을 가리켜 사격 가능 링이 표시되면 화면 중앙 조준점을 자동으로 클릭해 사격합니다."
   },
-  "检测到已启用的小游戏时，自动完成祖赞卡之梯、音游或宝箱开锁。": {
-    "zh_TW": "偵測到已啟用的小遊戲時，自動完成祖贊卡之梯、音遊或寶箱開鎖。",
-    "en_US": "When an enabled minigame appears, automatically completes Zuzanka’s Ladder, plays the rhythm game, or unlocks the treasure chest.",
-    "ja_JP": "有効にしたミニゲームを検出すると、ソザンカのはしご、リズムゲーム、宝箱の解錠を自動で進めます。",
-    "ko_KR": "활성화한 미니게임이 감지되면 주잔카의 사다리, 리듬 게임 또는 보물 상자 잠금 해제를 자동으로 진행합니다."
+  "检测到已启用的小游戏时，自动完成祖赞卡之梯、音游、宝箱开锁或奇波好伙伴。": {
+    "zh_TW": "偵測到已啟用的小遊戲時，自動完成祖贊卡之梯、音遊、寶箱開鎖或奇波好夥伴。",
+    "en_US": "When an enabled minigame is detected, automatically finish Zuzanka’s Ladder, Rhythm Game, Treasure Unlock, or Kibo Friends.",
+    "ja_JP": "有効なミニゲームを検出したら、ソザンカのはしご・リズムゲーム・宝箱の解錠・キボの相棒を自動でクリアします。",
+    "ko_KR": "활성화된 미니게임을 감지하면 주잔카의 사다리, 리듬 게임, 보물상자 잠금 해제 또는 키보 친구를 자동으로 완료합니다."
   },
   "检测红色": {
     "zh_TW": "偵測紅色",
@@ -186,6 +198,24 @@
     "en_US": "Aligning the totem",
     "ja_JP": "トーテムの位置を合わせています",
     "ko_KR": "토템 위치 맞추는 중"
+  },
+  "正在消奇波": {
+    "zh_TW": "正在消奇波",
+    "en_US": "Clearing Kibo pairs",
+    "ja_JP": "キボを消去中",
+    "ko_KR": "키보 제거 중"
+  },
+  "消奇波 剩 {cards} 张（计划 {pairs} 对）": {
+    "zh_TW": "消奇波 剩 {cards} 張（計劃 {pairs} 對）",
+    "en_US": "Clearing Kibo: {cards} cards left (planning {pairs} pairs)",
+    "ja_JP": "キボ消去：残り {cards} 枚（{pairs} 組を計画）",
+    "ko_KR": "키보 제거: {cards}장 남음({pairs}쌍 계획)"
+  },
+  "消奇波 最后两张": {
+    "zh_TW": "消奇波 最後兩張",
+    "en_US": "Clearing Kibo: last two cards",
+    "ja_JP": "キボ消去：最後の 2 枚",
+    "ko_KR": "키보 제거: 마지막 두 장"
   },
   "用换行、逗号或顿号分隔正则表达式。名称匹配任一规则时跳过。规则无效或名称识别不清时跳过当前目标。": {
     "zh_TW": "用換行、逗號或頓號分隔正規表示式。名稱符合任一規則時跳過。規則無效或名稱辨識不清時跳過目前的目標。",

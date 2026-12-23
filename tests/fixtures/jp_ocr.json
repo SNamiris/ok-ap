@@ -685,6 +685,14 @@
         "高品質食材を優先"
       ]
     },
+    "kibo_pair": {
+      "title": [
+        "キボの相棒"
+      ],
+      "remaining_label": [
+        "残りキボ"
+      ]
+    },
     "login": {
       "resource_update": [
         "ゲームリソースの更新が必要です。 (1.2G)"
