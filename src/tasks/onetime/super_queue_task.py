@@ -486,7 +486,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                     if any(self.queue.members[key].options.get("daily_summary") for key in state.runs):
                         from src.tasks.daily.queue_adapter import abort_daily_groups
 
-                        abort_daily_groups(self)
+                        abort_daily_groups(self, state.runs.values())
                     for member_id, run in state.runs.items():
                         if self.trial and failure is None and run.phase == "retry":
                             self.queue.note(member_id, time.time(), "failed", state.history[member_id].detail)
@@ -761,9 +761,18 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             self.queue_context = None
         # The action has settled. Save its end-based cooldown before a popup
         # check, report or supplemental visit can be interrupted.
-        self._publish()
-        if check_popup and not queue.finished:
-            self._recover_bond_level_up(ctx)
+        try:
+            self._publish()
+            if check_popup and not queue.finished:
+                self._recover_bond_level_up(ctx)
+        except Exception:
+            # A completed group has already left state.runs. Plan cleanup can
+            # only write reports for the other, still active groups.
+            if run.member_id not in queue.state.runs and parent.options.get("daily_summary"):
+                from src.tasks.daily.queue_adapter import abort_daily_groups
+
+                abort_daily_groups(self, (run,))
+            raise
         if run.member_id not in queue.state.runs:
             if member.kind == "replenish" and "route_group" in member.options:
                 self.finish_replenishment(member)
