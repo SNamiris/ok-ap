@@ -30,7 +30,8 @@ from src.image.home_recipes import (
 )
 from src.image.numeric_ocr import decode_digit_pair, recognize_crops
 from src.image.production_queue import has_queue_action, split_queue_count
-from src.image.stability import hamming_distance, perceptual_hash
+from src.image.stability import RegionSettle, hamming_distance, perceptual_hash, stability_sample
+from src.interaction.cloud_game import cloud_scroll_budget
 
 QUEUE_CAPACITY = 4
 IDLE_SLOT_BOX = (0.105, 0.510, 0.165, 0.866)
@@ -44,6 +45,8 @@ QUEUE_SLOT_CENTERS = tuple(0.540 + index * 0.092 for index in range(QUEUE_CAPACI
 # The panel leans right. Keep the text crops clear of the badge on lower rows.
 QUEUE_SLOT_SHIFTS = tuple(index * 0.0017 for index in range(QUEUE_CAPACITY))
 MAX_RECIPE_SCROLLS = 18
+SCROLL_AFTER_SLEEP = 0.0
+SCROLL_SETTLE_POLL = 0.05
 ALL_RECIPES_TAB = 201
 RESONANCE_ALL_TAB = 7001
 KILN_TAB_LABELS = (0.245, 0.185, 0.627, 0.224)
@@ -107,17 +110,33 @@ def count_idle_slots(task, frame: MatLike) -> int:
     )
 
 
-def scroll_views(panel, region, scroll: Callable[[], None], limit: int) -> Generator[MatLike, None, None]:
-    """只交付新页面。滚轮可能丢失，连续三次没有位移才判定边界。"""
+def scroll_views(
+    panel,
+    region,
+    scroll: Callable[[], None],
+    limit: int,
+    *,
+    ticks: int = 0,
+) -> Generator[MatLike, None, None]:
+    """只交付停稳后的新页面。触边回弹或连续三次无位移才判定边界。"""
     previous = None
     misses = pages = 0
-    for frame in panel.task.loop(5 + limit * 2, raise_if_time_out=False):
+    settle: RegionSettle | None = None
+    timeout = 5 + limit * 2 + cloud_scroll_budget(panel.task, ticks, limit + 3)
+    for frame in panel.task.loop(timeout, raise_if_time_out=False):
         if frame is None or not panel.on_building(frame):
+            if settle is not None:
+                settle.reset_baseline()
             continue
-        fingerprint = perceptual_hash(crop(frame, *region))
+        view = crop(frame, *region)
+        sample = stability_sample(view)
+        if settle is not None and not settle.update(sample, panel.task.active_time()):
+            panel.task.sleep(SCROLL_SETTLE_POLL)
+            continue
+        fingerprint = perceptual_hash(view)
         if previous is not None and hamming_distance(previous, fingerprint) <= 2:
             misses += 1
-            if misses >= 3:
+            if misses >= 3 or (settle is not None and settle.bounced(sample)):
                 return
         else:
             yield frame
@@ -127,6 +146,7 @@ def scroll_views(panel, region, scroll: Callable[[], None], limit: int) -> Gener
             misses = 0
             previous = fingerprint
         scroll()
+        settle = RegionSettle(sample, panel.task.active_time())
     raise HomeReadError("Screenshot timed out while scrolling recipes")
 
 
@@ -250,9 +270,9 @@ class ProductionPanel:
             raise HomeReadError("Screenshot timed out while reading home production")
         return frame
 
-    def _scroll_views(self, region, scroll, limit):
+    def _scroll_views(self, region, scroll, limit, *, ticks: int = 0):
         """Yield the initial view and each changed view, including the last page."""
-        return scroll_views(self, region, scroll, limit)
+        return scroll_views(self, region, scroll, limit, ticks=ticks)
 
     def _select_visible_recipe(self, frame, recipe: HomeRecipe):
         return select_card(
@@ -276,14 +296,16 @@ class ProductionPanel:
             page_scroll = -21  # Five rows of wide cards.
         for _ in self._scroll_views(
             RECIPE_GRID,
-            lambda: self.task.scroll_relative(0.46, 0.49, 90, after_sleep=0.35),
+            lambda: self.task.scroll_relative(0.46, 0.49, 90, after_sleep=SCROLL_AFTER_SLEEP),
             MAX_RECIPE_SCROLLS,
+            ticks=90,
         ):
             pass
         views = self._scroll_views(
             RECIPE_GRID,
-            lambda: self.task.scroll_relative(0.46, 0.49, page_scroll, after_sleep=0.30),
+            lambda: self.task.scroll_relative(0.46, 0.49, page_scroll, after_sleep=SCROLL_AFTER_SLEEP),
             MAX_RECIPE_SCROLLS,
+            ticks=page_scroll,
         )
         for current in views:
             if self.on_recipe(current, recipe):

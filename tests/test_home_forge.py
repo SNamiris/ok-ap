@@ -1,17 +1,59 @@
 """Check real forging and attempt accounting against a simulated four-slot forge."""
 
-from unittest.mock import Mock, patch
+from unittest import TestCase
+from unittest.mock import Mock, call, patch
 
+import numpy as np
 from ok import WaitFailedException
 
-from src.home.forge import FORGE_START_POS, ForgePanel, ForgeRunner
+from src.home.forge import (
+    FORGE_SCROLL_POS,
+    FORGE_SCROLL_ROW_TICKS,
+    FORGE_SCROLL_TOP_TICKS,
+    FORGE_START_POS,
+    MAX_FORGE_SCROLLS,
+    ForgePanel,
+    ForgeRunner,
+)
 from src.home.orders.board import BoardScan
 from src.home.planner import Order
+from src.interaction.cloud_game import CloudInteraction, cloud_scroll_budget
 from src.tasks.queue_members import ReviewRequired
 from tests.test_terminal_dispatch import SALT, STONE, TerminalQueueFixture, order
 
 EQUIPMENT = 50016
 COST = {353007: 3, 313001: 5, 353016: 10}
+
+
+class ForgeScrollTests(TestCase):
+    def test_cloud_forge_waits_for_top_bounce_and_settled_row(self):
+        task = Mock()
+        task.executor.interaction = Mock(spec=CloudInteraction)
+        task.active_time.side_effect = (i * 0.1 for i in range(30))
+        page = np.full((64, 96, 3), 40, np.uint8)
+        peak = page.copy()
+        peak[12:34, 24:40] = 190
+        last = page.copy()
+        last[32:54, 24:40] = 210
+        task.loop.side_effect = [[page, peak, page, page, page], [page, None, peak, last, last, last]]
+        panel = ForgePanel(Mock(task=task))
+        panel.on_building = Mock(return_value=True)
+        panel.on_set = Mock(side_effect=lambda frame, _: frame is last)
+        panel._select_visible_set = Mock(return_value=None)
+        self.assertIs(panel._ensure_set_selected(page, Mock()), last)
+        self.assertEqual(panel._select_visible_set.call_count, 2)
+        directions = ((FORGE_SCROLL_TOP_TICKS, 4), (FORGE_SCROLL_ROW_TICKS, MAX_FORGE_SCROLLS))
+        self.assertEqual(
+            task.scroll_relative.call_args_list,
+            [call(*FORGE_SCROLL_POS, ticks, after_sleep=0) for ticks, _ in directions],
+        )
+        self.assertEqual(
+            task.loop.call_args_list,
+            [
+                call(5 + 2 * limit + cloud_scroll_budget(task, ticks, limit + 3), raise_if_time_out=False)
+                for ticks, limit in directions
+            ],
+        )
 
 
 class ForgeTests(TerminalQueueFixture):

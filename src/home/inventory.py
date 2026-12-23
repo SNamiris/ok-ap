@@ -13,6 +13,7 @@ from src.data.page import page_menu
 from src.home.reading import HomeReadError, item_name, recognize
 from src.image.home_inventory import (
     EQUIP_TABS,
+    EQUIP_VIEWPORT_BOTTOM,
     TABS,
     active_equip_tab,
     active_tab,
@@ -25,28 +26,40 @@ from src.image.home_inventory import (
     match_equip_cells,
 )
 from src.image.home_items import reference_frame
+from src.image.stability import RegionSettle
 
 COMPASS_NAMES = {1830001: "praise_compass", 1830002: "fertility_compass"}
 # Backpack grids use a virtual ScrollRect with ~1.5-2 pre-instantiated buffer rows.
 # Chunking into 4-tick (~1 row) bursts spaced by 60ms lets the game spawn rows without Elastic rollback.
 SCROLL_CHUNK_TICKS = 4
 SCROLL_CHUNK_SLEEP = 0.06
+ITEM_SAMPLE_BOTTOM = 912
+
+
+def _tab_sample(image: MatLike, bottom: int) -> MatLike:
+    return image[241:bottom:8, 265:1310:8]
 
 
 class HomeInventory:
     def __init__(self, task) -> None:
         self.task = task
 
-    def _scroll_page(self, ticks: int, *, after_sleep: float) -> None:
+    def _scroll_page(self, ticks: int, tab: int, image: MatLike, *, equipment: bool = False) -> tuple[MatLike, bool]:
+        bottom = EQUIP_VIEWPORT_BOTTOM if equipment else ITEM_SAMPLE_BOTTOM
+        read = self._equipment_frame if equipment else self._tab_frame
+        before = _tab_sample(image, bottom).copy()
         self.task.executor.check_enabled()
         self.task.scroll_relative(
             0.42,
             0.65,
             -ticks,
-            after_sleep=after_sleep,
+            after_sleep=0,
             step=SCROLL_CHUNK_TICKS,
             step_sleep=SCROLL_CHUNK_SLEEP,
         )
+        settle = RegionSettle(before, self.task.active_time(), max_settle_mean=1.0)
+        image = read(tab, settle=settle)
+        return image, settle.bounced(_tab_sample(image, bottom))
 
     def _open(self) -> int | None:
         if not self.task.ui_ensure(page_menu):
@@ -82,22 +95,23 @@ class HomeInventory:
         timeout: float,
         select: bool,
         error_label: str,
+        settle: RegionSettle | None,
     ) -> MatLike:
         x, y = tabs[target_id]
         next_click = 0.0
         last_target: tuple[int, int] | None = None
-        baseline: MatLike | None = None
-        stable_since = 0.0
         for frame in self.task.loop(timeout, raise_if_time_out=False):
             if frame is None:
-                baseline = None
+                if settle is not None:
+                    settle.reset_baseline()
                 continue
             image = reference_frame(frame)
             current = detect_active(image)
             other = detect_other(image) if current is None else None
             now = self.task.active_time()
             if current != target_id:
-                baseline = None
+                if settle is not None:
+                    settle.reset_baseline()
                 current_y: int | None = None
                 if current is not None:
                     current_y = tabs[current][1]
@@ -111,41 +125,41 @@ class HomeInventory:
                         last_target = target
                         next_click = now + 0.75
             else:
-                # Two consecutive captures may show the same animation frame.
-                # Compare against a fixed sample throughout the settling interval.
-                sample = image[241:sample_bottom:8, 265:1310:8]
-                if baseline is None or cv2.absdiff(baseline, sample).mean() >= 1.0:
-                    baseline = sample.copy()
-                    stable_since = now
-                elif now - stable_since >= 0.18:
+                sample = _tab_sample(image, sample_bottom)
+                if settle is None:
+                    # 打开页签只需确认连续停稳，滚动后还要给延迟输入留出时间。
+                    settle = RegionSettle(sample, now, min_wait=0, max_settle_mean=1.0)
+                if settle.update(sample, now):
                     return image
             self.task.sleep(0.05)
         raise HomeReadError(error_label)
 
-    def _tab_frame(self, tab: int, *, select: bool = False) -> MatLike:
+    def _tab_frame(self, tab: int, *, select: bool = False, settle: RegionSettle | None = None) -> MatLike:
         return self._read_tab_frame(
             target_id=tab,
             tabs=TABS,
             other_tabs=EQUIP_TABS,
             detect_active=active_tab,
             detect_other=active_equip_tab,
-            sample_bottom=912,
+            sample_bottom=ITEM_SAMPLE_BOTTOM,
             timeout=5 if select else 4,
             select=select,
             error_label=f"Backpack tab did not open: {tab}",
+            settle=settle,
         )
 
-    def _equipment_frame(self, slot: int, *, select: bool = False) -> MatLike:
+    def _equipment_frame(self, slot: int, *, select: bool = False, settle: RegionSettle | None = None) -> MatLike:
         return self._read_tab_frame(
             target_id=slot,
             tabs=EQUIP_TABS,
             other_tabs=TABS,
             detect_active=active_equip_tab,
             detect_other=active_tab,
-            sample_bottom=865,
+            sample_bottom=EQUIP_VIEWPORT_BOTTOM,
             timeout=6 if select else 4,
             select=select,
             error_label=f"Backpack equipment tab did not open: {slot}",
+            settle=settle,
         )
 
     def _inspect(self, cell, tab):
@@ -187,17 +201,17 @@ class HomeInventory:
         previous = None
         ticks = 0
         misses = 0
+        bounced = False
         for page, _ in enumerate(self.task.loop(45, yield_frame=False, raise_if_time_out=False)):
             signature = cv2.resize(image[235:919, 260:1320], (144, 90), interpolation=cv2.INTER_AREA)
             if previous is not None and cv2.absdiff(previous, signature).mean() < 1.5:
                 misses += 1
-                if misses >= 3:
+                if bounced or misses >= 3:
                     self.task.log_debug(
                         f"Backpack tab {tab}: unchanged after {misses} scrolls of {ticks} ticks, ending tab"
                     )
                     return
-                self._scroll_page(ticks, after_sleep=0.35)
-                image = self._tab_frame(tab)
+                image, bounced = self._scroll_page(ticks, tab, image)
                 continue
             misses = 0
             previous = signature
@@ -220,8 +234,7 @@ class HomeInventory:
             )
             if not ticks or not unread:
                 return
-            self._scroll_page(ticks, after_sleep=0.19)
-            image = self._tab_frame(tab)
+            image, bounced = self._scroll_page(ticks, tab, image)
         raise HomeReadError(f"Backpack tab {tab} did not settle")
 
     def _read_equip_tab(self, slot: int, image: MatLike, icon: str) -> int:
@@ -231,14 +244,14 @@ class HomeInventory:
         prev_rows: list[int] = []
         ticks = 0
         misses = 0
+        bounced = False
         for page, _ in enumerate(self.task.loop(60, yield_frame=False, raise_if_time_out=False)):
             sig = equip_viewport_signature(image)
             if prev_sig is not None and cv2.absdiff(prev_sig, sig).mean() < 1.5:
                 misses += 1
-                if misses >= 3:
+                if bounced or misses >= 3:
                     return total
-                self._scroll_page(ticks, after_sleep=0.35)
-                image = self._equipment_frame(slot)
+                image, bounced = self._scroll_page(ticks, slot, image, equipment=True)
                 continue
             misses = 0
             rows = equip_rows(image)
@@ -260,8 +273,7 @@ class HomeInventory:
             prev_sig = sig
             prev_image = image
             prev_rows = rows
-            self._scroll_page(ticks, after_sleep=0.19)
-            image = self._equipment_frame(slot)
+            image, bounced = self._scroll_page(ticks, slot, image, equipment=True)
         raise HomeReadError(f"Backpack equipment tab {slot} did not settle")
 
     def _close_backpack(self) -> None:

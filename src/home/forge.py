@@ -25,6 +25,7 @@ from src.home.buildings import BuildingNavigator
 from src.home.execution import POST_START_ERRORS, verify_home_session
 from src.home.production import (
     QUEUE_CAPACITY,
+    SCROLL_AFTER_SLEEP,
     BatchUnconfirmed,
     InsufficientMaterials,
     RecipeNotFoundError,
@@ -199,8 +200,10 @@ class ForgePanel:
         self,
         scroll: Callable[[], None],
         limit: int,
+        *,
+        ticks: int = 0,
     ) -> Generator[MatLike, None, None]:
-        return scroll_views(self, FORGE_CARD_GRID, scroll, limit)
+        return scroll_views(self, FORGE_CARD_GRID, scroll, limit, ticks=ticks)
 
     def _select_visible_set(self, frame: MatLike, recipe: ForgingRecipe) -> MatLike | None:
         def cards(current):
@@ -217,14 +220,20 @@ class ForgePanel:
             return selected
 
         for _ in self._scroll_views(
-            lambda: self.task.scroll_relative(*FORGE_SCROLL_POS, FORGE_SCROLL_TOP_TICKS, after_sleep=0.30),
+            lambda: self.task.scroll_relative(
+                *FORGE_SCROLL_POS, FORGE_SCROLL_TOP_TICKS, after_sleep=SCROLL_AFTER_SLEEP
+            ),
             4,
+            ticks=FORGE_SCROLL_TOP_TICKS,
         ):
             pass
 
         for current in self._scroll_views(
-            lambda: self.task.scroll_relative(*FORGE_SCROLL_POS, FORGE_SCROLL_ROW_TICKS, after_sleep=0.28),
+            lambda: self.task.scroll_relative(
+                *FORGE_SCROLL_POS, FORGE_SCROLL_ROW_TICKS, after_sleep=SCROLL_AFTER_SLEEP
+            ),
             MAX_FORGE_SCROLLS,
+            ticks=FORGE_SCROLL_ROW_TICKS,
         ):
             if self.on_set(current, recipe):
                 return current

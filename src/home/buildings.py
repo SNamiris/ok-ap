@@ -4,6 +4,7 @@ import re
 from typing import Final, NamedTuple
 from weakref import ref
 
+from cv2.typing import MatLike
 from ok import WaitFailedException
 from ok.feature.Box import Box
 
@@ -23,24 +24,27 @@ from src.image.home_buildings import (
     find_building_cards,
     matches_building_detail,
 )
-from src.image.stability import hamming_distance, perceptual_hash
+from src.image.stability import RegionSettle, changed_pixel_ratio, stability_sample
 
 _TILE_NUMBER = re.compile(r"no\.?([1-9][0-9]?)", re.IGNORECASE)
 
 
 class _GridPosition(NamedTuple):
     origin: float | None
-    fingerprint: int
+    sample: MatLike
 
     def moved_from(self, previous: "_GridPosition") -> bool:
         # Workers and product bubbles animate even when the grid is stationary.
         if self.origin is not None and previous.origin is not None:
             return abs(self.origin - previous.origin) > 30
-        return hamming_distance(self.fingerprint, previous.fingerprint) > 3
+        return changed_pixel_ratio(self.sample, previous.sample) >= 0.08
 
 
 class BuildingNavigator:
     MAX_SCROLLS: Final = 5
+    SCROLL_AFTER_SLEEP: Final = 0.0
+    SCROLL_SETTLE_POLL: Final = 0.05
+    SCROLL_SETTLE_MAX_RATIO: Final = 0.05
 
     def __init__(self, task: BaseGameTask):
         self.task = task
@@ -79,33 +83,43 @@ class BuildingNavigator:
         """有格号时从当前屏定向查找。无格号时只接受调用方已定位的原格。"""
         last_click = None
         before = None
+        settle: RegionSettle | None = None
         down = False
         reversed_once = False
         missing_labels = 0
         attempts = 0
         steps = 0
         for frame in self.task.loop(10, raise_if_time_out=False):
-            if frame is None:
-                continue
-            if self.on_building(frame, building):
+            if frame is not None and self.on_building(frame, building):
                 # 详情页只能核实类型，进入循环前打开的可能是另一座同类建筑。
                 if number is not None and last_click is None:
+                    if settle is not None:
+                        settle.reset_baseline()
                     continue
                 return
             if last_click is not None and self.task.active_time() - last_click < 0.6:
                 continue
-            if not self.list_ready(frame):
+            if frame is None or not self.list_ready(frame):
+                if settle is not None:
+                    settle.reset_baseline()
                 continue
             # 截图后端可能复用缓冲区，识别结果只在本次迭代中共享。
             self._number_frame = None
+            sample = None
+            if settle is not None:
+                sample = self._grid_sample(frame)
+                if not settle.update(sample, self.task.active_time()):
+                    self.task.sleep(self.SCROLL_SETTLE_POLL)
+                    continue
             if card := self._locate_card(building, frame, target, number):
                 self.task.click_box(card, after_sleep=0)
                 last_click = self.task.active_time()
+                settle = None
                 continue
             if number is None or last_click is not None:
                 continue
 
-            current = self._position(frame, numbered=True)
+            current = self._position(frame, numbered=True, sample=sample)
             missing_labels = 0 if self._number_labels else missing_labels + 1
             if current.origin is not None:
                 direction = building_scroll_direction(current.origin, number)
@@ -117,12 +131,14 @@ class BuildingNavigator:
                 # Conflicting grid numbers do not establish a safe direction.
                 continue
             elif missing_labels == 1:
-                # Also allow the first frame after a scroll to settle.
+                # 忽略偶发的格号缺失，再用新帧确认。
                 continue
-            if before is not None and current.moved_from(before):
+            moved = before is not None and current.moved_from(before)
+            if moved:
                 attempts = 0
                 steps += 1
-            if attempts >= 3 or steps >= 2 * self.MAX_SCROLLS:
+            bounced = not moved and settle is not None and settle.bounced(current.sample)
+            if bounced or attempts >= 3 or steps >= 2 * self.MAX_SCROLLS:
                 # 没有格号时先向上试探，到顶后只反向一次。
                 if reversed_once or current.origin is not None:
                     break
@@ -130,7 +146,7 @@ class BuildingNavigator:
                 reversed_once = True
                 attempts = steps = 0
             before = current
-            self.task.scroll_relative(0.5, 0.5, -9 if down else 9, after_sleep=0.35)
+            settle = self._scroll_grid(current, -9 if down else 9)
             attempts += 1
         raise WaitFailedException(f"Could not enter building {building} (number={number})")
 
@@ -162,10 +178,16 @@ class BuildingNavigator:
             self._number_frame = ref(frame)
         return self._number_labels
 
-    def _position(self, frame, *, numbered: bool) -> _GridPosition:
+    def _grid_sample(self, frame) -> MatLike:
+        return stability_sample(self.task.box_of_screen(*BUILDING_GRID).crop_frame(frame))
+
+    def _position(self, frame, *, numbered: bool, sample: MatLike | None = None) -> _GridPosition:
         origin = building_grid_origin(frame, self._labels(frame)) if numbered else None
-        grid = self.task.box_of_screen(*BUILDING_GRID).crop_frame(frame)
-        return _GridPosition(origin, perceptual_hash(grid))
+        return _GridPosition(origin, self._grid_sample(frame) if sample is None else sample)
+
+    def _scroll_grid(self, current: _GridPosition, ticks: int) -> RegionSettle:
+        self.task.scroll_relative(0.5, 0.5, ticks, after_sleep=self.SCROLL_AFTER_SLEEP)
+        return RegionSettle(current.sample, self.task.active_time(), max_settle_ratio=self.SCROLL_SETTLE_MAX_RATIO)
 
     def numbered_cards(self, building: HomeBuilding, frame) -> list[tuple[int | None, Box]]:
         """给当前列表帧的卡片附上格号，供本次遍历去重。空读数也只在同一帧复用。"""
@@ -228,14 +250,21 @@ class BuildingNavigator:
         raise WaitFailedException("Building Management did not appear")
 
     def scroll(self, *, down: bool, numbered: bool = False) -> bool:
-        """滚动两行。持续多次看到原页才判断到达边界。"""
+        """滚动两行，等停稳后再判定位移。弹回原位或三次未动才视为触边。"""
         before = None
+        settle: RegionSettle | None = None
         attempts = 0
-        for frame in self.task.loop(6, raise_if_time_out=False):
-            if not self.list_ready(frame):
+        for frame in self.task.loop(8, raise_if_time_out=False):
+            if frame is None or not self.list_ready(frame):
+                if settle is not None:
+                    settle.reset_baseline()
                 continue
             self._number_frame = None
-            current = self._position(frame, numbered=numbered)
+            sample = self._grid_sample(frame)
+            if settle is not None and not settle.update(sample, self.task.active_time()):
+                self.task.sleep(self.SCROLL_SETTLE_POLL)
+                continue
+            current = self._position(frame, numbered=numbered, sample=sample)
             if numbered and current.origin is None:
                 # Indexed jumps need a reliable start and end. With either
                 # reading missing, an animation could count as an entire page.
@@ -245,12 +274,13 @@ class BuildingNavigator:
             if before is not None:
                 if current.moved_from(before):
                     return False
-                if attempts >= 3:
+                if attempts >= 3 or (settle is not None and settle.bounced(sample)):
                     if not down and numbered:
                         raise WaitFailedException("Could not verify first building page")
                     return True
-            before = current
-            self.task.scroll_relative(0.5, 0.5, -18 if down else 18, after_sleep=0.35)
+            else:
+                before = current
+            settle = self._scroll_grid(current, -18 if down else 18)
             attempts += 1
         raise WaitFailedException("Could not verify building grid position")
 
