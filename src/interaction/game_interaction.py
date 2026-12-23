@@ -109,8 +109,10 @@ class GameInteraction(PostMessageInteraction):
         return self.click(x, y, move_back=move_back, name=name, key="right")
 
     @_serialized_input
-    def click(self, x=-1, y=-1, move_back=False, name=None, down_time=0.001, move=True, key="left"):
-        self.mouse_down(x, y, name=name, key=key)
+    def click(
+        self, x=-1, y=-1, move_back=False, name=None, down_time=0.001, move=True, key="left", *, keep_cursor=False
+    ):
+        self.mouse_down(x, y, name=name, key=key, keep_cursor=keep_cursor)
         try:
             time.sleep(max(down_time, 0.02) if key == "middle" else down_time)
         finally:
@@ -118,7 +120,7 @@ class GameInteraction(PostMessageInteraction):
         return True
 
     @_serialized_input
-    def mouse_down(self, x=-1, y=-1, name=None, key="left", *, activate=True):
+    def mouse_down(self, x=-1, y=-1, name=None, key="left", *, activate=True, keep_cursor=False):
         if key not in ("left", "right", "middle"):
             raise ValueError(f"不支持的鼠标按键 {key}")
         if key in self._held_buttons:
@@ -136,7 +138,7 @@ class GameInteraction(PostMessageInteraction):
             x, y = width // 2, height // 2
         try:
             if position or key == "middle":
-                if position and self._restore_position is None:
+                if position and not keep_cursor and self._restore_position is None:
                     self._restore_position = win32api.GetCursorPos()
                 point = win32gui.ClientToScreen(hwnd, (x, y))
                 win32api.SetCursorPos(point)

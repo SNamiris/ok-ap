@@ -8842,6 +8842,69 @@
       "grade": 5,
       "rarity": 2,
       "icon": "tex_icon_item_dishes_milkbreadfast.webp"
+    },
+    "700": {
+      "name": "地元素微粒",
+      "tab": 10,
+      "grade": 0,
+      "rarity": 2,
+      "icon": "tex_icon_currency_particle02.webp"
+    },
+    "701": {
+      "name": "水元素微粒",
+      "tab": 10,
+      "grade": 0,
+      "rarity": 2,
+      "icon": "tex_icon_currency_particle03.webp"
+    },
+    "702": {
+      "name": "火元素微粒",
+      "tab": 10,
+      "grade": 0,
+      "rarity": 2,
+      "icon": "tex_icon_currency_particle04.webp"
+    },
+    "703": {
+      "name": "风元素微粒",
+      "tab": 10,
+      "grade": 0,
+      "rarity": 2,
+      "icon": "tex_icon_currency_particle05.webp"
+    },
+    "704": {
+      "name": "冰元素微粒",
+      "tab": 10,
+      "grade": 0,
+      "rarity": 2,
+      "icon": "tex_icon_currency_particle06.webp"
+    },
+    "705": {
+      "name": "雷元素微粒",
+      "tab": 10,
+      "grade": 0,
+      "rarity": 2,
+      "icon": "tex_icon_currency_particle07.webp"
+    },
+    "706": {
+      "name": "木元素微粒",
+      "tab": 10,
+      "grade": 0,
+      "rarity": 2,
+      "icon": "tex_icon_currency_particle08.webp"
+    },
+    "707": {
+      "name": "光元素微粒",
+      "tab": 10,
+      "grade": 0,
+      "rarity": 2,
+      "icon": "tex_icon_currency_particle09.webp"
+    },
+    "708": {
+      "name": "暗元素微粒",
+      "tab": 10,
+      "grade": 0,
+      "rarity": 2,
+      "icon": "tex_icon_currency_particle10.webp"
     }
   }
 }

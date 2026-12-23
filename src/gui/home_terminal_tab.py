@@ -814,11 +814,12 @@ class HomeTerminalTab(CustomTab):
                     status, role = reservation, "warning" if not state.deliver_after else "text_secondary"
             if delivered := state.delivered[key]:
                 status = " · ".join(filter(None, (status, self.tr("已交付 {count}").format(count=delivered))))
+            count = state.particle_total if key == PARTICLES else stock_count(state.stock, key)
             _row(
                 self.details,
                 key,
                 self._item_name(key),
-                stock_count(state.stock, key) if state.updated and key != PARTICLES else "—",
+                count if state.updated and count is not None else "—",
                 busy or "—",
                 queued or "—",
                 status,

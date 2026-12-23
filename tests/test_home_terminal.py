@@ -10,11 +10,12 @@ from PySide6.QtWidgets import QApplication, QLineEdit
 
 from src.core.i18n import SUPPORTED_LOCALES, ensure_mo_compiled, mo_path_for, read_mo
 from src.data.home_forging import EQUIPMENT_TARGETS_BY_ID, forging_recipe_label
-from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, TERMINAL_RECIPES
+from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, PARTICLE_IDS, TERMINAL_RECIPES
 from src.gui.home_item_grid import KEY, RecipeModel, backpack_item_names, matches_item, priority_names
 from src.gui.home_terminal_tab import ComboBox, Dialog, HomeTerminalTab
+from src.home.planner import PARTICLES
 from src.home.production import BatchUnconfirmed
-from src.home.terminal import Rule, Slot
+from src.home.terminal import Rule, Slot, TerminalState
 from src.tasks.onetime.home_inventory_task import HomeInventoryTask
 from tests.test_terminal_dispatch import BOARD, WOOD, TerminalQueueFixture
 
@@ -197,6 +198,41 @@ class TerminalResultTests(TerminalQueueFixture):
                     self.assertEqual(names[key], translations.get(raw, base))
                     model.filter_items(base, chinese)
                     self.assertIn(key, model.keys)
+
+    def test_particle_totals_only_use_complete_scans_and_never_debit_the_saved_stacks(self):
+        state = TerminalState()
+        state.snapshot({303001: 33})
+        self.assertIsNone(state.particle_total)
+        self.assertNotIn(PARTICLES, state.preview(303004, 1).missing)
+        counts = {**dict.fromkeys(PARTICLE_IDS, 0), 303001: 33, 700: 6, 705: 4}
+        state.snapshot(counts)
+        self.assertFalse(state.delta)
+        state.request(303004, 10)
+        self.assertEqual(state.schedule().used[PARTICLES], 10)
+        self.assertEqual(state.preview(303004, 1).missing, {PARTICLES: 1})
+        self.assertEqual(state.stock, counts)
+        self.assertNotIn(PARTICLES, state.stock)
+        state.snapshot({**counts, 700: 0, 705: 0})
+        plan = state.schedule()
+        self.assertEqual(plan.missing, {PARTICLES: 10})
+        self.assertFalse(plan.used)
+        self.assertEqual(state.preview(303004, 11).missing, {PARTICLES: 11})
+        self.assertFalse(state.schedule(particles=10).missing)
+        state.stale = True
+        self.assertIsNone(state.particle_total)
+        self.assertNotIn(PARTICLES, state.schedule().missing)
+
+    def test_particle_ledger_round_trip_preserves_zero_counts_and_deltas(self):
+        with self.home.edit() as state:
+            state.snapshot({**dict.fromkeys(PARTICLE_IDS, 0), 700: 100, 705: 250})
+        self.assertEqual(self.home.read().particle_total, 350)
+        with self.home.edit() as state:
+            state.snapshot({**dict.fromkeys(PARTICLE_IDS, 0), 700: 140, 705: 200})
+        loaded = self.home.read()
+        self.assertEqual(loaded.delta, {700: 40, 705: -50})
+        self.assertEqual(loaded.particle_total, 340)
+        self.assertTrue(PARTICLE_IDS.issubset(loaded.stock))
+        self.assertTrue(PARTICLE_IDS.isdisjoint(TERMINAL_RECIPES))
 
     def test_inventory_modes_and_pinyin_keep_priority_recipes_and_exclude_them_from_stock(self):
         self.tab.tabs.set_current("inventory")

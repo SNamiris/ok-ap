@@ -12,7 +12,7 @@ from cv2.typing import MatLike
 
 from src.data.home_buildings import ITEM_DIR
 from src.data.home_forging import EQUIPMENT_TARGETS
-from src.data.home_orders import BACKPACK_ITEMS
+from src.data.home_orders import BACKPACK_ITEMS, PARTICLE_IDS
 from src.image.home_items import color_error, item_score, item_template, item_texture, reference_frame
 
 # All food subtypes share the first (all food) tab.
@@ -38,6 +38,22 @@ EQUIP_MATCH_MARGIN = 0.03
 EQUIP_BADGE_RETRY_FLOOR = 0.22
 EQUIP_OVERLAP_BADGE_THRESHOLD = 14.0
 EQUIP_OVERLAP_PATCH_THRESHOLD = 24.0
+PARTICLE_PILL_ICON_SIDE = 48
+PARTICLE_PILL_CORR_MIN = 0.55
+PARTICLE_ICON_SIDE = 80
+PARTICLE_COL_OFFSETS = (31, 314)
+PARTICLE_POPUP_WIDTH_RANGE = (555, 625)
+PARTICLE_POPUP_LEFT_RANGE = (820, 1320)
+PARTICLE_ROWS = (164, 266, 369, 471, 574)
+PARTICLE_SEARCH_PAD = 8
+PARTICLE_CORR_MIN = 0.45
+PARTICLE_LAB_DE_MAX = 26.0
+PARTICLE_LAB_DAB_MAX = 11.0
+PARTICLE_LAB_DE_MARGIN = 4.0
+PARTICLE_LAB_DAB_MARGIN = 2.5
+PARTICLE_EMPTY_STD_MAX = 12.0
+PARTICLE_EMPTY_BRIGHT_MIN = 220.0
+PARTICLE_EMPTY_TEXT_RATIO_MAX = 0.015
 
 
 def backpack_tab(item: int) -> int:
@@ -401,3 +417,160 @@ def detect_overlap_rows(
         ):
             return k
     return 0
+
+
+@dataclass(frozen=True, slots=True)
+class ParticleSlot:
+    x: int
+    y: int
+    item: int
+
+    def number(self, frame: MatLike) -> MatLike:
+        return frame[self.y + 36 : self.y + 62, self.x + 83 : self.x + 235]
+
+
+@cache
+def _particle_gallery() -> tuple[tuple[int, ...], np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    ids = tuple(sorted(PARTICLE_IDS))
+    grays: list[np.ndarray] = []
+    masks: list[np.ndarray] = []
+    labs: list[np.ndarray] = []
+    for pid in ids:
+        bgr, mask = item_template(BACKPACK_ITEMS[pid].icon, PARTICLE_ICON_SIDE)
+        grays.append(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY).astype(np.float32))
+        masks.append(mask)
+        labs.append(cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB).astype(np.float32))
+    mean_gray = np.mean(grays, axis=0).astype(np.uint8)
+    common_mask = np.bitwise_and.reduce(masks)
+    mask_bool = common_mask.astype(bool)
+    t_labs = np.stack([lab[mask_bool] for lab in labs])
+    return ids, mean_gray, common_mask, mask_bool, t_labs
+
+
+@cache
+def _particle_pill_template() -> tuple[MatLike, MatLike]:
+    _, mean_gray, common_mask, _, _ = _particle_gallery()
+    tpl = cv2.resize(mean_gray, (PARTICLE_PILL_ICON_SIDE, PARTICLE_PILL_ICON_SIDE), interpolation=cv2.INTER_AREA)
+    msk = cv2.resize(common_mask, (PARTICLE_PILL_ICON_SIDE, PARTICLE_PILL_ICON_SIDE), interpolation=cv2.INTER_NEAREST)
+    return tpl, msk
+
+
+def particle_pill_pos(frame: MatLike | None) -> tuple[int, int] | None:
+    """Locate the top-right elemental-particle pill even as currency digit widths shift it horizontally."""
+    if not isinstance(frame, np.ndarray):
+        return None
+    ref = reference_frame(frame)
+    tpl, msk = _particle_pill_template()
+    roi = cv2.cvtColor(ref[14:82, 1150:1760], cv2.COLOR_BGR2GRAY)
+    scores = cv2.matchTemplate(roi, tpl, cv2.TM_CCOEFF_NORMED, mask=msk)
+    scores[~np.isfinite(scores) | (scores > 1.001)] = 0
+    _, corr, _, (u, v) = cv2.minMaxLoc(scores)
+    if corr < PARTICLE_PILL_CORR_MIN:
+        return None
+    return (min(1780, 1150 + u + 56), 14 + v + PARTICLE_PILL_ICON_SIDE // 2)
+
+
+def particle_popup_left(frame: MatLike | None) -> int | None:
+    """Return the left x-coordinate (1080p ref) of the open elemental-particle popup, or ``None``.
+
+    The popup anchors beneath the right-aligned currency bar and shifts horizontally whenever
+    coin or particle digit widths change, so detect its 590px bright divider band dynamically.
+    """
+    if not isinstance(frame, np.ndarray):
+        return None
+    ref = reference_frame(frame)
+    col_bright = (ref[150:162, 800:1910].min(axis=2) > 175).mean(axis=0) > 0.75
+    best_len = best_start = cur = 0
+    for i, val in enumerate(col_bright):
+        if val:
+            cur += 1
+            if cur > best_len:
+                best_len = cur
+                best_start = i - cur + 1
+        else:
+            cur = 0
+    min_w, max_w = PARTICLE_POPUP_WIDTH_RANGE
+    if not (min_w <= best_len <= max_w):
+        return None
+    left = 800 + best_start
+    min_x, max_x = PARTICLE_POPUP_LEFT_RANGE
+    if not (min_x <= left <= max_x):
+        return None
+    if not (
+        (ref[108:148, left + 22 : left + 567].min(axis=2) > 175).mean() > 0.70
+        and (ref[108:148, max(0, left - 155) : max(1, left - 13)].max(axis=2) < 90).mean() > 0.85
+        and (ref[160:245, left + 22 : left + 572].min(axis=2) > 175).mean() > 0.65
+    ):
+        return None
+    return left
+
+
+def particle_popup_visible(frame: MatLike | None) -> bool:
+    """Detect the translucent elemental-particle breakdown popup anchored under the top-right pill."""
+    return particle_popup_left(frame) is not None
+
+
+def _particle_slot_empty(ref: MatLike, cx: int, ry: int) -> bool:
+    """Confirm a skipped grid slot is genuinely empty card backdrop with no text or occluded icon."""
+    icon_patch = ref[ry : ry + PARTICLE_ICON_SIDE, cx : cx + PARTICLE_ICON_SIDE]
+    # Include the title and progress bar: a covered icon and number alone do not prove an empty slot.
+    details = ref[ry : ry + 74, cx + 83 : cx + 235]
+    return bool(
+        float(icon_patch.std()) < PARTICLE_EMPTY_STD_MAX
+        and float(icon_patch.min(axis=2).mean()) > PARTICLE_EMPTY_BRIGHT_MIN
+        and float((details.max(axis=2) < 160).mean()) < PARTICLE_EMPTY_TEXT_RATIO_MAX
+    )
+
+
+def particle_slots(frame: MatLike) -> list[ParticleSlot] | None:
+    """Locate and color-classify every occupied particle card in the popup.
+
+    Returns ``None`` when the popup is not open or any occupied slot is occluded,
+    ambiguous, duplicated, or leaves an unexpected gap, signalling a fresh-frame retry.
+    """
+    ref = reference_frame(frame)
+    left = particle_popup_left(ref)
+    if left is None:
+        return None
+    ids, mean_gray, common_mask, mask_bool, t_labs = _particle_gallery()
+    pad = PARTICLE_SEARCH_PAD
+    side = PARTICLE_ICON_SIDE
+    cols = tuple(left + dx for dx in PARTICLE_COL_OFFSETS)
+    slots: list[ParticleSlot] = []
+    seen: set[int] = set()
+    saw_empty = False
+    for ry in PARTICLE_ROWS:
+        for cx in cols:
+            area = ref[ry - pad : ry + side + pad, cx - pad : cx + side + pad]
+            gray_area = cv2.cvtColor(area, cv2.COLOR_BGR2GRAY)
+            scores = cv2.matchTemplate(gray_area, mean_gray, cv2.TM_CCOEFF_NORMED, mask=common_mask)
+            scores[~np.isfinite(scores) | (scores > 1.001)] = 0
+            _, corr, _, (u, v) = cv2.minMaxLoc(scores)
+            if corr < PARTICLE_CORR_MIN:
+                if not _particle_slot_empty(ref, cx, ry):
+                    return None
+                saw_empty = True
+                continue
+            if saw_empty:
+                return None
+            patch_lab = cv2.cvtColor(area[v : v + side, u : u + side], cv2.COLOR_BGR2LAB).astype(np.float32)[mask_bool]
+            diff = t_labs - patch_lab[None, :, :]
+            des = np.linalg.norm(diff, axis=2).mean(axis=1)
+            dabs = np.linalg.norm(diff[:, :, 1:], axis=2).mean(axis=1)
+            by_de = np.argsort(des)
+            by_dab = np.argsort(dabs)
+            best = int(by_de[0])
+            if (
+                best != int(by_dab[0])
+                or float(des[best]) > PARTICLE_LAB_DE_MAX
+                or float(dabs[best]) > PARTICLE_LAB_DAB_MAX
+                or float(des[by_de[1]] - des[best]) < PARTICLE_LAB_DE_MARGIN
+                or float(dabs[by_dab[1]] - dabs[best]) < PARTICLE_LAB_DAB_MARGIN
+            ):
+                return None
+            pid = ids[best]
+            if pid in seen:
+                return None
+            seen.add(pid)
+            slots.append(ParticleSlot(cx - pad + u, ry - pad + v, pid))
+    return slots

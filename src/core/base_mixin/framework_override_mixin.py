@@ -216,6 +216,8 @@ class FrameworkOverrideMixin(TaskMixinBase):
         key="left",
         hcenter=False,
         vcenter=False,
+        *,
+        keep_cursor=False,
     ):
         if not self.check_interval(interval):
             self.executor.reset_scene()
@@ -223,8 +225,9 @@ class FrameworkOverrideMixin(TaskMixinBase):
         marker = Box(max(0, x - 10), max(0, y - 10), 20, 20, name="click", confidence=-1)
         communicate.emit_draw_box(f"{key}_click", [marker], "green")
         try:
+            extra = {"keep_cursor": True} if keep_cursor else {}
             accepted = self.executor.interaction.click(
-                x, y, move_back=move_back, name=name, move=move, down_time=down_time, key=key
+                x, y, move_back=move_back, name=name, move=move, down_time=down_time, key=key, **extra
             )
             if name:
                 self.logger.info(f"{key}_click {name} {(x, y)} after_sleep {after_sleep}")
@@ -247,6 +250,8 @@ class FrameworkOverrideMixin(TaskMixinBase):
         interval=-1,
         down_time=0.02,
         key="left",
+        *,
+        keep_cursor=False,
     ):
         if self.out_of_ratio():
             width = self.executor.device_manager.supported_ratio * self.height
@@ -264,6 +269,7 @@ class FrameworkOverrideMixin(TaskMixinBase):
             )
         else:
             x, y = int(self.width * x), int(self.height * y)
+        extra = {"keep_cursor": True} if keep_cursor else {}
         return self.click(
             x,
             y,
@@ -274,6 +280,7 @@ class FrameworkOverrideMixin(TaskMixinBase):
             after_sleep=after_sleep,
             interval=interval,
             key=key,
+            **extra,
         )
 
     def click_box(self, box=None, *args, **kwargs):

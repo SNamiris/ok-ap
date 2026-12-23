@@ -27,6 +27,13 @@ class ChildSessionFlashTests(unittest.TestCase):
         client.agent_info.return_value = {"port": 1234, "token": "test"}
         self.device = child_session.GameChildSessionInteraction(Mock(), client=client)
 
+    def test_cursor_stays_only_for_the_requested_click(self):
+        with patch.object(self.device, "_call_ok", return_value=True) as send:
+            self.device.click(1510, 46, keep_cursor=True)
+            self.assertNotIn("park", send.call_args.kwargs)
+            self.device.click(200, 80)
+            self.assertTrue(send.call_args.kwargs["park"])
+
     def test_cancelled_or_expired_handshake_never_dispatches_input(self):
         for action in ("cancel", "partial", "expired", "denied"):
             with self.subTest(action=action):

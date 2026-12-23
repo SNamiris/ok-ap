@@ -41,6 +41,12 @@ class GameInputTest(unittest.TestCase):
     def mock(self, obj, name, **kwargs):
         return self.enterContext(patch.object(obj, name, **kwargs))
 
+    def test_hover_click_keeps_cursor_without_changing_later_clicks(self):
+        self.device.click(1510, 46, keep_cursor=True)
+        self.move.assert_called_once_with((1510, 46))
+        self.device.click(200, 80)
+        self.move.assert_called_with((960, 540))
+
     def test_failed_activation_suppresses_every_new_input(self):
         self.fg.return_value = 99
         callback = Mock()

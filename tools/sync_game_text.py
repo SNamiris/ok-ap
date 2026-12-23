@@ -25,7 +25,7 @@ from src.core.i18n import (
 from src.data.game_map import map_catalog
 from src.data.home_buildings import HomeBuilding
 from src.data.home_forging import EQUIPMENT_TARGETS, FORGING_RECIPES, ROMAN_DIFFICULTY
-from src.data.home_orders import BACKPACK_ITEMS
+from src.data.home_orders import BACKPACK_ITEMS, PARTICLE_TAB
 from src.data.home_recipes import HOME_RECIPES, RECIPES_BY_ID, Item
 from src.data.lang import build_matcher
 from tools.game_cdn import CACHE, GameResources, package_language
@@ -111,7 +111,8 @@ def game_names(cn: GameText, game: GameText):
         pair(*ref, expected=item.name)
 
     for key, item in BACKPACK_ITEMS.items():
-        label = pair("common_item", key, expected=item.name)
+        table = "currency" if item.tab == PARTICLE_TAB else "common_item"
+        label = pair(table, key, expected=item.name)
         # 种子商店不显示品质。日文品质前缀还包含连接助词，不能按中文长度截取。
         if item.name.startswith("普通") and item.name.endswith("种子"):
             prefix = "普通の" if game.server == "jp" else "普通"

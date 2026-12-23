@@ -222,10 +222,12 @@ class GameChildSessionInteraction(ChildSessionInteraction):
             self.input_lock.release()
 
     @_serialized_input
-    def click(self, x=-1, y=-1, move_back=False, name=None, move=True, down_time=0.05, key="left"):
+    def click(
+        self, x=-1, y=-1, move_back=False, name=None, move=True, down_time=0.05, key="left", *, keep_cursor=False
+    ):
         BaseInteraction.click(self, x, y, move_back=move_back, name=name, move=move, down_time=down_time, key=key)
         payload: dict[str, Any] = {"x": int(x), "y": int(y), "key": key, "down_time": float(down_time)}
-        if x >= 0 and y >= 0 and not self._held_buttons:
+        if x >= 0 and y >= 0 and not self._held_buttons and not keep_cursor:
             payload["park"] = True
         return self._call_ok("click", **payload)
 

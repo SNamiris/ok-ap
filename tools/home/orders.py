@@ -16,14 +16,18 @@ def build_orders(tables: HomeTables, recipes: list[dict], forging_recipes: list[
         orders[row["orderID"]] = [row["orderLevel"], [[i, n] for _, i, n in needs]]
         common.update(i for _, i, _ in needs)
 
+    currencies = set()
     for recipe in recipes:
         common.update(product["id"] for product in recipe["outputs"] if product["type"] == 3)
+        currencies.update(product["id"] for product in recipe["outputs"] if product["type"] == 10)
         for slot in recipe["ingredients"]:
             common.update(opt["id"] for opt in slot.get("options", [slot]) if opt["type"] == 3)
+            currencies.update(opt["id"] for opt in slot.get("options", [slot]) if opt["type"] == 10)
 
     for recipe in forging_recipes:
         for slot in recipe.get("ingredients", ()):
             common.update(opt["id"] for opt in slot.get("options", (slot,)) if opt.get("type") == 3)
+            currencies.update(opt["id"] for opt in slot.get("options", (slot,)) if opt.get("type") == 10)
         common.update(item["id"] for item in recipe.get("targeting_cost", ()) if item.get("type") == 3)
         common.update(product["id"] for product in recipe.get("possible_outputs", ()) if product.get("type") == 3)
 
@@ -37,6 +41,15 @@ def build_orders(tables: HomeTables, recipes: list[dict], forging_recipes: list[
             "tab": row["subType"],
             "grade": row["itemGrade"],
             "rarity": row["rarity"],
+            "icon": row["icon"],
+        }
+    for ident in sorted(currencies):
+        row = tables.row("currency", ident)
+        items[ident] = {
+            "name": tables.name("currency", ident),
+            "tab": 10,
+            "grade": 0,
+            "rarity": row.get("quality", 0),
             "icon": row["icon"],
         }
     if not orders or any(i not in items for _, needs in orders.values() for i, _ in needs):
