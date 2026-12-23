@@ -31,13 +31,17 @@ from src.image.home_recipes import (
 from src.image.numeric_ocr import decode_digit_pair, recognize_crops
 from src.image.production_queue import has_queue_action, split_queue_count
 from src.image.stability import RegionSettle, hamming_distance, perceptual_hash, stability_sample
-from src.interaction.cloud_game import cloud_scroll_budget
+from src.interaction.cloud_game import CloudInteraction, cloud_scroll_budget
 
 QUEUE_CAPACITY = 4
 IDLE_SLOT_BOX = (0.105, 0.510, 0.165, 0.866)
 QUALITY_SWITCH = (0.636, 0.483, 0.827, 0.546)
 UPGRADE_CHANCE = (0.758, 0.348, 0.877, 0.409)
 QUANTITY_ROW_Y = 0.762
+QUANTITY_MIN_X = 0.657
+QUANTITY_MINUS_X = 0.678
+QUANTITY_PLUS_X = 0.835
+QUANTITY_MAX_X = 0.858
 PICKER_USE_POS: tuple[float, float] = (0.729, 0.694)
 PICKER_CLOSE_POS: tuple[float, float] = (0.822, 0.264)
 QUEUE_CLAIM_BOX = (0.210, 0.490, 0.248, 0.883)
@@ -429,8 +433,99 @@ class ProductionPanel:
 
     has_red_ingredient_count = staticmethod(has_red_ingredient_count)
 
+    def _cloud_quantity_frames(self):
+        """A frozen WebRTC image can be returned repeatedly in different arrays."""
+        capture = getattr(self.task.executor, "method", None)
+        last = None
+        for frame in self.task.loop(30, raise_if_time_out=False):
+            if getattr(self.task.executor, "method", None) is not capture:
+                raise HomeReadError("Cloud capture changed while setting production quantity")
+            stamp = getattr(capture, "stream_frame_id", None)
+            if isinstance(stamp, tuple) and len(stamp) == 2 and stamp[1] is not None:
+                if last is not None and last[0] != stamp[0]:
+                    raise HomeReadError("Cloud stream changed while setting production quantity")
+                if stamp == last:
+                    self.task.sleep(0.05)
+                    continue
+                last = stamp
+            elif last is not None:
+                frame = None
+            yield frame
+
+    def _cloud_quantity(self, verify, limit: int):
+        """Use only in-game buttons so the cloud IME never receives focus."""
+        previous = max_from = plus_from = sent_from = None
+        stable_at = retry_at = settle_at = first_sent = 0.0
+        retry_delay = 1.0
+        stable_for = 0.1
+        try_max = limit > 8
+        held_plus = False
+        for frame in self._cloud_quantity_frames():
+            now = self.task.active_time()
+            if frame is None or not verify(frame):
+                previous = max_from = plus_from = None
+                continue
+            number = 0 if self.has_red_ingredient_count(frame) else self._quantity(frame)
+            if number is None:
+                previous = None
+                continue
+            if number != previous:
+                if previous is not None and number < previous:
+                    max_from = None
+                previous = number
+                stable_at = now + (0.1 if number == sent_from else stable_for)
+                if sent_from is not None and number != sent_from:
+                    # A slow reply must also slow retries of a later correction in the opposite direction.
+                    retry_delay = max(retry_delay, now - first_sent + 0.2)
+            if now < max(stable_at, settle_at) or (number == sent_from and now < retry_at):
+                self.task.sleep(0.12)
+                continue
+            if number in (0, limit):
+                return frame, number
+            # Only a visible increase after MAX can establish a lower cap.
+            # A stalled button or a series of successful + clicks cannot.
+            if max_from is not None and max_from < number < limit:
+                return frame, number
+
+            hold = 0.02
+            if number > limit:
+                try_max = False
+                # After a long press overshoots, step back instead of cycling through MIN again.
+                reset = not held_plus and number - limit >= min(limit, 16)
+                x = QUANTITY_MIN_X if reset else QUANTITY_MINUS_X
+            elif try_max or (number == plus_from and 1 < number < limit <= 8):
+                # A stalled small batch may already be at its cap. Reset and ask MAX to prove it.
+                try_max = True
+                x = QUANTITY_MIN_X if number in (max_from, plus_from) and number > 1 else QUANTITY_MAX_X
+            else:
+                x = QUANTITY_PLUS_X
+                if limit - number > 12:
+                    hold = 0.85
+                    held_plus = True
+
+            accepted = self.task.click(x, QUANTITY_ROW_Y, down_time=hold, after_sleep=0)
+            sent = self.task.active_time()
+            if number != sent_from:
+                first_sent = sent
+            sent_from = number
+            retry_at = sent + retry_delay
+            # A single tap has exactly one step of feedback. MAX/MIN and a long press can
+            # show intermediate values. After a retry, replies to the first and last click
+            # can arrive the whole retry span apart. Allow another reply window for jitter.
+            multi = hold > 0.02 or x in (QUANTITY_MIN_X, QUANTITY_MAX_X)
+            settle_at = retry_at if multi else sent
+            stable_for = 0.35 if multi else 0.1
+            if sent > first_sent:
+                stable_for = sent - first_sent + retry_delay
+            max_from = number if x == QUANTITY_MAX_X and accepted is not False else None
+            plus_from = number if x == QUANTITY_PLUS_X and accepted is not False else None
+            previous = None
+        raise HomeReadError("Could not verify cloud production quantity")
+
     def _quantity_preview(self, verify, limit=None):
         """少输一位、失焦或吞回车都会留下旧值。每次重新聚焦并输入整个数量。"""
+        if limit is not None and isinstance(self.task.executor.interaction, CloudInteraction):
+            return self._cloud_quantity(verify, limit)
         previous = entered_from = None
         retry_at = 0.0
         for frame in self.task.loop(8, raise_if_time_out=False):
