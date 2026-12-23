@@ -8,6 +8,7 @@ from unittest.mock import Mock, call, patch
 from ok import TaskDisabledException
 
 from src.patrol import PatrolPoint, PatrolScheduler, PatrolStore
+from src.patrol.progress import load_report
 from src.patrol.queue_adapter import patrol_plan
 from src.route.navigation import RoutePathBlocked
 from tests.test_super_queue_host import QueueFixture
@@ -58,6 +59,8 @@ class PatrolTest(QueueFixture):
         calls = []
 
         def approach(scheduler, point):
+            self.assertIsNotNone(task.progress.started)
+            self.assertIsNone(task.progress.finished)
             calls.append(scheduler.segment)
             if scheduler.segment == 0:
                 scheduler.mark(self.plan.origin)
@@ -83,12 +86,37 @@ class PatrolTest(QueueFixture):
         self.assertEqual(lifts, [12, 6, -3, 12, 2, 12, 2, 5])
         self.assertEqual(task.progress.state, "completed")
         doc = json.loads((task.progress.report / "report.json").read_bytes())
+        self.assertEqual(doc["started"], task.progress.started.isoformat())
+        self.assertEqual(doc["finished"], task.progress.finished.isoformat())
+        self.assertEqual(doc["subroute"], 2)
+        self.assertEqual(load_report(task.progress.report).subroute, 1)
         self.assertEqual(doc["completed_segments"], [1, 2, 3, 4])
         self.assertEqual([track["area"] for track in doc["tracks"]], [200000, 100000])
         self.assertEqual(len(doc["discoveries"]), 1)
         self.assertEqual(set(doc["maps"]), {"200000", "100000"})
         for name in doc["maps"].values():
             self.assertTrue((task.progress.report / name).is_file())
+
+    def test_report_write_retry_reuses_end_time_and_never_restarts_flight(self):
+        task = self.host
+        task.pending_plan = patrol_plan({"巡游队列": [self.plan.directory.name]})
+        starts = []
+
+        def flight(scheduler, index):
+            starts.append(index)
+            scheduler.completed.update(range(len(self.plan.points)))
+
+        with (
+            patch.object(PatrolScheduler, "run_subroute", flight),
+            patch("src.patrol.scheduler.save_report", side_effect=PermissionError("locked")) as save,
+        ):
+            self.assertEqual(task.run().status, "completed")
+        self.assertEqual(starts, [0])
+        self.assertEqual(save.call_count, 2)
+        self.assertEqual([args.kwargs["finished"] for args in save.call_args_list], [task.progress.finished] * 2)
+        self.assertIsNotNone(task.progress.finished)
+        self.assertIn("locked", task.progress.error)
+        self.assertIsNone(task.progress.report)
 
     def test_cancelled_flight_releases_held_keys_and_saves_a_partial_report(self):
         self.plan = self.store.update(self.plan, options={"switch_interval": 0})
@@ -122,3 +150,8 @@ class PatrolTest(QueueFixture):
         self.assertEqual(task.progress.completed, set())
         report = json.loads((task.progress.report / "report.json").read_bytes())
         self.assertEqual(report["completed_segments"], [])
+        saved = load_report(task.progress.report)
+        self.assertEqual(saved.state, "stopped")
+        self.assertEqual(saved.started, task.progress.started)
+        self.assertEqual(saved.finished, task.progress.finished)
+        self.assertEqual(saved.failed_subroutes, task.progress.failed_subroutes)

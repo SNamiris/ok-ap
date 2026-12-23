@@ -119,10 +119,10 @@ class PatrolCheckpoint:
         return tuple((i, state.error) for i, state in enumerate(self.subroutes, 1) if state.finished and state.error)
 
     def finish_report(self, task, session):
-        result = task.progress
+        result = replace(task.progress, started=self.started, finished=datetime.now().astimezone())
         previous = self.progress
-        self.progress = result
-        options = {"tracks": self.tracks}
+        task.progress = self.progress = result
+        options = {"tracks": self.tracks, "finished": result.finished}
         targets = []
         if session is not None:
             targets = [t for area in result.plan.areas for t in session.export_area_targets(area)]
@@ -153,7 +153,7 @@ class PatrolCheckpoint:
                 for k, (source, xz) in locations.items()
             )
         ):
-            task.progress = self.progress = replace(result, report=previous.report)
+            task.progress = self.progress = replace(result, report=previous.report, finished=previous.finished)
             return
 
         track = self.subroutes[result.subroute or 0].track
@@ -363,15 +363,16 @@ class PatrolScheduler:
 
     def _publish(self, state="running", error=""):
         self.task.progress = Progress(
-            self.plan,
-            state,
-            self.segment,
-            frozenset(self.completed),
-            self.position,
-            tuple(self.discoveries.items),
-            self.remaining_seconds() if state == "running" else None,
+            plan=self.plan,
+            state=state,
+            segment=self.segment,
+            completed=frozenset(self.completed),
+            position=self.position,
+            discoveries=tuple(self.discoveries.items),
+            remaining=self.remaining_seconds() if state == "running" else None,
             error=error,
             subroute=self.subroute,
+            started=self.checkpoint.started,
         )
         self._last_publish = self.task.active_time()
 

@@ -35,6 +35,12 @@
     "ja_JP": "現在地を追加",
     "ko_KR": "게임 내 위치 추가"
   },
+  "修改起点": {
+    "zh_TW": "修改起點",
+    "en_US": "Edit starting point",
+    "ja_JP": "出発地点を変更",
+    "ko_KR": "시작 지점 변경"
+  },
   "停止巡游": {
     "zh_TW": "停止巡遊",
     "en_US": "Stop patrol",
@@ -149,6 +155,18 @@
     "ja_JP": "巡回ルート",
     "ko_KR": "순찰 경로"
   },
+  "开始 {time}": {
+    "zh_TW": "開始 {time}",
+    "en_US": "Start {time}",
+    "ja_JP": "開始 {time}",
+    "ko_KR": "시작 {time}"
+  },
+  "当前巡游没有这张地图的子路线，请先新增子路线。": {
+    "zh_TW": "目前巡遊沒有這張地圖的子路線，請先新增子路線。",
+    "en_US": "This patrol has no sub-route on this map. Add a sub-route first.",
+    "ja_JP": "この巡回にはこのマップのサブルートがありません。先にサブルートを追加してください。",
+    "ko_KR": "이 순찰에는 이 지도에 대한 하위 경로가 없습니다. 먼저 하위 경로를 추가하세요."
+  },
   "打开巡游目录": {
     "zh_TW": "開啟巡遊目錄",
     "en_US": "Open patrol folder",
@@ -232,6 +250,12 @@
     "en_US": "Segment {number}",
     "ja_JP": "区間 {number}",
     "ko_KR": "{number}번째 구간"
+  },
+  "结束 {time}": {
+    "zh_TW": "結束 {time}",
+    "en_US": "End {time}",
+    "ja_JP": "終了 {time}",
+    "ko_KR": "종료 {time}"
   },
   "绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处": {
     "zh_TW": "綠色已完成 · 橘色目前路段 · 虛線待巡遊 · 藍點為玩家 · 黃星為小地圖定位 · 粉星為視野發現處",
