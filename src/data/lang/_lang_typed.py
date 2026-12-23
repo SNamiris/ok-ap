@@ -40,6 +40,12 @@ class ChiyoModule(_LangModuleBaseT):
     leave_map: re.Pattern[str]
     """行动力|游历"""
 
+    formation_button: re.Pattern[str]
+    """^\\s*编\\s*队\\s*$"""
+
+    shop_unavailable: re.Pattern[str]
+    """售罄|已达到每日购买上限"""
+
     claim: re.Pattern[str]
     """^\\s*领[取収]\\s*$"""
 

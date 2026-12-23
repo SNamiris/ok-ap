@@ -41,11 +41,18 @@ class ChiyoTask(BaseGameTask):
         self.description = self.tr("自动参加狩猎盛典，完成修行、游历和出征，领取结局与任务奖励。")
         self.icon = Icons.Task
 
+    def _reset_shop(self):
+        self.pages = set()
+        self.bought = set()
+        self.food_panel = None
+        self.shopped = False
+        self.purchase = None
+        self.purchase_item = None
+
     def run(self):
         if run_as_preset(self):
             return
-        self.pages = set()
-        self.food_panel = None
+        self._reset_shop()
         self.bonuses = set()
         self.maxed_bonuses = set()
         self.upgrade = None
@@ -57,8 +64,6 @@ class ChiyoTask(BaseGameTask):
         self.locked = False
         self.focus = 0
         self.direction = 0
-        self.shopped = False
-        self.purchase = None
         self.map_end = None
         self.fighting = False
         self.in_event = False
@@ -72,9 +77,12 @@ class ChiyoTask(BaseGameTask):
                     self.stage = None
                 continue
             now = self.active_time()
-            if now < next_input:
+            if now < next_input and not self.purchase:
                 continue
             decision = self._step(frame)
+            # 提交后的冷却期也要核对扣款，但不能提前补点。
+            if now < next_input:
+                continue
             if decision and last != decision[0]:
                 changed = now
                 last = decision[0]
@@ -152,7 +160,10 @@ class ChiyoTask(BaseGameTask):
     def _step(self, frame):
         view = cv2.resize(frame, (800, 450), interpolation=cv2.INTER_AREA)
         if self.purchase:
-            return self._shop(frame, view) if ui.travel_shop(view) else None
+            if ui.travel_shop(view):
+                return self._shop(frame, view)
+            self.purchase_item = None
+            return None
         if self.upgrade:
             return self._friends(frame, view) if ui.friends(view) else None
         if self.hunt_offer and ui.travel_map(view):
@@ -186,7 +197,13 @@ class ChiyoTask(BaseGameTask):
         if move := ui.encounter(view):
             return move
         # 活动列表切换时也会出现黑幕和高亮圆环。确认进入盛典后才处理新手引导。
-        if (self.in_event or self.opening) and (point := ui.tutorial(frame)):
+        # 方向选择页/方向详情面板的白底与角色立绘会误命中新手引导的配色条件，先排除这两种画面。
+        if (
+            (self.in_event or self.opening)
+            and not ui.starting_choices(view)
+            and not ui.selected_start(view)
+            and (point := ui.tutorial(frame))
+        ):
             return "tutorial", point
 
         if choice := ui.choose_ending(view, self.direction):
@@ -252,11 +269,8 @@ class ChiyoTask(BaseGameTask):
                     return "skip_battle", (725, 325)
             else:
                 self.stage = None
-            self.shopped = False
             self.hunt_checked = False
-            self.pages.clear()
-            self.food_panel = None
-            self.purchase = None
+            self._reset_shop()
             return move
         return self._lobby(frame, view)
 
@@ -473,7 +487,10 @@ class ChiyoTask(BaseGameTask):
             self.direction = i
             self.focus = i % 4
             if i and not self.team_done:
-                return "team", (x + 60, y - 288)
+                # 按钮随方向栏位平移，国服上方还有难度开关。只点当前详情栏内唯一的编队文字。
+                buttons = self._read(frame, (220, 40, 780, 170), "formation_button")
+                matches = [p for p in map(self._center, buttons) if abs(p[0] - x) < 95]
+                return ("team", matches[0]) if len(matches) == 1 else None
             return "begin", (x, y)
         if ui.starting_choices(view):
             if not self._stable("directions", 1):
@@ -624,16 +641,20 @@ class ChiyoTask(BaseGameTask):
     def _shop(self, frame, view):
         tab = ui.shop_tab(view)
         if tab is None:
+            self.stage = None
+            return None
+        if self.purchase and tab != self.purchase[0]:
+            self.purchase_item = None
             return None
         money = self._numbers(frame, (700, 9, 771, 31))
         if len(money) != 1:
+            self.stage = None
             return None
         cash = money[0]
         if self.purchase:
-            old_tab, point, before, price = self.purchase
-            if tab != old_tab:
-                return None
+            _, point, before, price = self.purchase
             if cash == before - price:
+                self.bought.add((tab, point, price))
                 if tab == 1 and self._price_matches(price, (2000,)):
                     self.bond_boost = True
                 if tab == 0:
@@ -641,35 +662,91 @@ class ChiyoTask(BaseGameTask):
                     if point[1] > 300:
                         self.pages.add("dessert")
                 self.purchase = None
-            elif cash != before:
+                self.purchase_item = None
+                # 扣款与货架刷新可能不在同一帧，不能用结算帧继续购买。
                 return None
-        if cash < (3100 if tab == 0 else 6400) and not self.purchase:
+            # 一旦余额、来源或商品有变化，只核对原单。即使随后又读到旧余额也不能补发。
+            if cash != before or not ui.same_screen(self.purchase_item, ui.shop_item(view, point)):
+                self.purchase_item = None
+                return None
+        if cash < (3100 if tab == 0 else 6400):
             self.shopped = True
             return "leave_shop", (663, 414)
+
+        for point, price in self._shop_offers(frame, view, tab, cash):
+            # 列表可能先枚举已售罄的邻格。待确认时只复核原格，不能改买其他商品。
+            if self.purchase and point != self.purchase[1]:
+                continue
+            # 刚扣款时可能还显示旧商品。同一器材升到下一档后须重新核对新价格和余款。
+            if (tab, point, price) in self.bought:
+                if tab == 2 and not self._stable(("equipment_refresh", point, price), 2.1):
+                    return None
+                continue
+            order = (tab, point, cash, price)
+            if self.purchase and self.purchase != order:
+                break
+            x, y = point
+            # 限购或售罄遮罩下仍可能看见购买按钮。只核对本格，邻格的文字不能阻止购买。
+            if self._read(frame, (x - 171, y - 56, x + 46, y - 13), "shop_unavailable"):
+                continue
+            if not self.purchase:
+                self.purchase = order
+                self.purchase_item = ui.shop_item(view, point).copy()
+            return "buy", point
+        if self.purchase:
+            # 新等级、变价或按钮消失都可能早于扣款。保留待确认记录，由主循环限制总等待时间。
+            self.purchase_item = None
+            return None
+        if tab == 0 and "dessert" not in self.pages:
+            self.pages.add(0)
+            panel = view[100:379, 306:739]
+            if not ui.same_screen(self.food_panel, panel):
+                self.food_panel = panel.copy()
+                self.stage = None
+            if not self._stable("food_scroll", 2.1):
+                return "food_scroll", (603, 252)
+            self.pages.add("dessert")
+        self.pages.add(tab)
+        missing = []
+        next_tab = None
+        for target, action, x in ((2, "equipment_tab", 604), (1, "paint_tab", 481)):
+            if target in self.pages or (target == 2 and cash <= 7300):
+                continue
+            visible = ui.shop_tab_visible(view, target)
+            if visible is None:
+                self.stage = None
+                return None
+            if visible:
+                next_tab = action, (x, 64)
+                break
+            missing.append(target)
+        # 只在同一摊位连续看到相同空栏时跳过，不能把尚未切到的页签记为已购物。
+        if missing and not self._stable(("empty_shop_tabs", tab, tuple(missing)), 2.5):
+            return None
+        if next_tab:
+            if not missing:
+                self.stage = None
+            return next_tab
+        self.shopped = True
+        return "leave_shop", (663, 414)
+
+    def _shop_offers(self, frame, view, tab, cash):
+        """按当前画面重新选择可购买的商品并核价，包括器材的分期余款。"""
         if tab == 0 and tab not in self.pages:
             sp = self._numbers(frame, (151, 164, 191, 182))
-            if sp and sp[0] <= 96:
+            if len(sp) == 1 and sp[0] <= 96:
                 dishes = []
                 for x, y in ui.meals(view):
                     price = self._numbers(frame, (x - 162, y - 10, x - 92, y + 10))
                     if len(price) == 1 and self._price_matches(price[0], (750, 900, 1050, 1200, 1350, 1500)):
                         dishes.append((price[0], (x, y)))
-                if dishes:
-                    price, point = max(dishes)
-                    return self._buy(tab, point, cash, price)
+                for price, point in sorted(dishes, reverse=True):
+                    yield point, price
         if tab == 0 and "dessert" not in self.pages:
-            self.pages.add(0)
             for x, y in ui.desserts(view):
                 price = self._numbers(frame, (x - 173, y - 10, x - 88, y + 11))
                 if len(price) == 1 and self._price_matches(price[0], (450, 600, 750, 900)):
-                    return self._buy(tab, (x, y), cash, price[0])
-            if not self.purchase:
-                panel = view[100:379, 306:739]
-                if not ui.same_screen(self.food_panel, panel):
-                    self.food_panel = panel.copy()
-                    self.stage = None
-                if not self._stable("food_scroll", 2.1):
-                    return "food_scroll", (603, 252)
+                    yield (x, y), price[0]
         if tab == 2 and tab not in self.pages and cash > 7300:
             if point := ui.equipment(view, self.focus):
                 x, y = point
@@ -679,12 +756,12 @@ class ChiyoTask(BaseGameTask):
                     self._price_matches(price[0], (base,)) and debt == [base * 3 // 2]
                     for base in (400, 1200, 2000, 2800)
                 ):
-                    return self._buy(tab, point, cash, price[0])
+                    yield point, price[0]
             elif cash >= 20500 and (point := ui.oil(view, self.focus)):
                 x, y = point
                 price = self._numbers(frame, (x - 174, y - 11, x - 82, y + 12))
                 if len(price) == 1 and self._price_matches(price[0], (3200,)):
-                    return self._buy(tab, point, cash, price[0])
+                    yield point, price[0]
         if tab == 1 and tab not in self.pages:
             if cash >= 7200:
                 for x, y in ui.charms(view):
@@ -692,7 +769,7 @@ class ChiyoTask(BaseGameTask):
                     if len(price) == 1 and self._price_matches(price[0], (2000,)):
                         desc = self._read(frame, (x - 65, y - 56, x + 53, y - 12))
                         if any(re.search(r"300\s*[%％]", b.name) for b in desc):
-                            return self._buy(tab, (x, y), cash, price[0])
+                            yield (x, y), price[0]
             attrs = self._numbers(frame, (42, 225, 205, 244))
             offers = dict(ui.paint_offers(view))
             if len(attrs) == 4:
@@ -702,23 +779,7 @@ class ChiyoTask(BaseGameTask):
                     x, y = offers[i]
                     price = self._numbers(frame, (x - 174, y - 11, x - 82, y + 12))
                     if len(price) == 1 and self._price_matches(price[0], (1600,)):
-                        return self._buy(tab, (x, y), cash, price[0])
-        if self.purchase:
-            return None
-        self.pages.add(tab)
-        if 2 not in self.pages and cash > 7300:
-            return "equipment_tab", (604, 64)
-        if 1 not in self.pages:
-            return "paint_tab", (481, 64)
-        self.shopped = True
-        return "leave_shop", (663, 414)
-
-    def _buy(self, tab, point, cash, price):
-        offer = (tab, point, cash, price)
-        if self.purchase and self.purchase != offer:
-            return None
-        self.purchase = offer
-        return "buy", point
+                        yield (x, y), price[0]
 
     def _numbers(self, frame, rect):
         boxes = self._read(frame, rect)

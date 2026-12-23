@@ -206,7 +206,7 @@ def day_action(view, focus: int) -> tuple[str, Point] | None:
             and count(view[167:178, 161:214], ((155, 155, 155), (255, 255, 255))) >= 17
             and count(view[250:262, 48:211], ((158, 158, 158), (255, 255, 255))) > 35
             and count(view[147:289, 653:686], GOLD) > 175
-            and count(view[215:323, 704:731], GOLD) > 145
+            and count(view[215:323, 704:731], GOLD) > 80
             and count(view[32:43, 735:745]) >= 7
         ):
             bar = view[171:174, 66:160]
@@ -460,7 +460,7 @@ ENDINGS = ((210, 148), (400, 148), (592, 148), (306, 318), (496, 318))
 def ending_book(view):
     if not (
         20 < count(view[9:29, 766:789]) < 220
-        and count(view[186:397, 20:92], ((0, 0, 0), (104, 104, 104))) > 254
+        and count(view[186:397, 20:92], ((0, 0, 0), (120, 120, 120))) > 160
         and count(view[46:208, 304:326], WHITE) > 2440
         and count(view[201:416, 638:782], RED) > 2400
     ):
@@ -584,11 +584,30 @@ def selected_start(view):
     return None
 
 
+SHOP_TAB_LEFTS = (302, 424, 548)
+
+
 def shop_tab(view):
-    for i, x in enumerate((302, 424, 548)):
-        if count(view[57:71, x : x + 109], RED) > 860:
-            return i
+    selected = [i for i, x in enumerate(SHOP_TAB_LEFTS) if count(view[57:71, x : x + 109], RED) > 860]
+    return selected[0] if len(selected) == 1 else None
+
+
+def shop_tab_visible(view, tab: int) -> bool | None:
+    """未选中的页签有深色图标和文字。单摊位的空栏只有纸张底色，过渡帧不作判断。"""
+    x = SHOP_TAB_LEFTS[tab]
+    label = view[57:71, x : x + 109]
+    ink = count(label, ((0, 0, 0), (190, 190, 190)))
+    if 30 < ink < 600 and fraction(label, WHITE) > 0.55:
+        return True
+    if ink < 4 and fraction(label, PAPER) > 0.98:
+        return False
     return None
+
+
+def shop_item(view, point: Point):
+    """购买键上方的商品图标和品名，避开按钮高亮和价格动画。"""
+    x, y = point
+    return view[y - 72 : y - 52, x - 159 : x + 41]
 
 
 def equipment(view, focus):
