@@ -11,7 +11,7 @@ from ok.ui.qt.kit.inputs import ComboBox
 from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.tasks.tasks_page import start_pending, stop_task
 from ok.ui.qt.widget.CustomTab import CustomTab
-from PySide6.QtCore import QSignalBlocker, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QEvent, QSignalBlocker, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
@@ -183,6 +183,21 @@ class PatrolTab(CustomTab):
         self.addLayout(footer)
         for combo in (self.plans, self.subroutes, self.areas, self.starts):
             combo.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        # A report can arrive between pressing and releasing a button, or before
+        # an editor commits its value. Keep the user's original subroute and view.
+        for control in (
+            self.canvas,
+            self.points,
+            self.points.viewport(),
+            self.subroutes,
+            self.areas,
+            self.starts,
+            self.start_height,
+            *self.coords,
+            *(field.lineEdit() for field in self.coords),
+            *self.findChildren(Button),
+        ):
+            control.installEventFilter(self)
         self.captured.connect(self._captured)
         self.timer = QTimer(self)
         self.timer.setInterval(200)
@@ -284,6 +299,11 @@ class PatrolTab(CustomTab):
     def _pin_selection(self):
         # Re-selecting the current row does not emit currentIndexChanged.
         self._follow_report = False
+
+    def eventFilter(self, watched, event):
+        if event.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.KeyPress, QEvent.Type.Wheel):
+            self._pin_selection()
+        return super().eventFilter(watched, event)
 
     def _select_subroute(self, index):
         if not self.plan or not 0 <= index < len(self.plan.subroutes):
@@ -887,7 +907,9 @@ class PatrolTab(CustomTab):
             if self._report_future is not None or (live.report is not None and self.report is not live):
                 self._set_report(live if live.report is not None else self.report)
         elif not busy:
-            if self._report_future is not None and self._report_future.done():
+            # Showing the report's status label also resizes the map and changes
+            # the projection between mouse press and release, even without fit().
+            if self._report_future is not None and self._report_future.done() and not self.canvas.pointer_down:
                 future, self._report_future = self._report_future, None
                 try:
                     self.report = future.result()
@@ -906,7 +928,7 @@ class PatrolTab(CustomTab):
                 with QSignalBlocker(self.subroutes):
                     self.subroutes.setCurrentIndex(target_sub)
                 self._load_subroute(0, fit=True)
-            elif previous is None and progress.report is not None:
+            elif self._follow_report and previous is None and progress.report is not None:
                 self.canvas.fit()
             self._follow_report = False
             if previous is None or (progress.state == "running" and previous.state != "running"):

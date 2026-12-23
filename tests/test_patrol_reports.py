@@ -14,6 +14,8 @@ from unittest.mock import Mock, call, patch
 
 from ok.ui.qt.kit.dialogs import Dialog
 from ok.ui.qt.kit.inputs import ComboBox
+from PySide6.QtCore import QEvent, QPoint, Qt
+from PySide6.QtGui import QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import QApplication, QLineEdit
 
 from src.data.game_map import map_catalog
@@ -205,6 +207,55 @@ class PatrolReportsTest(unittest.TestCase):
         tab._sync()
         self.assertEqual(tab.subroute_index, 0)
         self.assertIsNone(tab.canvas.progress.position_on(plan.area_id))
+
+    def test_late_report_during_map_click_preserves_the_point_and_destination(self):
+        plan = self.store.update(self.plan, subroutes=(*self.plan.subroutes, self.other))
+        folder = self._write_report(plan, "late", subroute=2, position=self.other.origin)
+        pending = Future()
+        with patch("src.gui.patrol_tab._REPORT_POOL.submit", return_value=pending):
+            tab = self._show_patrol()
+        canvas = tab.canvas
+        point = canvas.rect().center() + QPoint(90, 0)
+        pixel = canvas.native(point.toPointF())
+        expected = canvas.area.projection.pixel_to_world(pixel.x(), pixel.y())
+        left = Qt.MouseButton.LeftButton
+
+        def mouse(kind, buttons):
+            event = QMouseEvent(
+                kind,
+                point.toPointF(),
+                canvas.mapToGlobal(point).toPointF(),
+                left,
+                buttons,
+                Qt.KeyboardModifier.NoModifier,
+            )
+            self.app.sendEvent(canvas, event)
+
+        mouse(QEvent.Type.MouseButtonPress, left)
+        pending.set_result(replace(load_report(folder), plan=plan))
+        tab.timer.timeout.emit()
+        mouse(QEvent.Type.MouseButtonRelease, Qt.MouseButton.NoButton)
+        saved = self.store.load(self.key)
+        self.assertEqual(saved.subroutes[0].points, (*self.plan.points, PatrolPoint(*expected)))
+        self.assertEqual(saved.subroutes[1], self.other)
+        self.assertIsNone(tab.canvas.progress)
+
+    def test_late_report_keeps_in_progress_height_edit_and_view(self):
+        plan = self.store.update(self.plan, subroutes=(*self.plan.subroutes, self.other))
+        folder = self._write_report(plan, "late", subroute=2, position=self.other.origin)
+        pending = Future()
+        with patch("src.gui.patrol_tab._REPORT_POOL.submit", return_value=pending):
+            tab = self._show_patrol()
+        tab.canvas.zoom_by(1.5)
+        zoom = tab.canvas.zoom
+        tab.start_height.setFocus()
+        self.app.sendEvent(
+            tab.start_height, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_2, Qt.KeyboardModifier.NoModifier, "2")
+        )
+        pending.set_result(replace(load_report(folder), plan=plan))
+        tab.timer.timeout.emit()
+        self.assertEqual(tab.canvas.progress.report, folder)
+        self.assertEqual((tab.subroute_index, tab.start_height.text(), tab.canvas.zoom), (0, "2", zoom))
 
     def test_newer_flight_discards_late_result_and_early_cancel_keeps_saved_report(self):
         folder = self._write_report(self.plan, "old", status="stopped")

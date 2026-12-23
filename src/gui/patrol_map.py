@@ -36,6 +36,10 @@ class PatrolMap(QWidget):
         self._poll.timeout.connect(self._check_map)
         self.setMouseTracking(True)
 
+    @property
+    def pointer_down(self):
+        return self._press is not None
+
     def _active_subroute(self):
         if self.plan and 0 <= self.subroute < len(self.plan.subroutes):
             return self.plan.subroutes[self.subroute]
