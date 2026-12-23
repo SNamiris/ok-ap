@@ -8,10 +8,12 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import cv2
+from ok import TriggerTask, og
 from ok.core.start_controller import StartController
 from ok.feature.FeatureSet import FeatureSet
 from ok.task.TaskExecutor import TaskExecutor
 
+from src.account.session import bind_session, session_account
 from src.config import config
 from src.patches import task_login_patch
 from src.tasks.onetime.commission_daily_task import CommissionDailyTask
@@ -31,8 +33,10 @@ class TestTaskLoginPatch(unittest.TestCase):
             "next_task",
         ):
             self.enterContext(patch.object(TaskExecutor, name, vars(TaskExecutor)[name]))
-        for name in ("start", "_mark_task_enabled", "_do_start", "start_device"):
+        for name in ("start", "_mark_task_enabled", "_do_start"):
             self.enterContext(patch.object(StartController, name, vars(StartController)[name]))
+        # Simulate the inner device gate. The outer task patch must pass the launch result to the executor.
+        self.device_start = self.enterContext(patch.object(StartController, "start_device", autospec=True))
         self.enterContext(patch.object(TaskExecutor, "load_tr"))
         self.enterContext(patch.object(task_login_patch, "_PATCH_INSTALLED", False))
         self.enterContext(patch.object(task_login_patch, "_blocked_by_shiny", return_value=False))
@@ -41,6 +45,38 @@ class TestTaskLoginPatch(unittest.TestCase):
         self.enterContext(patch("ok.task.TaskExecutor.communicate"))
         self.enterContext(patch("ok.task.task.communicate"))
         task_login_patch.install_task_login_patch()
+
+    def test_reentering_cloud_lobby_invalidates_session_and_arms_trigger_login(self):
+        manager = Mock(native_standby=False, native_background_paused=False)
+        manager.get_preferred_device.return_value = {"device": "browser", "connected": True}
+        manager.uses_child_session.return_value = False
+        stop = threading.Event()
+        settings = Mock()
+        settings.get_config.return_value = {"Trigger Interval": 0}
+        executor = TaskExecutor(
+            manager,
+            exit_event=stop,
+            config_folder=self.enterContext(TemporaryDirectory()),
+            config={"locale": "zh_CN"},
+            global_config=settings,
+        )
+        with (
+            patch.multiple(og, device_manager=manager, executor=executor),
+            patch("ok.core.start_controller.Handler"),
+            patch("ok.core.start_controller.communicate"),
+            patch.object(executor, "_start_thread_locked"),
+            patch.object(StartController, "check_auto_hdr"),
+            patch.object(StartController, "_start_gpu_driver_post_processing_check"),
+        ):
+            controller = StartController(config, stop)
+            for entered in (True, False):
+                bind_session(executor, "verified")
+                self.device_start.return_value = True
+                with patch.object(controller, "_last_start_entered_cloud", entered, create=True):
+                    self.assertTrue(controller.do_start())
+                self.assertTrue(getattr(executor, "_startup_login_pending", None))
+                self.assertIs(getattr(executor, "_startup_login_launched", None), entered)
+                self.assertEqual(session_account(executor), "" if entered else "verified")
 
     def test_daily_launch_defers_navigation_until_account_settings_are_bound(self):
         executor = Mock()
@@ -58,6 +94,29 @@ class TestTaskLoginPatch(unittest.TestCase):
                     TaskExecutor._prepare_task_for_run(executor, is_trigger_task=False)
                     check.assert_not_called()
                     go.assert_not_called()
+
+    def test_waiting_trigger_cannot_skip_cloud_start_when_browser_returns_to_lobby(self):
+        manager = Mock(native_standby=False, native_background_paused=False)
+        manager.get_preferred_device.return_value = {"device": "browser", "connected": True}
+        manager.uses_child_session.return_value = False
+        executor = Mock(current_task=Mock(spec=TriggerTask), exclusive_owner=None, onetime_tasks=[])
+        executor.get_all_tasks.return_value = []
+        task = Mock(enabled=False, paused=False, executor=executor)
+        with (
+            patch.multiple(og, device_manager=manager, executor=executor),
+            patch("ok.core.start_controller.Handler"),
+            patch("ok.core.start_controller.communicate"),
+            patch.object(StartController, "check_auto_hdr"),
+            patch.object(StartController, "_start_gpu_driver_post_processing_check"),
+        ):
+            controller = StartController(config, threading.Event())
+            self.device_start.return_value = False
+            self.assertFalse(controller.do_start(task))
+            self.device_start.assert_called_once()
+            executor.enqueue_onetime_task.assert_not_called()
+            self.device_start.return_value = True
+            self.assertTrue(controller.do_start(task))
+            executor.enqueue_onetime_task.assert_called_once_with(task)
 
     def test_real_templates_login_to_main_for_non_daily_task(self):
         templates = Path(__file__).resolve().parents[1] / "ok_templates"

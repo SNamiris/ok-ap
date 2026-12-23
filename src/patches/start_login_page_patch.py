@@ -1,4 +1,4 @@
-"""ok-script 3.0.27 启动闸门：脚本拉起游戏后必须等到 page_login 出现才算拉起成功。
+"""ok-script 3.0.27 启动闸门。本机启动等登录页，云端从大厅进入时也接受已登录画面。
 
 背景：游戏窗口在启动初期就会达到目标分辨率并保持稳定（如厂商 Logo、加载页、
 热更检查），框架自带的 StartController 此时会认为启动完成并立即执行任务，
@@ -20,6 +20,8 @@ from functools import cache, partial, wraps
 from typing import Protocol, cast
 
 from ok import Logger, og
+from ok.core.events import communicate
+from ok.core.notifications import alert_info
 from ok.device.capture import BaseWindowsCaptureMethod
 from ok.feature.Box import relative_box
 
@@ -31,6 +33,7 @@ from src.interaction.child_session import (
     is_child_session_window,
     track_child_session_launch,
 )
+from src.interaction.cloud_game import CloudCapture
 from src.patches.native_standby import NativeDeviceManager
 
 logger = Logger.get_logger(__name__)
@@ -43,12 +46,74 @@ LOGIN_PAGE_REFRESH_INTERVAL = 2.0
 LOGIN_PAGE_ERROR_LOG_INTERVAL = 10.0
 LOGIN_PAGE_CAPTURE_BUSY_WAIT = 0.5
 UPDATE_CONFIRM_RETRY_INTERVAL = 5.0
+CLOUD_EMPTY_TIMEOUT = 15.0
+CLOUD_READY_TIMEOUT = 180.0
 
 
 def _get_login_page():
     from src.data.page import page_login
 
     return page_login
+
+
+def _cloud_ready_pages():
+    from src.data.page import page_claim_popup, page_login, page_main, page_small_month_card
+
+    return page_login, page_main, page_small_month_card, page_claim_popup
+
+
+def _cloud_failed(controller, message="云游戏窗口已关闭，请重试。"):
+    logger.warning(f"cloud startup failed: {message}")
+    communicate.starting_emulator.emit(True, controller.tr(message), 0)  # ty: ignore[missing-attribute]
+    return False
+
+
+def _start_cloud(controller, dm):
+    from cloud.stream_recovery import enter_cloud_stream
+
+    if controller._cancelled() or controller.exit_event.is_set():
+        return False
+    try:
+        connected = dm.ensure_cloud_connected()
+    except Exception as exc:
+        return _cloud_failed(controller, str(exc))
+    if controller._cancelled() or controller.exit_event.is_set():
+        return False
+    capture = dm.capture_method
+    if not connected or not isinstance(capture, CloudCapture) or not capture.connected():
+        return _cloud_failed(controller)
+
+    def notify_status(phase, message):
+        logger.info(f"cloud startup [{phase}]: {message}")
+        if phase in ("queue", "start", "resume", "ended", "error"):
+            alert_info(controller.tr(message))
+
+    def same_device():
+        return og.device_manager is dm and dm.cloud_selected and dm.capture_method is capture
+
+    ready, from_lobby, error = enter_cloud_stream(
+        capture.session,
+        capture,
+        device_manager=dm,
+        exit_event=controller.exit_event,
+        is_cancelled=lambda: controller._cancel_requested.is_set() or not same_device(),
+        on_status=notify_status,
+        frame_wait=controller.LOGIN_PAGE_CAPTURE_BUSY_WAIT,
+    )
+    # A manual retry can reuse the same browser, capture and HWND. Once we saw the lobby,
+    # none of those identifiers still proves that the previously verified account is playing.
+    if from_lobby and same_device() and og.executor is not None:
+        og.executor._verified_session = None
+    if controller._cancelled() or controller.exit_event.is_set():
+        return False
+    if error:
+        return _cloud_failed(controller, error)
+    if not ready or not same_device() or not capture.connected():
+        return _cloud_failed(controller)
+    controller._cloud_start_capture = capture
+    controller._last_start_entered_cloud = from_lobby
+    controller._wait_login_page_after_ready = from_lobby
+    return True
 
 
 def _normalize_feature_name(name) -> str:
@@ -71,7 +136,7 @@ def _resolve_feature_name(base_name, width: int) -> str:
 
 
 def _is_page_login_visible(frame, feature_set, page=None) -> bool:
-    """检查给定帧是否匹配 page_login（语义与 UIMixin.ui_page_appear 一致）。"""
+    """使用启动校验帧识别就绪页面，执行器尚未启动时不能调用任务取帧。"""
     if frame is None or feature_set is None:
         return False
     target_page = _get_login_page() if page is None else page
@@ -83,6 +148,13 @@ def _is_page_login_visible(frame, feature_set, page=None) -> bool:
     height, width = frame.shape[:2]
     if width <= 0 or height <= 0:
         return False
+
+    if features == FeatureList.char_button:
+        from src.core.base_mixin.ui_mixin import main_button_match_options
+
+        name = _resolve_feature_name(features, width)
+        options = main_button_match_options(feature_set, frame, name)
+        return options is not None and bool(feature_set.find_feature(frame, name, limit=1, **options))
 
     check_kwargs = dict(getattr(target_page, "check_kwargs", None) or {})
     rel_box = getattr(target_page, "relative_box", None)
@@ -172,7 +244,10 @@ def _wait_until_login_page(self, first_capture=None, *, wait_for_login=True) -> 
 def _poll_login_page(self, first_capture, wait_for_login, restart: ExitStack) -> bool | None:
     if wait_for_login:
         logger.info("waiting for page_login after launching game")
-    login_page = _get_login_page()
+    cloud = getattr(self, "_cloud_start_capture", None)
+    ready_pages = _cloud_ready_pages() if cloud is not None else (_get_login_page(),)
+    cloud_empty_since = None
+    cloud_ready_by = time.monotonic() + CLOUD_READY_TIMEOUT if cloud is not None else None
     last_refresh = None
     last_error_log = None
     retry_update_at = {}
@@ -183,6 +258,10 @@ def _poll_login_page(self, first_capture, wait_for_login, restart: ExitStack) ->
             return False
 
         device_manager = getattr(og, "device_manager", None)
+        if cloud is not None and (
+            getattr(device_manager, "capture_method", None) is not cloud or not cloud.connected()
+        ):
+            return _cloud_failed(self)
         if restart_window is not None and getattr(device_manager, "hwnd_window", None) is not restart_window:
             if device_manager is restart_window.device_manager and restart_window.game_exited():
                 return None
@@ -201,7 +280,24 @@ def _poll_login_page(self, first_capture, wait_for_login, restart: ExitStack) ->
 
             if self.exit_event.is_set() or self._cancelled():
                 return False
+            if cloud is not None:
+                if device_manager.capture_method is not cloud or not cloud.connected():
+                    return _cloud_failed(self)
+                now = time.monotonic()
+                if frame is not None:
+                    cloud_empty_since = None
+                elif cloud_empty_since is None:
+                    cloud_empty_since = now
+                elif now - cloud_empty_since >= CLOUD_EMPTY_TIMEOUT:
+                    from cloud.stream_recovery import _page
+
+                    if _page(cloud.session) != "queue":
+                        return _cloud_failed(self, "等待云游戏画面超时，请检查云游戏窗口。")
+                    cloud_empty_since = now
+                    cloud_ready_by = now + CLOUD_READY_TIMEOUT
             if not connected:
+                if cloud is not None:
+                    return _cloud_failed(self)
                 now = time.monotonic()
                 if last_refresh is None or now - last_refresh >= self.LOGIN_PAGE_REFRESH_INTERVAL:
                     last_refresh = now
@@ -214,6 +310,8 @@ def _poll_login_page(self, first_capture, wait_for_login, restart: ExitStack) ->
                 if prompt is not None:
                     kind, confirm = prompt
                     wait_for_login = True
+                    if cloud is not None:
+                        cloud_ready_by = time.monotonic() + CLOUD_READY_TIMEOUT
                     # OCR 期间用户可能取消启动或切换设备。重试也必须重新核对弹窗。
                     if self.exit_event.is_set() or self._cancelled():
                         return False
@@ -221,8 +319,10 @@ def _poll_login_page(self, first_capture, wait_for_login, restart: ExitStack) ->
                     if same_device and time.monotonic() >= retry_update_at.get(kind, 0.0):
                         retry_update_at[kind] = time.monotonic() + UPDATE_CONFIRM_RETRY_INTERVAL
                         restart_window = _confirm_update(device_manager, method, kind, confirm, restart)
-                elif wait_for_login and _is_page_login_visible(frame, executor.feature_set, page=login_page):
-                    logger.info("page_login detected")
+                elif wait_for_login and any(
+                    _is_page_login_visible(frame, executor.feature_set, page=page) for page in ready_pages
+                ):
+                    logger.info("cloud game ready page detected" if cloud is not None else "page_login detected")
                     return True
         except Exception as exc:
             now = time.monotonic()
@@ -232,6 +332,8 @@ def _poll_login_page(self, first_capture, wait_for_login, restart: ExitStack) ->
 
         if not wait_for_login:
             return True
+        if cloud_ready_by is not None and time.monotonic() >= cloud_ready_by:
+            return _cloud_failed(self, "等待云游戏画面超时，请检查云游戏窗口。")
         self.exit_event.wait(self.LOGIN_PAGE_POLL_INTERVAL)
 
     logger.info("exit requested while waiting for page_login")
@@ -283,6 +385,16 @@ def install_start_login_page_patch():
         dm = og.device_manager
         device = dm.get_preferred_device() if dm is not None else None
         previous = getattr(self, "_wait_login_page_after_ready", False)
+        self._last_start_entered_cloud = False
+        if device and device.get("device") == "browser":
+            try:
+                if not _start_cloud(self, dm):
+                    return False
+                return original_start_device(self, initial_refresh_done=initial_refresh_done)
+            finally:
+                self._cloud_start_capture = None
+                self._wait_login_page_after_ready = previous
+
         if device_uses_child_session(dm, device):
             self._wait_login_page_after_ready = False
 

@@ -12,7 +12,9 @@ from ok.core import start_controller
 from ok.device.capture import BitBltCaptureMethod, WindowsGraphicsCaptureMethod
 from ok.feature.FeatureSet import FeatureSet
 
+from src.account.session import bind_session, session_account
 from src.config import config
+from src.interaction.cloud_game import CloudCapture
 from src.patches import start_login_page_patch
 from src.patches.native_standby import NativeDeviceManager, _NativeWindow
 
@@ -162,4 +164,138 @@ class TestStartLoginPagePatch(unittest.TestCase):
         self.assertEqual(new.get_frame.call_count, 2)
         executor.enqueue_onetime_task.assert_called_once_with(task)
         executor.start.assert_called_once()
+        self.launch.assert_not_called()
+
+    def cloud_controller(self):
+        capture = Mock(spec=CloudCapture)
+        capture.hwnd_window = Mock(hwnd=42)
+        capture.session = Mock()
+        capture.connected.return_value = True
+        controller = self.controller(capture, connected=False)
+        self.dm.cloud_selected = True
+        self.dm.cloud_auto_start = False
+        device = {"device": "browser", "connected": False, "nick": "cloud"}
+        self.dm.get_preferred_device.return_value = device
+        self.dm.capture_method = None
+
+        def connect():
+            device["connected"] = True
+            self.dm.capture_method = capture
+            return True
+
+        self.dm.ensure_cloud_connected.side_effect = connect
+        self.enterContext(patch.object(controller, "resize_to_requested_size"))
+        self.enterContext(patch.object(start_login_page_patch, "alert_info"))
+        bus = self.enterContext(patch.object(start_login_page_patch, "communicate"))
+        return controller, capture, bus
+
+    def test_cloud_default_fails_before_enqueuing_then_accepts_manual_stream(self):
+        controller, capture, bus = self.cloud_controller()
+        task = Mock(enabled=False, paused=False, executor=self.executor)
+        capture.get_frame.return_value = None
+        self.executor.onetime_tasks = [task]
+        bind_session(self.executor, "previous")
+        self.assertEqual(session_account(self.executor), "previous")
+        with patch("cloud.stream_recovery._page", return_value="start") as page:
+            self.assertFalse(controller.do_start(task))
+            self.assertEqual(session_account(self.executor), "")
+            page.assert_called_once_with(capture.session)
+            self.assertIn("手动点击", bus.starting_emulator.emit.call_args.args[1])
+            self.executor.enqueue_onetime_task.assert_not_called()
+            self.executor.start.assert_not_called()
+            capture.session.close.assert_not_called()
+            capture.get_frame.return_value = self.login
+            self.assertTrue(controller.do_start(task))
+            self.assertEqual(session_account(self.executor), "")
+            self.assertEqual(page.call_count, 1)
+            self.executor.enqueue_onetime_task.assert_called_once_with(task)
+            self.assertFalse(controller._last_start_entered_cloud)
+            self.launch.assert_not_called()
+
+    def test_missing_cloud_frames_wait_through_queue_but_stop_when_back_in_lobby(self):
+        controller, capture, bus = self.cloud_controller()
+        now = 0
+        frames = iter([np.zeros_like(self.login), None, None, None, self.login])
+
+        def frame(**kwargs):
+            nonlocal now
+            now += 16
+            return next(frames)
+
+        capture.get_frame.side_effect = frame
+        with (
+            patch("cloud.stream_recovery.enter_cloud_stream", return_value=(True, True, None)),
+            patch("cloud.stream_recovery._page", side_effect=["queue", "start"]) as read,
+            patch.object(start_login_page_patch, "time") as clock,
+        ):
+            clock.monotonic.side_effect = lambda: now
+            self.assertFalse(controller.start_device())
+        self.assertEqual(read.call_count, 2)
+        self.assertEqual(capture.get_frame.call_count, 4)
+        self.assertIn("超时", bus.starting_emulator.emit.call_args.args[1])
+        self.dm.ensure_cloud_connected.assert_called_once()
+
+    def test_cloud_unknown_ready_page_times_out_without_clicking_or_enabling_task(self):
+        controller, capture, bus = self.cloud_controller()
+        task = Mock(enabled=False, paused=False, executor=self.executor)
+        capture.get_frame.return_value = cv2.imread(str(ROOT / "ok_templates/screenshot_20261127_221520.png"))
+        self.assertIsNotNone(capture.get_frame.return_value)
+        with (
+            patch("cloud.stream_recovery.enter_cloud_stream", return_value=(True, True, None)),
+            patch.object(start_login_page_patch, "CLOUD_READY_TIMEOUT", 0),
+        ):
+            self.assertFalse(controller.do_start(task))
+        self.assertIn("超时", bus.starting_emulator.emit.call_args.args[1])
+        self.dm.interaction.click.assert_not_called()
+        self.executor.enqueue_onetime_task.assert_not_called()
+
+    def test_cloud_launch_accepts_ready_pages_after_first_loading_frame(self):
+        controller, capture, bus = self.cloud_controller()
+        for filename in (
+            "ok_templates/screenshot_20261201_194738.png",
+            "ok_templates/screenshot_20260918_224930.png",
+            "ok_templates/screenshot_20261208_164835.png",
+            "ok_templates/screenshot_20260925_123947.png",
+            "tests/fixtures/home/main_hud_bright.png",
+        ):
+            with self.subTest(filename=filename):
+                frame = cv2.imread(str(ROOT / filename))
+                self.assertIsNotNone(frame)
+                capture.get_frame.side_effect = [np.zeros_like(frame), frame]
+                with patch("cloud.stream_recovery.enter_cloud_stream", return_value=(True, True, None)) as enter:
+                    self.assertTrue(controller.start_device())
+                self.assertIs(enter.call_args.kwargs["device_manager"], self.dm)
+                self.assertTrue(controller._last_start_entered_cloud)
+                self.assertFalse(controller._wait_login_page_after_ready)
+                self.assertIsNone(controller._cloud_start_capture)
+        self.launch.assert_not_called()
+        bus.starting_emulator.emit.assert_not_called()
+
+    def test_cloud_connection_error_cancel_and_closed_capture_do_not_relaunch(self):
+        controller, capture, bus = self.cloud_controller()
+        task = Mock(enabled=False, paused=False, executor=self.executor)
+        connect = self.dm.ensure_cloud_connected.side_effect
+        self.dm.ensure_cloud_connected.side_effect = OSError("browser not found")
+        self.assertFalse(controller.do_start(task))
+        self.assertEqual(bus.starting_emulator.emit.call_args.args[1], "browser not found")
+        self.dm.ensure_cloud_connected.side_effect = connect
+
+        def cancel(**kwargs):
+            controller.cancel_start()
+            return self.login
+
+        capture.get_frame.side_effect = cancel
+        self.assertFalse(controller.do_start(task))
+
+        def close(**kwargs):
+            capture.connected.return_value = False
+            return np.zeros_like(self.login)
+
+        capture.get_frame.side_effect = close
+        with patch("cloud.stream_recovery.enter_cloud_stream", return_value=(True, True, None)):
+            self.assertFalse(controller.do_start(task))
+        self.assertIn("已关闭", bus.starting_emulator.emit.call_args.args[1])
+        self.assertEqual(self.dm.ensure_cloud_connected.call_count, 3)
+        self.executor.enqueue_onetime_task.assert_not_called()
+        self.executor.start.assert_not_called()
         self.launch.assert_not_called()

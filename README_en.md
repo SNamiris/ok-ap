@@ -225,8 +225,10 @@ to reconnect.
 For cloud play on Windows x64, open **Game window** at the top left, then select
 **Official Cloud Game**. The default browser is Microsoft Edge. To use another
 Chromium-based browser, select it under **Settings → Cloud Gaming → Browser Executable**.
-Sign in and enter the game in the dedicated browser window.
-You can minimize it while tasks run.
+The dedicated browser opens when you click **Start** or run a task. Sign in there if prompted.
+By default, ok-ap can resume an existing stream. To start a new one, click **Start Game**
+in the lobby and retry the task. You can opt in to **Allow new streams to start automatically**
+under **Settings → Cloud Gaming**. Scheduled starts and reconnections may then use cloud gaming time.
 [Cloud setup and diagnostics (Chinese)](cloud/README.md)
 
 ## ⌨️ Command-line Arguments

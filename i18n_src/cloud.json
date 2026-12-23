@@ -11,6 +11,60 @@
     "ja_JP": "クラウドゲーム",
     "ko_KR": "클라우드 게임"
   },
+  "云游戏停留在大厅未就绪，请检查云游戏窗口。": {
+    "zh_TW": "雲端遊戲停留在大廳未就緒，請檢查雲端遊戲視窗。",
+    "en_US": "The cloud game stayed in the lobby without becoming ready. Check the cloud game window.",
+    "ja_JP": "クラウドゲームがロビーのまま準備完了になりませんでした。ウィンドウを確認してください。",
+    "ko_KR": "클라우드 게임이 로비에 머물러 준비되지 않았습니다. 클라우드 게임 창을 확인해 주세요."
+  },
+  "云游戏初始化或网络失败，请检查云游戏窗口后重试。": {
+    "zh_TW": "雲端遊戲初始化或網路失敗，請檢查雲端遊戲視窗後重試。",
+    "en_US": "Cloud game initialization or network failed. Check the cloud game window and try again.",
+    "ja_JP": "クラウドゲームの初期化またはネットワークに失敗しました。ウィンドウを確認してもう一度お試しください。",
+    "ko_KR": "클라우드 게임 초기화 또는 네트워크에 실패했습니다. 창을 확인한 후 다시 시도해 주세요."
+  },
+  "云游戏已退出，请检查云游戏窗口后重试。": {
+    "zh_TW": "雲端遊戲已退出，請檢查雲端遊戲視窗後重試。",
+    "en_US": "The cloud game has exited. Check the cloud game window and try again.",
+    "ja_JP": "クラウドゲームが終了しました。ウィンドウを確認してもう一度お試しください。",
+    "ko_KR": "클라우드 게임이 종료되었습니다. 창을 확인한 후 다시 시도해 주세요."
+  },
+  "云游戏窗口已关闭，请重试。": {
+    "zh_TW": "雲端遊戲視窗已關閉，請重試。",
+    "en_US": "The cloud game window was closed. Please try again.",
+    "ja_JP": "クラウドゲームのウィンドウが閉じられました。もう一度お試しください。",
+    "ko_KR": "클라우드 게임 창이 닫혔습니다. 다시 시도해 주세요."
+  },
+  "云游戏页面已离开官网，请检查云游戏窗口。": {
+    "zh_TW": "雲端遊戲頁面已離開官網，請檢查雲端遊戲視窗。",
+    "en_US": "The cloud game tab left the official site. Check the cloud game window.",
+    "ja_JP": "クラウドゲームのページが公式サイトから離れました。ウィンドウを確認してください。",
+    "ko_KR": "클라우드 게임 페이지가 공식 웹사이트를 벗어났습니다. 클라우드 게임 창을 확인해 주세요."
+  },
+  "云游戏页面长时间未完成加载，请检查云游戏窗口。": {
+    "zh_TW": "雲端遊戲頁面長時間未完成載入，請檢查雲端遊戲視窗。",
+    "en_US": "The cloud game page took too long to load. Check the cloud game window.",
+    "ja_JP": "クラウドゲームのページの読み込みが長時間完了しませんでした。ウィンドウを確認してください。",
+    "ko_KR": "클라우드 게임 페이지가 오랫동안 로드되지 않았습니다. 클라우드 게임 창을 확인해 주세요."
+  },
+  "允许自动开启新串流": {
+    "zh_TW": "允許自動開啟新串流",
+    "en_US": "Allow new streams to start automatically",
+    "ja_JP": "新しいストリームの自動開始を許可する",
+    "ko_KR": "새 스트리밍 세션 자동 시작 허용"
+  },
+  "关闭时只自动继续已有的云游戏。开启后，启动任务、定时唤醒和断线恢复都可能消耗云游戏时长。": {
+    "zh_TW": "關閉時只會自動繼續現有的雲端遊戲。開啟後，啟動任務、定時啟動和斷線重連都可能消耗雲端遊戲時數。",
+    "en_US": "When off, only existing cloud gaming sessions resume automatically. When on, task starts, scheduled launches, and reconnections may use your cloud gaming time.",
+    "ja_JP": "オフの場合は、進行中のクラウドゲームのみ自動で再開します。オンにすると、タスクの開始時、スケジュールによる自動起動時、切断後の再接続時にクラウドゲームの利用時間を消費することがあります。",
+    "ko_KR": "끄면 진행 중인 클라우드 게임만 자동으로 재개합니다. 켜면 작업 시작, 예약 실행 또는 연결 끊김 후 재접속 시 클라우드 게임 이용 시간이 차감될 수 있습니다."
+  },
+  "初始化或网络失败，准备重试": {
+    "zh_TW": "初始化或網路失敗，準備重試",
+    "en_US": "Initialization or network failed, preparing to retry",
+    "ja_JP": "初期化またはネットワークに失敗しました。再試行の準備をしています",
+    "ko_KR": "초기화 또는 네트워크에 실패하여 재시도를 준비하는 중"
+  },
   "官方云游戏": {
     "zh_TW": "官方雲端遊戲",
     "en_US": "Official Cloud Game",
@@ -22,6 +76,36 @@
     "en_US": "The selected program will run with the same permissions as ok-ap. Choose only a trusted Chromium-based browser.",
     "ja_JP": "選択したプログラムは ok-ap と同じ権限で実行されます。信頼できる Chromium ベースのブラウザーのみを選択してください。",
     "ko_KR": "선택한 프로그램은 ok-ap와 같은 권한으로 실행됩니다. 신뢰할 수 있는 Chromium 기반 브라우저만 선택하세요."
+  },
+  "未能进入云游戏，请在云游戏窗口手动点击开始游戏。": {
+    "zh_TW": "未能進入雲端遊戲，請在雲端遊戲視窗手動點擊開始遊戲。",
+    "en_US": "Could not enter the cloud game. Click Start Game manually in the cloud game window.",
+    "ja_JP": "クラウドゲームに入れませんでした。クラウドゲームのウィンドウで手動でゲーム開始をクリックしてください。",
+    "ko_KR": "클라우드 게임에 진입하지 못했습니다. 클라우드 게임 창에서 수동으로 게임 시작을 클릭해 주세요."
+  },
+  "检测到游戏退出，准备重试": {
+    "zh_TW": "偵測到遊戲退出，準備重試",
+    "en_US": "Game exit detected, preparing to retry",
+    "ja_JP": "ゲームの終了を検出しました。再試行の準備をしています",
+    "ko_KR": "게임 종료가 감지되어 재시도를 준비하는 중"
+  },
+  "正在官网排队，请稍候": {
+    "zh_TW": "正在官網排隊，請稍候",
+    "en_US": "Waiting in the official cloud queue, please wait",
+    "ja_JP": "公式サイトの待機列に並んでいます。しばらくお待ちください",
+    "ko_KR": "공식 웹사이트 대기열에서 기다리는 중입니다. 잠시 기다려 주세요"
+  },
+  "正在点击开始游戏": {
+    "zh_TW": "正在點擊開始遊戲",
+    "en_US": "Clicking Start Game",
+    "ja_JP": "ゲーム開始をクリックしています",
+    "ko_KR": "게임 시작을 클릭하는 중"
+  },
+  "正在点击继续游戏": {
+    "zh_TW": "正在點擊繼續遊戲",
+    "en_US": "Clicking Resume Game",
+    "ja_JP": "ゲーム再開をクリックしています",
+    "ko_KR": "게임 계속하기를 클릭하는 중"
   },
   "浏览器路径": {
     "zh_TW": "瀏覽器路徑",
@@ -40,5 +124,23 @@
     "en_US": "Leave empty to use Microsoft Edge",
     "ja_JP": "空欄の場合は Microsoft Edge を使用します",
     "ko_KR": "비워 두면 Microsoft Edge를 사용합니다"
+  },
+  "等待云游戏画面超时，请检查云游戏窗口。": {
+    "zh_TW": "等待雲端遊戲畫面逾時，請檢查雲端遊戲視窗。",
+    "en_US": "Timed out waiting for the cloud game video. Check the cloud game window.",
+    "ja_JP": "クラウドゲームの映像待機がタイムアウトしました。クラウドゲームのウィンドウを確認してください。",
+    "ko_KR": "클라우드 게임 화면 대기 시간이 초과되었습니다. 클라우드 게임 창을 확인해 주세요."
+  },
+  "自动开启新串流已关闭，请在云游戏窗口手动点击「开始游戏」后重试。": {
+    "zh_TW": "自動開啟新串流已關閉，請在雲端遊戲視窗手動點擊「開始遊戲」後重試。",
+    "en_US": "Automatic start for new streams is off. Click “Start Game” in the cloud gaming window, then try again.",
+    "ja_JP": "新しいストリームの自動開始はオフです。クラウドゲームのウィンドウで「ゲーム開始」を手動でクリックしてから、もう一度お試しください。",
+    "ko_KR": "새 스트리밍 세션 자동 시작이 꺼져 있습니다. 클라우드 게임 창에서 ‘게임 시작’을 직접 클릭한 후 다시 시도해 주세요."
+  },
+  "请在云游戏窗口完成登录后重新启动。": {
+    "zh_TW": "請在雲端遊戲視窗完成登入後重新啟動。",
+    "en_US": "Please complete login in the cloud game window, then click Start again.",
+    "ja_JP": "クラウドゲームウィンドウでログインを完了してから再度起動してください。",
+    "ko_KR": "클라우드 게임 창에서 로그인을 완료한 후 다시 시작해 주세요."
   }
 }

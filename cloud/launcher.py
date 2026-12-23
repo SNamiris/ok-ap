@@ -20,13 +20,17 @@ _devices_updated = communicate.adb_devices  # ty: ignore[missing-attribute]
 CLOUD_CONFIG_FOLDER = "configs/cloud"
 CLOUD_BROWSER_OPTION_NAME = "云游戏"
 CLOUD_BROWSER_KEY = "浏览器路径"
+CLOUD_AUTO_START_KEY = "允许自动开启新串流"
 
 cloud_options = ConfigOption(
     CLOUD_BROWSER_OPTION_NAME,
-    {CLOUD_BROWSER_KEY: ""},
+    {CLOUD_BROWSER_KEY: "", CLOUD_AUTO_START_KEY: False},
     description="所选程序将以 ok-ap 的权限运行。请只选择可信的 Chromium 内核浏览器。",
     config_type={CLOUD_BROWSER_KEY: {"type": "file_selector", "filter": "*.exe"}},
-    config_description={CLOUD_BROWSER_KEY: "留空则使用 Microsoft Edge"},
+    config_description={
+        CLOUD_BROWSER_KEY: "留空则使用 Microsoft Edge",
+        CLOUD_AUTO_START_KEY: "关闭时只自动继续已有的云游戏。开启后，启动任务、定时唤醒和断线恢复都可能消耗云游戏时长。",
+    },
 )
 
 
@@ -139,6 +143,12 @@ class WindowDevices(NativeDeviceManager):
     def cloud_selected(self):
         return self.config.get("preferred") == "browser"
 
+    @property
+    def cloud_auto_start(self) -> bool:
+        if not self.cloud_selected or self.global_config is None:
+            return False
+        return self.global_config.get_config(CLOUD_BROWSER_OPTION_NAME).get(CLOUD_AUTO_START_KEY) is True
+
     def update_browser_device(self):
         # The stream uses WebRTC even on desktops where WGC is unavailable.
         app = og.app
@@ -216,13 +226,11 @@ class WindowDevices(NativeDeviceManager):
                     else:
                         super().do_start(notify=False)
                 else:
-                    try:
-                        self._connect_cloud()
-                    except Exception as exc:
+                    self._release_native_device()
+                    if self._session is not None and not self._session.connected():
                         self._disconnect_cloud()
-                        alert_error(str(exc))
                     preferred["connected"] = bool(self._session and self._session.connected())
-                # Selection can change on the UI thread while the browser is starting.
+                # The UI can change the selection while we release the previous device.
                 if self.get_preferred_device() is preferred:
                     break
             if self._background_paused != self.native_background_paused:
@@ -230,16 +238,14 @@ class WindowDevices(NativeDeviceManager):
             if notify:
                 _devices_updated.emit(True)
 
-    def _connect_cloud(self):
-        from cloud.browser import PROFILE, BrowserSession
-
-        if self._session is not None:
-            if self._session.connected() and isinstance(self.interaction, CloudInteraction):
-                return
-            self._disconnect_cloud()
+    def _release_native_device(self):
+        if self._session is not None or (
+            self.interaction is None and self.capture_method is None and self.hwnd_window is None
+        ):
+            return
         if self.interaction is not None:
             self.interaction.on_destroy()
-        self.interaction = None
+            self.interaction = None
         # Restore the host tracker before stopping it. DeviceManager.close() also
         # signs out the Windows child session; switching devices must leave it running.
         self._leave_child_session()
@@ -250,15 +256,48 @@ class WindowDevices(NativeDeviceManager):
             self.capture_method.close()
             self.capture_method = None
         communicate.overlay_source_changed.emit()  # ty: ignore[missing-attribute]
+
+    def ensure_cloud_connected(self) -> bool:
+        """Only an explicit start may open the browser. Device refreshes must never reopen it."""
+        with self._switch:
+            preferred = self.get_preferred_device()
+            if (
+                self._closed
+                or self.exit_event.is_set()
+                or not self.cloud_selected
+                or not preferred
+                or preferred["device"] != "browser"
+            ):
+                return False
+            try:
+                self._connect_cloud()
+            except Exception:
+                self._disconnect_cloud()
+                raise
+            if self._closed or self.exit_event.is_set() or not self.cloud_selected:
+                self._disconnect_cloud()
+                return False
+            preferred["connected"] = bool(self._session and self._session.connected())
+            _devices_updated.emit(True)
+            return preferred["connected"]
+
+    def _connect_cloud(self):
+        from cloud.browser import PROFILE, BrowserSession
+
+        if self._session is not None:
+            if self._session.connected() and isinstance(self.interaction, CloudInteraction):
+                return
+            self._disconnect_cloud()
+        self._release_native_device()
         self._session = session = BrowserSession(self.cloud_profile or PROFILE, self._browser_executable())
         self._unbind = _bind_task_input(session)
         session.start_browser()
-        if self.exit_event.is_set() or not self.cloud_selected:
+        if self._closed or self.exit_event.is_set() or not self.cloud_selected:
             return
         window = BrowserWindowAdapter(session)
         self.capture_method = CloudCapture(window, self.exit_event, session)
         self.interaction = CloudInteraction(self.capture_method, window)
-        # Show the newly selected game once. Refreshing a minimized game leaves it minimized.
+        # Show the newly started game once. Refreshing a minimized game leaves it minimized.
         win32gui.ShowWindow(session.hwnd, win32con.SW_SHOWNOACTIVATE)
 
     def _disconnect_cloud(self):

@@ -52,3 +52,18 @@ class CloudTests(unittest.TestCase):
                 self.assertEqual([(event["code"], event["type"]) for event in events], expected)
                 self.assertEqual(device.position, (1060, 540))
                 self.assertEqual(device.keys, {"KeyW": "w"} if action == "continue" else {})
+
+    def test_on_destroy_clears_inputs_when_browser_closes_concurrently(self):
+        self.enterContext(patch.object(key_mapping, "_bindings", {}))
+        session = Mock()
+        session.connected.return_value = True
+        device = cloud_game.CloudInteraction(SimpleNamespace(session=session, connected=lambda: True), None)
+        device.send_key_down("w", max_hold=5)
+        device.mouse_down(500, 400)
+        session.call.side_effect = ConnectionError("云游戏浏览器已关闭")
+        device.on_destroy()
+        session.call.assert_called_with("release")
+        self.assertFalse(device.keys)
+        self.assertFalse(device.buttons)
+        self.assertFalse(device.key_deadlines)
+        self.assertFalse(device._targets)

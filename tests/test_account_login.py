@@ -7,7 +7,7 @@ from unittest.mock import Mock, call, patch
 from src.account.login import login_account
 from src.data.feature_list import FeatureList
 from src.data.lang import get_lang_accessor
-from src.data.page import page_menu
+from src.data.page import page_login, page_menu
 
 HUD = ("world",) * 3
 SELECT = ("switch", "list", "selected")
@@ -19,9 +19,13 @@ MASKED = "138＊＊＊＊1111"
 class TestAccountLogin(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch("src.account.login.read_account_snapshot", return_value={"account_registry": {}}))
-        self.enterContext(
-            patch("src.account.login.toolbar_button", side_effect=lambda f, *, menu: "power" if menu else "sdk")
-        )
+
+        def toolbar(frame, *, menu):
+            if menu:
+                return "power"
+            return "sdk" if frame in ("title", "setting") else None
+
+        self.enterContext(patch("src.account.login.toolbar_button", side_effect=toolbar))
         self.enterContext(
             patch("src.account.login.records_panel_visible", side_effect=(*SELECT, "two_rows", "wrong").__contains__)
         )
@@ -33,7 +37,9 @@ class TestAccountLogin(unittest.TestCase):
         task._map_hud.side_effect = lambda f: f == "world"
         task._has_login_out_button.side_effect = lambda f: f == "title"
         task._main_prompt_visible.side_effect = PROMPTS.__contains__
-        task._ui_page_appear_in_frame.side_effect = lambda page, frame: page is page_menu and frame == "menu"
+        task._ui_page_appear_in_frame.side_effect = lambda page, frame: (
+            (page is page_menu and frame == "menu") or (page is page_login and frame in ("setting", "setting_only"))
+        )
 
         def screens():
             for second, frame in enumerate(frames, 1):
@@ -43,7 +49,7 @@ class TestAccountLogin(unittest.TestCase):
         def detect(feature, *, frame, **kwargs):
             if frame in PROMPTS and feature == FeatureList.confirm_button_2:
                 return "confirm"
-            if frame == "title" and feature == FeatureList.login_start_journey:
+            if frame in ("title", "setting") and feature == FeatureList.login_start_journey:
                 return "journey"
             if frame in ("switch", "selected", "wrong"):
                 return {FeatureList.login_in: "login", FeatureList.account_switch: "switch"}.get(feature)
@@ -65,6 +71,27 @@ class TestAccountLogin(unittest.TestCase):
         task.ocr.side_effect = read
         result = login_account(task, TARGET)
         return result, task.send_key.call_args_list, [c.args[0] for c in task.click_at_box.call_args_list]
+
+    def test_setting_icon_needs_a_current_sdk_or_journey_button_and_never_replaces_selection(self):
+        frames = (
+            "setting_only",
+            "setting",
+            "sign_out",
+            "switch",
+            "setting",
+            "list",
+            "selected",
+            "unknown",
+            "setting_only",
+            "setting",
+            "unknown",
+            "setting",
+            *HUD,
+        )
+        success, keys, clicks = self.replay(*frames)
+        self.assertTrue(success)
+        self.assertEqual(keys, [])
+        self.assertEqual(clicks, ["sdk", "confirm", "switch", MASKED, "login", "journey", "journey"])
 
     def test_login_retries_recognized_pages_and_requires_an_unambiguous_account_and_stable_world(self):
         steps = ("world", "menu", "return", "title", "sign_out", *SELECT, "title")

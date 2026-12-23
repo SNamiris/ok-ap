@@ -338,6 +338,9 @@ class CloudInteraction(BaseInteraction):
     def on_destroy(self):
         with self.lock:
             if self.capture and self.capture.session.connected():
-                self.release_inputs()
+                try:
+                    self.release_inputs()
+                except ConnectionError:
+                    self._clear_inputs()
             else:
                 self._clear_inputs()

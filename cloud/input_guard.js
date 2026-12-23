@@ -33,17 +33,28 @@
   // The surface stamp owns a hold. Each dispatch has a distinct CDP timestamp
   // so a new attempt cannot consume an earlier receipt on that surface.
   let stamp = newStamp(), sequence = stamp, lastSurface;
+  let gameFocusLost = true, surfaceReadyAt = 0;
   const grants = new Map(), pressed = new Map();
   function currentSurface() {
     const s = surface();
     if (s) {
-      if (lastSurface && (s.el !== lastSurface.el || s.host !== lastSurface.host)) {
-        stamp = newStamp(); grants.clear(); pressed.clear();
+      if (!lastSurface || s.el !== lastSurface.el || s.host !== lastSurface.host) {
+        if (lastSurface) { stamp = newStamp(); grants.clear(); pressed.clear(); }
+        gameFocusLost = true;
+        // The stream can be visible before Welink has attached its focus listener.
+        surfaceReadyAt = performance.now() + 1500;
       }
       lastSurface = s;
     }
     return s;
   }
+  // Welink can stop accepting keydown even when activeElement is still the video.
+  function loseGameFocus(e) {
+    if ((e.type === 'blur' && e.target === window) ||
+        e.target === lastSurface?.el || e.target === lastSurface?.host) gameFocusLost = true;
+  }
+  window.addEventListener('blur', loseGameFocus, true);
+  window.addEventListener('mouseleave', loseGameFocus, true);
   Object.defineProperty(window, '__okApSurface', {value:() => {
     const s = currentSurface();
     return s ? {...s, stamp} : null;
@@ -63,15 +74,29 @@
   const editable = el => el?.closest('input,textarea,[contenteditable],iframe');
   const keyTarget = (host, el) => el && !editable(el) && !el.closest('button,a[href]') &&
     (el === document.body || el === document.documentElement || host.contains(el));
-  function keyboardFocus(s) {
+  function keyboardFocus(s, id) {
     const active = document.activeElement;
-    if (active !== document.body && active !== document.documentElement) return active;
-    // A key targeted at BODY bubbles to window, but never through the game container.
-    if (pressed.size || !keyTarget(s.host,s.el)) return null;
-    if (!s.el.hasAttribute('tabindex')) s.el.setAttribute('tabindex','-1');
-    s.el.focus({preventScroll:true});
+    if (!keyTarget(s.host, active)) return null;
+    const settled = performance.now() >= surfaceReadyAt;
+    if (active === s.el && !gameFocusLost && settled) return active;
+    if (pressed.size) {
+      // Welink resets held keys on blur. Keep the current target during a hold.
+      if (active !== s.el) return id === 'key:KeyM' && !s.host.contains(active) ? null : active;
+      s.el.dispatchEvent(new FocusEvent('focus'));
+    } else {
+      if (!keyTarget(s.host, s.el)) return null;
+      if (!s.el.hasAttribute('tabindex')) s.el.setAttribute('tabindex', '-1');
+      if (active === s.el) {
+        s.el.blur();
+        // A blur handler may have opened an editor or replaced the stream.
+        if (!keyTarget(s.host, document.activeElement) || currentSurface()?.el !== s.el) return null;
+      }
+      s.el.focus({preventScroll:true});
+    }
     const current = currentSurface();
-    return current?.host === s.host && current.el === s.el && document.activeElement === s.el ? s.el : null;
+    if (current?.host !== s.host || current.el !== s.el || document.activeElement !== s.el) return null;
+    if (settled) gameFocusLost = false;
+    return s.el;
   }
   let mapDown = 0, mapUp = 0;
   Object.defineProperty(window, '__okApMapInput', {value:() => {
@@ -120,8 +145,7 @@
     const s = currentSurface();
     if (!s) return null;
     const key = id.startsWith('key:');
-    // The map hotkey re-enters game keyboard control after a desktop or HUD transition.
-    const focus = id === 'key:KeyM' && action === 'down' ? keyboardFocus(s) : document.activeElement;
+    const focus = key && action === 'down' ? keyboardFocus(s, id) : document.activeElement;
     const [x,y] = project(s,px,py);
     const target = key ? focus : document.elementFromPoint(x,y);
     if (!target || editable(target) || !(key ? keyTarget(s.host,target) : s.host.contains(target))) return null;

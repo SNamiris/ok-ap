@@ -103,6 +103,7 @@ class FeatureList(str, Enum):
     login_duplicate = "login_duplicate"
     login_in = "login_in"
     login_out = "login_out"
+    login_setting = "login_setting"
     login_start_journey = "login_start_journey"
     mail_all_icon = "mail_all_icon"
     mail_button_claim_all = "mail_button_claim_all"

@@ -444,10 +444,8 @@ class BaseGameTask(AccountOverrideMixin, RuntimeMixin, UIMixin, MapMixin, Framew
         )
 
     def handle_login(self, frame):
-        """
-        处理登录界面的各种弹窗（月卡、签到、奖励等）。
-        """
-        if self._has_login_out_button(frame):
+        """标题页可由设置图标或退出箭头识别，自动点击前先核对会话。"""
+        if self._has_login_out_button(frame) or self._ui_page_appear_in_frame(page_login, frame):
             from src.account.session import check_login_page
 
             check_login_page(self)

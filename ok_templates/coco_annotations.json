@@ -2611,6 +2611,19 @@
       ],
       "area": 1344,
       "iscrowd": 0
+    },
+    {
+      "id": 290,
+      "image_id": 72,
+      "category_id": 290,
+      "bbox": [
+        1825.0,
+        466.0,
+        39.0,
+        30.0
+      ],
+      "area": 1170.0,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -3289,6 +3302,11 @@
     {
       "id": 289,
       "name": "login_start_journey"
+    },
+    {
+      "id": 290,
+      "name": "login_setting",
+      "supercategory": ""
     }
   ]
 }

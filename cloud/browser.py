@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import logging
 import threading
 import time
 from concurrent.futures import CancelledError
@@ -17,10 +16,13 @@ import win32process
 from ok import og
 from ok.device.capture_methods.browser import FAKE_POINTER_LOCK_JS, FRAME_SOURCE_TIMEOUT, BrowserCaptureMethod
 from ok.device.capture_methods.browser_webrtc import TAP_JS, WebRtcFrameReceiver
+from ok.util.logger import get_std_logger
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright
 
 from cloud.browser_input import BrowserInput
+
+logger = get_std_logger(__name__)
 
 HERE = Path(__file__).resolve().parent
 PROFILE = HERE.parent / "cache/playwright"
@@ -179,13 +181,13 @@ class BrowserSession(BrowserCaptureMethod):
         try:
             return self._run(coro, closing=threading.current_thread() is self._closer)
         except Exception as exc:
-            logging.getLogger(__name__).warning("Cloud browser operation failed: %s", exc)
+            logger.warning("Cloud browser operation failed: %s", exc)
 
     def _run_quietly(self, coro):
         try:
             return self._run(coro, FRAME_SOURCE_TIMEOUT)
         except Exception as exc:
-            logging.getLogger(__name__).debug("Cloud frame unavailable: %s", exc)
+            logger.debug("Cloud frame unavailable: %s", exc)
             return None
 
     def start_browser(self):
@@ -455,9 +457,7 @@ class BrowserSession(BrowserCaptureMethod):
                     try:
                         self._run(self.inputs.release_all(closing=True), timeout=2, closing=True)
                     except (TimeoutError, PlaywrightError) as exc:
-                        logging.getLogger(__name__).warning(
-                            "Closing the cloud browser after input cleanup failed: %s", exc
-                        )
+                        logger.warning("Closing the cloud browser after input cleanup failed: %s", exc)
             finally:
                 super().close()
                 self._closer = None

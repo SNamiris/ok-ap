@@ -10,7 +10,7 @@ from ok.device.DeviceManager import CHILD_SESSION
 from ok.device.interaction import BaseInteraction
 
 from cloud import browser
-from cloud.launcher import WindowDevices
+from cloud.launcher import CLOUD_AUTO_START_KEY, CLOUD_BROWSER_KEY, WindowDevices, cloud_options
 from src.interaction.child_session import GameChildSessionInteraction
 from src.interaction.cloud_game import CloudInteraction
 from src.interaction.key_mapping import key_mapping
@@ -42,6 +42,65 @@ class WindowChoiceTests(unittest.TestCase):
         if self.manager.hwnd_window is None and not self.manager.uses_child_session():
             self.manager.hwnd_window = Mock()
 
+    def test_select_and_refresh_only_prepare_cloud_and_start_can_retry(self):
+        manager = self.manager
+        self.assertIs(cloud_options.default_config[CLOUD_AUTO_START_KEY], False)
+        settings = {CLOUD_BROWSER_KEY: "custom.exe"}
+        manager.global_config = SimpleNamespace(get_config=lambda name: settings)
+        with (
+            patch.object(browser, "BrowserSession") as edge,
+            patch("cloud.launcher.win32gui.ShowWindow") as show,
+            patch("cloud.launcher.alert_error") as alert,
+        ):
+            manager.do_refresh()
+            self.assertTrue(manager.native_standby)
+            manager.set_preferred_device(imei="browser")
+            manager.do_refresh()
+            edge.assert_not_called()
+            self.assertFalse(manager.cloud_auto_start)
+            for value in (False, "true", 1, None, True):
+                settings[CLOUD_AUTO_START_KEY] = value
+                self.assertIs(manager.cloud_auto_start, value is True)
+            self.assertFalse(manager.get_preferred_device()["connected"])
+            session = edge.return_value
+            session.start_browser.side_effect = OSError("unavailable")
+            with self.assertRaisesRegex(OSError, "unavailable"):
+                manager.ensure_cloud_connected()
+            edge.assert_called_once_with(browser.PROFILE, "custom.exe")
+            session.close.assert_called_once()
+            self.assertIsNone(manager.interaction)
+            session.start_browser.side_effect = None
+            session.connected.return_value = True
+            self.assertTrue(manager.ensure_cloud_connected())
+            manager.do_refresh()
+            self.assertTrue(manager.ensure_cloud_connected())
+            show.assert_called_once()
+            self.assertIsInstance(manager.interaction, CloudInteraction)
+            self.executor.current_task = object()
+            manager.set_preferred_device(imei="pc")
+            alert.assert_called_once()
+            self.assertTrue(manager.cloud_selected)
+            self.executor.current_task = None
+            session.connected.return_value = False
+            manager.do_refresh()
+            self.assertEqual(session.close.call_count, 2)
+            self.assertEqual(edge.call_count, 2)
+            self.assertIsNone(manager.capture_method)
+            manager.set_preferred_device(imei="pc")
+            self.assertTrue(manager.native_standby)
+            self.assertFalse(manager.ensure_cloud_connected())
+            self.assertFalse(manager.cloud_auto_start)
+
+    def test_switch_while_opening_disposes_browser_without_showing_it(self):
+        with patch.object(browser, "BrowserSession") as edge, patch("cloud.launcher.win32gui.ShowWindow") as show:
+            self.manager.do_refresh()
+            self.manager.set_preferred_device(imei="browser")
+            edge.return_value.start_browser.side_effect = lambda: self.manager.config.update(preferred="pc")
+            self.assertFalse(self.manager.ensure_cloud_connected())
+            show.assert_not_called()
+            edge.return_value.close.assert_called_once_with()
+            self.assertIsNone(self.manager.interaction)
+
     def test_child_session_round_trip_releases_input_and_keeps_capture_settings(self):
         manager = self.manager
         client = Mock()
@@ -68,7 +127,8 @@ class WindowChoiceTests(unittest.TestCase):
             self.assertTrue(child_input.send_key_down("w"))
             manager.set_preferred_device(imei="browser")
             client.try_call.assert_any_call("key_up", key="s")
-            self.assertIsInstance(manager.interaction, CloudInteraction)
+            edge.assert_not_called()
+            self.assertIsNone(manager.interaction)
             host_tracker.stop.assert_called_once()
             self.assertIsNone(manager.get_local_overlay_source())
             self.assertFalse(manager.uses_child_session())
@@ -77,6 +137,8 @@ class WindowChoiceTests(unittest.TestCase):
             manager.set_interaction("BrowserInteraction")
             self.assertEqual(manager.config["capture"], CHILD_SESSION)
             self.assertEqual(manager.config["interaction"], CHILD_SESSION)
+            self.assertTrue(manager.ensure_cloud_connected())
+            self.assertIsInstance(manager.interaction, CloudInteraction)
             manager.set_preferred_device(imei="pc")
             edge.return_value.close.assert_called_once_with()
             self.assertTrue(manager.uses_child_session())

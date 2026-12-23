@@ -26,6 +26,25 @@ logger = Logger.get_logger(__name__)
 _CHAR_BUTTON_MASK = make_hsv_isolator(HSVRange.WHITE, invert=False)
 
 
+def main_button_match_options(templates, frame, name) -> dict | None:
+    """启动校验和任务导航共用白色强度转换与原标注的搜索范围。"""
+    if not valid_frame(frame):
+        return None
+    feature = templates.get_feature_by_name(frame, name)
+    if feature is None:
+        return None
+    # 传入处理后的模板时框架默认搜索整屏，显式保留原标注位置和配置的搜索余量。
+    height, width = frame.shape[:2]
+    dx = max(1, round(width * templates.default_horizontal_variance))
+    dy = max(1, round(height * templates.default_vertical_variance))
+    return {
+        "box": Box(feature.x - dx, feature.y - dy, feature.width + 2 * dx, feature.height + 2 * dy),
+        "template": white_icon_intensity(feature.mat),
+        "frame_processor": white_icon_intensity,
+        "threshold": page_main.check_kwargs["threshold"],
+    }
+
+
 class UIMixin(TaskMixinBase):
     """UI 路由导航 Mixin，提供基于 Page 拓扑的状态检测与跳转能力。"""
 
@@ -43,27 +62,9 @@ class UIMixin(TaskMixinBase):
         """对同分辨率的模板和画面做相同的白色强度转换，不修改共享模板。"""
         if frame is None:
             frame = self.frame
-        if not valid_frame(frame):
-            return False
         name = self.get_feature_by_resolution(FeatureList.char_button)
-        templates = self.executor.feature_set
-        feature = templates.get_feature_by_name(frame, name)
-        if feature is None:
-            return False
-        # 传入处理后的模板时框架默认搜索整屏，显式保留原标注位置和配置的搜索余量。
-        height, width = frame.shape[:2]
-        dx = max(1, round(width * templates.default_horizontal_variance))
-        dy = max(1, round(height * templates.default_vertical_variance))
-        box = Box(feature.x - dx, feature.y - dy, feature.width + 2 * dx, feature.height + 2 * dy)
-        button = self.find_one(
-            name,
-            frame=frame,
-            box=box,
-            template=white_icon_intensity(feature.mat),
-            frame_processor=white_icon_intensity,
-            threshold=page_main.check_kwargs["threshold"],
-        )
-        return button is not None
+        options = main_button_match_options(self.executor.feature_set, frame, name)
+        return options is not None and self.find_one(name, frame=frame, **options) is not None
 
     def _ui_page_appear_in_frame(self, page: Page | str, frame=None) -> bool:
         target_page = Page.get(page)

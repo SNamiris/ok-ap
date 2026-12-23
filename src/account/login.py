@@ -12,7 +12,7 @@ from src.account.login_controls import records_panel_visible, toolbar_button
 from src.account.session import window_handle
 from src.account.store import read_account_snapshot
 from src.data.feature_list import FeatureList
-from src.data.page import page_claim_popup, page_menu, page_small_month_card
+from src.data.page import page_claim_popup, page_login, page_menu, page_small_month_card
 from src.image.combat_hud import battle_visible
 from src.interaction.cloud_game import CloudInteraction
 
@@ -113,18 +113,17 @@ def _next_input(task, frame, stage, identity):
         page_claim_popup, frame
     ):
         return (_Stage.ENTER, task.safe_box) if stage >= _Stage.SUBMIT else None
-    if stage >= _Stage.SUBMIT:
-        if task._has_login_out_button(frame):
+    if _Stage.OPEN_LIST <= stage < _Stage.SUBMIT:
+        return None
+    if task._has_login_out_button(frame) or task._ui_page_appear_in_frame(page_login, frame):
+        # 设置图标和退出箭头只作页面标志，输入目标必须在同一帧单独识别。
+        if stage >= _Stage.SUBMIT:
             start = task.find_one(FeatureList.login_start_journey, frame=frame)
             return (_Stage.ENTER, start) if start else None
-        return True if task._map_hud(frame) else None
-
-    if stage >= _Stage.OPEN_LIST:
-        return None
-    if task._has_login_out_button(frame):
-        # 标题页右侧的退出箭头只作页面标志。SDK 入口在其下方，须单独识别。
         button = toolbar_button(frame, menu=False)
         return (_Stage.SIGN_OUT, button) if button else None
+    if stage >= _Stage.SUBMIT:
+        return True if task._map_hud(frame) else None
     if stage == _Stage.SIGN_OUT:
         return None
     if task._ui_page_appear_in_frame(page_menu, frame):

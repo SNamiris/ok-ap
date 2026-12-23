@@ -280,11 +280,14 @@ def suspend_native_tasks(executor) -> None:
 
 
 def _trigger_needs_reconnect() -> bool:
-    """触发任务等待首帧时也占用 current_task，不能据此认定本机游戏仍可用。"""
+    """触发任务等待首帧时也占用 current_task，不能据此认定游戏仍可用。"""
     dm = og.device_manager
     if dm is None or not isinstance(getattr(og.executor, "current_task", None), TriggerTask):
         return False
     device = dm.get_preferred_device()
+    if device and device.get("device") == "browser":
+        # The browser stays connected in the lobby. Verify the stream before enabling a queued task.
+        return True
     if not device or device.get("device") != "windows" or device_uses_child_session(dm, device):
         return False
     hwnd = getattr(dm.hwnd_window, "hwnd", 0)
@@ -548,6 +551,9 @@ def install_task_login_patch():
                     return False
                 launched_by_script = bool(device and not device.get("connected"))
                 ok = original_start_device(self, initial_refresh_done=initial_refresh_done)
+                if device and device.get("device") == "browser" and getattr(self, "_last_start_entered_cloud", False):
+                    # An open browser can have returned to the lobby since the last verified session.
+                    launched_by_script = True
             if waking:
                 job = getattr(executor, "current_job", None)
                 ok = bool(ok) and not self.exit_event.is_set() and not bool(getattr(job, "cancel_requested", False))

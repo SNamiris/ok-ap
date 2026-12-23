@@ -318,7 +318,11 @@ page_main.link(_send_key("f2"), page_big_month_card, _send_key("esc"))
 
 # login
 _click_bottom_blank = _click_box(0.4786, 0.8722, 0.5245, 0.9120)
-page_login = Page(FeatureList.login_out).link(_click_bottom_blank, page_main)
+page_login = Page(
+    FeatureList.login_setting,
+    check_kwargs={"mask_function": make_hsv_isolator(HSVRange.WHITE, invert=False), "threshold": 0.65},
+    relative_box=(0.92, 0.35, 0.99, 0.85),
+).link(_click_bottom_blank, page_main)
 page_claim_popup = Page(FeatureList.claim_popup, check_kwargs={"threshold": 0.97}).link(_click_bottom_blank, page_main)
 page_small_month_card = Page(FeatureList.small_month_card).link(_click_bottom_blank, page_claim_popup)
 
