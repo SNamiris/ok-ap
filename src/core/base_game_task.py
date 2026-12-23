@@ -31,7 +31,7 @@ from src.image.panel_close import panel_close_visible
 from src.image.stability import hamming_distance, perceptual_hash
 from src.image.team_portraits import valid_frame
 from src.interaction.child_session import is_child_session_window
-from src.interaction.cloud_game import CloudInteraction
+from src.interaction.cloud_game import CloudInteraction, cloud_scroll_budget
 from src.interaction.screen_position import ScreenPosition
 
 # 剧情梗概页右侧「跳过剧情 / ストーリーをスキップ」完整按钮区域（1920x1080: 1083,770 -> 1513,826）。
@@ -582,6 +582,7 @@ class BaseGameTask(AccountOverrideMixin, RuntimeMixin, UIMixin, MapMixin, Framew
         moves = unchanged = attempt = 0
         rewinding = False
         budget = max(1, max_attempts * (max_scrolls + 1) * (delay + 0.7))
+        budget += cloud_scroll_budget(self, scroll_count, max_attempts * max_scrolls * 2)
         for frame in self.loop(budget, raise_if_time_out=False):
             if frame is None:
                 continue

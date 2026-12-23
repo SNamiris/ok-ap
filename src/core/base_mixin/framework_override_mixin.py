@@ -10,6 +10,7 @@ from ok.feature.FeatureSet import adjust_coordinates
 from src.core.base_mixin._typing import TaskMixinBase
 from src.interaction import mouse
 from src.interaction.child_session import is_child_session_interaction, is_child_session_window
+from src.interaction.cloud_game import CLOUD_SCROLL_CHUNK_TICKS, CloudInteraction
 from src.interaction.key import release_held_input
 from src.interaction.mouse import run_at_window_pos
 
@@ -305,8 +306,15 @@ class FrameworkOverrideMixin(TaskMixinBase):
         if 0 < x < 1 or 0 < y < 1:
             return self.scroll_relative(x, y, count, after_sleep=after_sleep, step=step, step_sleep=step_sleep)
         px, py = int(x), int(y)
-        chunks = _scroll_chunks(int(count), int(step))
         interaction = getattr(getattr(self, "executor", None), "interaction", None)
+        effective_step = int(step)
+        if (
+            isinstance(interaction, CloudInteraction)
+            and effective_step <= 0
+            and abs(int(count)) > CLOUD_SCROLL_CHUNK_TICKS
+        ):
+            effective_step = CLOUD_SCROLL_CHUNK_TICKS
+        chunks = _scroll_chunks(int(count), effective_step)
         park_cursor = getattr(interaction, "park_cursor", None) if px >= 0 and py >= 0 else None
         if is_child_session_interaction(interaction) or is_child_session_window(getattr(self, "hwnd", None)):
             try:
@@ -323,8 +331,11 @@ class FrameworkOverrideMixin(TaskMixinBase):
                     run_at_window_pos(
                         self.get_game_hwnd(), super().scroll, px, py, self.scroll_cursor_delay, px, py, chunk
                     )
-                    if idx + 1 < len(chunks) and step_sleep > 0:
-                        self.sleep(step_sleep)
+                    if idx + 1 < len(chunks):
+                        if step_sleep > 0:
+                            self.sleep(step_sleep)
+                        elif session := vars(self).get("queue_context"):
+                            session.check()
             finally:
                 if callable(park_cursor):
                     park_cursor()

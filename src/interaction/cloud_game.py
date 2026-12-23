@@ -45,6 +45,22 @@ class CloudCapture(BaseCaptureMethod):
 
 _MODIFIERS = {"Alt": 1, "Control": 2, "Shift": 8}
 _CLOUD_IDLE_POS = idle_cursor_pos(1920, 1080) or (1912, 1072)
+# Chromium CDP normalizes wheelDelta to ±120 and Welink SDK clamps every mousewheel
+# event to a single ±120 notch (~26.5ms/tick sequentially when minimized).
+CLOUD_WHEEL_TICK_BUDGET = 0.04
+CLOUD_SCROLL_CHUNK_TICKS = 8
+
+
+def cloud_scroll_budget(target, ticks: int, calls: int = 1) -> float:
+    """Return extra timeout seconds needed for sequential per-tick cloud scrolling."""
+    interaction = (
+        target
+        if isinstance(target, CloudInteraction)
+        else getattr(getattr(target, "executor", None), "interaction", None)
+    )
+    if not isinstance(interaction, CloudInteraction):
+        return 0.0
+    return abs(int(ticks)) * max(0, int(calls)) * CLOUD_WHEEL_TICK_BUDGET
 
 
 class CloudInteraction(BaseInteraction):
@@ -61,6 +77,7 @@ class CloudInteraction(BaseInteraction):
         self.buttons = set()
         self._releasing_buttons = set()
         self.position = (960, 540)
+        self._position_synced = False
         self._park_after_release = False
 
     @property
@@ -185,6 +202,7 @@ class CloudInteraction(BaseInteraction):
         self._call("mouse", type=event, **fields)
         self.buttons = held
         self.position = fields["x"], fields["y"]
+        self._position_synced = True
 
     def park_cursor(self, *, delay=IDLE_CURSOR_RESTORE_DELAY):
         with self.lock:
@@ -210,6 +228,7 @@ class CloudInteraction(BaseInteraction):
                 return
             if delivered:
                 self.position = _CLOUD_IDLE_POS
+                self._position_synced = True
 
     def move(self, x, y):
         with self.lock:
@@ -253,9 +272,18 @@ class CloudInteraction(BaseInteraction):
                 self.mouse_up(key=key)
 
     def scroll(self, x, y, scroll_amount):
+        ticks = int(scroll_amount)
+        if not ticks:
+            return
+        step = -120 if ticks > 0 else 120
         with self.lock:
-            self.move(x, y)
-            self._mouse("mouseWheel", x, y, deltaX=0, deltaY=-120 * scroll_amount)
+            if x >= 0 and y >= 0:
+                target = (round(x), round(y))
+                if not self._position_synced or target != self.position:
+                    self.move(x, y)
+            px, py = self.position
+            for _ in range(abs(ticks)):
+                self._mouse("mouseWheel", px, py, deltaX=0, deltaY=step)
 
     def drag_to(self, start, end, duration):
         with self.lock:
@@ -333,6 +361,7 @@ class CloudInteraction(BaseInteraction):
         self._releasing_keys.clear()
         self.buttons.clear()
         self._releasing_buttons.clear()
+        self._position_synced = False
         self._park_after_release = False
 
     def on_destroy(self):

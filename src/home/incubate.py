@@ -18,6 +18,7 @@ from src.image.home_hatch import (
     scroll_position,
     visible_eggs,
 )
+from src.interaction.cloud_game import cloud_scroll_budget
 
 
 class HatchIncubator(HatchCollector):
@@ -90,7 +91,9 @@ class HatchIncubator(HatchCollector):
 
     def _scroll_eggs(self, position, free, *, top=False):
         attempts = 0
-        for frame in self.task.loop(5, raise_if_time_out=False):
+        ticks = 100 if top else -12
+        timeout = 5 + cloud_scroll_budget(self.task, ticks, 3)
+        for frame in self.task.loop(timeout, raise_if_time_out=False):
             if frame is None or not self.nav.on_building(frame, self.building) or self._notice_visible(frame):
                 continue
             if count_idle_slots(self.task, frame) != free:
@@ -102,7 +105,7 @@ class HatchIncubator(HatchCollector):
                 return frame
             if not top and attempts >= 3:
                 return None
-            self.task.scroll_relative(0.44, 0.49, 100 if top else -12, after_sleep=0.4)
+            self.task.scroll_relative(0.44, 0.49, ticks, after_sleep=0.4)
             attempts += 1
         raise WaitFailedException(self.task.tr("无法确认孵化桩的空位。"))
 

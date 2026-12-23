@@ -12,6 +12,7 @@ from src.home.planner import Order
 from src.home.reading import HomeReadError, clean, ratio, recognize
 from src.image.home_items import reference_frame
 from src.image.home_order_board import board_row
+from src.interaction.cloud_game import cloud_scroll_budget
 
 
 @dataclass(slots=True)
@@ -135,7 +136,8 @@ class OrderBoard:
 
     def _row(self, row, size, previous_y=None):
         previous = None
-        for frame in self.task.loop(5, raise_if_time_out=False):
+        timeout = 5 + cloud_scroll_budget(self.task, 15, 3)
+        for frame in self.task.loop(timeout, raise_if_time_out=False):
             if frame is None or not self.task._ui_page_appear_in_frame(page_home_order, frame):
                 previous = None
                 continue
