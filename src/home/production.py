@@ -547,13 +547,12 @@ class ProductionPanel:
                         return frame, number
             if limit is not None and number and number != limit and self.task.active_time() >= retry_at:
                 entered_from = None
-                # 等输入框聚焦并选中旧值，回车后避开点击涟漪，再由新帧确认实际数量。
-                if self.task.click(0.765, QUANTITY_ROW_Y, after_sleep=0.15) is not False:
-                    typed = all(self.task.send_key(digit, after_sleep=0.05) is not False for digit in str(limit))
-                    accepted = self.task.send_key("enter", after_sleep=0.5)
+                if self.task.click(0.765, QUANTITY_ROW_Y) is not False:
+                    typed = all(self.task.send_key(digit) is not False for digit in str(limit))
+                    accepted = self.task.send_key("enter", after_sleep=0.4)
                     if typed and accepted is not False:
                         entered_from = number
-                retry_at = self.task.active_time() + 0.8
+                retry_at = self.task.active_time() + 0.6
                 previous = None
             else:
                 previous = number

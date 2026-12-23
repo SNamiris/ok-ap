@@ -186,7 +186,6 @@ class TestChiyoActions(unittest.TestCase):
     @patch("src.tasks.onetime.chiyo_task.Combat")
     def test_shop_retries_swallowed_clicks_but_stops_at_first_sign_of_debit(self, _combat):
         task = task_with_mocks()
-        task.queue_context = Mock(pending_review="")
         task.active_time = Mock(return_value=0.0)
         frame = read("merchant")
 
@@ -212,64 +211,6 @@ class TestChiyoActions(unittest.TestCase):
         self.assertEqual(task.click_relative.call_args_list, [call(712 / 800, 159 / 450)] * 3)
         self.assertEqual(task.purchase, (2, (712, 159), 30600, 1200))
         self.assertFalse(task.shopped)
-        self.assertTrue(task.queue_context.pending_review)
-
-    @patch("src.tasks.onetime.chiyo_task.Combat")
-    def test_payment_is_marked_before_click_and_only_a_first_rejection_is_safe(self, _combat):
-        for replies, pending in (([False], False), ([True, False], True), ([InterruptedError()], True)):
-            with self.subTest(replies=replies):
-                task = task_with_mocks()
-                task.queue_context = Mock(pending_review="")
-                task.active_time = Mock(return_value=0.0)
-                task.tr = str
-                frame = read("merchant")
-
-                def frames(**kwargs):
-                    task.focus = 1
-                    for i in range(len(replies)):
-                        task.active_time.return_value = i * 2.1
-                        task._numbers = Mock(side_effect=[[30600], [1200], [1800]])
-                        yield frame
-                    raise InterruptedError
-
-                task.loop = frames
-                task.click_relative.side_effect = replies
-                with self.assertRaises(InterruptedError):
-                    task.run()
-                self.assertEqual(task.click_relative.call_count, len(replies))
-                self.assertEqual(bool(task.queue_context.pending_review), pending)
-
-    @patch("src.tasks.onetime.chiyo_task.Combat")
-    def test_upgrade_and_pass_wait_for_exact_debit_after_source_changes(self, _combat):
-        for name, receipt, price in (("bonus", "bonus", 50), ("pass", "hunt_map", 450)):
-            with self.subTest(name=name):
-                task = task_with_mocks()
-                task.queue_context = Mock(pending_review="")
-                task.active_time = Mock(return_value=0.0)
-                task.tr = str
-                source = read(name)
-
-                def frames(**kwargs):
-                    for t in (0, 1.2, 3.4):
-                        task.active_time.return_value = t
-                        task._numbers = Mock(side_effect=[[1000], [price]])
-                        yield source
-                    self.assertTrue(task.queue_context.pending_review)
-                    task.active_time.return_value = 3.6
-                    yield np.zeros_like(source)
-                    task.active_time.return_value = 5.6
-                    task._numbers = Mock(side_effect=[[1000], [price]])
-                    yield source
-                    for cash in (1001 - price, 1000 - price):
-                        self.assertTrue(task.queue_context.pending_review)
-                        task.active_time.return_value += 0.5
-                        task._numbers = Mock(return_value=[cash])
-                        yield read(receipt)
-
-                task.loop = frames
-                task.run()
-                self.assertEqual(task.click_relative.call_count, 2)
-                self.assertFalse(task.queue_context.pending_review)
 
     def test_shop_late_charm_debit_is_confirmed_only_on_original_tab(self):
         task = task_with_mocks()
@@ -360,7 +301,6 @@ class TestChiyoActions(unittest.TestCase):
     @patch("src.tasks.onetime.chiyo_task.Combat")
     def test_retries_only_the_pending_dessert_after_skipping_a_sold_out_neighbor(self, _combat):
         task = task_with_mocks()
-        task.queue_context = Mock(pending_review="")
         task.active_time = Mock(return_value=0.0)
         frame = read("dessert")
         right = (541, 307, 758, 350)
@@ -378,7 +318,6 @@ class TestChiyoActions(unittest.TestCase):
         self.assertEqual(task.click_relative.call_args_list, [call(471 / 800, 363 / 450)] * 3)
         self.assertEqual(task.bought, {(0, (471, 363), 450)})
         self.assertIsNone(task.purchase)
-        self.assertFalse(task.queue_context.pending_review)
 
     def test_shop_skips_only_stable_empty_tabs(self):
         task = task_with_mocks()

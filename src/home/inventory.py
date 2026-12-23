@@ -7,10 +7,10 @@ import cv2
 from cv2.typing import MatLike
 
 from src.data.home_forging import EQUIPMENT_TARGETS, EquipmentTarget
-from src.data.home_orders import BACKPACK_ITEMS, PARTICLE_IDS
+from src.data.home_orders import BACKPACK_ITEMS
 from src.data.home_recipes import Item
 from src.data.page import page_menu
-from src.home.reading import HomeReadError, item_name, ratio, recognize
+from src.home.reading import HomeReadError, item_name, recognize
 from src.image.home_inventory import (
     EQUIP_TABS,
     EQUIP_VIEWPORT_BOTTOM,
@@ -18,24 +18,17 @@ from src.image.home_inventory import (
     active_equip_tab,
     active_tab,
     backpack_tab,
-    backpack_visible,
     detect_overlap_rows,
     equip_rows,
     equip_scroll_ticks,
     equip_viewport_signature,
     grid,
     match_equip_cells,
-    particle_pill_pos,
-    particle_popup_left,
-    particle_popup_visible,
-    particle_slots,
 )
 from src.image.home_items import reference_frame
-from src.image.loading_screen import loading_screen_visible
 from src.image.stability import RegionSettle
 
 COMPASS_NAMES = {1830001: "praise_compass", 1830002: "fertility_compass"}
-PARTICLE_DISMISS_POS = (1912 / 1920, 1072 / 1080)
 # Backpack grids use a virtual ScrollRect with ~1.5-2 pre-instantiated buffer rows.
 # Chunking into 4-tick (~1 row) bursts spaced by 60ms lets the game spawn rows without Elastic rollback.
 SCROLL_CHUNK_TICKS = 4
@@ -283,100 +276,29 @@ class HomeInventory:
             image, bounced = self._scroll_page(ticks, slot, image, equipment=True)
         raise HomeReadError(f"Backpack equipment tab {slot} did not settle")
 
-    def _particle_counts(self, image: MatLike) -> dict[int, int] | None:
-        slots = particle_slots(image)
-        if not slots:
-            return None
-        texts = recognize(self.task, [slot.number(image) for slot in slots])
-        if len(texts) != len(slots):
-            return None
-        # Only a verified blank tail may stand for absent stacks. A visible zero is a real reading.
-        counts = dict.fromkeys(PARTICLE_IDS, 0)
-        for slot, text in zip(slots, texts, strict=True):
-            pair = ratio(text)
-            if not pair or not pair[0].isdecimal():
-                return None
-            counts[slot.item] = int(pair[0])
-        return counts
-
-    def _read_particles(self) -> dict[int, int]:
-        next_click = 0.0
-        settle = previous = None
-        for frame in self.task.loop(6, raise_if_time_out=False):
-            if frame is None or loading_screen_visible(frame):
-                settle = previous = None
+    def _close_backpack(self) -> None:
+        for frame in self.task.loop(5, raise_if_time_out=False):
+            if frame is None:
                 continue
-            image = reference_frame(frame)
-            now = self.task.active_time()
-            left = particle_popup_left(image)
-            if left is None:
-                settle = previous = None
-                if now >= next_click and backpack_visible(image) and (pill := particle_pill_pos(image)):
-                    self.task.executor.check_enabled()
-                    self.task.click_relative(pill[0] / 1920, pill[1] / 1080, after_sleep=0, keep_cursor=True)
-                    next_click = now + 0.75
-                    continue
-            else:
-                sample = image[106:660:8, left : left + 590 : 8]
-                if settle is None:
-                    settle = RegionSettle(sample, now, min_wait=0, max_settle_mean=1.0)
-                if settle.update(sample, now):
-                    counts = self._particle_counts(image)
-                    if counts is not None and counts == previous:
-                        self._close_backpack(popup_only=True)
-                        return counts
-                    previous = counts
-                    if counts is None:
-                        settle.reset_baseline()
-                else:
-                    previous = None
-            self.task.sleep(0.05)
-        raise HomeReadError("Elemental particles popup did not become readable")
-
-    def _close_backpack(self, *, popup_only: bool = False) -> None:
-        next_move = 0.0
-        for frame in self.task.loop(3 if popup_only else 5, raise_if_time_out=False):
-            if frame is None or loading_screen_visible(frame):
-                continue
-            if not popup_only and self.task._ui_page_appear_in_frame(page_menu, frame):
+            if self.task._ui_page_appear_in_frame(page_menu, frame):
                 return
             image = reference_frame(frame)
-            if particle_popup_visible(image):
-                now = self.task.active_time()
-                if now >= next_move:
-                    self.task.executor.check_enabled()
-                    self.task.move_relative(*PARTICLE_DISMISS_POS)
-                    next_move = now + 0.4
-                    continue
-            elif backpack_visible(image):
-                if popup_only:
-                    return
-                self.task.executor.check_enabled()
+            if active_tab(image) is not None or active_equip_tab(image) is not None:
                 self.task.send_key("esc", after_sleep=0.4)
-                continue
-            self.task.sleep(0.05)
-        if popup_only:
-            raise HomeReadError("Elemental particles popup did not close")
         raise HomeReadError("Could not close backpack")
 
     def scan(self) -> Counter[int]:
-        """Read the particle popup and all five ordinary tabs in a single backpack visit."""
+        """Read every ordinary backpack tab in one visit. Missing stacks count as zero."""
+        stock: Counter[int] = Counter()
         self._open()
         try:
-            stock = Counter(self._read_particles())
             for tab in TABS:
                 image = self._tab_frame(tab, select=True)
                 unread = {item for item in BACKPACK_ITEMS if backpack_tab(item) == tab}
                 self._read_tab(tab, image, unread, stock)
-        except HomeReadError as error:
-            # Close even an unreadable popup, but never send cleanup inputs after cancellation.
-            try:
-                self._close_backpack()
-            except HomeReadError as cleanup:
-                error.add_note(str(cleanup))
-            raise
-        self.task.executor.check_enabled()
-        self._close_backpack()
+        finally:
+            self.task.executor.check_enabled()
+            self._close_backpack()
         return stock
 
     def count_equipment(

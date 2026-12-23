@@ -6,16 +6,15 @@ from unittest.mock import Mock, patch
 from ok.ui.qt.kit.inputs import NumberBox
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtGui import QKeyEvent
-from PySide6.QtWidgets import QApplication, QLineEdit, QTableWidget
+from PySide6.QtWidgets import QApplication, QLineEdit
 
 from src.core.i18n import SUPPORTED_LOCALES, ensure_mo_compiled, mo_path_for, read_mo
 from src.data.home_forging import EQUIPMENT_TARGETS_BY_ID, forging_recipe_label
-from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, PARTICLE_IDS, TERMINAL_RECIPES
+from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, TERMINAL_RECIPES
 from src.gui.home_item_grid import KEY, RecipeModel, backpack_item_names, matches_item, priority_names
 from src.gui.home_terminal_tab import ComboBox, Dialog, HomeTerminalTab
-from src.home.planner import PARTICLES
 from src.home.production import BatchUnconfirmed
-from src.home.terminal import Rule, Slot, TerminalState
+from src.home.terminal import Rule, Slot
 from src.tasks.onetime.home_inventory_task import HomeInventoryTask
 from tests.test_terminal_dispatch import BOARD, WOOD, TerminalQueueFixture
 
@@ -198,75 +197,6 @@ class TerminalResultTests(TerminalQueueFixture):
                     self.assertEqual(names[key], translations.get(raw, base))
                     model.filter_items(base, chinese)
                     self.assertIn(key, model.keys)
-
-    def test_particle_totals_only_use_complete_scans_and_never_debit_the_saved_stacks(self):
-        state = TerminalState()
-        state.snapshot({303001: 33})
-        self.assertIsNone(state.particle_total)
-        self.assertNotIn(PARTICLES, state.preview(303004, 1).missing)
-        counts = {**dict.fromkeys(PARTICLE_IDS, 0), 303001: 33, 700: 6, 705: 4}
-        state.snapshot(counts)
-        self.assertFalse(state.delta)
-        state.request(303004, 10)
-        self.assertEqual(state.schedule().used[PARTICLES], 10)
-        self.assertEqual(state.preview(303004, 1).missing, {PARTICLES: 1})
-        self.assertEqual(state.stock, counts)
-        self.assertNotIn(PARTICLES, state.stock)
-        state.snapshot({**counts, 700: 0, 705: 0})
-        plan = state.schedule()
-        self.assertEqual(plan.missing, {PARTICLES: 10})
-        self.assertFalse(plan.used)
-        self.assertEqual(state.preview(303004, 11).missing, {PARTICLES: 11})
-        self.assertFalse(state.schedule(particles=10).missing)
-        state.stale = True
-        self.assertIsNone(state.particle_total)
-        self.assertNotIn(PARTICLES, state.schedule().missing)
-
-    def test_particle_preview_only_counts_available_stock_as_used(self):
-        self.tab.tabs.set_current("inventory")
-        grid = self.tab.grid
-        cards = grid.model()
-        rows = []
-
-        def preview(dialog):
-            if box := dialog.findChild(NumberBox):
-                box.setValue(10)
-                return True
-            table = dialog.findChild(QTableWidget)
-            assert table is not None
-            for row in range(table.rowCount()):
-                if table.item(row, 0).data(KEY) == PARTICLES:
-                    rows.append((table.item(row, 1).text(), table.item(row, 3).text()))
-            return False
-
-        for stock, expected in ((None, ("—", "—")), (0, ("—", "10")), (4, ("4", "6")), (10, ("10", "—"))):
-            with self.subTest(stock=stock):
-                counts = {303001: 60}
-                if stock is not None:
-                    counts.update(dict.fromkeys(PARTICLE_IDS, 0))
-                    counts[700] = stock
-                with self.home.edit() as state:
-                    state.snapshot(counts)
-                self.sleep(1)
-                self.tab.timer.timeout.emit()
-                (card,) = cards.match(cards.index(0, 0), KEY, 303004, 1, Qt.MatchFlag.MatchExactly)
-                rows.clear()
-                with patch.object(Dialog, "exec", autospec=True, side_effect=preview):
-                    grid.clicked.emit(card)
-                self.assertEqual(rows, [expected])
-                self.assertFalse(self.home.read().pending)
-
-    def test_particle_ledger_round_trip_preserves_zero_counts_and_deltas(self):
-        with self.home.edit() as state:
-            state.snapshot({**dict.fromkeys(PARTICLE_IDS, 0), 700: 100, 705: 250})
-        self.assertEqual(self.home.read().particle_total, 350)
-        with self.home.edit() as state:
-            state.snapshot({**dict.fromkeys(PARTICLE_IDS, 0), 700: 140, 705: 200})
-        loaded = self.home.read()
-        self.assertEqual(loaded.delta, {700: 40, 705: -50})
-        self.assertEqual(loaded.particle_total, 340)
-        self.assertTrue(PARTICLE_IDS.issubset(loaded.stock))
-        self.assertTrue(PARTICLE_IDS.isdisjoint(TERMINAL_RECIPES))
 
     def test_inventory_modes_and_pinyin_keep_priority_recipes_and_exclude_them_from_stock(self):
         self.tab.tabs.set_current("inventory")

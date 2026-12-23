@@ -11,8 +11,9 @@ from src.data.game_map import map_catalog
 from src.data.home_replenishment import AUTO_KEY, INTERVAL_KEY
 from src.image.challenge_failure import revive_button
 from src.image.combat_hud import party_member_downed
+from src.interaction.mouse import InputFocusError
 from src.route.map_difficulty import DifficultyUnavailable, ensure_difficulty, leave_difficulty
-from src.route.navigation import ROUTE_INPUT_ERRORS, RouteFocusError, RouteNavigationError, party_and_minimap_visible
+from src.route.navigation import RouteInputReleaseError, RouteNavigationError, party_and_minimap_visible
 from src.route.recovery import RouteRecoverySupport, RouteRetriesExhausted
 from src.route.store import (
     Route,
@@ -86,7 +87,7 @@ def _block_difficulty(host, ctx, failure):
     try:
         host.mark_task_failure(str(failure))
         leave_difficulty(host)
-    except (TaskDisabledException, FinishedException, *ROUTE_INPUT_ERRORS):
+    except (TaskDisabledException, FinishedException, RouteInputReleaseError, InputFocusError):
         raise
     except Exception as cleanup:
         host.log_error(str(failure), notify=True, screenshot=True)
@@ -125,8 +126,6 @@ def execute_route(host, ctx, *, store=route_store):
                 # Module code has already run even when HUD preparation later fails.
                 ctx.retry_allowed = retry_allowed and instance.replay_safe
                 instance.prepare_segments()
-            except RouteFocusError:
-                raise
             except (RouteNavigationError, OSError, ValueError, TypeError) as exc:
                 raise InvalidMember(str(exc)) from exc
             stack.enter_context(_temporary(host, _prepared_route=(route, instance)))

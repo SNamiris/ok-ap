@@ -1,20 +1,12 @@
 """Real board reservations, shared supply and recovery using the same local terminal."""
 
 from dataclasses import replace
-from unittest.mock import Mock, call, patch
-
-import numpy as np
-from ok.child_session import protocol
-from ok.child_session.client import AgentClient
 
 from src.data.home_orders import ORDER_DEMANDS
-from src.home.orders.board import BoardScan, OrderBoard
+from src.home.orders.board import BoardScan
 from src.home.planner import Order
 from src.home.reading import HomeReadError
-from src.image.home_order_board import Card
-from src.interaction.child_session import GameChildSessionInteraction
-from src.super_queue.model import PRODUCTION, Member, Plan
-from src.tasks.queue_members import ReviewRequired
+from src.super_queue.model import PRODUCTION
 from tests.test_terminal_dispatch import BOARD, BRICK, FIGURE, SALT, STONE, WOOD, TerminalQueueFixture, order
 
 CARD = Order(BOARD, 70)
@@ -22,131 +14,6 @@ JEWEL_BOX = 1200022
 
 
 class BoardVisitTests(TerminalQueueFixture):
-    def replay_board(self, cards, counts, *, frames):
-        task = self.board_task
-        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        task._ui_page_appear_in_frame = Mock(return_value=True)
-        task.sleep = Mock(side_effect=self.sleep)
-        task.loop = Mock(side_effect=[[frame] * n for n in frames])
-        task.click = Mock(return_value=True)
-        task.screenshot = Mock()
-        board = OrderBoard(task)
-        board._read_count = Mock(return_value=len(cards))
-        board._rows = Mock(return_value=[(frame, cards)])
-        board._count = Mock(side_effect=counts)
-        self.enterContext(patch("src.home.orders.board.board_row", return_value=cards))
-        self.enterContext(patch.object(Card, "identify", return_value=BOARD))
-        self.enterContext(
-            patch("src.home.orders.board.recognize", side_effect=lambda task, areas: ["70/70"] * len(areas))
-        )
-        self.scan.reset_mock()
-        self.scan.side_effect = board.scan
-        return task.click
-
-    def test_scan_can_retry_before_any_click_and_after_explicit_rejection(self):
-        card = Card(793, 300, 1, True)
-        self.board_task.config["提交普通订单"] = True
-        click = self.replay_board([card], [1, 1, 0], frames=[1, 2])
-        self.board_task.ui_ensure = Mock(side_effect=[False, True, True])
-        click.side_effect = [False, True]
-        self.finish(replace(self.orders, retries=2, retry_interval=0), production=False)
-        self.assertEqual(self.scan.call_count, 3)
-        self.assertEqual(click.call_count, 2)
-
-    def child_order(self, counts, frames, replies):
-        task = self.board_task
-        task.config["提交普通订单"] = True
-        self.replay_board([Card(793, 300, 1, True)], counts, frames=frames)
-        # Exercise the real relative click, queue binding, and AgentClient with offline transport.
-        del task.click
-        task.executor.method.width, task.executor.method.height = 1920, 1080
-        task.executor.device_manager.supported_ratio = 16 / 9
-        client = AgentClient(str(self.root))
-        task.executor.interaction = GameChildSessionInteraction(Mock(), client=client)
-        self.enterContext(patch.object(client, "_connect"))
-        send = self.enterContext(patch.object(protocol, "send_message"))
-        self.enterContext(patch.object(protocol, "read_message", side_effect=replies))
-        step = replace(self.orders, retries=1, retry_interval=0)
-        self.host.pending_plan = Plan((step, self.member), production=False, repeat=False)
-        return send
-
-    def test_child_order_lost_receipt_never_replays_the_click_or_the_visit(self):
-        send = self.child_order([1], [1], [TimeoutError("lost receipt"), ({"ok": True}, None)])
-        with self.assertRaisesRegex(ReviewRequired, "确认交付"):
-            self.host.run()
-        send.assert_called_once()
-        self.assertEqual(send.call_args.args[1]["cmd"], "click")
-        self.assertTrue(send.call_args.args[1]["park"])
-        self.scan.assert_called_once()
-        self.child.run.assert_not_called()
-
-    def test_child_order_definite_rejection_can_retry_from_a_fresh_visit(self):
-        rejection = {"error": "game window is not in front (foreground: other)"}
-        send = self.child_order([1, 1, 0], [1, 2], [(rejection, None), ({"ok": True}, None)])
-        self.assertEqual(self.host.run().status, "completed")
-        self.assertEqual(send.call_count, 2)
-        self.assertEqual(self.scan.call_count, 2)
-        self.child.run.assert_called_once()
-
-    def test_ordinary_order_interrupted_in_click_stops_dispatch(self):
-        card = Card(793, 300, 1, True)
-        self.board_task.config["提交普通订单"] = True
-        click = self.replay_board([card], [1], frames=[1])
-        click.side_effect = TimeoutError("after click")
-        self.host.pending_plan = Plan((self.orders, self.member), production=False, repeat=False)
-        with self.assertRaisesRegex(ReviewRequired, "确认交付"):
-            self.host.run()
-        click.assert_called_once()
-        self.child.run.assert_not_called()
-
-    def test_confirmed_ordinary_order_is_not_replayed_on_later_read_failure(self):
-        cards = [Card(x, 300, 1, True) for x in (793, 1095)]
-        self.board_task.config["提交普通订单"] = True
-        click = self.replay_board(cards, [2, 1, HomeReadError("second card")], frames=[2, 1])
-        self.host.pending_plan = Plan((self.orders, self.member), production=False, repeat=False)
-        result = self.host.run()
-        self.assertFalse(result.review)
-        click.assert_called_once()
-        self.scan.assert_called_once()
-        self.child.run.assert_called_once()
-
-    def test_reserved_order_stays_pending_until_the_ledger_commit(self):
-        self.live.update({BOARD: 69, WOOD: 3})
-        self.scan.return_value = BoardScan([CARD], 0, {BOARD: 69})
-        self.finish(self.orders, self.round)
-        self.worker.finish()
-        click = self.replay_board([Card(793, 300, 2, True)], [1, 0], frames=[2])
-
-        def submitted(*args, **kwargs):
-            self.enterContext(patch.object(self.home, "_replace", side_effect=PermissionError("after receipt")))
-
-        click.side_effect = submitted
-        step = Member("daily_step", "home_order", retries=1, retry_interval=0)
-        self.host.pending_plan = Plan((step, self.member), production=False, repeat=False)
-        with self.assertRaisesRegex(ReviewRequired, "确认交付"):
-            self.host.run()
-        click.assert_called_once()
-        self.child.run.assert_not_called()
-        self.assertEqual(self.home.read().delivery_orders, [CARD])
-
-    def test_missing_receipt_on_second_identical_order_keeps_only_that_reservation(self):
-        self.live.update({BOARD: 68, WOOD: 216})
-        self.scan.return_value = BoardScan([CARD, CARD], 0, {BOARD: 68})
-        self.finish(self.orders, self.round)
-        self.worker.finish()
-        cards = [Card(x, 300, 2, True) for x in (793, 1095)]
-        click = self.replay_board(cards, [2, 1, 1, None], frames=[2, 2])
-        step = Member("daily_step", "home_order", retries=1, retry_interval=0)
-        self.host.pending_plan = Plan((step, self.member), production=False, repeat=False)
-        with self.assertRaisesRegex(ReviewRequired, "确认交付"):
-            self.host.run()
-        self.assertEqual(click.call_args_list, [call(*card.button, after_sleep=0) for card in cards])
-        self.scan.assert_called_once()
-        self.child.run.assert_not_called()
-        state = self.home.read()
-        self.assertEqual(state.delivery_orders, [CARD])
-        self.assertEqual(state.delivered, {BOARD: CARD.quantity})
-
     def test_waiting_card_retains_stock_for_its_existing_components(self):
         self.buildings("mill", "furnace")
         self.live.update({STONE: 300, BRICK: 5, BOARD: 5})

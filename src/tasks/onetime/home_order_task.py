@@ -87,14 +87,12 @@ def _show_counts(task, *, waiting, missing, review):
     task.info_set(task.tr("待核对订单"), review)
 
 
-def _scan_board(task, store, state, **options):
+def _checked_board(task, store, state):
     invalidate_home_counts(task, store, state)
-    scan = OrderBoard(task).scan(**options)
     if ctx := vars(task).get("queue_context"):
-        # Only an interruption before the first submission is safe to retry.
-        # A completed scan can advance the ledger or start production.
+        # A failed scan may already have submitted an order.
         ctx.retry_allowed = False
-    return scan
+    return OrderBoard(task)
 
 
 def _process_orders(task, store, ledger, *, standalone=False):
@@ -106,10 +104,7 @@ def _process_orders(task, store, ledger, *, standalone=False):
         harvest_production(task, store, ledger)
         state = store.read()
         _check_reservation(task, state, [], ledger.account)
-    scan = _scan_board(
-        task,
-        store,
-        state,
+    scan = _checked_board(task, store, state).scan(
         ordinary=task.config.get("提交普通订单", False),
         on_submit=lambda n: task.info_set(counter, n),
     )
@@ -162,17 +157,18 @@ def _visit_reserved(task, store, expected, account, checkpoint, *, recheck):
             _check_reservation(task, current, pending, account)
             current.confirm_delivery(order)
         pending.remove(order)
-        if ctx := vars(task).get("queue_context"):
-            ctx.pending_review = ""
-            ctx.retry_allowed = False
         if checkpoint is not None:
             checkpoint["board_followup"] = list(pending)
             checkpoint["submitted"] += 1
             task.info_set(task.tr("待补产订单"), len(pending))
             task.info_set(task.tr("已提交订单"), checkpoint["submitted"])
 
+    board = _checked_board(task, store, state)
     try:
-        scan = _scan_board(task, store, state, planned=list(pending), on_delivery=submitted, recheck=recheck)
+        if recheck:
+            scan = board.scan(planned=list(pending), on_delivery=submitted, recheck=True)
+        else:
+            scan = board.scan(planned=list(pending), on_delivery=submitted)
     except HomeReadError:
         task.info_set(task.tr("待核对订单"), len(pending))
         raise

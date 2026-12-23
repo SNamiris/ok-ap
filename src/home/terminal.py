@@ -17,14 +17,7 @@ from PySide6.QtCore import QLockFile
 
 from src.data.home_buildings import HomeBuilding
 from src.data.home_forging import EQUIPMENT_TARGETS_BY_ID, FORGING_RECIPES
-from src.data.home_orders import (
-    BACKPACK_ITEMS,
-    FOOD_PRIORITIES,
-    PARTICLE_IDS,
-    TERMINAL_RECIPES,
-    output_ids,
-    stock_count,
-)
+from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, TERMINAL_RECIPES, output_ids, stock_count
 from src.home.planner import PARTICLES, Order, Plan, plan_items
 
 MAX_QUANTITY = 99999
@@ -718,11 +711,6 @@ class TerminalState:
         if self.updated:
             self.delta.update(new)
             self.delta.subtract(self.stock)
-            # Older snapshots did not inspect the particle popup. The first
-            # reading establishes a baseline, not a gain since the last visit.
-            if not PARTICLE_IDS.issubset(self.stock) or not PARTICLE_IDS.issubset(new):
-                for item in PARTICLE_IDS:
-                    self.delta.pop(item, None)
             self.delta = Counter({k: v for k, v in self.delta.items() if v})
         self.stock = new
         self.updated = time.time()
@@ -918,19 +906,10 @@ class TerminalState:
             self.delivery_kiln = False
         self.last_verified = time.time()
 
-    @property
-    def particle_total(self) -> int | None:
-        """Only a complete backpack snapshot can establish a zero balance."""
-        if not self.updated or self.stale or not PARTICLE_IDS.issubset(self.stock):
-            return None
-        return sum(self.stock[item] for item in PARTICLE_IDS)
-
     def schedule(self, particles=None, *, delivery_kiln=None):
         # Only a planning copy is debited. Keep the scanned amounts intact for the next delta.
         available = self.stock - self.delivery
         frozen = self.frozen_outputs
-        if particles is None:
-            particles = self.particle_total
         if particles is not None:
             available[PARTICLES] = particles
         if delivery_kiln is not None:
@@ -966,10 +945,7 @@ class TerminalState:
         return plan
 
     def preview(self, item, quantity, *, kiln=False):
-        used = self.schedule().used
-        available = self.stock - self.delivery - used
-        if (particles := self.particle_total) is not None:
-            available[PARTICLES] = max(0, particles - used[PARTICLES])
+        available = self.stock - self.delivery - self.schedule().used
         return plan_items([Order(item, quantity)], available, kiln=kiln, frozen=self.frozen_outputs)
 
     def cancel_pending(self):

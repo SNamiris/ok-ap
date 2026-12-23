@@ -4,7 +4,6 @@ from contextlib import contextmanager
 from copy import deepcopy
 
 from src.account.override_mixin import AccountOverrideMixin
-from src.core.base_mixin.runtime_mixin import FocusRecoveryFailed
 from src.data.feature_list import FeatureList
 from src.data.home_buildings import HomeBuilding
 from src.data.page import PageAction
@@ -14,9 +13,6 @@ from src.image.home_buildings import matches_building_detail
 from src.image.home_inventory import backpack_visible
 from src.image.panel_close import panel_close_visible, panel_header_visible
 from src.image.team_portraits import valid_frame
-from src.interaction.child_session import is_child_session_window
-from src.interaction.game_interaction import GameInteraction
-from src.interaction.key import InputReleaseError
 from src.super_queue.scheduler import Defer, Done, Tail, Yield
 
 # These launchers compile a plan and would start a second dispatcher if run as a task.
@@ -140,46 +136,9 @@ class MemberSession:
         self.checkpoint = run.checkpoint
         self.result = None
         self.retry_allowed = self.member.kind != "task"
-        self.pending_review = ""
-        self.pending_focus = None
-        self.resume_flight = False
-        self.recovering = False
-        self.device = host.executor.interaction
-        self.window = host.hwnd if isinstance(self.device, GameInteraction) else None
-        self.hwnd = getattr(self.window, "hwnd", None)
         self.pause_reason = ""
         self.last = host.active_time()
         self.next_panel_check = 0.0
-
-    def check_settlement(self):
-        """A possible debit takes priority over a skip, retry or handoff."""
-        if self.pending_review:
-            self.host.session.mark_review(self.pending_review)
-            raise ReviewRequired(self.pending_review)
-
-    def release_inputs(self):
-        """Unwind on the original device even when the executor has disconnected it."""
-        device = self.device
-        if not isinstance(device, GameInteraction) or not device.has_held_inputs:
-            return
-        if device.release_held_inputs() is False or device.has_held_inputs:
-            raise InputReleaseError("Game input is still held")
-
-    def check_target(self):
-        if (
-            not self.hwnd
-            or self.host.executor.interaction is not self.device
-            or self.host.hwnd is not self.window
-            or self.device.hwnd_window is not self.window
-            or getattr(self.window, "hwnd", None) != self.hwnd
-            or getattr(self.device, "_retired", False) is True
-            or is_child_session_window(self.window)
-        ):
-            raise FocusRecoveryFailed(self.host.tr("游戏窗口或输入设备已变化，请重新连接。"))
-
-    def recovery(self):
-        # Count active time but defer the stall decision until the input target is safe.
-        return _temporary(self, recovering=True)
 
     def recover_page(self, task, frame) -> PageAction | None:
         """只识别本帧可用的退出入口，导航循环核对时限后执行并重新取帧。"""
@@ -227,7 +186,7 @@ class MemberSession:
 
     def check(self):
         self.elapsed()
-        if not self.recovering and self.member.stall_timeout and self.run.idle >= self.member.stall_timeout:
+        if self.member.stall_timeout and self.run.idle >= self.member.stall_timeout:
             raise TimeoutError(self.host.tr("成员长时间没有进展。"))
 
     def progress(self):

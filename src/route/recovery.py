@@ -7,19 +7,14 @@ from typing import TYPE_CHECKING
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.core.base_mixin.map_mixin import MapLockedError, WaypointLockedError
-from src.interaction.key import InputReleaseError
 from src.route.base_scheduler import RoutePause
-from src.route.navigation import ROUTE_FOCUS_ERRORS, RouteInputReleaseError, RouteNavigationError
+from src.route.navigation import RouteInputReleaseError, RouteNavigationError
 from src.route.shiny_alert import notify_route_pause
 
 if TYPE_CHECKING:
     from src.route.task import BaseRouteTask as _RecoveryBase
 else:
     _RecoveryBase = object
-
-
-# RouteInputReleaseError carries pending movement keys and has its own release loop.
-RECOVERY_INTERRUPTS = (TaskDisabledException, FinishedException, InputReleaseError, *ROUTE_FOCUS_ERRORS)
 
 
 class RouteRetriesExhausted(RouteNavigationError):
@@ -55,13 +50,12 @@ class RouteRecoverySupport(_RecoveryBase):
                         else:
                             self.executor.pause()
                             notify_route_pause(self, interrupted, str(interrupted))
-                    if isinstance(interrupted, RECOVERY_INTERRUPTS):
+                    if isinstance(interrupted, (TaskDisabledException, FinishedException)):
                         raise interrupted
                 if self._can_drive():
                     return
-                self._handle_drive_blocked()
                 delay = 1
-            except (*RECOVERY_INTERRUPTS, RouteInputReleaseError):
+            except (TaskDisabledException, FinishedException):
                 raise
             except Exception:
                 # The executor's sleep itself can fail when capture is lost.
@@ -86,7 +80,7 @@ class RouteRecoveryMixin(RouteRecoverySupport):
                 if restore_hud and attempt > 1:
                     super().ensure_main(time_out=30)
                 return operation()
-            except RECOVERY_INTERRUPTS:
+            except (TaskDisabledException, FinishedException):
                 raise
             except Exception as exc:
                 if not self._window_open():

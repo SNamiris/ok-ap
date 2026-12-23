@@ -127,34 +127,6 @@ class DailyQueueTests(DailyQueueFixture):
         )
         self.assertEqual(self.report.call_args.args[2]["success"], ["每日收菜", "家园每日"])
 
-    def test_final_timing_error_preserves_daily_summary_without_opening_or_replay(self):
-        from src.workshop.store import atomic_write
-
-        self.make(HomeHatchTask).run = self.actions.hatch
-        row = Member(
-            "task",
-            f"{DailyTask.__module__}.DailyTask",
-            options={"家园每日": False, "自动打开汇总文件": True, "生成汇总文件": True},
-            cooldown=600,
-        )
-        self.host.pending_plan = Plan((row,), repeat=False, production=False)
-
-        def write(path, payload):
-            if path == self.timing and self.actions.hatch.called:
-                raise PermissionError("timing locked")
-            atomic_write(path, payload)
-
-        with (
-            patch("src.workshop.store.atomic_write", side_effect=write),
-            patch("src.tasks.onetime.daily_task.open_local_path_with_default_app") as opened,
-            self.assertRaisesRegex(PermissionError, "timing locked"),
-        ):
-            self.host.run()
-        self.actions.hatch.assert_called_once()
-        self.report.assert_called_once()
-        self.assertEqual(self.report.call_args.args[2]["success"], ["自动孵化"])
-        opened.assert_not_called()
-
     def test_tail_retry_of_seed_purchase_stays_before_home(self):
         self.daily.config.update({"自动孵化": False, "自动买种子": True})
         seed = self.make(SeedShopTask)

@@ -2,13 +2,14 @@
 
 from dataclasses import replace
 
-from ok.task.exceptions import TaskDisabledException
+from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.core.base_mixin.map_mixin import MapLockedError, WaypointLockedError
+from src.interaction.mouse import InputFocusError
 from src.patrol.progress import Progress
 from src.patrol.store import patrol_store
 from src.route.navigation import RouteInputReleaseError
-from src.route.recovery import RECOVERY_INTERRUPTS, RouteRetriesExhausted
+from src.route.recovery import RouteRetriesExhausted
 from src.route.task import BaseRouteTask
 from src.super_queue.shiny import check_strategy
 from src.tasks.queue_members import InvalidMember, ReviewRequired
@@ -31,7 +32,7 @@ class PatrolRunner:
         for attempt in range(1, MAX_ATTEMPTS + 1):
             try:
                 return BaseRouteTask.ensure_main(task, esc, time_out, after_sleep)
-            except RECOVERY_INTERRUPTS:
+            except (TaskDisabledException, FinishedException, InputFocusError):
                 raise
             except Exception as exc:
                 if not task._window_open() or task.paused:
@@ -62,7 +63,7 @@ class PatrolRunner:
                 index = pending.popleft()
                 if deferred:
                     pending.append(index)
-        except (*RECOVERY_INTERRUPTS, ReviewRequired) as exc:
+        except (TaskDisabledException, FinishedException, InputFocusError, ReviewRequired) as exc:
             self._report("stopped", str(exc))
             raise
         except InvalidMember as exc:
@@ -100,7 +101,7 @@ class PatrolRunner:
                         raise TaskDisabledException()
                 task.progress = None
                 self._run_entry(key, position, total)
-            except (*RECOVERY_INTERRUPTS, ReviewRequired, InvalidMember):
+            except (TaskDisabledException, FinishedException, InputFocusError, ReviewRequired, InvalidMember):
                 raise
             except Exception as exc:
                 if plan is not None and checkpoint.plan is not plan:

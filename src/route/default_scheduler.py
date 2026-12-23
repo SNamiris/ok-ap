@@ -6,7 +6,7 @@ from enum import Enum, auto
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.route.base_scheduler import BaseScheduler, _route_subroutes
-from src.route.navigation import ROUTE_INPUT_ERRORS, RoutePathBlocked
+from src.route.navigation import RouteInputReleaseError, RoutePathBlocked
 
 
 class PointResult(Enum):
@@ -72,8 +72,8 @@ class DefaultScheduler(BaseScheduler):
                             ctx.progress()
                         if action is PointResult.STOP:
                             return
-                except (TaskDisabledException, FinishedException, *ROUTE_INPUT_ERRORS):
-                    # A local retry must never teleport through a pause, focus loss or failed release.
+                except (TaskDisabledException, FinishedException, RouteInputReleaseError):
+                    # RoutePause is also a request to hand control back to the player.
                     raise
                 except Exception as exc:
                     if ctx:

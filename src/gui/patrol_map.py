@@ -36,10 +36,6 @@ class PatrolMap(QWidget):
         self._poll.timeout.connect(self._check_map)
         self.setMouseTracking(True)
 
-    @property
-    def pointer_down(self):
-        return self._press is not None
-
     def _active_subroute(self):
         if self.plan and 0 <= self.subroute < len(self.plan.subroutes):
             return self.plan.subroutes[self.subroute]
@@ -112,9 +108,9 @@ class PatrolMap(QWidget):
                 for _, _, sub in area_subs:
                     points.extend(sub.path)
                 points.extend(d.xz for d in self.progress.discoveries if d.area_id in (None, self.area.id))
-                position = self.progress.position_on(self.area.id)
-                if position is not None:
-                    points.append(position)
+                active = self._active_subroute()
+                if self.progress.position and active and active.area_id == self.area.id:
+                    points.append(self.progress.position)
             else:
                 active = self._active_subroute()
                 if active and active.area_id == self.area.id:
@@ -283,11 +279,11 @@ class PatrolMap(QWidget):
                 painter.drawPolygon(star)
                 for slot, number in enumerate(numbers):
                     dot(pos + QPointF(16 + 22 * slot, -14), color, 10, str(number))
-            position = progress.position_on(self.area.id)
-            if position is not None:
+            active_sub = self._active_subroute()
+            if progress.position and active_sub and active_sub.area_id == self.area.id:
                 # A field-only sighting starts exactly under the player. Keep the
                 # blue centre visible inside the star until the player moves away.
-                pos = self.to_screen(position)
+                pos = self.to_screen(progress.position)
                 dot(pos, "white", 8)
                 dot(pos, PLAYER, 6)
             return

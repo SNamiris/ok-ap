@@ -3,7 +3,6 @@
 import time
 from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import cv2
@@ -14,8 +13,6 @@ from ok.feature.FeatureSet import FeatureSet
 from src.config import config
 from src.core.base_game_task import BaseGameTask
 from src.data.page import Page, PageNotFoundError
-from src.interaction.game_interaction import GameInteraction
-from src.interaction.mouse import InputFocusError
 from src.route.navigation import RouteNavigationError
 from src.super_queue.control import prepare_start
 from src.super_queue.model import Plan
@@ -76,23 +73,6 @@ class QueueRecoveryCase(QueueFixture):
         run = host.queue.acquire(self.member.id, time.time())
         host.queue_context = MemberSession(host, host.queue, run)
         return host
-
-    def test_local_focus_recovery_observes_a_fresh_hud_without_executing_a_back_action(self):
-        window = self.executor.device_manager.hwnd_window = SimpleNamespace(hwnd=42)
-        device = self.executor.interaction = Mock(spec=GameInteraction, hwnd_window=window, has_held_inputs=False)
-        self.child.queue_replay_safe = True
-        self.child.run.side_effect = [InputFocusError("lost", hwnd=42), True]
-        self.executor.next_frame.side_effect = [None, self.blank, self.main]
-        self.host.is_loading_screen = Mock(return_value=False)
-        self.host.map_panel_visible = Mock(return_value=False)
-        self.host.ocr = Mock(return_value=[])
-        self.executor.sleep.side_effect = lambda seconds: setattr(self, "now", self.now + seconds)
-        prepare_start(self.host, Plan((replace(self.member, retries=0),), production=False, repeat=False))
-        with patch("src.core.base_mixin.runtime_mixin.ensure_foreground", return_value=True):
-            self.assertEqual(self.host.run().status, "completed")
-        self.assertEqual(self.executor.next_frame.call_count, 3)
-        self.assertEqual(self.child.run.call_count, 2)
-        self.assertEqual(device.method_calls, [])
 
     def test_safe_member_retry_leaves_each_layer_and_waits_for_stable_hud(self):
         row = replace(self.member, retries=1, retry_interval=0)
@@ -204,17 +184,6 @@ class QueueRecoveryCase(QueueFixture):
         self.replay(host, [*timeline, *((4 * len(screens) + dt, self.main) for dt in range(3))])
         host.ensure_main()
         self.assertFalse(self.actions)
-        host.queue_context.recover_page.assert_not_called()
-
-    def test_focus_recheck_cannot_accept_a_panel_behind_a_confirmation_prompt(self):
-        host = self.recovering_host()
-        host.queue_context.recover_page = Mock(side_effect=AssertionError("protected screen"))
-        for name in ("screenshot_20260916_022346", "login_duplicate", "0", "screenshot_20260925_124000"):
-            with self.subTest(name=name):
-                self.assertFalse(host._known_screen(self.screen(name)))
-        for frame in (None, self.blank, self.blank[:0]):
-            self.assertFalse(host._known_screen(frame))
-        self.assertTrue(host._known_screen(self.main))
         host.queue_context.recover_page.assert_not_called()
 
     def test_slow_exit_lookup_cannot_send_input_past_timeout(self):

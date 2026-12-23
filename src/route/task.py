@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from threading import Event
 from typing import Protocol, cast
 
-from ok import FinishedException, TaskDisabledException
+from ok import TaskDisabledException
 from ok.core.events import EventSignal, communicate
 
 from src.core.base_game_task import BaseGameTask
@@ -16,7 +16,7 @@ from src.core.strategies import ROUTE_STRATEGIES, builtin_strategy
 from src.data.game_map import map_catalog
 from src.image.route_navigation import MinimapLocator
 from src.route.base_scheduler import BaseScheduler, RoutePause
-from src.route.navigation import ROUTE_INPUT_ERRORS, RouteNavigationError, RouteNavigationMixin
+from src.route.navigation import RouteNavigationError, RouteNavigationMixin
 from src.route.registry import route_strategy, snapshot_route
 from src.route.shiny_alert import notify_route_pause
 from src.route.store import POINT_RADIUS, Route, route_store
@@ -65,7 +65,7 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
         if self._control:
             self._control.check()
         if frame is None:
-            if self._waiting_for_arrival or self._recovering_focus:
+            if self._waiting_for_arrival:
                 return
             raise RouteNavigationError(self.tr("未能获取游戏画面，请重试。"))
         if self.scheduler:
@@ -131,7 +131,7 @@ class BaseRouteTask(RouteNavigationMixin, BaseGameTask):
                 bound, factory, strategy = stack.enter_context(route_strategy(route, task=self))
                 instance = self._create_scheduler(bound, factory)
                 instance._builtin_strategy = strategy
-            except (TaskDisabledException, FinishedException, InvalidMember, ReviewRequired, *ROUTE_INPUT_ERRORS):
+            except (InvalidMember, ReviewRequired):
                 raise
             except Exception as exc:
                 path = route.meta_file if route.meta_file.exists() else route.directory / "route.json"

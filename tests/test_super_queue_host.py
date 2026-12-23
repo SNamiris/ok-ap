@@ -19,7 +19,7 @@ from src.super_queue.shiny import shiny_guard
 from src.super_queue.store import TimingStore
 from src.tasks.onetime.home_inventory_task import HomeInventoryTask, HomeProductionTask
 from src.tasks.onetime.super_queue_task import SuperQueueTask
-from src.tasks.queue_members import ReviewRequired, registered
+from src.tasks.queue_members import registered
 
 
 class Sample(BaseGameTask):
@@ -60,28 +60,6 @@ class QueueFixture(unittest.TestCase):
 
 
 class HostCase(QueueFixture):
-    def test_pending_payment_wins_over_skip_and_normal_or_failed_return(self):
-        self.child.queue_replay_safe = True
-        plan = Plan((self.member, self.member.copy_row()), repeat=False, production=False)
-
-        def interrupted():
-            self.child.queue_context.pending_review = "payment not confirmed"
-            skips.append(self.host.request_skip(self.host.current_action_token()))
-            if fail:
-                raise TimeoutError()
-
-        self.child.run.side_effect = interrupted
-        for fail in (False, True):
-            with self.subTest(fail=fail):
-                skips = []
-                self.child.run.reset_mock()
-                prepare_start(self.host, plan)
-                with self.assertRaisesRegex(ReviewRequired, "payment not confirmed"):
-                    self.host.run()
-                self.assertEqual(skips, [True])
-                self.child.run.assert_called_once()
-                self.assertFalse(self.host.snapshot.runs)
-
     def test_group_retries_only_safe_steps_and_pauses_after_independent_work(self):
         first = Member("task", self.member.target, options={"count": 1}, retries=1, retry_interval=0)
         dependent = Member("task", self.member.target, options={"count": 2}, depends_on=(first.id,))

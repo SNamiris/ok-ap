@@ -49,7 +49,6 @@ class HatchIncubator(HatchCollector):
     def _queue(self, *, after_start: int | None = None, egg: Egg | None = None):
         """空位连续两帧恰好减少一个才记账。出现消耗弹窗或空位变化后不再点开始。"""
         task = self.task
-        ctx = vars(task).get("queue_context")
         previous = None
         retry_at = 0.0
         submitted = False
@@ -66,8 +65,6 @@ class HatchIncubator(HatchCollector):
                     and free == previous
                     and (after_start is None or (submitted and free == after_start - 1))
                 ):
-                    if submitted and ctx:
-                        ctx.pending_review = ""
                     return frame, free
                 if after_start is not None and free is not None and free != after_start:
                     changed = slot_changed = True
@@ -78,19 +75,14 @@ class HatchIncubator(HatchCollector):
                     and task.active_time() >= retry_at
                     and self._ready(frame, egg)
                 ):
-                    # 输入后端可能先发出点击再抛异常。后续补点被拒绝也不能撤销前一次待核对。
-                    if ctx and not submitted:
-                        ctx.pending_review = task.tr("未能确认孵化已开始，已停止放入奇波蛋。")
-                    if task.click(0.82, 0.838, after_sleep=0) is not False:
-                        submitted = True
-                    elif ctx and not submitted:
-                        ctx.pending_review = ""
+                    task.click(0.82, 0.838, after_sleep=0)
+                    submitted = True
                     retry_at = task.active_time() + 1.5
                 previous = free
             else:
                 previous = None
-                changed |= submitted
                 if submitted and not slot_changed and (action := self._card_action(frame)):
+                    changed = True
                     task.click(action, after_sleep=0.5)
             task.sleep(0.12)
         if after_start is not None:

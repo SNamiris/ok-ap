@@ -10,10 +10,9 @@ from PIL import Image
 from src.account import store as accounts
 from src.account.session import bind_session
 from src.data.game_map import map_catalog
-from src.interaction.game_interaction import GameInteraction
 from src.remote.events import SHINY_MESSAGE, StopEvents
 from src.route.base_scheduler import RoutePause
-from src.route.navigation import RouteInputReleaseError, RouteKeys
+from src.route.navigation import RouteInputReleaseError
 from src.route.shiny_alert import ShinyAlert
 from src.route.store import RoutePose, RouteStore
 from src.super_queue import shiny
@@ -69,31 +68,6 @@ class TestShinyGuard(QueueFixture):
         self.assertTrue(events.latest()["has_image"])
         self.assertEqual(events.latest()["info"]["当前成员"], "hunt")
         self.assertFalse(self.history.exists())
-
-    def test_shiny_stop_survives_route_and_device_release_errors(self):
-        sighting = RoutePause(SHINY_MESSAGE, Image.new("RGB", (30, 30)), area_id=100000)
-        window = SimpleNamespace(hwnd=42, visible_monitors=[])
-        self.executor.device_manager.hwnd_window = window
-        with patch("src.interaction.game_interaction.Controller"):
-            device = GameInteraction(Mock(), window)
-        self.executor.interaction = device
-        self.enterContext(patch("src.interaction.game_interaction.win32gui.GetForegroundWindow", return_value=42))
-        self.enterContext(patch.object(device.keyboard, "release", side_effect=OSError("keyboard unavailable")))
-
-        def interrupt():
-            with RouteKeys(device, lambda: True) as keys:
-                keys.set("w")
-                raise sighting
-
-        self.hunt.side_effect = interrupt
-        prepare_start(self.host, Plan(self.rows, production=False, repeat=False, shiny_policy="map"))
-        with patch.object(self.host.logger, "exception"), self.assertRaises(TaskDisabledException):
-            self.host.run()
-        self.assertTrue(device.has_held_inputs)
-        self.collect.assert_not_called()
-        self.executor.pause.assert_called_once()
-        self.host.log_info.assert_called_once()
-        self.assertTrue(ShinyGuard(shiny_guard.path).stopped(self.owner))
 
     def cancel_while_waiting(self, seconds):
         if self.host.wait_message:

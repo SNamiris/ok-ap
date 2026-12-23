@@ -70,8 +70,6 @@ class OrderBoard:
 
     def _submit(self, card, remaining, pending):
         """同一行可能共享材料。每次交单都在新帧核对数量、原卡和预留。"""
-        ctx = vars(self.task).get("queue_context")
-        retry_allowed = ctx.retry_allowed if ctx else False
         submitted = False
         changed = False
         retry_at = 0.0
@@ -86,9 +84,6 @@ class OrderBoard:
             frame = reference_frame(current)
             count = self._count(frame)
             if submitted and count == remaining - 1:
-                # 预留卡还需等逐卡写账完成，普通卡的回执就是看板计数。
-                if ctx and pending is None:
-                    ctx.pending_review = ""
                 return True, order, []
             if count is None:
                 continue
@@ -134,15 +129,8 @@ class OrderBoard:
                 order = fresh
             if original_icon is None:
                 original_icon = icon.copy()
-            if ctx and not submitted:
-                ctx.pending_review = self.task.tr("订单未全部确认交付，请核对看板和终端预留。")
-                ctx.retry_allowed = False
-            if self.task.click(*target.button, after_sleep=0) is not False:
-                submitted = True
-            elif ctx and not submitted:
-                ctx.pending_review = ""
-                ctx.retry_allowed = retry_allowed
-            self.task.sleep(0.8)
+            self.task.click(*target.button, after_sleep=0.8)
+            submitted = True
             retry_at = self.task.active_time() + 0.6
         raise HomeReadError(f"Could not confirm order count (expected {remaining - 1})")
 

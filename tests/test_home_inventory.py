@@ -7,7 +7,6 @@ import numpy as np
 from ok import TaskDisabledException
 
 from src.data.home_forging import EQUIPMENT_TARGETS
-from src.data.home_orders import PARTICLE_IDS
 from src.home.inventory import HomeInventory
 from src.home.reading import HomeReadError
 from src.home.terminal import Rule
@@ -26,9 +25,6 @@ class HomeInventoryTests(TerminalQueueFixture):
         self.ocr = self.task.executor.ocr_lib.return_value.text_recognizer
         self.bag = HomeInventory(self.task)
         self.open = self.enterContext(patch.object(self.bag, "_open"))
-        self.particles = self.enterContext(
-            patch.object(self.bag, "_read_particles", return_value=dict.fromkeys(PARTICLE_IDS, 0))
-        )
         self.close = self.enterContext(patch.object(self.bag, "_close_backpack"))
         self.frame = self.enterContext(patch.object(self.bag, "_tab_frame"))
         self.first = fixture_frame("inventory.jpg", 167, 160)
@@ -49,7 +45,6 @@ class HomeInventoryTests(TerminalQueueFixture):
         for moved in (True, False):
             with self.subTest(reached_next_page=moved):
                 self.open.reset_mock()
-                self.particles.reset_mock()
                 self.close.reset_mock()
                 self.task.reset_mock()
                 self.frame.reset_mock()
@@ -59,14 +54,12 @@ class HomeInventoryTests(TerminalQueueFixture):
                 self.ocr.side_effect = [[(str(size), 1)] * size for size in sizes]
                 stock = self.bag.scan()
                 self.assertEqual([len(c.args[0]) for c in self.ocr.call_args_list], sizes)
-                self.assertEqual((len(stock), stock[400603], stock[306000]), (sum(sizes) + 9, 45, 21))
-                self.assertTrue(stock.keys() >= PARTICLE_IDS)
+                self.assertEqual((len(stock), stock[400603], stock[306000]), (sum(sizes), 45, 21))
                 self.assertEqual(stock[350000], 33 if moved else 0)
                 self.assertNotIn(308000, stock)
                 selected = [c.args[0] for c in self.frame.call_args_list if c.kwargs.get("select")]
                 self.assertEqual(selected, [31, 32, 33, 34, 203])
                 self.open.assert_called_once_with()
-                self.particles.assert_called_once_with()
                 self.close.assert_called_once_with()
                 scrolls = self.task.scroll_relative.call_args_list
                 self.assertEqual([c.args[2] for c in scrolls], [-19] * (2 if moved else 3))
@@ -164,7 +157,6 @@ class BackpackScrollTests(unittest.TestCase):
                         with (
                             patch("src.home.inventory.TABS", {33: TABS[33]}),
                             patch("src.home.inventory.BACKPACK_ITEMS", (300000, 350000)),
-                            patch.object(bag, "_read_particles", return_value={}),
                             patch("src.home.inventory.recognize", return_value=["10"]) as recognize,
                         ):
                             self.assertEqual(bag.scan(), {300000: 10})

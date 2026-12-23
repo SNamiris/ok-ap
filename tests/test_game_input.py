@@ -9,7 +9,6 @@ from unittest.mock import Mock, patch
 import win32con
 
 from src.interaction import game_interaction, mouse
-from src.interaction.key import InputReleaseError
 from src.interaction.key_mapping import KeyMapping
 
 
@@ -26,7 +25,7 @@ class GameInputTest(unittest.TestCase):
         self.mock(mouse.win32gui, "GetClientRect", return_value=(0, 0, 1920, 1080))
         self.mock(mouse.win32gui, "ClientToScreen", side_effect=lambda _, p: p)
         self.mock(mouse.win32gui, "ScreenToClient", side_effect=lambda _, p: p)
-        self.hit = self.mock(mouse.win32gui, "WindowFromPoint", return_value=42)
+        self.mock(mouse.win32gui, "WindowFromPoint", return_value=42)
         self.mock(mouse.win32gui, "IsChild", return_value=False)
         self.post = self.mock(mouse.win32gui, "PostMessage")
         self.mock(mouse.win32api, "GetCursorPos", return_value=(960, 540))
@@ -41,12 +40,6 @@ class GameInputTest(unittest.TestCase):
 
     def mock(self, obj, name, **kwargs):
         return self.enterContext(patch.object(obj, name, **kwargs))
-
-    def test_hover_click_keeps_cursor_without_changing_later_clicks(self):
-        self.device.click(1510, 46, keep_cursor=True)
-        self.move.assert_called_once_with((1510, 46))
-        self.device.click(200, 80)
-        self.move.assert_called_with((960, 540))
 
     def test_failed_activation_suppresses_every_new_input(self):
         self.fg.return_value = 99
@@ -63,67 +56,14 @@ class GameInputTest(unittest.TestCase):
             ("position", lambda: mouse.run_at_window_pos(42, callback, 1, 2)),
             ("window", lambda: mouse.run_in_window(42, callback)),
         ):
-            with self.subTest(action=name):
-                with self.assertRaises(mouse.InputFocusError) as caught:
-                    action()
-                self.assertEqual(caught.exception.hwnd, 42)
-                self.assertTrue(caught.exception.activate)
+            with self.subTest(action=name), self.assertRaises(mouse.InputFocusError):
+                action()
         self.assertFalse(mouse.active_and_send_mouse_delta(42))
         self.device.keyboard.press.assert_not_called()
         self.post.assert_not_called()
         self.move.assert_not_called()
         self.event.assert_not_called()
         callback.assert_not_called()
-
-    def test_obstructed_pointer_allows_only_passive_recheck(self):
-        self.hit.return_value = 99
-        callback = Mock()
-        with self.assertRaises(mouse.InputFocusError) as caught:
-            mouse.run_at_window_pos(42, callback, 960, 540)
-        self.assertEqual(caught.exception.hwnd, 42)
-        self.assertFalse(caught.exception.activate)
-        callback.assert_not_called()
-
-    def test_strict_cleanup_balances_shared_outputs_without_reactivation(self):
-        for key in ("w", "w", "s"):
-            self.device.send_key_down(key)
-        self.device.mouse_down(20, 30)
-        self.assertTrue(self.device.has_held_inputs)
-        self.fg.return_value = 99
-        self.device.release_held_inputs()
-        self.device.release_held_inputs()
-        self.assertFalse(self.device.has_held_inputs)
-        self.device.keyboard.release.assert_called_once_with(self.device.keyboard.press.call_args_list[0].args[0])
-        self.assertEqual([c.args[1] for c in self.post.call_args_list].count(win32con.WM_LBUTTONUP), 1)
-        self.activate.assert_not_called()
-
-    def test_strict_cleanup_retains_only_failed_releases_and_disconnect_remains_best_effort(self):
-        for key in ("w", "a"):
-            self.device.send_key_down(key)
-        self.device.mouse_down(key="right")
-        self.device.keyboard.release.side_effect = [OSError("stuck a"), None, OSError("still stuck a")]
-        self.post.side_effect = OSError("stuck mouse")
-        with self.assertRaises(InputReleaseError):
-            self.device.release_held_inputs()
-        self.assertTrue(self.device.has_held_inputs)
-        self.assertEqual(list(self.device._pressed_keys), ["a"])
-        self.assertEqual(list(self.device._held_buttons), ["right"])
-        with self.assertLogs(game_interaction.logger, level="ERROR") as logged:
-            self.device.release_inputs()
-        self.assertEqual(len(logged.records), 2)
-        self.assertFalse(self.device.has_held_inputs)
-        self.activate.assert_not_called()
-
-    def test_strict_cleanup_does_not_send_button_up_to_a_replacement_window(self):
-        self.device.mouse_down(key="right")
-        self.device.hwnd_window.hwnd = 99
-        with self.assertRaises(InputReleaseError):
-            self.device.release_held_inputs()
-        self.assertTrue(self.device.has_held_inputs)
-        self.assertEqual(self.post.call_count, 1)
-        self.device.release_inputs()
-        self.assertFalse(self.device.has_held_inputs)
-        self.assertEqual(self.post.call_count, 1)
 
     def test_flash_mouse_releases_after_focus_loss_without_reactivating(self):
         self.assertTrue(self.device.mouse_down(key="right", activate=False))

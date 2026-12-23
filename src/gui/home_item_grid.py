@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QListView, QStyle, QStyledItemDelegate
 
 from src.data.home_buildings import ITEM_DIR
 from src.data.home_forging import EQUIPMENT_TARGETS_BY_ID, forging_recipe_label
-from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, PARTICLE_IDS, TERMINAL_RECIPES, output_ids
+from src.data.home_orders import BACKPACK_ITEMS, FOOD_PRIORITIES, TERMINAL_RECIPES, output_ids
 from src.data.lang import get_lang_accessor
 
 KEY = Qt.ItemDataRole.UserRole
@@ -444,10 +444,8 @@ class _StackModel(_KeyModel):
         if role not in (KEY + 1, Qt.ItemDataRole.ToolTipRole):
             return None
         count = self.state.stock[key] if self.state.updated else None
-        if key in PARTICLE_IDS and self.state.particle_total is None:
-            count = None
         if role == KEY + 1:
-            return count, self.state.delta[key] if count is not None else 0, self.craft
+            return count, self.state.delta[key], self.craft
         tip = [graded_name(key, self.names[key])]
         if key not in FOOD_PRIORITIES:
             tip.append(self.inventory + "  " + (str(count) if count is not None else "—"))
@@ -477,12 +475,7 @@ class ItemGrid(_CardGrid):
             key
             for key in self._all
             if (mode != 1 or key in TERMINAL_RECIPES)
-            and (
-                mode != 2
-                or (
-                    state.updated and state.stock[key] and (key not in PARTICLE_IDS or state.particle_total is not None)
-                )
-            )
+            and (mode != 2 or (state.updated and state.stock[key]))
             and _matches_stack(key, self.cards.names[key], text, chinese, self.short_names)
         )
         return self._filter((text, chinese, mode), keys)

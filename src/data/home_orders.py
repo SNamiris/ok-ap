@@ -32,8 +32,6 @@ def _load():
 
 
 BACKPACK_ITEMS, ORDER_DEMANDS = _load()
-PARTICLE_TAB = 10
-PARTICLE_IDS = frozenset(key for key, item in BACKPACK_ITEMS.items() if item.tab == PARTICLE_TAB)
 
 # Exact requests identify a real backpack stack, including its grade.
 # Equipment, construction and currencies use different ID namespaces.

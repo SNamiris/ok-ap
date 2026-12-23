@@ -814,12 +814,11 @@ class HomeTerminalTab(CustomTab):
                     status, role = reservation, "warning" if not state.deliver_after else "text_secondary"
             if delivered := state.delivered[key]:
                 status = " · ".join(filter(None, (status, self.tr("已交付 {count}").format(count=delivered))))
-            count = state.particle_total if key == PARTICLES else stock_count(state.stock, key)
             _row(
                 self.details,
                 key,
                 self._item_name(key),
-                count if state.updated and count is not None else "—",
+                stock_count(state.stock, key) if state.updated and key != PARTICLES else "—",
                 busy or "—",
                 queued or "—",
                 status,
@@ -1374,15 +1373,11 @@ class HomeTerminalTab(CustomTab):
             production = plan.production
             table = _table(self.tr("物品"), self.tr("使用库存"), self.tr("需制作"), self.tr("缺少"))
             for k in dict.fromkeys([*plan.missing, key, *production, *plan.used]):
-                used = plan.used[k]
-                if k == PARTICLES:
-                    # The planner tracks total particle demand, even before the kiln can verify the stacks.
-                    used = used - plan.missing[k] if state.particle_total is not None else None
                 _row(
                     table,
                     k,
                     self._item_name(k),
-                    used or "—",
+                    plan.used[k] or "—",
                     production[k] or "—",
                     plan.missing[k] or "—",
                     role="warning" if plan.missing[k] else "text_tertiary",

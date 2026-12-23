@@ -10,7 +10,6 @@ from ok import Box
 from opencc import OpenCC
 
 from src.core.base_mixin._typing import TaskMixinBase
-from src.core.base_mixin.runtime_mixin import FocusRecoveryFailed, RuntimeMixin
 from src.data.game_map import Waypoint, map_catalog
 from src.data.page import page_main, page_menu
 from src.image.button_detector import ButtonThresholds
@@ -18,16 +17,8 @@ from src.image.map_location import MapView, PlayerPosition, locate_map_view, loc
 from src.image.route_navigation import party_and_minimap_visible
 from src.image.stability import hamming_distance, perceptual_hash
 from src.interaction.child_session import is_child_session_interaction, is_child_session_window
-from src.interaction.game_interaction import GameInteraction
-from src.interaction.key import InputReleaseError, release_held_input
-from src.interaction.mouse import (
-    InputFocusError,
-    active_and_send_mouse_delta,
-    click_down,
-    click_up,
-    require_foreground,
-    smooth_drag,
-)
+from src.interaction.key import release_held_input
+from src.interaction.mouse import active_and_send_mouse_delta, click_down, click_up, smooth_drag
 
 
 class MapUnavailableError(RuntimeError):
@@ -62,8 +53,6 @@ PAN_STARTS = ((0.405, 0.42), (0.555, 0.56), (0.565, 0.41))
 PAN_MIN_MOTION = 8 / 1080  # Fraction of the frame height.
 PAN_IDLE_SECONDS = 18
 PAN_TOTAL_SECONDS = 90
-POSITION_READ_SECONDS = 12
-MAX_MAP_FOCUS_RECOVERIES = 2
 HOME_SIGNS = {70103: "ranch", 70104: "house", 70105: "garden", 70106: "square"}
 # World-map badges in the supported client. Prefer the actual label; always verify the resulting atlas.
 WORLD_BADGES = {100000: (0.47, 0.47), 101000: (0.585, 0.67), 200000: (0.418, 0.70)}
@@ -100,25 +89,6 @@ def _named_box(boxes, names, other_names=()):
     if scores and (len(scores) == 1 or scores[0][0] - scores[1][0] >= 0.10):
         return scores[0][1]
     return None
-
-
-def _map_focus_recovery(task: TaskMixinBase, area, deadline):
-    """固定读图开始时的设备和窗口，局部恢复也计入原操作时限。"""
-    device, window = task.executor.interaction, task.hwnd
-
-    def recover(error: InputFocusError):
-        if task.executor.interaction is not device or task.hwnd is not window:
-            raise FocusRecoveryFailed(task.tr("游戏窗口或输入设备已变化，请重新连接。")) from error
-        remaining = deadline - task.active_time()
-        if remaining <= 0:
-            raise error
-        task.recover_input_focus(
-            error,
-            lambda fresh: locate_map_view(fresh, area) is not None,
-            time_out=min(RuntimeMixin.FOCUS_RECOVERY_TIMEOUT, remaining),
-        )
-
-    return recover
 
 
 class MapMixin(TaskMixinBase):
@@ -219,17 +189,15 @@ class MapMixin(TaskMixinBase):
     def _read_map_position(self, area=None):
         previous = None
         started = self.active_time()
-        recover = _map_focus_recovery(self, area, started + POSITION_READ_SECONDS)
         pan_count = 0
-        recoveries = 0
         before_pan = None
         zoomed = None
-        for frame in self.loop(time_out=POSITION_READ_SECONDS, raise_if_time_out=False):
-            if frame is None or self.is_loading_screen(frame):
+        for frame in self.loop(time_out=12, raise_if_time_out=False):
+            if frame is None:
                 previous = None
                 continue
             view = locate_map_view(frame, area)
-            pose = locate_player(frame, view, recentered=not (pan_count or recoveries)) if view else None
+            pose = locate_player(frame, view, recentered=pan_count == 0) if view else None
             if (
                 pose
                 and previous
@@ -239,19 +207,16 @@ class MapMixin(TaskMixinBase):
             ):
                 return pose
             previous = pose
-            if pose:
+            if view and not pose and (button := player_arrow(frame, offscreen=True)):
+                h, w = frame.shape[:2]
+                self.click_relative(button[0] / w, button[1] / h, after_sleep=0.45)
                 continue
-            try:
-                if view and (button := player_arrow(frame, offscreen=True)):
-                    h, w = frame.shape[:2]
-                    self.click_relative(button[0] / w, button[1] / h, after_sleep=0.45)
-                    continue
-                if (
-                    (zoomed is not None and hamming_distance(zoomed, perceptual_hash(frame)) > 5)
-                    or self.active_time() - started <= (7 if pan_count else 3.5)
-                    or not self._map_text(frame, "region_title", TITLE)
-                ):
-                    continue
+            if (
+                not pose
+                and (zoomed is None or hamming_distance(zoomed, perceptual_hash(frame)) <= 5)
+                and self.active_time() - started > (7 if pan_count else 3.5)
+                and self._map_text(frame, "region_title", TITLE)
+            ):
                 # Terrain registration can itself be missing here. Compare the map image before retrying.
                 current = perceptual_hash(frame)
                 unchanged = before_pan is not None and hamming_distance(before_pan, current) <= 5
@@ -264,14 +229,6 @@ class MapMixin(TaskMixinBase):
                     # Separate nearby markers that continued to obscure the arrow after panning.
                     self.click_relative(0.607, 0.933, after_sleep=0.45)
                     zoomed = current
-            except InputFocusError as exc:
-                if recoveries >= MAX_MAP_FOCUS_RECOVERIES:
-                    raise
-                recover(exc)
-                recoveries += 1
-                # 半次拖动也可能改变地图中心，旧位置与图像指纹都已失效。
-                previous = before_pan = zoomed = None
-                pan_count = 0
         raise MapLocalizationError("Player arrow and terrain did not yield two consistent observations")
 
     def _on_arrival_map(self, position: PlayerPosition) -> None:
@@ -403,9 +360,7 @@ class MapMixin(TaskMixinBase):
             self.sleep(0.5)
             return
         hwnd = self.hwnd.hwnd
-        if isinstance(interaction, GameInteraction):
-            require_foreground(hwnd, activate=True)
-        elif not active_and_send_mouse_delta(hwnd, only_activate=True):
+        if not active_and_send_mouse_delta(hwnd, only_activate=True):
             raise MapUnavailableError("Could not focus the game to pan its map")
         self.move(*start)
         self.sleep(0.15)
@@ -415,28 +370,20 @@ class MapMixin(TaskMixinBase):
             smooth_drag(hwnd, start, end, duration=0.45)
             self.sleep(0.15)
         finally:
-            # 原生拖动绕过 GameInteraction 的持键表，无法由宿主事后补松。
-            try:
-                released = click_up(hwnd)
-            except Exception as exc:
-                raise InputReleaseError("Could not release map drag") from exc
-            if released is False:
-                raise InputReleaseError("Map drag release was refused")
+            click_up(hwnd)
         self.sleep(0.5)
 
     def _reveal_waypoint(self, area, point):
         previous = None
-        recoveries = 0
         pan_index = 0
         zoom_attempts = 0
         best_gap = math.inf
         last_progress = self.active_time()
-        recover = _map_focus_recovery(self, area, last_progress + PAN_TOTAL_SECONDS)
         reason = f"no progress for {PAN_IDLE_SECONDS}s"
         for frame in self.loop(time_out=PAN_TOTAL_SECONDS, raise_if_time_out=False):
             now = self.active_time()
             idle = now - last_progress >= PAN_IDLE_SECONDS
-            if frame is None or self.is_loading_screen(frame) or (view := locate_map_view(frame, area)) is None:
+            if frame is None or (view := locate_map_view(frame, area)) is None:
                 if idle:
                     break
                 continue
@@ -466,22 +413,13 @@ class MapMixin(TaskMixinBase):
             else:
                 pan_index = zoom_attempts = 0
             previous = view
-            try:
-                if pan_index == len(PAN_STARTS):
-                    zoom_attempts += 1
-                    self.click_relative(0.393, 0.933, after_sleep=0.45)
-                else:
-                    dx = max(-0.33 * w, min(0.33 * w, w / 2 - x))
-                    dy = max(-0.30 * h, min(0.30 * h, h / 2 - y))
-                    self._pan_map(w, h, dx, dy, origin=PAN_STARTS[pan_index])
-            except InputFocusError as exc:
-                # _pan_map 已松开左键。保留总时限和进展要求，下一帧重新投影目标。
-                if recoveries >= MAX_MAP_FOCUS_RECOVERIES:
-                    raise
-                recover(exc)
-                recoveries += 1
-                previous = None
-                pan_index = zoom_attempts = 0
+            if pan_index == len(PAN_STARTS):
+                zoom_attempts += 1
+                self.click_relative(0.393, 0.933, after_sleep=0.45)
+            else:
+                dx = max(-0.33 * w, min(0.33 * w, w / 2 - x))
+                dy = max(-0.30 * h, min(0.30 * h, h / 2 - y))
+                self._pan_map(w, h, dx, dy, origin=PAN_STARTS[pan_index])
         else:
             reason = f"reached the {PAN_TOTAL_SECONDS}s pan limit"
         raise MapUnavailableError(f"Waypoint {point.id} could not be brought into the visible map ({reason})")

@@ -16,19 +16,6 @@ from src.interaction.key_mapping import key_mapping
 
 
 class CloudTests(unittest.TestCase):
-    def test_click_can_preserve_hover_and_repeat_dismiss_even_at_cached_position(self):
-        session = Mock()
-        device = cloud_game.CloudInteraction(SimpleNamespace(session=session, connected=lambda: True), None)
-        with patch.object(cloud_game.time, "sleep"):
-            device.click(1510, 46, keep_cursor=True)
-            self.assertEqual(device.position, (1510, 46))
-            session.call.reset_mock()
-            device.move(1912, 1072)
-            device.move(1912, 1072)
-            self.assertEqual([c.kwargs["type"] for c in session.call.call_args_list], ["mouseMoved"] * 2)
-            device.click(200, 80)
-            self.assertEqual(device.position, (1912, 1072))
-
     def test_flash_tap_releases_after_stop_and_keeps_confirmed_down_on_missing_up_receipt(self):
         session = Mock()
         device = cloud_game.CloudInteraction(SimpleNamespace(session=session, connected=lambda: True), None)

@@ -1,6 +1,5 @@
 """Patrol editor and live monitor. Game operations run on the framework executor."""
 
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta
 
@@ -11,7 +10,7 @@ from ok.ui.qt.kit.inputs import ComboBox
 from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.tasks.tasks_page import start_pending, stop_task
 from ok.ui.qt.widget.CustomTab import CustomTab
-from PySide6.QtCore import QEvent, QSignalBlocker, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
@@ -29,12 +28,9 @@ from src.core.user_data import REPORTS_DIR
 from src.data.game_map import map_catalog
 from src.gui.patrol_map import PatrolMap
 from src.gui.route_tab import ImportSubroutesDialog, MergeRoutesDialog, remove_from_current_queue, start_single_route
-from src.patrol.progress import latest_report
 from src.patrol.store import PatrolPoint, PatrolSubroute, departures, patrol_store
 from src.tasks.onetime.run_patrol_task import RunPatrolTask
 from src.tasks.onetime.super_queue_task import SuperQueueTask
-
-_REPORT_POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="patrol-report")
 
 
 class PatrolTab(CustomTab):
@@ -46,9 +42,7 @@ class PatrolTab(CustomTab):
     def __init__(self, store=patrol_store):
         super().__init__()
         self.store = store
-        self.plan = self.report = self.job = None
-        self._report_future = None
-        self._follow_report = False
+        self.plan = self.job = None
         self.subroute_index = 0
         self._task = None
         self.vBoxLayout.setSpacing(10)
@@ -75,7 +69,6 @@ class PatrolTab(CustomTab):
         self.subroutes = ComboBox()
         self.subroutes.setAccessibleName(self.tr("子路线"))
         self.subroutes.currentIndexChanged.connect(self._select_subroute)
-        self.subroutes.activated.connect(self._pin_selection)
         sub_row.addWidget(self.subroutes, 1)
         self.add_subroute = button(sub_row, self.tr("新增子路线"), self._new_subroute)
         self.import_subroute = button(sub_row, self.tr("导入"), self._import_subroute)
@@ -90,7 +83,9 @@ class PatrolTab(CustomTab):
 
         origin = QHBoxLayout()
         self.areas, self.starts = ComboBox(), ComboBox()
-        self._populate_areas()
+        for area in map_catalog().values():
+            if departures(area):
+                self.areas.addItem(self.tr(area.name), area.id)
         self.areas.currentIndexChanged.connect(self._area)
         self.areas.activated.connect(self._change_area)
         self.starts.activated.connect(self._change_start)
@@ -98,7 +93,6 @@ class PatrolTab(CustomTab):
         origin.addWidget(self.areas, 1)
         origin.addWidget(Label(self.tr("起始传送点")))
         origin.addWidget(self.starts, 2)
-        self.edit_origin = button(origin, self.tr("修改起点"), self._edit_origin)
         self.start_height = QLineEdit()
         self.start_height.setAccessibleName(self.tr("起点升降（米）"))
         self.start_height.setPlaceholderText(self.tr("默认"))
@@ -183,21 +177,6 @@ class PatrolTab(CustomTab):
         self.addLayout(footer)
         for combo in (self.plans, self.subroutes, self.areas, self.starts):
             combo.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-        # A report can arrive between pressing and releasing a button, or before
-        # an editor commits its value. Keep the user's original subroute and view.
-        for control in (
-            self.canvas,
-            self.points,
-            self.points.viewport(),
-            self.subroutes,
-            self.areas,
-            self.starts,
-            self.start_height,
-            *self.coords,
-            *(field.lineEdit() for field in self.coords),
-            *self.findChildren(Button),
-        ):
-            control.installEventFilter(self)
         self.captured.connect(self._captured)
         self.timer = QTimer(self)
         self.timer.setInterval(200)
@@ -257,6 +236,8 @@ class PatrolTab(CustomTab):
     def _refresh(self, key=None, *, subroute=None):
         previous = self.plans.currentData()
         key = key or previous
+        if subroute is None and key == previous:
+            subroute = self.subroute_index
         with QSignalBlocker(self.plans):
             self.plans.clear()
             for folder in self.store.folders():
@@ -265,50 +246,24 @@ class PatrolTab(CustomTab):
                 except (OSError, ValueError) as exc:
                     self.message.setText(str(exc))
             self.plans.setCurrentIndex(max(0, self.plans.findData(key)))
-        if subroute is None and previous and self.plans.currentData() == previous and not self._follow_report:
-            subroute = self.subroute_index
-        self._select(subroute=subroute)
+        self._select(subroute=subroute or 0)
 
-    def _set_report(self, report):
-        # A running lookup may finish after an edit, a selection change or a newer flight.
-        # Only the future still owned by this tab is allowed to update the view.
-        if self._report_future is not None:
-            self._report_future.cancel()
-            self._report_future = None
-        self.report = report
-        if report is None:
-            self.canvas.progress = None
-            self._follow_report = False
-
-    def _select(self, *_args, subroute=None):
-        self._set_report(None)
-        self.plan = None
+    def _select(self, *_args, subroute=0):
+        self.plan = self.canvas.progress = None
         self.subroute_index = 0
         key = self.plans.currentData()
         if key:
             try:
                 self.plan = self.store.load(key)
-                self.subroute_index = max(0, min(subroute or 0, len(self.plan.subroutes) - 1))
-                self._follow_report = subroute is None
-                self._report_future = _REPORT_POOL.submit(latest_report, self.plan, (REPORTS_DIR / "patrol").absolute())
+                self.subroute_index = max(0, min(subroute, len(self.plan.subroutes) - 1))
             except (OSError, ValueError) as exc:
                 self.message.setText(str(exc))
         self._populate_subroutes()
         self._load_subroute(0, fit=True)
 
-    def _pin_selection(self):
-        # Re-selecting the current row does not emit currentIndexChanged.
-        self._follow_report = False
-
-    def eventFilter(self, watched, event):
-        if event.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.KeyPress, QEvent.Type.Wheel):
-            self._pin_selection()
-        return super().eventFilter(watched, event)
-
     def _select_subroute(self, index):
         if not self.plan or not 0 <= index < len(self.plan.subroutes):
             return
-        self._follow_report = False
         self.subroute_index = index
         self._load_subroute(0, fit=True)
 
@@ -316,62 +271,34 @@ class PatrolTab(CustomTab):
         if self.plan and 0 <= index < len(self.plan.subroutes):
             self.subroutes.setCurrentIndex(index)
 
-    def _fill_areas(self, combo, selected, area_ids=None):
-        catalog = map_catalog()
-        if area_ids is None:
-            area_ids = [area.id for area in catalog.values() if departures(area)]
-        with QSignalBlocker(combo):
-            combo.clear()
-            for area_id in area_ids:
-                combo.addItem(self.tr(catalog[area_id].name), area_id)
-            combo.setCurrentIndex(max(0, combo.findData(selected)))
-
-    def _populate_areas(self):
-        sub = self._current_subroute()
-        selected = sub.area_id if sub else self.areas.currentData()
-        area_ids = self.plan.areas if self.plan else None
-        if sub and not sub.points and area_ids == (sub.area_id,):
-            area_ids = None
-        self._fill_areas(self.areas, selected, area_ids)
-
     def _load_subroute(self, point_index, *, fit=False):
-        self._populate_areas()
+        sub = self._current_subroute()
+        if sub:
+            with QSignalBlocker(self.areas):
+                self.areas.setCurrentIndex(self.areas.findData(sub.area_id))
         self._area()
         self._list(point_index)
         if fit:
             self.canvas.fit()
 
-    def _fill_starts(self, combo, area, selected):
-        combo.clear()
-        for p in departures(area):
-            combo.addItem(f"{self.tr(p.name)} · {p.id}", p.id)
-        combo.setCurrentIndex(max(0, combo.findData(selected)))
-
     def _area(self):
         area = map_catalog()[self.areas.currentData()]
         self.canvas.set_area(area)
+        self.starts.clear()
+        for p in departures(area):
+            self.starts.addItem(f"{self.tr(p.name)} · {p.id}", p.id)
         sub = self._current_subroute()
-        self._fill_starts(self.starts, area, sub.waypoint_id if sub and sub.area_id == area.id else None)
+        if sub and sub.area_id == area.id:
+            self.starts.setCurrentIndex(self.starts.findData(sub.waypoint_id))
 
     def _change_area(self):
         sub = self._current_subroute()
         area_id = self.areas.currentData()
-        if not self.plan or not sub:
+        if not self.plan or not sub or sub.points or area_id == sub.area_id:
             return
-        if len(self.plan.areas) == 1:
-            if not sub.points and area_id != sub.area_id:
-                self._save_subroute(0, area_id=area_id, waypoint_id=self.starts.currentData())
-                self._load_subroute(0, fit=True)
-            return
-        # Browsing must stay read-only even when the destination is an empty subroute.
-        target = next((i for i, item in enumerate(self.plan.subroutes) if item.area_id == area_id), None)
-        if target is None:
-            self.message.setText(self.tr("当前巡游没有这张地图的子路线，请先新增子路线。"))
-            self._load_subroute(0)
-            return
-        self.message.clear()
-        self._pin_selection()
-        self.subroutes.setCurrentIndex(target)
+        first_wp = departures(map_catalog()[area_id])[0].id
+        self._save_subroute(0, area_id=area_id, waypoint_id=first_wp)
+        self._load_subroute(0, fit=True)
 
     def _pick_start(self, key):
         self.starts.setCurrentIndex(self.starts.findData(key))
@@ -451,10 +378,7 @@ class PatrolTab(CustomTab):
         self.subroute_down.setEnabled(edit and 0 <= self.subroute_index < sub_count - 1)
         self.rename_subroute.setEnabled(edit)
         self.remove_subroute.setEnabled(edit and sub_count > 1)
-        multi_area = bool(self.plan and len(self.plan.areas) > 1)
-        self.areas.setEnabled(idle and (not sub_points or multi_area))
-        self.edit_origin.setVisible(multi_area and not sub_points)
-        self.edit_origin.setEnabled(edit and multi_area and not sub_points)
+        self.areas.setEnabled(idle and (not self.plan or not sub_points))
         self.starts.setEnabled(idle)
         self.canvas.editable = idle
         self.capture.setEnabled(edit and self.task is not None)
@@ -477,10 +401,9 @@ class PatrolTab(CustomTab):
             return
         try:
             self.plan = self.store.update(self.plan, **changes)
-            self._set_report(None)
+            self.canvas.progress = None
             self.message.clear()
             self._populate_subroutes()
-            self._populate_areas()
             self._list(index)
         except (OSError, ValueError) as exc:
             self.message.setText(str(exc))
@@ -566,51 +489,33 @@ class PatrolTab(CustomTab):
                 continue
         return choices
 
-    def _origin_fields(self, dialog):
-        areas, starts = ComboBox(), ComboBox()
-        self._fill_areas(areas, self.areas.currentData())
-
-        def refresh():
-            self._fill_starts(starts, map_catalog()[areas.currentData()], self.starts.currentData())
-
-        areas.currentIndexChanged.connect(refresh)
-        refresh()
-        dialog.body.addWidget(areas)
-        dialog.body.addWidget(starts)
-        return areas, starts
-
-    def _edit_origin(self):
-        sub = self._current_subroute()
-        if not sub or sub.points or self._busy() or self.job:
-            return
-        self._pin_selection()
-        dialog = Dialog(self, self.tr("修改起点"), "", ok_text=self.tr("保存"), cancel_text=self.tr("取消"))
-        areas, starts = self._origin_fields(dialog)
-        try:
-            if not dialog.exec() or self._current_subroute() != sub:
-                return
-            area_id, waypoint_id = areas.currentData(), starts.currentData()
-            if (area_id, waypoint_id) != (sub.area_id, sub.waypoint_id):
-                self._save_subroute(0, area_id=area_id, waypoint_id=waypoint_id)
-                self._load_subroute(0, fit=True)
-        finally:
-            dialog.deleteLater()
-
     def _new_subroute(self):
         if not self.plan or self._busy() or self.job:
             return
         dialog = Dialog(self, self.tr("新增子路线"), "", ok_text=self.tr("添加子路线"), cancel_text=self.tr("取消"))
-        name = QLineEdit()
+        name, areas, starts = QLineEdit(), ComboBox(), ComboBox()
         name.setPlaceholderText(self.tr("子路线名称（可选，留空使用传送点名称）"))
-        dialog.body.addWidget(name)
-        areas, starts = self._origin_fields(dialog)
+        for i in range(self.areas.count()):
+            areas.addItem(self.areas.itemText(i), self.areas.itemData(i))
+        areas.setCurrentIndex(self.areas.currentIndex())
+
+        def refresh():
+            starts.clear()
+            for p in departures(map_catalog()[areas.currentData()]):
+                starts.addItem(f"{self.tr(p.name)} · {p.id}", p.id)
+
+        areas.currentIndexChanged.connect(refresh)
+        refresh()
+        starts.setCurrentIndex(starts.findData(self.starts.currentData()))
+        for widget in (name, areas, starts):
+            dialog.body.addWidget(widget)
         QTimer.singleShot(0, name.setFocus)
         try:
             if dialog.exec():
                 new_sub = PatrolSubroute(areas.currentData(), starts.currentData(), (), name.text().strip())
                 new_index = len(self.plan.subroutes)
                 self.plan = self.store.update(self.plan, subroutes=(*self.plan.subroutes, new_sub))
-                self._set_report(None)
+                self.canvas.progress = None
                 self.message.clear()
                 self.subroute_index = new_index
                 self._populate_subroutes()
@@ -676,7 +581,7 @@ class PatrolTab(CustomTab):
         before = len(self.plan.subroutes)
         try:
             self.plan = self.store.import_subroutes(self.plan, keys)
-            self._set_report(None)
+            self.canvas.progress = None
             self.message.clear()
             self.subroute_index = before
             self._populate_subroutes()
@@ -701,7 +606,6 @@ class PatrolTab(CustomTab):
         sub = self._current_subroute()
         if not self.plan or not sub or self._busy() or self.job:
             return
-        self._follow_report = False
         dialog = Dialog(
             self,
             self.tr("重命名子路线"),
@@ -723,8 +627,6 @@ class PatrolTab(CustomTab):
         sub = self._current_subroute()
         if not self.plan or not sub or len(self.plan.subroutes) <= 1 or self._busy() or self.job:
             return
-        self._follow_report = False
-        plan, index = self.plan, self.subroute_index
         title = sub.name or self.tr(sub.area.waypoint(sub.waypoint_id).name)
         dialog = Dialog(
             self,
@@ -741,19 +643,30 @@ class PatrolTab(CustomTab):
                 return
         finally:
             dialog.deleteLater()
-        if self.plan is not plan or self._busy() or self.job:
-            return
-        subs = plan.subroutes[:index] + plan.subroutes[index + 1 :]
-        self.subroute_index = min(index, len(subs) - 1)
+        subs = tuple(s for idx, s in enumerate(self.plan.subroutes) if idx != self.subroute_index)
+        self.subroute_index = min(self.subroute_index, len(subs) - 1)
         self._save(0, subroutes=subs)
         self._load_subroute(0, fit=True)
 
     def _new(self):
+        # Always let the user choose the map, including when another patrol is selected.
         dialog = Dialog(self, self.tr("新建巡游"), "", ok_text=self.tr("创建路线"), cancel_text=self.tr("取消"))
-        name = QLineEdit()
+        name, areas, starts = QLineEdit(), ComboBox(), ComboBox()
         name.setPlaceholderText(self.tr("路线名称"))
-        dialog.body.addWidget(name)
-        areas, starts = self._origin_fields(dialog)
+        for i in range(self.areas.count()):
+            areas.addItem(self.areas.itemText(i), self.areas.itemData(i))
+        areas.setCurrentIndex(self.areas.currentIndex())
+
+        def refresh():
+            starts.clear()
+            for p in departures(map_catalog()[areas.currentData()]):
+                starts.addItem(f"{self.tr(p.name)} · {p.id}", p.id)
+
+        areas.currentIndexChanged.connect(refresh)
+        refresh()
+        starts.setCurrentIndex(starts.findData(self.starts.currentData()))
+        for widget in (name, areas, starts):
+            dialog.body.addWidget(widget)
         dialog.ok_button.setEnabled(False)
         name.textChanged.connect(lambda text: dialog.ok_button.setEnabled(bool(text.strip())))
         QTimer.singleShot(0, name.setFocus)
@@ -849,7 +762,6 @@ class PatrolTab(CustomTab):
         sub = self._current_subroute()
         if not self.executor or not self.plan or not sub or not self._available():
             return
-        self._follow_report = False
         task, area_id = self.task, sub.area_id
         try:
             self.message.setText(self.tr("正在读取游戏位置…"))
@@ -887,52 +799,33 @@ class PatrolTab(CustomTab):
             start_single_route(task, self, self.plan.directory.name, kind="patrol")
         self._sync()
 
-    def _matches(self, progress):
-        return bool(
-            self.plan
-            and progress.plan.directory.name == self.plan.directory.name
-            and progress.plan.builtin == self.plan.builtin
-            and replace(progress.plan, directory=self.plan.directory) == self.plan
-        )
-
     def _sync(self):
         task = self.task
-        live = task.progress if task else None
-        busy = self._busy()
-        if live and busy and self.plans.currentData() != live.plan.directory.name:
-            self._refresh(live.plan.directory.name)
-        progress = None
-        if live and self._matches(live):
-            progress = live
-            if self._report_future is not None or (live.report is not None and self.report is not live):
-                self._set_report(live if live.report is not None else self.report)
-        elif not busy:
-            # Showing the report's status label also resizes the map and changes
-            # the projection between mouse press and release, even without fit().
-            if self._report_future is not None and self._report_future.done() and not self.canvas.pointer_down:
-                future, self._report_future = self._report_future, None
-                try:
-                    self.report = future.result()
-                except Exception as exc:
-                    self.message.setText(str(exc))
-            progress = self.report
+        progress = task.progress if task else None
+        if progress and self._busy() and self.plans.currentData() != progress.plan.directory.name:
+            self._refresh(progress.plan.directory.name)
         previous = self.canvas.progress
-        if progress:
-            assert self.plan is not None
-            self.canvas.progress = progress
-            target_sub = progress.active_subroute
-            # Follow a flight continuously, but only initialize a restored view once.
-            follow_live = busy and progress is live and progress.state in ("starting", "running")
-            if (follow_live or self._follow_report) and target_sub is not None and target_sub != self.subroute_index:
+        if (
+            progress
+            and self.plan
+            and progress.plan.directory.name == self.plan.directory.name
+            and replace(progress.plan, directory=self.plan.directory) == self.plan
+        ):
+            target_sub = progress.subroute
+            if target_sub is None and progress.segment is not None and 0 <= progress.segment < len(self.plan.points):
+                target_sub = self.plan.subroute_of(progress.segment)[0]
+            if (
+                target_sub is not None
+                and target_sub != self.subroute_index
+                and 0 <= target_sub < len(self.plan.subroutes)
+            ):
                 self.subroute_index = target_sub
                 with QSignalBlocker(self.subroutes):
                     self.subroutes.setCurrentIndex(target_sub)
                 self._load_subroute(0, fit=True)
-            elif self._follow_report and previous is None and progress.report is not None:
-                self.canvas.fit()
-            self._follow_report = False
             if previous is None or (progress.state == "running" and previous.state != "running"):
                 self.canvas.request_color()
+            self.canvas.progress = progress
             if (
                 not previous
                 or previous.segment != progress.segment
@@ -943,7 +836,7 @@ class PatrolTab(CustomTab):
             legend = self.tr("绿色已完成 · 橙色当前段 · 虚线待巡游 · 蓝点为玩家 · 黄星为小地图定位 · 粉星为视野发现处")
             if any(item.source == "field" for item in progress.discoveries):
                 legend += " · " + self.tr("青星为画面测距定位")
-            self.hint.setText(legend if progress is live else f"{self.tr('巡游报告')} · {legend}")
+            self.hint.setText(legend)
             states = {
                 "starting": self.tr("正在传送"),
                 "running": self.tr("巡游中"),
@@ -953,7 +846,7 @@ class PatrolTab(CustomTab):
                 "failed": self.tr("失败"),
             }
             status = states[progress.state]
-            if progress.state == "failed" and progress.failed_subroutes is None and busy:
+            if progress.state == "failed" and progress.failed_subroutes is None and self._busy():
                 status = "↻ " + self.tr("巡游中")
             parts = [status, f"{len(progress.completed)}/{len(self.plan.points)}"]
             if len(self.plan.subroutes) > 1 and target_sub is not None:
@@ -971,10 +864,6 @@ class PatrolTab(CustomTab):
                 parts.append(self.tr("预计完成 {time}").format(time=eta.strftime("%H:%M:%S")))
             if progress.error:
                 parts.append(progress.error)
-            if progress.started:
-                parts.append(self.tr("开始 {time}").format(time=progress.started.strftime("%Y-%m-%d %H:%M:%S")))
-            if progress.finished:
-                parts.append(self.tr("结束 {time}").format(time=progress.finished.strftime("%Y-%m-%d %H:%M:%S")))
             self.status.setText("   ·   ".join(parts))
             self.status.show()
             self.canvas.update()

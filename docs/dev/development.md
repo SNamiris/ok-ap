@@ -613,12 +613,8 @@ META = {"name": "悬停巡游", "scheduler": Survey}
 停止或异常退出后重新启动，管理页和超级队列都从第一条子路线起飞。
 每次通过 `strategy_package` 选择内置实现或加载自定义策略。覆盖 `run()` 的策略自行管理执行顺序。
 报告中的 `completed_segments` 记录已完成点，轨迹、发现和耗时按每次执行独立保存。
-`started` 和 `finished` 是带本地时区的 ISO 时间，与 `Progress` 快照的起止时间一致。
-报告的 `subroute` 从 1 开始，旧报告缺失时按当前路段或已完成点中的最大编号推断。
 GUI 读取任务发布的 `Progress` 快照。地图、报告和工坊预览共用世界坐标投影。
 运行结束后可通过 `task.progress.report` 取得报告目录。
-巡游管理页在后台调用 [`latest_report`](../../src/patrol/progress.py)，按当前策略的规则解析路线，
-从与当前完整计划相符的最近有效报告重建显示快照。历史报告不参与调度或目标定位。
 
 ### 路线导航与类型扩展
 

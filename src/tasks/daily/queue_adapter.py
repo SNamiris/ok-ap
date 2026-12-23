@@ -362,9 +362,9 @@ def finish_daily_group(host, ctx):
     _report(host, ctx.run, interrupted=False)
 
 
-def abort_daily_groups(host, runs):
+def abort_daily_groups(host):
     """Record interruptions without sending input, opening a file, or switching accounts."""
-    for run in runs:
+    for run in host.queue.state.runs.values():
         try:
             _report(host, run, interrupted=True)
         except Exception:
@@ -377,7 +377,7 @@ def _report(host, run, *, interrupted):
         return
     daily = _registered(host.executor, DailyTask)
     options = dict(group.options["daily_summary"])
-    if interrupted or host.environment.review:
+    if host.environment.review:
         options["自动打开汇总文件"] = False
     scope, config = host.environment.settings(daily, options)
     with daily.use_account(scope, config=config):
