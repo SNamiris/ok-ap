@@ -14,6 +14,7 @@ from src.super_queue.model import PRODUCTION, Member, Plan, Schedule, prepare_wa
 from src.super_queue.scheduler import Done
 from src.super_queue.store import TimingStore, load_plan, save_plan
 from src.tasks.queue_members import ReviewRequired
+from src.workshop.store import atomic_write
 from tests.test_super_queue_host import QueueFixture
 
 AT = datetime(2026, 12, 18, 4, 5, tzinfo=UTC).timestamp()
@@ -46,6 +47,82 @@ class WakeHostTests(QueueFixture):
         self.assertEqual(trigger["due"], self.now)
         prepare_start(self.host, plan, wake_token=trigger["token"])
         return trigger["token"]
+
+    def test_timing_retries_only_storage_and_preserves_the_claim_before_input(self):
+        member = replace(self.member, schedule=DUE)
+        plan = self.save(member)
+        token = self.arm(plan)
+        writes = []
+
+        def save(path, payload):
+            self.assertEqual(path, self.timing)
+            writes.append(payload)
+            if len(writes) in (1, 2, 3, 5):
+                raise PermissionError("busy")
+            atomic_write(path, payload)
+
+        def work():
+            self.assertEqual(TimingStore(plan).load()[member.id].last_slot, AT)
+            self.assertIsNone(wake.resolve_wake(token, self.now))
+
+        self.child.run.side_effect = work
+        with patch("src.workshop.store.atomic_write", side_effect=save):
+            self.assertEqual(self.host.run().status, "completed")
+        self.assertEqual(writes, [writes[0]] * 4 + [writes[-1]] * 2)
+        self.assertIsNotNone(TimingStore(plan).load()[member.id].end)
+        self.child.run.assert_called_once()
+
+    def test_failed_claim_is_not_consumed_by_cleanup(self):
+        member = replace(self.member, schedule=DUE)
+        plan = self.save(member)
+        token = self.arm(plan)
+        with (
+            patch(
+                "src.workshop.store.atomic_write", side_effect=[PermissionError(f"busy {n}") for n in range(4)]
+            ) as save,
+            self.assertRaisesRegex(PermissionError, "busy 0"),
+        ):
+            self.host.run()
+        self.assertEqual(save.call_count, 4)
+        self.assertFalse(self.host.snapshot.runs)
+        self.assertIn("busy 0", self.host.snapshot.history[member.id].detail)
+        self.assertIsNone(self.host._queue)
+        self.assertIsNone(self.host._timing)
+        self.child.run.assert_not_called()
+        self.assertIsNotNone(wake.resolve_wake(token, self.now))
+        self.arm(plan)
+        self.assertEqual(self.host.run().status, "completed")
+        self.child.run.assert_called_once()
+
+    def test_conflict_or_cancel_during_backoff_never_consumes_a_wake(self):
+        plan = self.save(replace(self.member, schedule=DUE))
+        for error in (ValueError("timing changed"), PermissionError("locked")):
+            token = self.arm(plan)
+            self.executor.sleep.side_effect = TaskDisabledException()
+            expected = ValueError if isinstance(error, ValueError) else TaskDisabledException
+            with patch("src.workshop.store.atomic_write", side_effect=error) as save, self.assertRaises(expected):
+                self.host.run()
+            save.assert_called_once()
+            self.child.run.assert_not_called()
+            self.assertIsNotNone(wake.resolve_wake(token, self.now))
+
+    def test_timing_load_retries_transient_error(self):
+        plan = self.save(replace(self.member, schedule=DUE))
+        self.arm(plan)
+        from src.super_queue.store import read_timing
+
+        reads = 0
+
+        def load(path):
+            nonlocal reads
+            reads += 1
+            if reads == 1:
+                raise OSError("busy")
+            return read_timing(path)
+
+        with patch("src.super_queue.store.read_timing", side_effect=load):
+            self.assertEqual(self.host.run().status, "completed")
+        self.child.run.assert_called_once()
 
     def test_timed_action_waits_for_step_boundary_and_timed_group_waits_for_group_boundary(self):
         def step(count, **kwargs):

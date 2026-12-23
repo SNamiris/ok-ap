@@ -218,9 +218,24 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             return ""
         return digest([self.execution_id, ctx.run.id, m.id, self.dispatch_seq])
 
+    def _retry_timing(self, operation):
+        """Only repeat the storage operation, never acquisition or game input."""
+        try:
+            return operation()
+        except OSError:
+            for attempt, _ in enumerate(self.loop(time_out=6, yield_frame=False, raise_if_time_out=False)):
+                self.executor.sleep(0.25 * 2**attempt)
+                self.executor.check_enabled()
+                try:
+                    return operation()
+                except OSError:
+                    if attempt == 2:
+                        break
+            raise
+
     def _publish(self, *, dispatch=None):
-        if self._timing:
-            self._timing.save(self.queue.state.history)
+        if timing := self._timing:
+            self._retry_timing(lambda: timing.save(self.queue.state.history))
         if dispatch is not None:
             self.dispatch_seq += 1
             self.queue.state.action_token = self._skip_token(dispatch)
@@ -331,7 +346,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
         env = self.session
         env.attach(self, shiny_guard)
         runtime = env.runtime or env.compile(plan, self.executor, trial=self.trial, tr=self.tr)
-        self._timing = None if self.trial else env.timing(plan)
+        self._timing = None if self.trial else self._retry_timing(lambda: env.timing(plan))
         history = self._timing.load() if self._timing else {}
         slots = self._wake_batch[1] if self._wake_batch else None
         self._queue = Scheduler(State(runtime, history=history), due_slots=slots)
@@ -375,7 +390,7 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
             from src.super_queue.wake import resolve_wake
 
             # A queued launch can outlive the saved row, its eligibility or its account.
-            batch = resolve_wake(token, time.time(), owner=self)
+            batch = self._retry_timing(lambda: resolve_wake(token, time.time(), owner=self))
             if self.trial or key or plan is None or batch is None or batch[0] != plan:
                 raise ReviewRequired(self.tr("运行记录已变化，请重新核对。"))
             self._wake_batch = batch
@@ -421,19 +436,22 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
     def _run_plan(self, plan: Plan):
         self.reset_route_state()
         released = True
+        failure = None
         try:
             self._load(plan)
             with self.use_account(self.session.scope):
                 self._dispatch()
             self.session.outcome = self.queue.outcome(self.execution_id, self.session.review)
             return self.session.outcome
-        except RoutePause:
+        except RoutePause as exc:
+            failure = exc
             # A normal return to the framework can trigger "Exit After Task".
             # Keep the game open for the player regardless of their saved setting.
             if self.executor.current_task is (self.preset_owner or self):
                 raise
             return False
         except RouteInputReleaseError as error:
+            failure = error
             released = False
             # A failed key release can mask RoutePause during stack unwinding.
             # Preserve the single shiny notification instead of reporting a second stop.
@@ -441,6 +459,9 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                 raise
             self.logger.exception("Failed to release input after detecting a shiny")
             raise TaskDisabledException() from error
+        except BaseException as exc:
+            failure = exc
+            raise
         finally:
             try:
                 if self._queue is not None:
@@ -450,8 +471,12 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                         from src.tasks.daily.queue_adapter import abort_daily_groups
 
                         abort_daily_groups(self)
-                    for member_id in state.runs:
-                        self.queue.note(member_id, time.time(), "stopped")
+                    for member_id, run in state.runs.items():
+                        if self.trial and failure is None and run.phase == "retry":
+                            self.queue.note(member_id, time.time(), "failed", state.history[member_id].detail)
+                        else:
+                            detail = str(failure) if failure is not None and run.phase == "running" else ""
+                            self.queue.note(member_id, time.time(), "stopped", detail)
                     state.runs.clear()
                     if self.session.outcome is None:
                         self.session.outcome = replace(
@@ -459,7 +484,12 @@ class SuperQueueTask(RouteQueueMixin, BaseRouteTask):
                             status="stopped",
                             released=released,
                         )
-                    self._publish()
+                    # acquire() sets last_slot before the first write. Never persist
+                    # a failed claim on the way out or hide the original exception.
+                    if failure is None:
+                        self._publish()
+                    else:
+                        self.snapshot = deepcopy(state)
             finally:
                 self._queue = None
                 self._timing = None
