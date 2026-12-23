@@ -1097,6 +1097,11 @@ ok-script 维护安装根目录的 `configs/`（本地任务参数和界面设�
 `META["scheduler"]` 中配置类或工厂。移除调度方法原有的 `combat` 形参，
 方法内通过 `self.combat` 访问当前战斗。
 
+源千代的 [业火识别器](../../src/image/minamoto_chiyo_fire.py)按当前帧读取 0 到 6 层，
+遮挡或判断不可靠时返回 `None`。识别器本身不触发技能。
+[源千代个人轴](../../src/char/minamoto_chiyo.py)根据业火层数选择补火和追击，在首领破防期最多追加一轮。
+单人判定只统计可轮换角色，识别中断或长时间没有进展会结束追击。
+
 ### 自定义战斗元数据
 
 默认方案直接使用 `src/combat/meta.py` 的 `META`。
