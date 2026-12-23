@@ -207,17 +207,44 @@ class DelayedCloudQuantityTests(unittest.TestCase):
 
 
 class LocalQuantityTests(unittest.TestCase):
+    def setUp(self):
+        self.task = Mock()
+        self.task.executor.interaction = object()
+        self.task.active_time.side_effect = (i * 0.25 for i in range(40))
+        self.panel = ProductionPanel(Mock(task=self.task), HomeBuilding.WORKSHOP)
+        self.panel.has_red_ingredient_count = Mock(return_value=False)
+        self.panel._quantity = Mock(side_effect=lambda frame: frame)
+
+    def preview(self, frames):
+        self.task.loop.return_value = frames
+        return self.panel._quantity_preview(lambda frame: frame != "unknown", 23)
+
     def test_native_input_still_retries_a_lost_digit_before_accepting_the_request(self):
-        task = Mock()
-        task.executor.interaction = object()
-        task.active_time.side_effect = (i * 0.2 for i in range(20))
-        task.loop.return_value = [1, 2, 2, 2, 2, 2, 23, 23]
-        panel = ProductionPanel(Mock(task=task), HomeBuilding.WORKSHOP)
-        panel.has_red_ingredient_count = Mock(return_value=False)
-        panel._quantity = Mock(side_effect=lambda frame: frame)
-        self.assertEqual(panel._quantity_preview(lambda _: True, 23), (23, 23))
-        self.assertEqual(task.click.call_args_list, [call(0.765, QUANTITY_ROW_Y)] * 2)
-        self.assertEqual(task.send_key.call_args_list, [call("2"), call("3"), call("enter", after_sleep=0.4)] * 2)
+        self.assertEqual(self.preview([1, 2, 2, 2, 2, 2, 23, 23]), (23, 23))
+        self.assertEqual(self.task.click.call_args_list, [call(0.765, QUANTITY_ROW_Y, after_sleep=0.15)] * 2)
+        self.assertEqual(
+            self.task.send_key.call_args_list,
+            [call("2", after_sleep=0.05), call("3", after_sleep=0.05), call("enter", after_sleep=0.5)] * 2,
+        )
+
+    def test_delayed_feedback_after_two_dropped_clicks_needs_no_more_input(self):
+        self.task.click.side_effect = [False, False, True]
+        self.assertEqual(self.preview([1] * 10 + [None, "unknown", 23, 23]), (23, 23))
+        self.assertEqual(self.task.click.call_count, 3)
+        self.assertEqual(self.task.send_key.call_count, 3)
+
+    def test_unavailable_source_or_completed_target_never_types(self):
+        with self.assertRaises(HomeReadError):
+            self.preview([None, "unknown", 23])
+        self.assertEqual(self.preview([23, 23]), (23, 23))
+        self.task.click.assert_not_called()
+        self.task.send_key.assert_not_called()
+
+    def test_interruption_while_focusing_stops_before_digits(self):
+        self.task.click.side_effect = TaskDisabledException()
+        with self.assertRaises(TaskDisabledException):
+            self.preview([1, 1])
+        self.task.send_key.assert_not_called()
 
 
 class CloudTerminalTests(TerminalQueueFixture):
