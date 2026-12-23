@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 from ok.ui.qt.kit.inputs import NumberBox
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtGui import QKeyEvent
-from PySide6.QtWidgets import QApplication, QLineEdit
+from PySide6.QtWidgets import QApplication, QLineEdit, QTableWidget
 
 from src.core.i18n import SUPPORTED_LOCALES, ensure_mo_compiled, mo_path_for, read_mo
 from src.data.home_forging import EQUIPMENT_TARGETS_BY_ID, forging_recipe_label
@@ -221,6 +221,40 @@ class TerminalResultTests(TerminalQueueFixture):
         state.stale = True
         self.assertIsNone(state.particle_total)
         self.assertNotIn(PARTICLES, state.schedule().missing)
+
+    def test_particle_preview_only_counts_available_stock_as_used(self):
+        self.tab.tabs.set_current("inventory")
+        grid = self.tab.grid
+        cards = grid.model()
+        rows = []
+
+        def preview(dialog):
+            if box := dialog.findChild(NumberBox):
+                box.setValue(10)
+                return True
+            table = dialog.findChild(QTableWidget)
+            assert table is not None
+            for row in range(table.rowCount()):
+                if table.item(row, 0).data(KEY) == PARTICLES:
+                    rows.append((table.item(row, 1).text(), table.item(row, 3).text()))
+            return False
+
+        for stock, expected in ((None, ("—", "—")), (0, ("—", "10")), (4, ("4", "6")), (10, ("10", "—"))):
+            with self.subTest(stock=stock):
+                counts = {303001: 60}
+                if stock is not None:
+                    counts.update(dict.fromkeys(PARTICLE_IDS, 0))
+                    counts[700] = stock
+                with self.home.edit() as state:
+                    state.snapshot(counts)
+                self.sleep(1)
+                self.tab.timer.timeout.emit()
+                (card,) = cards.match(cards.index(0, 0), KEY, 303004, 1, Qt.MatchFlag.MatchExactly)
+                rows.clear()
+                with patch.object(Dialog, "exec", autospec=True, side_effect=preview):
+                    grid.clicked.emit(card)
+                self.assertEqual(rows, [expected])
+                self.assertFalse(self.home.read().pending)
 
     def test_particle_ledger_round_trip_preserves_zero_counts_and_deltas(self):
         with self.home.edit() as state:
